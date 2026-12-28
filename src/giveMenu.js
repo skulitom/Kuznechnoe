@@ -1,12 +1,17 @@
 import { tr } from './language.js'
 import { money } from './money.js'
+import { ArrowRight, Coins, Gift } from 'lucide'
+import { markerColor } from './partyPlayers.js'
+import { itemPicture } from './craftMaterials.js'
 import { titleOf } from './items.js'
 
-export function giveMenu(k) {
+export function giveMenu(k, icon = () => '') {
   const cash = k === 'roubles'
   const title = cash ? tr('Передать деньги', 'Give roubles') : tr('Передать · ', 'Give · ') + titleOf(k)
   return `<form data-handoff autocomplete="off">
-    <h3>${title}</h3>
+    <h3><span class="givePath" aria-hidden="true">
+      ${cash ? icon(Coins, 26) : itemPicture(k) || icon(Gift, 25)}${icon(ArrowRight, 15)}<b data-destination>?</b>
+    </span>${title}</h3>
     <label>${tr('Кому', 'To')}<span data-nearby></span><select name="recipient" required></select></label>
     ${cash ? `<label>${tr('Сумма', 'Amount')}<span data-balance></span>
       <input name="amount" inputmode="numeric" maxlength="16" placeholder="₽" required pattern="[0-9]+"></label>
@@ -37,7 +42,7 @@ export function wireGift(form, k, exchange, bag, close) {
   const { recipient, amount } = form.elements
   const submit = form.querySelector('[type=submit]'), status = form.querySelector('[role=status]')
   const wallet = form.querySelector('[data-balance]'), amounts = form.querySelectorAll('[data-amount]')
-  const count = form.querySelector('[data-nearby]')
+  const count = form.querySelector('[data-nearby]'), destination = form.querySelector('[data-destination]')
   const value = () => /^[0-9]+$/.test(amount.value) ? Number(amount.value) : 0
   let friends = [], selected, balance, failed = false
   function choices() {
@@ -52,8 +57,12 @@ export function wireGift(form, k, exchange, bag, close) {
     if (!friend) options.unshift(['', friends.length ? tr('Выберите друга', 'Choose a friend') : tr('Никого рядом', 'Nobody nearby')])
     for (const [i, [slot, name]] of options.entries()) {
       const option = recipient.options[i]
-      if (!option) recipient.add(new Option(name, slot))
-      else {
+      if (!option) {
+        const entry = document.createElement('option')
+        entry.value = slot
+        entry.text = name
+        recipient.add(entry)
+      } else {
         if (option.value !== slot) option.value = slot
         if (option.text !== name) option.text = name
       }
@@ -61,6 +70,11 @@ export function wireGift(form, k, exchange, bag, close) {
     if (recipient.length > options.length) recipient.length = options.length
     if (recipient.disabled !== !friends.length) recipient.disabled = !friends.length
     const slot = friend ? String(friend.slot) : ''
+    if (destination.dataset.slot !== slot) {
+      destination.dataset.slot = slot
+      destination.textContent = friend ? friend.slot + 1 : '?'
+      destination.style.backgroundColor = friend ? markerColor(friend.slot) : ''
+    }
     if (recipient.value !== slot) recipient.value = slot
     return friend
   }

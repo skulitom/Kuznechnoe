@@ -1,5 +1,6 @@
 import { Clock3, Cloud, Leaf, Plug, UsersRound } from 'lucide'
 import { canSet, dialId, sharedDial, sockets } from './dialPlan.js'
+import { itemPicture } from './craftMaterials.js'
 import { food } from './foodPlan.js'
 import { tr } from './language.js'
 
@@ -8,7 +9,8 @@ export function socketRows(bag, icon, disabled) {
   return sockets.slice(0, bag.dial + 1).map((id, i) => {
     const insert = i === bag.dial
     const action = insert ? tr('Вставить', 'Put in') : tr('Вынуть', 'Take out')
-    return `<div class="deckFace fitted">${icon(symbols[i], 19)}<span>${tr(...food(id).name)}</span>
+    return `<div class="deckFace fitted">${icon(symbols[i], 19)}
+      <i class="partSeat ${insert ? 'vacant' : ''}" data-part-seat="${id}">${itemPicture(id) || icon(Plug, 18)}</i><span>${tr(...food(id).name)}</span>
       ${i < bag.dial - 1 ? '' : `<button data-socket="${insert ? id : ''}" ${disabled || (insert && !bag.portions(id) ? 'disabled' : '')}>${action}</button>`}</div>`
   }).join('')
 }

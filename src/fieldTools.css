@@ -393,3 +393,29 @@ dialog.glass.phone:has(.flaskTool) { width: min(516px, 95vw) }
   from { opacity: .6; transform: translateY(4px) scale(.88) }
   65% { transform: translateY(-1px) scale(1.04) }
 }
+
+.catPage .trustScale {
+  margin: 5px 5px 10px;
+  height: 5px;
+  position: relative;
+  border-radius: 6px;
+  background: linear-gradient(90deg, #e6a878, #ffffff25 49%, #cfe0df 50%, #ffffff25 51%, #8ae4d4);
+}
+.trustScale i {
+  position: absolute;
+  top: 50%;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: white;
+  border: 2px solid #21565b;
+  transform: translate(-50%, -50%);
+}
+.catPage .catApproach summary {
+  margin-top: 6px;
+  padding: 7px 0;
+  cursor: pointer;
+  font-size: 13px;
+  color: var(--highlight);
+}
+.catApproach svg { vertical-align: middle; margin-right: 5px }

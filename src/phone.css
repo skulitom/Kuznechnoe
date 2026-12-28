@@ -1795,3 +1795,48 @@ div.slot {
   from { transform: scale(1.5) rotate(-12deg); opacity: .6 }
   70% { transform: scale(.94) }
 }
+
+.benchPreview, .partSeat, .quarryTimer {
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+.benchPreview { position: relative; width: 48px; height: 46px }
+.benchPreview > svg:last-child {
+  position: absolute;
+  bottom: 0;
+  right: 0;
+  padding: 2px;
+  box-sizing: content-box;
+  background: #114144;
+  border-radius: 50%;
+  color: var(--highlight);
+}
+.partSeat { border: 1px solid #89ffe54a; border-radius: 9px; width: 36px; height: 36px }
+.deckFace.fitted .bagArt { width: 30px; height: 30px }
+.partSeat.vacant { border-style: dashed }
+.partSeat.vacant svg { opacity: .55; filter: grayscale(1) }
+.quarryTimer { position: relative; width: 28px; height: 28px }
+.quarryTimer::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: conic-gradient(currentColor var(--wait, 0turn), transparent 0);
+  mask: radial-gradient(closest-side, transparent 79%, black 83%);
+}
+.deckFace.rolling [data-music="0"]::before {
+  content: '';
+  position: absolute;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 2px dashed currentColor;
+}
+.deckFace.rolling [data-music="0"] { position: relative }
+@media (prefers-reduced-motion: no-preference) {
+  .phoneMotion .deckFace.started [data-music="0"]::before { animation: firstTurn .55s ease-out }
+  .phoneMotion .partSeat.seated svg { animation: fitPart .25s ease-out }
+}
+@keyframes firstTurn { from { transform: rotate(-90deg) } }
+@keyframes fitPart { from { transform: translateY(-5px) scale(1.2) } }

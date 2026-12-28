@@ -448,6 +448,21 @@ export function software(os) {
       files.restore(file.id)
       os.refresh()
     }
+    function fileTile(file, open, actions) {
+      const tile = os.tile(file.kind, file.name, open, actions)
+      if (file.kind === 'picture') {
+        const thumbnail = tile.querySelector('img')
+        const fallback = thumbnail.src
+        thumbnail.onerror = () => {
+          thumbnail.onerror = null
+          thumbnail.classList.remove('pcThumbnail')
+          thumbnail.src = fallback
+        }
+        thumbnail.classList.add('pcThumbnail')
+        thumbnail.src = file.data
+      }
+      return tile
+    }
     function show() {
       const { name, icon } = places[at], binned = files.list(true)
       w.rename(name)
@@ -459,9 +474,9 @@ export function software(os) {
         computer: () => [folder('docs'), folder('disk'), os.tile('floppy', tr('Дискета 3,5 (A:)', '3½ Floppy (A:)'), () => empty('a')), os.tile('disc', tr('Дисковод (D:)', 'CD Drive (D:)'), () => empty('d'))],
         disk: () => [folder('docs'), folder('games'), os.tile('folder', tr('Система', 'System'), () => os.ask({ title: tr('Система', 'System'), icon: 'warn', text: tr('Эти файлы нужны компьютеру. Лучше их не трогать.', 'The computer needs these files. Better leave them alone.') }))],
         games: () => ['notepad', 'paint', 'calc', 'mines', ...oldNames].map(key => os.tile(key, programs[key].name, programs[key].start)),
-        docs: () => files.list().map(file => os.tile(file.kind, file.name, () => os.openFile(file), [
+        docs: () => files.list().map(file => fileTile(file, () => os.openFile(file), [
           [tr('Открыть', 'Open'), () => os.openFile(file)], null, [tr('Удалить', 'Delete'), () => drop(file)]])),
-        bin: () => binned.map(file => os.tile(file.kind, file.name, () => restore(file), [[tr('Восстановить', 'Restore'), () => restore(file)]])),
+        bin: () => binned.map(file => fileTile(file, () => restore(file), [[tr('Восстановить', 'Restore'), () => restore(file)]])),
       }
       const tiles = list[at]()
       grid.replaceChildren(...tiles)

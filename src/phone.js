@@ -27,6 +27,8 @@ import { showWatch, storyDate } from './storyClock.js'
 import { gearCells, pocketMirror } from './pocketMirror.js'
 import { isHat, wornHat } from './hats.js'
 import { clips } from './wornTools.js'
+import { blastCooldown } from './quarry.js'
+import { garmentArt } from './equipmentPortrait.js'
 import { itemPicture } from './craftMaterials.js'
 import { shoeNames, canChangeShoes, isStarterPair } from './shoes.js'
 import { allGarments, wornGarment } from './garments.js'
@@ -386,6 +388,7 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
     }
     const fire = modal.querySelector('[data-blast]')
     if (fire) {
+      fire.style.setProperty('--wait', Math.min(1, quarry.cooldown / blastCooldown) + 'turn')
       fire.disabled = !!quarry.cooldown || s.mode !== 'walk'
       fire.querySelector('span').textContent = quarry.cooldown
         ? tr('Подождите ', 'Wait ') + quarry.cooldown + tr(' с', 's')
@@ -539,12 +542,12 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
   function player(disabled) {
     const deck = s.deck, list = music()?.choices() ?? [], still = disabled || (music()?.handy() ? '' : 'disabled')
     const key = (data, shape, label, off) => `<button data-music="${data}" aria-label="${label}" title="${label}" ${off}>${icon(shape, 19)}</button>`
-    return `<div class="deckFace">
+    return `<div class="deckFace${deck.on ? ' rolling' : ''}" data-tape-index="${deck.tape}">
       ${key('-1', SkipBack, tr('Предыдущая кассета', 'Previous cassette'), list.length ? still : 'disabled')}
       ${key('0', deck.on ? Square : Play, deck.on ? tr('Остановить', 'Stop') : tr('Включить', 'Play'), still)}
       ${key('1', SkipForward, tr('Следующая кассета', 'Next cassette'), list.length ? still : 'disabled')}
       <span><b>${text(cassettes[deck.tape].title)}</b><small>${deck.on ? tr('играет', 'playing') : tr('остановлен', 'stopped')}<span class="hotkey"> · P</span></small></span>
-    </div>${deck.fit === null ? '' : `<div class="deckFace fitted">${icon(CircuitBoard, 19)}<span>${text(food(fitIds[deck.fit]).name)}</span>
+    </div>${deck.fit === null ? '' : `<div class="deckFace fitted">${itemPicture(fitIds[deck.fit]) || icon(CircuitBoard, 19)}<span>${text(food(fitIds[deck.fit]).name)}</span>
       <button data-fit="" ${still}>${tr('Вынуть', 'Take out')}</button></div>`}`
   }
   function workshop() {
@@ -557,7 +560,8 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
       tr('Принесите тапочки из «Одежды +» на Юбилейной, 3.', 'Bring slippers from Odezhda + at 3 Yubileynaya.')
     const label = glass ? tr('Нанести шкалу', 'Etch the lenses') : tr('Подшить сугробы', 'Sew in the snowdrifts')
     return `<section class="item">
-      <div class="entry">${icon(fitted ? Check : Plug, 24)}<div><b>${title} · 7–20</b>
+      <div class="entry"><div class="benchPreview">${glass ? itemPicture('lens') : garmentArt('felt', slot())}
+      ${icon(fitted ? Check : glass ? Target : Snowflake, 17)}</div><div><b>${title} · 7–20</b>
       <small>${tr(...improvements[id])}</small>${canFit || fitted ? '' : `<small>${missing}</small>`}</div></div>
       ${canFit && !fitted ? `<div class="itemActions"><button data-retrofit="${id}">${label}</button></div>` : ''}
     </section>`
@@ -754,7 +758,7 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
         ${s.mode === 'walk' ? `<span>${km}${tr(' км', ' km')}</span>` : ''}</div>
       <p>${tr(`Сначала дрогнет земля${delay ? `, а звук дойдёт примерно через ${delay} с` : ', потом дойдёт звук'}. Рядом с домами задребезжат стёкла. Взрыв услышат и другие участники прогулки.`,
         `The ground trembles first${delay ? ` and the sound arrives about ${delay} s later` : ', then the sound arrives'}. Windows rattle near buildings. Friends on this walk hear the blast too.`)}</p>
-      <button class="cheatAction" data-blast>${icon(AudioLines, 19)}<span></span></button>
+      <button class="cheatAction" data-blast><i class="quarryTimer" aria-hidden="true">${icon(AudioLines, 19)}</i><span></span></button>
       <button class="relock" data-relock>${icon(LockKeyhole, 15)}${tr('Заблокировать', 'Lock cheats')}</button>` : `
       <div class="cheatHeading"><strong>${tr('Введите пароль', 'Enter password')}</strong>${icon(LockKeyhole, 19)}</div>
       <p>${tr('Доступ к читам сохранится до перезагрузки игры.', 'Cheats stay unlocked until you reload the game.')}</p>
@@ -954,7 +958,7 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
     const root = modal.querySelector('.screen')
     closeActions(false)
     root.querySelector('.inventoryBag').insertAdjacentHTML('beforeend',
-      menuPanel(giveMenu(k), id, tr('Передать другу', 'Give to a friend')))
+      menuPanel(giveMenu(k, icon), id, tr('Передать другу', 'Give to a friend')))
     const menu = root.querySelector('.itemMenu')
     menu.classList.add('giveMenu')
     const form = menu.querySelector('form')
@@ -1440,8 +1444,11 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
         return syncDeck()
       }
       if (b.dataset.socket !== undefined) {
+        const before = bag.dial
         fitDial(b.dataset.socket || undefined)
-        return refresh()
+        refresh()
+        if (!reduced && bag.dial > before) modal.querySelector(`[data-part-seat="${b.dataset.socket}"]`)?.classList.add('seated')
+        return
       }
       if (use === 'dial') {
         modal.close()
@@ -1489,6 +1496,7 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
     const list = modal.querySelector('.phoneList'), from = list.contains(document.activeElement) && document.activeElement
     const [key, value] = from && Object.entries(from.dataset).find(([key]) => ['music', 'put', 'tape', 'item', 'hold', 'shoes', 'return', 'socket', 'fit', 'app'].includes(key)) || [], { scrollTop } = list
     const gift = modal.querySelector('.giveMenu')
+    const face = modal.querySelector('.deckFace[data-tape-index]')
     const actions = modal.querySelector('.itemMenu')?.dataset.actions
     const variant = modal.querySelector('.stackChoices [aria-pressed=true]')?.dataset.variant
     render('inventory')
@@ -1500,6 +1508,12 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
       return
     }
     const menu = actions && showActions(actions, variant)
+    if (face && !reduced) {
+      const playing = modal.querySelector('.deckFace.rolling')
+      if (playing && (!face.classList.contains('rolling') || face.dataset.tapeIndex !== playing.dataset.tapeIndex)) {
+        playing.classList.add('started')
+      }
+    }
     const now = modal.querySelector('.phoneList')
     now.scrollTop = scrollTop
     if (!from) return

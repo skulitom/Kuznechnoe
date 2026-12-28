@@ -216,6 +216,13 @@ dialog.computer #dismiss:hover {
   color: #fff;
   text-shadow: 1px 1px 2px #000d;
 }
+.pcTile .pcThumbnail {
+  width: 44px;
+  object-fit: contain;
+  background: white;
+  border: 1px solid #7a8aa0;
+  box-shadow: 1px 1px 2px #24365c40;
+}
 .pcTile.picked img {
   filter: brightness(0.75) saturate(1.4);
 }

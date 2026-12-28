@@ -1,5 +1,5 @@
-import { Backpack, ChevronLeft, ChevronRight, Combine, Footprints, HardHat, Package, X } from 'lucide'
-import { bagArt } from './bagArt.js'
+import { ArrowRight, Check, Play, Plus, Backpack, ChevronLeft, ChevronRight, Combine, Footprints, HardHat, Package, X } from 'lucide'
+import { itemPicture } from './craftMaterials.js'
 import { tokenArt } from './collection.js'
 import { craftArt } from './craftArt.js'
 import { canCraft, craftStep, matchesPart, projectIds } from './craftPlan.js'
@@ -230,12 +230,32 @@ export function inspectCombine({ panel, s, bag, icon, combine, id, close }) {
     list.innerHTML = choices.slice(page * size, (page + 1) * size).map(item => {
       const count = item.count > 1 ? ' × ' + item.count : ''
       return `<button data-pair="${item.id}" aria-pressed="${selected === item}" ${item.reason ? 'disabled' : ''}>
-        ${item.art || bagArt(item) || icon(item.shape || Package, 28)}
+        ${item.art || itemPicture(item.id) || icon(item.shape || Package, 28)}
         <span>${item.name}${count}<small>${item.reason || item.result}</small></span></button>`
     }).join('')
     describe()
   }
+  // Do not ask the crafting system which experiment would work. The visible
+  // choice alone determines its drawing, just as it determines the caption.
+  function preview() {
+    const picture = key => itemPicture(key) || garmentArt(key, 0, bag.hasLayer(key)) || icon(Package, 24)
+    const first = picture(id)
+    if (!selected) return first
+    const pair = first + icon(Plus, 14) + (selected.art || picture(selected.id))
+    const result = selected.action === 'craft' ? craftArt(selected.project, selected.fit)
+      : selected.action === 'experiment' ? '<b>?</b>'
+      : selected.action === 'skewer' ? '<i class="skewerPreview">' + picture(selected.part) + '</i>'
+      : selected.action === 'insert' ? icon(Play, 21) : icon(Check, 21)
+    return pair + icon(ArrowRight, 16) + result +
+      (selected.back ? icon(Backpack, 15) + picture(selected.back) : '')
+  }
+  let lastPreview
   function describe() {
+    const strip = menu.querySelector('.pairPreview')
+    if (!strip.childElementCount || selected !== lastPreview) {
+      strip.innerHTML = preview()
+      lastPreview = selected
+    }
     const action = menu.querySelector('[data-join]')
     action.disabled = !selected
     action.textContent = selected?.action === 'insert' ? tr('Играть', 'Play')
@@ -267,7 +287,7 @@ export function inspectCombine({ panel, s, bag, icon, combine, id, close }) {
     menu.setAttribute('aria-label', title)
     const button = (key, shape, name) => `<button data-pair-${key} aria-label="${name}">${icon(shape, 19)}</button>`
     menu.innerHTML = `<section class="combineBox">
-      <div class="combineHeading">${icon(Combine, 22)}<h3>${receiverName(s, id, bag)}</h3>
+      <div class="combineHeading"><span class="pairPreview" aria-hidden="true"></span><h3>${receiverName(s, id, bag)}</h3>
         ${button('close', X, tr('Назад', 'Back'))}</div>
       <div class="combineList"></div>
       <div class="combinePages">

@@ -15,6 +15,13 @@ const gear = {
 }
 
 const signed = n => n > 0 ? '+' + n : '−' + -n
+// Relative change when substituting a single garment in the same slot.
+// Layers, weather and temporary effects stay on the character.
+export function protectionChange(from, to) {
+  const difference = kind => (gear[to]?.[kind] ?? 0) - (gear[from]?.[kind] ?? 0)
+  return { cold: difference('cold'), heat: difference('heat') }
+}
+
 export function resistanceNote(id) {
   const { cold, heat } = gear[id]
   return [

@@ -136,3 +136,47 @@
   .inspection [data-inspection] .combineList [data-pair] { font-size: 13px }
   .inspection [data-inspection] .combineBox button[data-join] { font-size: 13px; padding: 0 10px }
 }
+
+/* Reserve the same height for a single part and a full pairing so the list
+   never repaginates under the pointer on selection. */
+.pairPreview {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex-shrink: 0;
+  height: 38px;
+  color: var(--mint);
+}
+.pairPreview :is(.bagArt, .garmentArt, .craftArt, .mineToken) {
+  width: 34px;
+  height: 34px;
+}
+.pairPreview b {
+  width: 28px;
+  line-height: 28px;
+  text-align: center;
+  border: 1px dashed currentColor;
+  border-radius: 10px;
+}
+.skewerPreview { display: flex; position: relative }
+.skewerPreview::after {
+  content: '';
+  position: absolute;
+  inset: 48% -3px auto;
+  height: 3px;
+  border-radius: 50%;
+  background: #f9d483;
+  transform: rotate(-44deg);
+}
+@media (max-width: 525px) {
+  .pairPreview { gap: 1px }
+  .pairPreview svg { max-width: 22px; max-height: 24px }
+  .combineHeading { gap: 6px }
+  .combineHeading h3 { overflow-wrap: anywhere; font-size: 13px }
+}
+@media (prefers-reduced-motion: no-preference) {
+  #app:not(.quietCues) .pairPreview > :nth-child(5) { animation: fitPreview .18s ease-out }
+}
+@keyframes fitPreview {
+  from { opacity: .5; transform: translateX(-5px) scale(.92) }
+}

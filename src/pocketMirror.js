@@ -5,7 +5,7 @@ import { craftStep, projectIds } from './craftPlan.js'
 import {
   PanelsTopLeft, Navigation, PackageOpen, Search, FlagTriangleRight, Fish, CookingPot, ShoppingBasket,
   Backpack, Bandage, BicepsFlexed, Binoculars, BookOpen, Check, Crosshair, PawPrint, ChevronDown, CircleCheck, Coffee, Droplet, Ear, Flower2,
-  Flashlight, Footprints, Hand, HardHat, Heart, HeartCrack, Hourglass, IceCreamCone, Leaf, Link, MapPinned, Thermometer, Wallet, Watch, ShieldCheck, Shirt, Snowflake, Waves,
+  Flashlight, Footprints, Hand, HardHat, Heart, HeartCrack, Hourglass, IceCreamCone, Leaf, Link, MapPinned, Thermometer, Wallet, Watch, ShieldCheck, Shirt, Snowflake, Sun, Waves,
 } from 'lucide'
 import { effectName, temperatureSign, timedSigns } from './aidView.js'
 import { armSaving, hastePercent, reliefSeconds, restSeconds, tankHP } from './ailments.js'
@@ -18,7 +18,7 @@ import { heldBy } from './fortPlan.js'
 import { story } from './gameMode.js'
 import { allGarments, garments, outfitIds, summerTee, wornGarment } from './garments.js'
 import { hatColor, hatIds, hatNotes, wornHat } from './hats.js'
-import { baseResistance, outdoorMinimum, resistance, resistanceNote, sprintPenalty } from './resistance.js'
+import { baseResistance, outdoorMinimum, resistance, resistanceNote, protectionChange, sprintPenalty } from './resistance.js'
 import { carried, titleOf } from './items.js'
 import { deckId } from './tapeList.js'
 import { tr } from './language.js'
@@ -207,7 +207,8 @@ function equipment(s, bag, used, slot, items) {
   const carrying = { log: tr('Бревно', 'Log'), stone: tr('Камень', 'Boulder'), car: tr('Машина', 'Car') }[s.hold]
   const cushion = s.fort?.list && heldBy(s.fort.list, slot) >= 0 && tr('Подушка', 'Cushion')
   const item = carrying || cushion || (s.offer === 'belay' && tr('Страховочная верёвка', 'Belay rope')) || hand?.name || tr('Ничего', 'Empty')
-  const list = [[Hand, tr('В руках', 'In hand'), item]]
+  const heldArt = hand && item === hand.name && bagArt(hand)
+  const list = [[Hand, tr('В руках', 'In hand'), item, heldArt]]
   list.push([Backpack, bag.pack ? tr('Рюкзак', 'Backpack') : tr('Карманы', 'Pockets'), used + ' / ' + space(bag)])
   if (s.flashlight) list.push([Flashlight, tr('Фонарик', 'Flashlight'), tr('Включён', 'On')])
   if (s.ride) list.push([Snowflake, tr('Еду', 'Riding'), s.ride.disc ? tr('Ледянка', 'Snow disc') : tr('Санки', 'Sled')])
@@ -295,6 +296,13 @@ function wardrobe({ s, bag, slot, icon, hat, helmet, hurt, resting, portraitRead
     const art = id && (lightArt(id, bag) || garmentArt(id, slot, torch && !!s.flashlight) || bagArt({ id }))
     return [place, shape, label, id && name(id), hint, controls, art, id]
   }
+  function compare(from, to) {
+    if (!story()) return ''
+    const { cold, heat } = protectionChange(from, to)
+    const badge = (amount, shape, label) => !amount ? '' : `<i class="${amount > 0 ? 'plus' : 'minus'}"
+      role="img" aria-label="${label} ${amount > 0 ? '+' : ''}${amount}">${icon(shape, 14)}${amount > 0 ? '+' : ''}${amount}</i>`
+    return cold || heat ? `<small class="gearDelta">${badge(cold, Snowflake, tr('Мороз', 'Cold'))}${badge(heat, Sun, tr('Жара', 'Heat'))}</small>` : ''
+  }
   function clothing(id, label, shape, part) {
     const free = canChangeShoes(s), on = part && bag.layer(id)
     const layer = part && bag.hasLayer(id) ? `<button data-layer="${id}" ${free ? '' : 'disabled'}>${on ? tr('Снять', 'Take off') : tr('Надеть · ', 'Put on · ') + gearName(id, bag)}</button>` : ''
@@ -307,7 +315,7 @@ function wardrobe({ s, bag, slot, icon, hat, helmet, hurt, resting, portraitRead
     const pieces = current ? [current, ...owned.filter(piece => piece !== current)] : owned
     const choices = !pieces.length ? '' : `<div class="outfitChoices">${pieces.map(piece => {
       const worn = piece === current
-      const bonus = story() && garments[piece] ? `<small>${gearNote(piece, bag)}</small>` : ''
+      const bonus = compare(current, worn ? null : piece)
       const action = worn ? tr('Снять · ', 'Take off · ') : ''
       const control = part ? `data-outfit="${part}" data-piece="${piece}"` : id === 'feet' ? `data-shoes="${piece}"`
         : piece === 'hands' ? 'data-layer="hands"' : `data-clip="${worn ? '' : piece}"`
@@ -433,6 +441,13 @@ export function pocketMirror({ s, bag, aid, icon, slot, used, items = carried(s,
   const spare = []
   if (s.sighted && !rangefinder(s)) spare.push([Binoculars, tr('Дальномер', 'Rangefinder'), tr('Поднимите бинокль на прогулке.', 'Raise the binoculars on a walk.')])
   if (bag.fitted('felt') && !s.padded) spare.push([ShieldCheck, tr('Мягкая посадка', 'Soft landing'), tr('Наденьте войлочные тапочки.', 'Put on your felt slippers.')])
+  // The small notches show protection relative to the current requirement.
+  const scale = (shape, value, kind) => {
+    const need = exposure === kind ? minimum : 0
+    const length = Math.max(8, value, need)
+    return `<span>${icon(shape, 16)}<i style="--score:${Math.max(0, value) / length}">
+      ${need ? `<b style="--threshold:${need / length}"></b>` : ''}</i></span>`
+  }
   const stat = (shape, label, value, points, max = 100) => `<span class="mirrorStat" title="${label}">${icon(shape, 15)}<span>${label}</span><b>${value}</b>
     ${points == null ? '' : `<progress max="${max}" value="${points}" aria-label="${label}"></progress>`}</span>`
   const rows = list => list.map(([shape, label, note]) =>
@@ -461,10 +476,11 @@ export function pocketMirror({ s, bag, aid, icon, slot, used, items = carried(s,
         ${h && h.dressings < aid.capacity ? `<small>${tr('Пополнить бинты можно у кассы в аптеке на Юбилейной, 3.', 'Refill at the pharmacy counter, 3 Yubileynaya.')}</small>` : ''}
       </section>
       <h3>${tr('Устойчивость', 'Resistance')}</h3>
-      <section class="mirrorNotes">${rows([[Thermometer, `${coldLabel} ${cold} · ${heatLabel} ${heat}`, conditions]])}</section>
+      <section class="mirrorNotes"><div class="thermalScale" aria-hidden="true">${scale(Snowflake, cold, 'cold')}${scale(Sun, heat, 'heat')}</div>
+        ${rows([[Thermometer, `${coldLabel} ${cold} · ${heatLabel} ${heat}`, conditions]])}</section>
       <h3>${tr('Снаряжение', 'Equipped')}</h3>
-      <section class="mirrorGear">${gear.map(([shape, label, value]) =>
-        `<div>${icon(shape, 17)}<span>${label}</span><b>${value}</b></div>`).join('')}
+      <section class="mirrorGear">${gear.map(([shape, label, value, art]) =>
+        `<div>${art || icon(shape, 17)}<span>${label}</span><b>${value}</b></div>`).join('')}
       </section>
       <h3>${tr('Бонусы', 'Active benefits')}</h3>
       <section class="mirrorNotes">${benefits.length ? rows(benefits) : `<small>${tr('Сейчас бонусов нет.', 'No active bonuses.')}</small>`}</section>

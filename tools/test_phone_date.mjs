@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { badges } from '../src/badges.js'
+import { badges, chapters } from '../src/badges.js'
 import { play } from '../src/gameMode.js'
 import { toggleLanguage } from '../src/language.js'
 import { pocket } from '../src/pocket.js'
@@ -78,6 +78,9 @@ test('the story phone reveals hints from discoveries while keeping every achieve
   const veteran = pocket(() => {}, () => ({ getItem: () => JSON.stringify({ earned: ids }) }), null)
   assert.ok(ids.every(veteran.revealed))
   const hidden = view('achievements')
+  assert.equal(hidden.match(/<details class="medalBook"/g).length, chapters.length)
+  assert.doesNotMatch(hidden, /class="medalBook" open/)
+  assert.match(hidden, /<summary>.*First tracks.*<\/b>/)
   assert.doesNotMatch(hidden, /data-badge="(radio|rare|quarry|secret)"/)
   assert.equal(hidden.match(/data-badge=|aria-hidden="true">\?<\/i>/g).length, Object.keys(badges).length)
   const hint = view('secrets')

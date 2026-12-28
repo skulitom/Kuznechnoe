@@ -1035,3 +1035,63 @@ dialog.glass.phone:has([data-page=inventory])::backdrop { background: #061619a8 
   .stackChoices { grid-template-columns: repeat(4, minmax(0, 1fr)) }
   .stackSelection { position: sticky; bottom: 0; background: #14363f }
 }
+
+.giveMenu h3, .givePath { display: flex; align-items: center; gap: 7px }
+.givePath {
+  flex: none;
+  color: var(--highlight);
+}
+.givePath b {
+  display: grid;
+  place-items: center;
+  background: #aec0bb;
+  color: #0a232d;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  font-size: 14px;
+}
+.givePath .bagArt { max-width: 31px; max-height: 31px }
+
+.inventoryMirror .outfitChoices .gearDelta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.gearDelta i {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+}
+.gearDelta .plus { color: var(--highlight) }
+.gearDelta .minus { color: #ffb882 }
+.mirrorNotes .thermalScale {
+  display: flex;
+  gap: 12px;
+}
+.thermalScale span {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  gap: 6px;
+  color: #92dbff;
+}
+.thermalScale span + span { color: #ffc876 }
+.thermalScale i {
+  position: relative;
+  flex: 1;
+  height: 7px;
+  border-radius: 3px;
+  background: linear-gradient(to right,currentColor calc(var(--score) * 100%), #ffffff1a calc(var(--score) * 100%));
+}
+.thermalScale i b {
+  position: absolute;
+  left: calc(var(--threshold) * 100%);
+  top: -3px;
+  bottom: -3px;
+  width: 2px;
+  background: white;
+}
+.mirrorGear .bagArt { width: 25px; height: 25px }

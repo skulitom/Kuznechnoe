@@ -73,7 +73,9 @@ export function diaryView(s, bag, icon, finder) {
     return `<article class="catPage">
       <h3>${catPortrait(coat)}${tr(album[name][0], name)}
         <small>${icon(Heart, 14)}${tr('Доверие', 'Trust')} ${trust}</small></h3>
-      <p>${tr(...notes[name])}</p><p>${approach(cat, trust)}</p>
+      <div class="trustScale" aria-hidden="true"><i style="left:${50 + trust * .625}%"></i></div>
+      <p>${tr(...notes[name])}</p>
+      <details class="catApproach"><summary>${icon(PawPrint, 14)}${tr('Как подойти', 'How to approach')}</summary><p>${approach(cat, trust)}</p></details>
       ${feeding(s, cat, meals(name), trust, icon, grade === 2, active?.kind === 'meal' && active.name === name)}
     </article>`
   }

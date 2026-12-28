@@ -366,3 +366,15 @@ test('every stowed wearable has a real inventory tile and loses its benefit unti
   assert.deepEqual(gearCells(s, bag, 0).map(i => i.id), ['starterBoots'])
   assert.equal(view(), before)
 })
+
+test('the mirror compares a change of clothes with the worn garment without applying it', () => {
+  const { bag, view } = visit({ wardrobe: ['teal', 'puffer'], outfit: { top: 'puffer' } })
+  const before = gearCells({ mode: 'walk', planted: [] }, bag, 0).map(item => item.id)
+  const html = view()
+  const choice = html.match(/data-piece="teal"[^]*?<\/button>/)?.[0]
+  assert.match(choice, /aria-label="Cold -1"/)
+  assert.match(choice, /aria-label="Heat \+1"/)
+  assert.match(html, /data-equipped="puffer"/)
+  assert.match(html, /thermalScale/)
+  assert.deepEqual(gearCells({ mode: 'walk', planted: [] }, bag, 0).map(item => item.id), before)
+})
