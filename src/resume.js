@@ -1,5 +1,7 @@
 import { closedGame, crew, game, gameOfCode, ownKey, plainVisit, resumeKey, returningTab, story } from './gameMode.js'
+import { openGround } from './outskirts.js'
 import { partySize } from './partyPlayers.js'
+import { lastStep } from './stairPlan.js'
 import { fitPose, invitation, passOn, readConditionsMessage, readFaces, readTerm } from './walkParty.js'
 
 // A refresh always prefers this tab. A fresh visit only uses the last
@@ -37,7 +39,18 @@ function read(name, browser, store = 'sessionStorage') {
 const returned = browser => resumed.has(browser) || returningTab(browser)
 
 export const keepPlace = (place, browser = window) => keep(placeKey, place, browser)
-const walk = place => place && ['x', 'z', 'yaw', 'pitch', 'fov'].every(k => Number.isFinite(place[k]))
+// A saved rooftop bypasses the ground search, so check the walk boundary
+// here too. Reject a broken view before it displaces a good Resume entry.
+function walk(place) {
+  if (!place || !['x', 'z', 'yaw', 'pitch', 'fov'].every(k => Number.isFinite(place[k]))) return false
+  const { x, z, y, pitch, fov, roof, stairStep } = place
+  return openGround(x, z) && Math.abs(pitch) <= Math.PI / 2 && fov >= 12 && fov <= 90 &&
+    (roof == null || typeof roof === 'boolean') && (y == null || Number.isFinite(y) && y >= -50 && y <= 300) &&
+    (stairStep == null || Number.isInteger(stairStep) && stairStep >= 0 && stairStep <= lastStep)
+}
+// Keep the heading while bringing even very large angles back into a
+// range where a small turn of the mouse still makes a difference.
+const heading = yaw => Math.abs(yaw) <= 2 * Math.PI ? yaw : Math.atan2(Math.sin(yaw), Math.cos(yaw))
 
 // Explore can be left on the atlas or above town without a walker. Only
 // keep camera coordinates, never the rest of the simulation or an open UI.
@@ -45,9 +58,10 @@ export function exploreView(view) {
   if (!view || story()) return null
   const { mode, x, z, scale, yaw, pitch, r, lift } = view
   if (![x, z].every(Number.isFinite) || Math.abs(x) > 4000 || Math.abs(z) > 4000) return null
-  if (mode === 'map' && Number.isFinite(scale) && scale > 0 && scale <= 6) return { mode, x, z, scale }
-  if (mode === 'aerial' && [yaw, pitch, r, lift].every(Number.isFinite) && r > 0 && r <= 3000)
-    return { mode, x, z, yaw, pitch, r, lift }
+  if (mode === 'map' && Number.isFinite(scale) && scale >= .05 && scale <= 6) return { mode, x, z, scale }
+  if (mode === 'aerial' && [yaw, pitch, r, lift].every(Number.isFinite) && r >= 12 && r <= 3000 &&
+      Math.abs(pitch) <= Math.PI / 2 && Math.abs(lift) <= 3000)
+    return { mode, x, z, yaw: heading(yaw), pitch, r, lift }
   return null
 }
 
@@ -130,7 +144,7 @@ export function lastPlace(browser = window) {
       } catch { /* Start at home. */ }
     }
   }
-  return walk(place) ? place : null
+  return walk(place) ? { ...place, yaw: heading(place.yaw) } : null
 }
 
 // What lies about, which doors stand open and which fires burn. This tab has a copy of its own for

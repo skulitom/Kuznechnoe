@@ -225,6 +225,29 @@ test('unavailable storage or damaged saved data cannot start a session', () => {
   assert.equal(resumeGame(blocked), null)
 })
 
+test('damaged positions cannot strand a returning walker beyond the terrain or ruin a good save', () => {
+  for (const mode of games) {
+    play(mode)
+    const b = visitor('reload')
+    keepPlace(spot, b)
+    keepForLater(sky, b)
+    const previous = b.localStorage.getItem(resumeKey)
+    assert.ok(previous)
+    for (const bad of [{ x: 1e300, roof: true }, { x: 2770, z: 0 }, { pitch: 400 }, { fov: -5 },
+      { fov: 180 }, { stairStep: 'high' }, { y: 'unknown' }, { roof: 'false' }]) {
+      keepPlace({ ...spot, ...bad }, b)
+      keepForLater(sky, b)
+      assert.equal(lastPlace(b), null, JSON.stringify(bad))
+      assert.equal(b.localStorage.getItem(resumeKey), previous)
+    }
+    keepPlace({ ...spot, yaw: 1e300, fov: 90 }, b)
+    const restored = lastPlace(b)
+    assert.ok(Math.abs(restored.yaw) <= 2 * Math.PI)
+    assert.equal(restored.fov, 90)
+    assert.ok(Math.abs(Math.cos(restored.yaw) - Math.cos(1e300)) < 1e-12)
+  }
+})
+
 test('a reload offers the interrupted solo story by id, independently of the most recent save', () => {
   const id = '123456abcdef', other = 'abcdef111111'
   const browser = visitor('reload', site + '?game=tuesday&crew=' + id)
@@ -283,7 +306,10 @@ test('Explore remembers a map or aerial camera separately from a walk and reject
     assert.deepEqual(resumeGame(browser).view, view)
     assert.equal(lastPlace(browser), null)
   }
-  for (const bad of [null, {}, { mode: 'map', x: 1, z: 2, scale: -1 }, { mode: 'aerial', x: '0' }]) {
+  const aerial = { mode: 'aerial', x: 1, z: 2, r: 70, pitch: .2, lift: 5, yaw: 0 }
+  for (const bad of [null, {}, { mode: 'map', x: 1, z: 2, scale: -1 }, { mode: 'aerial', x: '0' },
+    { mode: 'map', x: 1, z: 2, scale: Number.MIN_VALUE }, { ...aerial, lift: 1e300 },
+    { ...aerial, pitch: 1e300 }, { ...aerial, r: Number.MIN_VALUE }]) {
     keepPlace(bad, browser)
     assert.equal(resumeGame(browser), null)
   }
