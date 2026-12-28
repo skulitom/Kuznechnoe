@@ -15,10 +15,12 @@ function walk(t, touch = true) {
     pick: slot => picked.push(slot), chooseStack: slot => picked.push('choose ' + slot), openBag: () => picked.push('inventory') })
   t.after(belt.hide)
   belt.bind(button, () => { s.binoculars = false })
-  button.setPointerCapture = id => assert.equal(id, 1)
+  button.setPointerCapture = id => { button.captured = id }
+  button.hasPointerCapture = id => button.captured === id
   const pointer = (type, target = button, pointerId = 1) => {
     page.elementFromPoint = () => target
     button.fire('pointer' + type, { button: 0, pointerId })
+    if ((type === 'up' || type === 'cancel') && button.captured === pointerId) button.captured = undefined
   }
   const items = () => root.querySelectorAll('button').map(b => b.dataset.item).filter(Boolean)
   return { belt, s, bag, button, root, picked, pointer, items }
@@ -92,6 +94,26 @@ test('slide from the backpack and release to choose, even while another finger i
   pointer('down')
   pointer('up', root.querySelectorAll('button').at(-1))
   assert.deepEqual(picked, ['rockets', 'inventory'])
+})
+
+test('losing a backpack press before the first move cannot jam the bar or choose an item', t => {
+  for (const after of ['sync', 'move', 'up', 'down']) {
+    const { belt, bag, button, root, pointer, picked } = walk(t)
+    bag.takeRockets(1)
+    pointer('down')
+    const rocket = root.querySelectorAll('button')[0]
+    button.captured = undefined // capture moved elsewhere before it took effect
+    if (after === 'sync') belt.sync()
+    else if (after !== 'down') pointer(after, rocket)
+    if (after !== 'down') {
+      assert.ok(!root.classList.contains('sliding'))
+      assert.ok(!root.classList.contains('show'))
+    }
+    pointer('down', button, 2)
+    pointer('up', button, 2)
+    assert.ok(belt.opened)
+    assert.deepEqual(picked, [])
+  }
 })
 
 test('equipped tools stay off the belt even on pickup and in hand', t => {

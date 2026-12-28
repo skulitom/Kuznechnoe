@@ -47,6 +47,11 @@ export function makeBelt({ root, s, bag, icon, touch, pick, chooseStack, device 
     gains = {}
     drawn = ''
   }
+  // Another surface can take a pending capture before the backpack
+  // gets a move or a loss event. Don't leave the bar waiting for that up.
+  function checkCapture() {
+    if (finger != null && !trigger.hasPointerCapture(finger)) hide()
+  }
   // Buying or receiving an item need not put it into the hand. If the
   // stack shows a different item, show the actual pickup beside the hand.
   function receipt(items) {
@@ -139,6 +144,7 @@ export function makeBelt({ root, s, bag, icon, touch, pick, chooseStack, device 
     const under = e => document.elementFromPoint(e.clientX, e.clientY)?.closest('button')
     const item = target => root.contains(target) && target.closest('.things')
     b.onpointerdown = e => {
+      checkCapture()
       if (e.button || finger != null) return
       e.preventDefault()
       b.setPointerCapture(e.pointerId)
@@ -152,6 +158,7 @@ export function makeBelt({ root, s, bag, icon, touch, pick, chooseStack, device 
       clearTimeout(timer)
     }
     b.onpointermove = e => {
+      checkCapture()
       if (finger !== e.pointerId) return
       const target = under(e)
       if (over === target) return
@@ -160,6 +167,7 @@ export function makeBelt({ root, s, bag, icon, touch, pick, chooseStack, device 
       over?.classList.add('over')
     }
     b.onpointerup = e => {
+      checkCapture()
       if (finger !== e.pointerId) return
       const target = under(e)
       release()
@@ -198,6 +206,7 @@ export function makeBelt({ root, s, bag, icon, touch, pick, chooseStack, device 
     // Called up by hand, not by itself.
     get opened() { return opened },
     sync() {
+      checkCapture()
       if (!visible()) return
       if (s.mode !== 'walk' || draw() === false) hide()
     },
