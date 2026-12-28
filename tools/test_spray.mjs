@@ -822,7 +822,8 @@ function connection() {
   return c
 }
 test('the host passes paint on and brings late joiners up to date, a few packets at a time', t => {
-  t.mock.timers.enable({ apis: ['setInterval'] })
+  // A slow test worker must not simulate the hidden host's missed heartbeat.
+  t.mock.timers.enable({ apis: ['setInterval', 'Date'], now: 1000 })
   const peer = new EventEmitter()
   peer.open = true
   peer.destroy = () => peer.emit('close')
