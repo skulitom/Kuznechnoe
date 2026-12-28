@@ -715,8 +715,8 @@ function sameErrand(a, b) {
 }
 
 export function questRows(bits, s, bag) {
-  // Keep the print and the waking room quiet. The phone still has
-  // the full list, including any lead pinned before the lever came down.
+  // Give the player time to look around at both ends of the fold.
+  // Deliberate pins remain visible and the phone still has every lead.
   if (s?.seat?.wagon || s?.seatMotion?.wagon || s?.pressCycle != null && s.pressCycle < 1) return []
   const todo = dayPlan(bits, s, bag)
   const first = todo[0]
@@ -724,7 +724,7 @@ export function questRows(bits, s, bag) {
   const only = () => [{ text: tr(...first.text), done: false }]
   if (s?.roomProof) return first.task === s.roomProof.cue ? only() : []
   if (first.task === 'return-room' || first.task === 'night-room') return only()
-  if (bag?.neural && bag.roomPrint?.seen && neighbourhood(s) === 'flat' && String(first.task) !== bag.focusLead) return []
+  if (bag?.neural && bag.roomPrint?.seen && ['flat', 'siding'].includes(neighbourhood(s)) && String(first.task) !== bag.focusLead) return []
   if (['siding', 'spill', 'handsets', 'little-room'].includes(first.task)) return only()
   // A tick belongs to the active experiment. The crew's receipt also
   // explains why a newcomer and a friend can be on different mail steps.

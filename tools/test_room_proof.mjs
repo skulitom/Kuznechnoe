@@ -264,7 +264,7 @@ test('a failed save can be retried. A scratch made later cannot change a room wh
   assert.deepEqual(load().roomPrint.line, ink)
   assert.equal(tasks()[0], 'return-room')
   const home = { ...s, x: 1211, z: 94 }
-  const hud = () => questRows(questBits(home, bag), home, bag)
+  const hud = (at = home) => questRows(questBits(at, bag), at, bag)
   assert.equal(hud().length, 1)
   assert.ok(bag.focusOn('dispatch') && !hud()[0].done)
   assert.equal(dayPlan(questBits(home, bag), home, bag)[0].task, 'return-room')
@@ -275,9 +275,12 @@ test('a failed save can be retried. A scratch made later cannot change a room wh
   disk.full = false
   assert.ok(bag.openRoom(sheet) && load().knows('spare-place') && load().roomPrint.seen)
   assert.ok(!tasks().includes('return-room') && !load().knows('quiet-room'))
-  assert.ok(hud().length && bag.focusOn(''))
-  assert.deepEqual(hud(), [])
-  assert.ok(dayPlan(questBits(home, bag), home, bag).length)
+  assert.ok(hud().length && hud(s).length && bag.focusOn(''))
+  for (const at of [home, s]) {
+    assert.deepEqual(hud(at), [])
+    assert.ok(dayPlan(questBits(at, bag), at, bag).length)
+  }
+  assert.ok(hud({ ...s, x: 777, z: 1066 }).length)
   bag.nextDay()
   assert.deepEqual(load().roomPrint.line, ink)
 })

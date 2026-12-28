@@ -114,6 +114,7 @@ def read(p, site, slot, tuck, signature, words='Tea?', address=None):
     p.click('[data-fold-reply]')
     dest = site['stops'][slot]
     until(p, f"Math.hypot(s.x-{dest['x']},s.z-{dest['z']})<.1 && !s.seated")
+    p.wait_for_selector('#questTracker', state='hidden')
     use(p, 'print')
     until(p, 's.pressSiding.proof?.stamps===0')
     come_home(p, site, slot, revisit=True)

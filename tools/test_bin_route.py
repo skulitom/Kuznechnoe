@@ -10,7 +10,7 @@ def seed_route(c):
 
 
 def get_up(p):
-    p.wait_for_function("document.querySelector('#eyelids').style.getPropertyValue('--shut')==='0'")
+    p.wait_for_function("()=>document.querySelector('#eyelids').style.getPropertyValue('--shut')==='0'")
     p.keyboard.press('e')
     until(p, '!s.seated')
 

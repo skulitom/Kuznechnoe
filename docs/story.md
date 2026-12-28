@@ -1106,8 +1106,10 @@ or dial away. **The real chair is still bare.** Stay up, catch a train, or turn 
 Only the next morning brings the slip. It is the one object the player asked the
 service to deliver. It travels with the moving backrest. The furniture, the floor and the real
 bedspread haven't changed. Going home leaves a single reminder to check the chair in the
-morning. Only the person who turns the paper over gets the observation. Give that player a quiet
-room to look around in afterwards. The other leads are still on the phone.
+morning. Only the person who turns the paper over gets the observation. Give that player
+time to look around, both at home and on the other side of the fold. Only a lead they
+pinned themselves stays on screen. The others stay on the phone and come back into view
+when they walk away.
 
 The front shows the wagon number, the address, the position of the chair, the scratch and
 **05:58**. Turn the sheet over.
