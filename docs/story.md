@@ -65,7 +65,8 @@ The coat rack by the front door holds each player's jacket, gloves, boots and ha
 optional and puts them in pockets. On older saves the rack holds the two summer pieces instead.
 The player chooses what to wear, even when the season changes.
 
-**Kitchen.** Grandma has made enough tea and food for the people here. Let her get on with her day.
+**Kitchen.** Grandma has made enough tea and food for the people here. The study door is clear.
+She stands by the kettle, stirring her own glass. Two little taps on the rim. Let her get on with her day.
 She spends time with the cat, tends a farm on her phone, sometimes goes foraging and sleeps in Nyusha's
 room at night. Nobody owes her a conversation. Unclaimed plates follow the current season, even if someone changes it during breakfast.
 
@@ -123,6 +124,9 @@ a packet of resistors hangs on red thread between the pins. The paper stays torn
 ### Morning three · The answer comes first
 
 With the calendar up, the knock comes before the two taps of the spoon. The answering page moves.
+Watch Grandma instead. Wave with **V** just as she is about to tap. She puts the spoon down to wave back.
+The glass stays quiet. Listen to the wall. A friend can wait by the calendar while you try it.
+If the railway strip is still attached to the fax there is nothing on the wall to answer.
 Three torn pages leave a comparison on the wall. An empty wall stays quiet. Another packet on the
 back of the discarded set holds a transistor. Ferrite follows on morning four.
 
@@ -135,7 +139,7 @@ Show the hour on the phone or let the player raise the watch with **T**.
 
 | Town time | What repeats | What can be tested |
 | --- | --- | --- |
-| 06:14 | Two taps at the kitchen table | Offsets in real seconds from the cue are 1.12 and 1.45. Only a pinned calendar answers, starting at 2.12 on day two, then at 0.45 from day three. |
+| 06:14 | Grandma taps her glass by the kettle | The taps at 1.12 and 1.45 seconds need her spoon in hand. Only a pinned calendar answers, starting at 2.12 on day two, then at 0.45 from day three. |
 | 07:15 | The train on a pinned calendar departs | Removing the leaf first saves a train. Waiting leaves the little station time exposed. |
 | 08:30 | A series of knocks passes between lids near the old TV | A sample slip ducks under one lid and appears under the next. Late arrivals can see it there until they post a drawing. Mail itself arrives at dawn. |
 | 10:00 | The quarry fires. A glass rattles in the flat. | After registration, the printer carbon under the lamp slips farther out. A late visitor sees it there. |
@@ -148,7 +152,7 @@ doesn't count. Reading an old fax again supplies no new date. No countdown or an
 
 [Clock](../src/storyClock.js) · [Weather at dawn](../src/conditions.js) · [Routine](../src/townRoutine.js) ·
 [Calendar](../src/wallCalendar.js) · [Thread](../src/threadLine.js) · [Breakfast](../src/teaPlan.js) ·
-[Grandma](../src/grandmaPlay.js) · [Three mornings test](../tools/test_recurring.py) · [First outing, solo and together](../tools/test_first_outing.py)
+[Grandma](../src/grandmaPlay.js) · [Interrupt her](../tools/test_town_routine.mjs) · [Three mornings test](../tools/test_recurring.py) · [First outing, solo and together](../tools/test_first_outing.py)
 
 ### Somebody else is counting
 

@@ -1,16 +1,35 @@
 """Visit Grandma, check personal supplies and spend time with Nyusha. Add --friends to visit as a guest."""
-import math
+import json
+import subprocess
 import sys
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import TimeoutError, sync_playwright
+from test_crew_breakfast import at
 from test_strand import browser, errors, go, state, until, visit
 
 
-def face(p):
-    x, z = 1211.041, 94.120
-    g = state(p)['grandma']
-    yaw = math.degrees(math.atan2(g['x'] - x, z - g['z'])) % 360
-    p.evaluate("h => {location.hash=h}", f'walk={61.123-z/111430:.8f},{29.86+x/53890:.8f},{yaw:.2f},16,65,25')
-    until(p, "s.grandma.visible && s.grandma.offer==='greet'")
+def face(p, act='greet'):
+    # Grandma follows her own routine during the shopping trip. Approach
+    # along a free aisle, and try the next one if she turns the corner.
+    for _ in range(6):
+        g = state(p)['grandma']
+        place = json.loads(subprocess.check_output(['node', '--input-type=module', '-e', """
+            import { grandmaSees, grandmaStops } from './src/grandmaPaths.js'
+            const g = JSON.parse(process.argv[1])
+            const score = a => Math.abs(Math.hypot(a.x - g.x, a.z - g.z) - 1.28)
+            const approaches = Object.values(grandmaStops).filter(a => score(a) < .92 && grandmaSees(a,g))
+            console.log(JSON.stringify(approaches.sort((a,b) => score(a) - score(b))[0] ?? null))
+        """, json.dumps(g)], text=True))
+        if not place:
+            p.wait_for_timeout(300)
+            continue
+        at(p, place, {**g, 'y': g['y'] + 1.31})
+        try:
+            p.wait_for_function("act=>JSON.parse(render_game_to_text()).grandma.offer===act", arg=act, timeout=1800)
+            break
+        except TimeoutError:
+            continue
+    else:
+        raise AssertionError((state(p)['grandma'], p.locator('#shopDoor').inner_text()))
 
 
 def carry(p, item):

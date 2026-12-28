@@ -89,9 +89,13 @@ export function grandmaPlay({ s, bag, aid, eye, sound, speak, changed, nyusha = 
     outing?.reset()
     repeat.clear()
     quietUntil = 0
-    const { x, y, z, yaw } = stops.bedroom
-    Object.assign(pose, { x, y, z, yaw, stop: 'bedroom', turn: 0, tilt: 0, walk: 0,
-      stride: 0, time: 0, act: 'watch', progress: 0, cup: true, basket: false, picked: false })
+    // The table is already laid when the sleepers open their eyes. Start
+    // at the kettle, leaving the four places and the study doorway free.
+    const laid = s.tea?.placemat
+    const start = laid ? stops.kettle : stops.bedroom
+    const yaw = laid ? bearing(start, stops.corner) : start.yaw
+    Object.assign(pose, { x: start.x, y: start.y, z: start.z, yaw, stop: start.name, turn: 0, tilt: 0, walk: 0,
+      stride: 0, time: 0, act: laid ? 'spoon' : 'watch', progress: 0, cup: true, basket: false, picked: false })
     resume()
   }
   reset()
@@ -379,9 +383,11 @@ export function grandmaPlay({ s, bag, aid, eye, sound, speak, changed, nyusha = 
       }
       watched = closest
     }
+    const stirring = s.tea?.placemat && s.routine?.stirring && hour === 'morning' &&
+      pose.stop === 'kettle' && distance(pose, stops.kettle) < .01 && !route.length && !leaving
     if (!watched) nearby = 0
     else {
-      if (nearby === 0 && greeting <= 0 && !attention && !listening && pose.act !== 'stroke') {
+      if (!stirring && nearby === 0 && greeting <= 0 && !attention && !listening && pose.act !== 'stroke') {
         respond(greetingAct(), null, 1.9, watched)
         greeting = 22
       }
@@ -397,13 +403,14 @@ export function grandmaPlay({ s, bag, aid, eye, sound, speak, changed, nyusha = 
     retry -= dt
     crowded = traffic.crowded(pose) ? crowded + dt : 0
     if (!yielding && who == null && crowded > (pose.stop === 'cat' ? 1.2 : 0)) makeRoom()
+    if (stirring && !yielding && (!interruption || interruption === 'kitchen')) dwell = Math.max(dwell, .4)
     const waveOnMove = passing && who == null && attention?.act === 'wave'
     const by = yielding || waveOnMove || !attention && !engaged && !listening ? move(dt, visitors) : undefined
     const stop = stops[pose.stop]
     const walking = by !== undefined
     const still = !walking && distance(pose, stop) < .02
     const at = who != null ? focus : attention?.station ?? focus
-    let yaw = by ?? stop.yaw
+    let yaw = by ?? (stirring ? bearing(pose, stops.corner) : stop.yaw)
     if (!walking && at && attention && !waveOnMove) yaw = bearing(pose, at)
     const speed = 3.2 * dt
     pose.yaw = arc(pose.yaw + max(-speed, min(speed, arc(yaw - pose.yaw))))
@@ -421,7 +428,7 @@ export function grandmaPlay({ s, bag, aid, eye, sound, speak, changed, nyusha = 
     pose.walk += (Number(walking) - pose.walk) * ease
     pose.turn += (max(-.88, min(.88, turn)) - pose.turn) * ease
     pose.tilt += (max(-.35, min(.45, tilt)) - pose.tilt) * ease
-    const act = attention?.act || (listening ? 'listen' : walking ? 'idle' : engaged ? 'watch' :
+    const act = attention?.act || (listening ? 'listen' : walking ? 'idle' : stirring ? 'spoon' : engaged ? 'watch' :
       withCat ? keepCompany(dt, visitors) : settled ? tasks[pose.stop] ?? 'idle' : 'idle')
     if (act !== 'stroke' && stroking < strokeSeconds) stroking = 0
     if (resting !== act) {

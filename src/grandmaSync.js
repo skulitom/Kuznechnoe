@@ -3,7 +3,7 @@ import { story } from './gameMode.js'
 import { grandmaStops, isGrandmaPosition } from './grandmaPaths.js'
 import { partySize } from './partyPlayers.js'
 
-const gestures = ['idle', 'wave', 'knit', 'stir', 'watch', 'listen', 'offer', 'point', 'mend', 'shush', 'stroke', 'sleep', 'taste']
+const gestures = ['idle', 'wave', 'knit', 'stir', 'watch', 'listen', 'offer', 'point', 'mend', 'shush', 'stroke', 'sleep', 'taste', 'spoon']
 const requests = ['greet', 'show', 'tea', 'help', 'sew', 'pie']
 const beat = .2
 const angle = a => Math.atan2(Math.sin(a), Math.cos(a))
@@ -29,6 +29,7 @@ function readFrame(text, outing) {
   try { list = JSON.parse(text) } catch { return }
   if (!Array.isArray(list) || list.length !== 12 && list.length !== 15) return
   const [stop, x, z, yaw, turn, tilt, walk, stride, act, progress, cup, time, reply, key, by] = list
+  if (act === 'spoon' && (!cup || stop !== 'kettle' || distance({ x, z }, grandmaStops.kettle) > .012)) return
   if (act === 'taste' && cup || reply === 'pie' && act !== 'taste') return
   if (act === 'stroke' && (stop !== 'cat' || distance({ x, z }, grandmaStops.cat) > .005)) return
   if (act === 'sleep' && (stop !== 'quilt' || distance({ x, z }, grandmaStops.quilt) > .005 ||
@@ -112,6 +113,7 @@ export function grandmaSync({ guest = () => false, friends = () => [], send = ()
       const { x, z, yaw } = leg ?? grandmaStops[text]
       Object.assign(pose, { x, z, yaw, stop: text })
       pose.y = level(pose, outing)
+      if (text !== 'kettle' && pose.act === 'spoon') pose.act = 'idle'
       if (asleep) Object.assign(pose, { act: 'sleep', progress: 1, cup: false })
       if (leg) Object.assign(pose, { cup: false, act: leg.gathering ? 'gather' : 'idle', progress: text === 'lift' ? .5 : 0 })
       resume()

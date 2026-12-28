@@ -272,3 +272,24 @@ test('her palm supports the slice, each bitten edge reaches her smile, and she p
   assert.deepEqual(snapshot(at(.1, { reduced: true })), snapshot(at(.75, { reduced: true })))
   assert.deepEqual(snapshot(meshes(model)), before)
 })
+
+test('the teaspoon circles inside her own glass, touches the rim and goes away before a toast', () => {
+  const model = grandmaModel(), idle = new Set(meshes(model))
+  const props = pose => meshes(model, pose).filter(m => !idle.has(m))
+  const [glass] = props({ act: 'offer' })
+  const spoon = props({ act: 'spoon' }).find(m => m !== glass)
+  const radius = () => Math.hypot(glass.position.x - spoon.position.x, glass.position.z - spoon.position.z)
+  const hand = new Vector3()
+  for (const tap of [0, .5, 1]) for (let i = 0; i < 21; i++) {
+    const pose = meshes(model, { act: 'spoon', time: i / 10, tap })
+    assert.ok(pose.includes(glass) && pose.includes(spoon))
+    assert.ok(radius() <= .03 && (tap !== 1 || radius() > .028))
+    hand.copy(spoon.position)
+    assert.ok(pose.some(m => idle.has(m) && bounds([m]).containsPoint(hand)))
+  }
+  assert.deepEqual(props({ act: 'offer' }), [glass])
+  assert.equal(glass.rotation.y, 0)
+  assert.equal(props({ act: 'wave' }).length, 0)
+  assert.deepEqual(snapshot(props({ act: 'spoon', time: 5, tap: 1, reduced: true })),
+    snapshot(props({ act: 'spoon', time: 6, tap: 0, reduced: true })))
+})

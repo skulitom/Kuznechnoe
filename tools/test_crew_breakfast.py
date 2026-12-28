@@ -48,6 +48,27 @@ def check_table(pages, expected, season):
             assert s['food']['bag'].get(item, 0) == (0 if mine & bit else count), s['food']['bag']
 
 
+def by_kettle(pages):
+    for p in pages:
+        until(p, "s.grandma.stop==='kettle' && s.grandma.act==='spoon'")
+        s = state(p)
+        g = s['grandma']
+        assert math.hypot(s['x'] - g['x'], s['z'] - g['z']) > 2
+    print('The sleepers have room and Grandma has her own glass by the kettle.', flush=True)
+
+
+def interrupt(pages, approach):
+    guest = pages[-1]
+    g = state(guest)['grandma']
+    at(guest, approach, {**g, 'y': g['y'] + 1.31})
+    until(guest, "s.grandma.act==='spoon' && s.watch.time==='06:14'")
+    guest.keyboard.press('v')
+    for p in pages:
+        until(p, "s.grandma.act==='wave'")
+        assert not state(p)['grandma']['visits']
+    print('The last guest waved. Everyone saw her leave her tea to wave back.', flush=True)
+
+
 def breakfast(pages, plan, season):
     fresh = [None] * 4
     for p in pages:
@@ -102,6 +123,7 @@ def exercise(pw, count, season):
             guest.click('#readyWalk')
             pages.append(guest)
         morning(pages, 1)
+        by_kettle(pages)
         fresh = breakfast(pages, plan, season)
         host.click('#settings')
         host.click('#putBack')
@@ -109,7 +131,9 @@ def exercise(pw, count, season):
             guest.wait_for_selector('#dawnNote[data-state=open]:not([hidden])')
             guest.keyboard.press('y')
         morning(pages, 2)
+        by_kettle(pages)
         check_table(pages, fresh, season)
+        interrupt(pages, plan[0]['approach'])
         assert not errors, errors
         print(f'{season} · Fresh servings for each walker on the second morning.', flush=True)
     except Exception:

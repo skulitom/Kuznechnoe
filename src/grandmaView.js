@@ -32,6 +32,6 @@ export function grandmaView(scene, reduced, prepare) {
     shadow.visible = !inBed
     model.root.position.set(p.x, p.y, p.z)
     model.root.rotation.y = p.yaw
-    model.pose({ ...p, reduced })
+    model.pose({ ...p, reduced, tap: p.act === 'spoon' ? s.routine?.tap : 0 })
   }
 }

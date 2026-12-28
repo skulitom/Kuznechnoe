@@ -126,6 +126,7 @@ starts with the evidence to let two players leave the same chair in different po
 
 | Visit | What to watch for | A second way through |
 | --- | --- | --- |
+| Bedroom to kettle | Can I get up and leave from all four places? Does the glass on the table remain within reach? | Go to the kitchen at 06:14. [Wave to Grandma](../tools/test_town_routine.mjs) while a friend watches the pinned calendar. |
 | Kitchen to pine trees | Does a shopping trip draw me past the first collection without making me sign up? | [Walk to the berries and back](../tools/test_berry_walk.mjs) in under a minute from the yard. Bring flour from Solnishko or any of five other shops. |
 | Porch to first collection | Can I recognise a folded envelope from the back of the lid? | Approach from the shop. Turn over the duplicate to earn the next lead. |
 | Return to the TV | Did I see the back of the little set on my first trip? Can I make it lie down again by backing away? | A friend without the insert sees a dormant set, even if mine has already gone with me. |

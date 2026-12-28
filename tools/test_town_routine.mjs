@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { flatStep } from '../src/flatPlan.js'
+import { flatStep, studySleepers } from '../src/flatPlan.js'
+import { grandmaPlay } from '../src/grandmaPlay.js'
+import { grandmaStops } from '../src/grandmaPaths.js'
 import { play } from '../src/gameMode.js'
 import { oldSet } from '../src/litterPlan.js'
 import { powerCut, powered } from '../src/powerCut.js'
@@ -316,5 +318,84 @@ test('after dawn the six radio keys answer the spoon on the current page, with r
     step(5)
     assert.equal(heard.length, 6)
     assert.equal(routine.signalKeys, 37)
+  }
+})
+
+function morning(tier, reduced = false) {
+  const { s, step, watch, ...townState } = town({ tier, reduced })
+  Object.assign(s, spot(studySleepers[0].exit), { timeOfDay: 'morning', pitch: 0,
+    tea: { placemat: true, boil: null }, seat: { lying: true } })
+  const grandma = grandmaPlay({ s, eye: () => s.y + 1.66, sound() {}, reduced,
+    aid: { status: () => ({}) }, bag: { rememberGrandma() {} }, changed() {} })
+  function advance(seconds) {
+    for (let i = 0; i < Math.round(seconds * 60); i++) {
+      step(1 / 60)
+      grandma.step(1 / 60)
+    }
+  }
+  return { s, grandma, watch, advance, step, ...townState }
+}
+
+test('both taps belong to her own spoon, for all three watch speeds and an unpinned wall', () => {
+  for (const tier of [0, 1, 2]) {
+    const { s, advance, heard, routine } = morning(tier)
+    s.pinnedDate = false
+    const g = s.grandma
+    assert.equal(g.stop, 'kettle')
+    advance((tier + 1) * 700 / 60)
+    assert.equal(g.act, 'spoon')
+    assert.equal(g.stop, 'kettle')
+    assert.equal(routine.tap, 0)
+    advance(1.12)
+    assert.ok(routine.tap > .89)
+    advance(.17)
+    assert.equal(routine.tap, 0)
+    advance(.16)
+    assert.ok(routine.tap > .89)
+    advance(.2)
+    assert.deepEqual(heard.map(hit => hit.name), ['glassTap', 'glassTap'])
+    for (const { at } of heard) {
+      assert.ok(Math.hypot(at.x - g.x, at.z - g.z) < .4)
+      assert.ok(Math.abs(at.y - g.y - 1.12) < .01)
+    }
+    advance(1)
+    assert.notEqual(g.act, 'spoon')
+  }
+})
+
+test('interrupt the teaspoon and only a calendar the player pinned can answer the silence', () => {
+  for (const pinned of [true, false]) {
+    const { s, grandma, watch, step, advance, heard, routine } = morning(0, true)
+    s.pinnedDate = pinned
+    // The household resets while the old night is still on the clock.
+    s.timeOfDay = 'night'
+    grandma.fresh()
+    watch.dawn(false)
+    s.timeOfDay = 'morning'
+    step(0)
+    advance(700 / 60)
+    assert.equal(s.grandma.act, 'spoon')
+    Object.assign(s, spot([1.95, -4.4]), { seat: null, pitch: .33 })
+    s.yaw = Math.atan2(s.x - s.grandma.x, s.z - s.grandma.z)
+    if (pinned) grandma.wave()
+    else assert.ok(grandma.use('greet'))
+    advance(1.12)
+    assert.equal(routine.tap, 0)
+    assert.equal(s.grandma.act, 'wave')
+    advance(1.3)
+    assert.deepEqual(heard.map(e => e.name), pinned ? ['knock'] : [])
+  }
+})
+
+test('the spoon touches the glass in the audio frame at ordinary display rates', () => {
+  for (const rate of [25, 30, 60, 90, 144]) {
+    const { heard, routine, step, to } = town()
+    to(6, 13)
+    const taps = []
+    for (let f = 0; f < rate * 3; f++) {
+      step(1 / rate)
+      if (heard.length > taps.length) taps.push(routine.tap)
+    }
+    assert.deepEqual(taps, [1, 1], rate + 'Hz')
   }
 })

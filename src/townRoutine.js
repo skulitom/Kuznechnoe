@@ -7,6 +7,7 @@ import { calendarSound, calendarUp, pinnedTrains } from './wallCalendar.js'
 import { keyCount, keyInterval, returnedSignal } from './observerPlan.js'
 
 const kitchen = spot(teapotAt, tableTop)
+const taps = [1.12, 1.45]
 const breakfast = 6 * 60 + 14, shot = 10 * 60, low = 12 * 60 + 20
 // After the spoon, in the space where the knock used to fall on day two.
 const radioStart = 2.12, radioEnd = radioStart + keyCount * keyInterval
@@ -48,7 +49,13 @@ export function townRoutine(s, bins, sound, quarry, reduced) {
     // Two taps of the glass. The answering knock gradually gets ahead of them.
     if (clink < radioEnd && home()) {
       const hits = beat => clink <= beat && clink + dt > beat
-      if (hits(1.12) || hits(1.45)) sound('glassTap', kitchen, .72)
+      // It takes two hands to stir her tea. Interrupt her and the wall
+      // can still answer, even when there was nothing for it to hear.
+      const g = s.grandma
+      if ((!g || g.act === 'spoon') && taps.some(hits)) {
+        const glass = g && { x: g.x + .354 * Math.sin(g.yaw), y: g.y + 1.12, z: g.z + .354 * Math.cos(g.yaw) }
+        sound('glassTap', glass ?? kitchen, .72)
+      }
       if (day > 1 && calendarUp(s) && hits(replyAt())) sound('knock', calendarSound(s, this.paper), .42)
       const keys = calendarUp(s) && returnedSignal(s)?.keys
       if (keys) for (let i = 0; i < keyCount; i++) {
@@ -72,6 +79,13 @@ export function townRoutine(s, bins, sound, quarry, reduced) {
     // The same blast arrives over the existing walk connection on guests.
     shudder() { shake = 0 },
     turnPage() { paper = 0 },
+    get stirring() { return high < breakfast || clink < 2.4 },
+    get tap() {
+      if (reduced || clink > 1.7) return 0
+      // Hold contact through the frame that plays the tap, even at 25 Hz.
+      const nearest = Math.min(Math.abs(taps[0] - clink), Math.abs(taps[1] - clink))
+      return Math.max(0, 1 - Math.max(0, nearest - .04) / .095) ** 2
+    },
     get paper() { return reduced ? 1 : Math.min(1, paper / .65) },
     // The paper remembers the reply even when nobody was there to hear it.
     get knocked() { return calendarUp(s) && day > 1 && high >= breakfast && clink > replyAt() },

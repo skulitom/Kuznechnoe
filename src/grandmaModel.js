@@ -325,6 +325,9 @@ function basket() {
 }
 
 function tools() {
+  const teaspoon = piece()
+  teaspoon.rod(0xd7d3c9, [0, -.092, 0], [0, .044, 0], .0026, .004)
+  teaspoon.oval(0xc5c3be, 0, -.103, 0, .011, .018, .004)
   const spoon = piece(), knitting = piece(), pin = piece(), sock = piece(), roll = piece()
   spoon.rod(0xbe7b44, [0, -.158, .067], [0, .058, -.028], .009)
   spoon.oval(0xb76a36, 0, -.166, .067, .025, .038, .012)
@@ -342,7 +345,7 @@ function tools() {
   roll.turn(milk, [[-.049, 0], [-.049, .032], [.049, .032], [.049, 0]])
   roll.turn(berry, [[-.012, .033], [.012, .033]])
   for (const y of [-.049, .049]) roll.ring(0xb6a486, 0, y, 0, .018, .0025)
-  return { basket: basket(), cap: mushroomGeometry('syroezhka', true), glass: glass(), spoon: spoon.finish(),
+  return { basket: basket(), cap: mushroomGeometry('syroezhka', true), glass: glass(), spoon: spoon.finish(), teaspoon: teaspoon.finish(),
     roll: roll.finish().rotateZ(PI / 2), pin: pin.finish(), knitting: knitting.finish(), sock: sock.finish() }
 }
 
@@ -404,7 +407,7 @@ export function grandmaModel() {
   cover.position.set(1.54, 0, -1.17)
   glasses.position.set(-.04, .531, -.425)
   glasses.rotation.x = PI + .32
-  const tea = joint(parts.glass), roll = joint(parts.roll), spoon = joint(parts.spoon), sock = joint(parts.sock)
+  const tea = joint(parts.glass), teaspoon = joint(parts.teaspoon), roll = joint(parts.roll), spoon = joint(parts.spoon), sock = joint(parts.sock)
   const knit = joint(parts.knitting), needle = joint(parts.pin), second = joint(parts.pin)
   const willow = joint(parts.basket), cap = joint(parts.cap)
   cap.scale.setScalar(1.285)
@@ -510,7 +513,7 @@ export function grandmaModel() {
     left(.114 - .03 * lap, .94 + .18 * lap - .135 * back, .213 + .098 * lap - .132 * back,
       relax, 1.81 - .183 * lap, hands)
   }
-  function pose({ time = 0, reduced = false, stride = 0, walk = 0, turn = 0, tilt = 0, act = 'idle', progress = .5, cup = true, basket = false, picked = false, speaking = 0 } = {}) {
+  function pose({ time = 0, reduced = false, stride = 0, walk = 0, turn = 0, tilt = 0, act = 'idle', progress = .5, cup = true, tap = 0, basket = false, picked = false, speaking = 0 } = {}) {
     const t = reduced ? 0 : time, pace = reduced ? 0 : walk, a = reduced ? 1 : sin(PI * progress)
     const sway = .012 * sin(stride) * pace, breath = .004 * sin(2.19 * t), work = sin(6 * t)
     for (const step of feet) step(stride, pace, act === 'sleep')
@@ -537,7 +540,9 @@ export function grandmaModel() {
     eyes.scale.y = sin(t * 1.59 + .34 * sin(t * 2.17)) > .996 ? .1 : 1
     head.morphTargetInfluences[0] = reduced || act === 'sleep' ? 0 : max(0, min(1, speaking))
     if (corner) corner.group.visible = false
-    tea.visible = act === 'offer' && cup
+    teaspoon.visible = act === 'spoon'
+    tea.visible = teaspoon.visible || act === 'offer' && cup
+    tea.rotation.y = teaspoon.visible ? PI : 0
     roll.visible = act === 'offer' && !cup
     spoon.visible = act === 'stir'
     knit.visible = second.visible = act === 'knit'
@@ -600,6 +605,17 @@ export function grandmaModel() {
         wrist.set(0, -.07, .174).applyQuaternion(head.quaternion).add(head.position)
         right(wrist.x - .042, wrist.y - .14, wrist.z + .028, -.27, 0, parts.index, PI)
         break
+      case 'spoon': {
+        const touch = reduced ? 0 : tap, radius = .014 * (1 - touch)
+        const x = .04, y = 1.057 + breath, z = .354
+        const u = x + radius * sin(5 * t) - .029 * touch, v = z + radius * cos(5 * t)
+        head.rotation.x += .24
+        left(x + .087, y - .006, z - .061, PI / 2, PI / 2)
+        tea.position.set(x, y, z)
+        right(u - .036, y + .135, v - .062, PI / 2, -PI / 2)
+        teaspoon.position.set(u, y + .136, v)
+        break
+      }
       case 'stir': {
         const x = -.127 + .04 * sin(4 * t), z = .412 + .04 * cos(4 * t)
         right(x, 1.142, z, PI / 2, -PI / 2)

@@ -4,6 +4,7 @@ import { binAhead, openings } from '../src/bins.js'
 import { binKey } from '../src/claimPlan.js'
 import { flatDepth, flatStep, studySleepers } from '../src/flatPlan.js'
 import { play } from '../src/gameMode.js'
+import { grandmaPlay } from '../src/grandmaPlay.js'
 import { newOpenings } from '../src/litterPlan.js'
 import { copyCall } from '../src/mailNotice.js'
 import { pocket } from '../src/pocket.js'
@@ -47,15 +48,25 @@ for (const [slot, { exit }] of studySleepers.entries()) {
       },
     })
     s.stairStep = flatStep
+    s.timeOfDay = 'morning'
+    s.tea = { placemat: true, boil: null }
+    s.routine = { stirring: true }
     const bag = pocket(undefined, () => ({ getItem: () => null, setItem() {} }), null)
     const answer = copyCall(), heard = []
     const eye = () => player.surface(s.x, s.z) + eyeHeight(s)
+    const grandma = grandmaPlay({ s, bag, eye, sound() {} })
+    let leaving = true
     const walk = ({ x, z }) => {
       for (let i = 0; Math.hypot(s.x - x, s.z - z) > .06; i++) {
         assert.ok(i < 500, `Stopped at ${s.x}, ${s.z} on the way to ${x}, ${z}`)
         s.yaw = Math.atan2(s.x - x, s.z - z)
         player.step(.02, 0, -1, false)
         assert.ok(!s.jump && !s.stuck && !s.swimming && !player.climbing)
+        if (leaving) {
+          grandma.step(.02)
+          assert.ok(Math.hypot(s.grandma.x - s.x, s.grandma.z - s.z) > 2)
+          assert.equal(s.grandma.act, 'spoon')
+        }
         const sound = answer(s, bins, eye)
         if (sound) {
           assert.ok(Math.hypot(sound.x - s.x, sound.z - s.z) <= 7)
@@ -76,6 +87,7 @@ for (const [slot, { exit }] of studySleepers.entries()) {
     }
     const inside = [[4.58, Math.max(exit[1], -2.52)], [4.57, .02], [2.63, .2], [1.48, .09]].map(point => spot(point))
     inside.forEach(walk)
+    leaving = false
     door(apartmentDoor)
     flights.forEach(walk)
     assert.equal(s.stairStep, 0)

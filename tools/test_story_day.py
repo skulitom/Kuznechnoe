@@ -1,5 +1,5 @@
 """One near-midnight save. Check the watch, stow a snack in a bin and collect it after waking."""
-import math
+from test_grandma import face
 from test_bin_route import browser, collect_stack, errors, go, send_stack, state, stow_paper, sync_playwright, until, visit
 
 
@@ -90,11 +90,7 @@ def exercise(p):
     assert after['tea']['breakfast'] == 3 and after['tea']['cups'] == [0, 0, 0, 0, 0], after['tea']
     assert after['phone']['morning']['kept'] == ['alenka']
     assert after['phone']['morning']['lost'] == 6
-    x, z = 1211.041, 94.120
-    g = state(p)['grandma']
-    yaw = math.degrees(math.atan2(g['x'] - x, z - g['z'])) % 360
-    p.evaluate("h => {location.hash=h}", f'walk={61.123-z/111430:.8f},{29.86+x/53890:.8f},{yaw:.2f},16,65,25')
-    until(p, "s.grandma.visible && s.grandma.offer==='sew'")
+    face(p, 'sew')
     assert not state(p)['strand']['survey']
     p.keyboard.press('e')
     until(p, 's.grandma.visits?.inside')

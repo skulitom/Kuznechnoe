@@ -3,9 +3,10 @@ import json
 import subprocess
 import sys
 
-from playwright.sync_api import TimeoutError, sync_playwright
+from playwright.sync_api import sync_playwright
 from story_crew import saved, story_crew
 from test_crew_breakfast import at
+from test_grandma import face
 from test_home_print import printed, recipe
 from test_strand import go, state, take, until
 from test_thread_line import sleep
@@ -93,28 +94,7 @@ def share(cook, friend):
 
 
 def give(p, cook=None):
-    # Grandma follows her own routine during the shopping trip. Approach
-    # along a free aisle, and try the next one if she turns the corner.
-    for _ in range(6):
-        g = state(p)['grandma']
-        place = json.loads(subprocess.check_output(['node', '--input-type=module', '-e', """
-            import { grandmaSees, grandmaStops } from './src/grandmaPaths.js'
-            const g = JSON.parse(process.argv[1])
-            const score = a => Math.abs(Math.hypot(a.x - g.x, a.z - g.z) - 1.28)
-            const approaches = Object.values(grandmaStops).filter(a => score(a) < .92 && grandmaSees(a,g))
-            console.log(JSON.stringify(approaches.sort((a,b) => score(a) - score(b))[0] ?? null))
-        """, json.dumps(g)], text=True))
-        if not place:
-            p.wait_for_timeout(300)
-            continue
-        at(p, place, {**g, 'y': g['y'] + 1.31})
-        try:
-            p.wait_for_function("JSON.parse(render_game_to_text()).grandma.offer==='pie'", timeout=1800)
-            break
-        except TimeoutError:
-            continue
-    else:
-        raise AssertionError((state(p)['grandma'], p.locator('#shopDoor').inner_text()))
+    face(p, 'pie')
     take(p, 'give grandma a slice')
     until(p, "s.grandma.act==='taste' && !s.grandma.offer")
     if cook:
