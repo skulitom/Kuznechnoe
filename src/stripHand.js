@@ -16,7 +16,8 @@ const sharp = 4, held = .1, clear = -.34, spare = .5
 export function stripHand(camera) {
   const arm = new T.Group(), hand = leftPinch(), { sleeve, dress } = sleeveView(arm, hand, 1.5, false), { joint } = hand.userData
   const [wide, high] = stripSize, long = high * 2 * sheetHalf[1], across = wide * 2 * sheetHalf[0]
-  const canvas = Object.assign(document.createElement('canvas'), { width: 49 * sharp, height: 76 * (1 + spare) * sharp }), g = canvas.getContext('2d')
+  const canvas = Object.assign(document.createElement('canvas'), { width: 49 * sharp, height: 76 * (1 + spare) * sharp })
+  const g = canvas.getContext('2d', { willReadFrequently: true })
   const map = Object.assign(new T.CanvasTexture(canvas), { colorSpace: T.SRGBColorSpace, anisotropy: 8 })
   // It is held by its lower end, and curls a little once it is free. The thumb would hide half the
   // name, so the paper slips on through the fingers while it comes up.

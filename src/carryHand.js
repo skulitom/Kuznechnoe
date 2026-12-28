@@ -830,14 +830,17 @@ export function carryView(camera, ball) {
   }
   // A few crumbs fall as a bite comes off.
   let bits
+  function prepareCrumbs() {
+    if (bits) return
+    bits = new T.InstancedMesh(new T.IcosahedronGeometry(1, 0), new T.MeshLambertMaterial({ userData: { held: true } }), 14)
+    bits.frustumCulled = false
+    bits.visible = false
+    camera.add(bits)
+  }
   function crumbs(age, h, from, colour) {
     const t = age - .42, there = t > 0 && t < .6
-    if (!bits) {
-      if (!there) return
-      bits = new T.InstancedMesh(new T.IcosahedronGeometry(1, 0), new T.MeshLambertMaterial({ userData: { held: true } }), 14)
-      bits.frustumCulled = false
-      camera.add(bits)
-    }
+    if (!bits && !there) return
+    prepareCrumbs()
     bits.visible = there
     if (!there) return
     bits.material.color.set(colour)
@@ -853,13 +856,28 @@ export function carryView(camera, ball) {
   // How far back the arm was when it let go, and how long a cracker had left.
   let back = 0, burning = 0
   const ahead = new T.Quaternion(0, Math.SQRT1_2, -Math.SQRT1_2, 0)
+  // A closed packet has neither the surface of the food nor the cut
+  // edge and inside of the wrapper. These two cover all the ice creams.
+  // Restore the fresh packs and keep the real meshes for the first bite.
+  function* prepareBites() {
+    prepareCrumbs()
+    snackHand('', tornStrip)
+    helper(null)
+    for (const id of ['fruktovoe', 'leningrad']) {
+      make.meal(id)
+      const { show, portions } = meals[id].userData
+      show(portions - 1, true)
+      show(portions, false)
+      yield
+    }
+  }
   // Have everything ready to be taken out, in steps.
   function* furnish() {
     const steps = (kind, ids) => ids.map(id => () => make[kind](id))
     for (const step of [
       ...['rocket', 'sparkler', 'lens', 'palm'].map(kind => make[kind]), ...steps('can', cans.map(({ id }) => id)), ...steps('cracker', crackerIds),
       ...crackerIds.map(id => () => helper(id)), ...steps('finds', findOrder),
-      // Between them these five use every material that food is made of.
+      // Drinks, tins and sweets use other materials than the first bites.
       ...steps('meal', ['mishka', 'buratino', 'smetana', 'kruzhka', 'dushes']),
     ]) {
       step()
@@ -1569,5 +1587,5 @@ export function carryView(camera, ball) {
   }
   // Sample the exact instant of release, even between two rendered frames.
   const releasePose = (grip, at) => snowArm(grip, null, camera, back, at, at)
-  return Object.assign(draw, { furnish, occupied: () => group.visible, tackle, prepareBall: make.palm, releasePose })
+  return Object.assign(draw, { furnish, occupied: () => group.visible, tackle, prepareBall: make.palm, prepareBites, releasePose })
 }

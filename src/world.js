@@ -1062,16 +1062,24 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     // Lightning and grass worn by a second crossing are still invisible.
     // Asking for their first uniforms mid-walk can wait for the whole
     // street that went to the driver before them.
-    const effects = [showLightning.prepare()], gestures = []
+    const effects = [showLightning.prepare()], gestures = [], actions = []
     const { sheet } = grassTrail(scene).paths
     if (sheet) effects.push(sheet)
-    if (warmDesktop) {
+    if (!coarse) {
       showWrist ??= wristView(camera)
       showWave ??= waveView(camera, reduced)
       showWrist()
       showWave()
-      gestures.push(...surfacesOf([camera]).filter(o => o.material.userData?.held))
-      for (const object of gestures) queue.add(object, () => 0)
+      if (warmDesktop) gestures.push(...surfacesOf([camera]).filter(o => o.material.userData?.held))
+      showStrip ??= stripHand(camera)
+      await inTurns(showSnow.prepareBites(), rest, 8)
+      for (const object of surfacesOf([camera])) {
+        const tags = object.material.userData
+        if (tags?.held || tags?.late) {
+          actions.push(object)
+          queue.add(object, () => 0)
+        }
+      }
     }
     if (software) {
       // Other renderers already prepare these alongside the hands.
@@ -1080,8 +1088,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
       effects.push(...showTreads.group.children, ...showSplash.group.children)
     }
     for (const object of effects) queue.add(object, () => 0)
-    // A click can point or scoop as soon as the walk opens. The rest of
-    // the pocket can wait behind the rooms, without delaying either hand.
+    // A click can point or scoop as soon as the walk opens.
     if (!small || s.season === 3) {
       showPoints ??= pointView(scene, camera, distance, reduced)
       if (s.season === 3) showSnow.prepareBall()
@@ -1149,15 +1156,17 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     const glass = glassSamples()
     scene.add(glass)
     for (const mesh of glass.children) queue.add(mesh, () => parallel ? 1 : 0)
-    await meanwhile(Promise.all([queue.begin(software || firstRoom), painting?.dry()]))
+    // The desktop's hidden hand draws need the finished programs too.
+    await meanwhile(Promise.all([queue.begin(software || !coarse || firstRoom), painting?.dry()]))
     performance.mark('loading-uploads')
     await inTurns(sized(scene))
     // Canvas paint runs on the same device as software WebGL. Finish
     // queued sheets while loading instead of competing with a walk.
     if (software) for (const strokes of unpainted()) await inTurns(strokes, rest, 8)
     firstTurn = firstRoom || warmDesktop && s.mode === 'walk' && !s.target
-    if (warmDesktop || firstRoom) {
+    if (!coarse || firstRoom) {
       const samples = warmDesktop ? firstDraws(renderer, scene, known) : []
+      samples.push(...actions)
       // The room groups are still hidden. Give their first actual draw
       // the same loading cover as the street, including driver setup.
       if (warmDesktop) {

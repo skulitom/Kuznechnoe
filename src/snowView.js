@@ -370,5 +370,5 @@ export function snowView(scene, camera, roads, reduced, snowDepth) {
     if (balls.count) balls.instanceMatrix.needsUpdate = true
     if (powder.count) powder.instanceMatrix.needsUpdate = true
   }
-  return Object.assign(draw, { furnish, occupied: hold.occupied, tackle: hold.tackle, prepareBall: hold.prepareBall })
+  return Object.assign(draw, { furnish, occupied: hold.occupied, tackle: hold.tackle, prepareBall: hold.prepareBall, prepareBites: hold.prepareBites })
 }

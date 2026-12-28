@@ -71,7 +71,9 @@ function printed(id, tall, draw) {
   const canvas = document.createElement('canvas'), wide = min(420, 640 / tall)
   canvas.width = Math.round(wide)
   canvas.height = Math.round(wide * tall)
-  draw(canvas.getContext('2d'), canvas.width, canvas.height)
+  // Small labels enter WebGL in the first frame an item is held. Paint
+  // in memory so the upload never needs a readback of the drawing surface.
+  draw(canvas.getContext('2d', { willReadFrequently: true }), canvas.width, canvas.height)
   const map = new T.CanvasTexture(canvas)
   map.colorSpace = T.SRGBColorSpace
   map.anisotropy = 4

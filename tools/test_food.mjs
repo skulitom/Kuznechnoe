@@ -4,6 +4,7 @@ import test from 'node:test'
 import * as T from 'three'
 import { cards, classics } from '../src/classicRange.js'
 import { carryView, foodHand } from '../src/carryHand.js'
+import { programKind } from '../src/warmUp.js'
 import { everestRoom } from '../src/everest.js'
 import { everestShop } from '../src/everestPlan.js'
 import { gastronomRoom } from '../src/gastronom.js'
@@ -539,6 +540,38 @@ test('every food opens, shrinks and reaches the lips', () => {
       else assert.ok(eating && way === 'soap' ? gap > .06 && gap < .2 : gap > .15, `${id}: ${gap}`)
     }
   }
+})
+
+test('the unopened packs, wrappers, cut ice cream and crumbs use the prepared hand programs', () => {
+  const camera = new T.PerspectiveCamera(60, 16 / 9, .02, 50), view = carryView(camera, new T.Mesh())
+  Array.from(view.prepareBites())
+  const prepared = new Set()
+  function key(o) {
+    const m = o.material
+    return [programKind(o), m.type, m.customProgramCacheKey(), m.side, m.transparent, !!m.map,
+      m.vertexColors, !!m.userData.late, !!m.userData.held].join('/')
+  }
+  camera.traverse(o => {
+    if (o.material && (o.material.userData.held || o.material.userData.late)) prepared.add(key(o))
+  })
+  camera.traverseVisible(o => assert.ok(!o.material, 'nothing held before the walk'))
+  let crumbs = false
+  for (const id of ['lasunka', 'vafli', 'sovcup', 'stakan', 'leningrad', 'lakomka', 'kopeek', 'fruktovoe']) {
+    const portions = food(id).portions
+    for (const mealAge of [Infinity, -.2, .2, .6, 1.25]) {
+      const foodLeft = portions - Number(mealAge < Infinity && mealAge > swallow.bite)
+      view({ mode: 'walk', food: id, foodLeft, mealAge, mealRound: 0 }, { lift: 1, release: 9 }, true, 1, false)
+      let seen = 0
+      camera.traverseVisible(o => {
+        if (!o.material) return
+        assert.ok(prepared.has(key(o)), `${id} at ${mealAge} needs ${key(o)}`)
+        crumbs ||= !!o.isInstancedMesh
+        seen++
+      })
+      assert.ok(seen > 0)
+    }
+  }
+  assert.ok(crumbs)
 })
 
 test('your own arm comes from the lower right whatever you hold', () => {
