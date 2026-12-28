@@ -1,10 +1,12 @@
 import { heldItem } from './pocket.js'
-import { apply, arms, bareOf, centres, crewOf, finished, fitting, goesOn, grown, height, heldBy, letGo, liftable, loose, pace, pieces, placed, readDeed, readList, smallest, spots, tall, thing, tips, within, worn, writeDeed, writeList } from './snowmanPlan.js'
+import { apply, arms, bareOf, centres, crewOf, dots, finished, fitting, goesOn, grown, hats, height, heldBy, letGo, liftable, loose, pace, pieces, placed, readDeed, readList, smallest, spots, tall, thing, tips, within, worn, writeDeed, writeList } from './snowmanPlan.js'
 
 const { sin, cos, hypot, abs, min, max, atan2, exp, sqrt, PI } = Math
 const wrap = a => atan2(sin(a), cos(a))
 // Small enough for one of them to make one eye.
 const counted = id => ['blueberries', 'lingonberries', 'burs'].includes(id)
+const decorations = ['sticks', 'carrot', ...dots.slice(1), ...hats.slice(1)]
+const needed = (part, item) => counted(item) ? pieces[part] : 1
 // Everything between two marks of a track, and how many marks are kept.
 export const markEvery = .14, mostMarks = 1400
 // How often friends hear where a ball is while it rolls, in seconds.
@@ -131,7 +133,12 @@ export function snowmanPlay({ s, player, offBy, soft = () => true, open = () => 
     }
     return best
   }
-  function target() {
+  function decoration(h, item) {
+    const fit = fitting(h, item)
+    if (!fit || !whole(item, needed(fit[0], item))) return
+    return { act: 'wear', id: h.id, part: fit[0], kind: fit[1], item, count: needed(fit[0], item) }
+  }
+  function target(pockets = false) {
     if (busy() || waiting > 0) return
     const ball = mine()
     if (ball) {
@@ -155,15 +162,21 @@ export function snowmanPlay({ s, player, offBy, soft = () => true, open = () => 
         if (!item && crewOf(h) < 2) consider({ act: 'roll', id: h.id, help: crewOf(h) > 0 }, top, angle(h.balls[0]), .15)
         continue
       }
-      const fit = item && fitting(h, item)
-      if (item) {
-        if (fit && whole(item, counted(item) ? pieces[fit[0]] : 1)) for (let i = 0; i < up.length; i++) consider({ act: 'wear', id: h.id, part: fit[0], kind: fit[1], item }, { x: at.x, y: y + up[i], z: at.z }, angle(h.balls[i]))
+      const held = item && decoration(h, item)
+      if (!held && h.tip) {
+        if (!item) consider({ act: 'fix', id: h.id }, top, angle(h.balls[head]))
         continue
       }
-      if (h.tip) {
-        consider({ act: 'fix', id: h.id }, top, angle(h.balls[head]))
-        continue
+      if (!item && bareOf(h)) consider({ act: 'off', id: h.id, no: liftable(h.balls[head]) ? undefined : 'heavy' }, top, angle(h.balls[head]))
+      // Keep aiming at the exact decoration to remove it. A glance at
+      // the body can instead add a piece directly from any pocket.
+      let wear = held
+      if (pockets && !wear) for (const id of decorations) {
+        wear = decoration(h, id)
+        if (wear) break
       }
+      if (wear) for (let i = 0; i < up.length; i++) consider(wear, { x: at.x, y: y + up[i], z: at.z }, angle(h.balls[i]))
+      if (item) continue
       const where = spots(h)
       let nearest = .1
       // Whatever of it is looked at comes off again.
@@ -174,7 +187,6 @@ export function snowmanPlay({ s, player, offBy, soft = () => true, open = () => 
           ;[best, least] = [{ act: 'bare', id: h.id, part, kind: h[part], off }, off]
         }
       }
-      if (bareOf(h)) consider({ act: 'off', id: h.id, no: liftable(h.balls[head]) ? undefined : 'heavy' }, top, angle(h.balls[head]))
     }
     if (best) return best
     // A snowball in the hand can be patted into the start of a big one.
@@ -182,6 +194,20 @@ export function snowmanPlay({ s, player, offBy, soft = () => true, open = () => 
       const at = ahead(s.yaw, smallest + arms)
       if (room(at.x, at.z, smallest) && soft(at.x, at.z)) return { act: 'start', ...at, off: Infinity }
     }
+  }
+  function options(pockets) {
+    const first = target(pockets)
+    if (!first) return []
+    const actions = [first]
+    if (!pockets || !['wear', 'bare', 'off'].includes(first.act)) return actions
+    const h = list().find(h => h.id === first.id)
+    if (!h || h.tip) return actions
+    for (const id of decorations) {
+      if (first.item === id) continue
+      const wear = decoration(h, id)
+      if (wear) actions.push({ ...wear, off: first.off })
+    }
+    return actions
   }
   function use(to = target()) {
     if (!to) return
@@ -204,7 +230,8 @@ export function snowmanPlay({ s, player, offBy, soft = () => true, open = () => 
       if (!at || !perform({ act, id, ...at })) return
       empty()
     } else if (act === 'wear') {
-      const n = pieces[to.part] ?? 1, count = counted(to.item) ? n : 1
+      const count = needed(to.part, to.item)
+      if (!h || !whole(to.item, count) || thing(to.part, to.kind) !== to.item) return
       settle(h, to.part, () => spend(to.item, count), { act, id, part: to.part, kind: to.kind, yaw: atan2(h.x - s.x, h.z - s.z) })
     } else if (act === 'bare') {
       const item = thing(to.part, to.kind)
@@ -477,7 +504,7 @@ export function snowmanPlay({ s, player, offBy, soft = () => true, open = () => 
     return [-1, 1].map(side => ({ x: at.x + dx / d * out + side * across * dz / d, y, z: at.z + dz / d * out - side * across * dx / d }))
   }
   return {
-    target, use, steer, step, release, blocks, footing, requested, match, adopt, fresh, struck, hit, hands, marks, spots,
+    target, options, use, steer, step, release, blocks, footing, requested, match, adopt, fresh, struck, hit, hands, marks, spots,
     row: () => writeList(own),
     get list() { return s.season === 3 ? list() : [] },
     get rolling() { return !!mine() },

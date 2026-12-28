@@ -5,6 +5,8 @@ import test from 'node:test'
 import * as T from 'three'
 import { alone, apply, both, centres, dots, finished, fitting, grown, hats, height, largest, liftable, most, pace, placed, readDeed, readHeap, readList, smallest, spots, tall, thing, worn, writeDeed, writeHeap, writeList } from '../src/snowmanPlan.js'
 import { snowmanPlay } from '../src/snowmen.js'
+import { snowOffer, snowLabel } from '../src/snowActions.js'
+import { resolveChoice } from '../src/offers.js'
 import { snowmanView } from '../src/snowmanView.js'
 import { surfaces } from '../src/surfaces.js'
 import { snowPlay } from '../src/snowPlay.js'
@@ -293,6 +295,40 @@ test('the top ball comes off again if nothing is on it', () => {
   assert.deepEqual(t.men.list.map(h => h.balls.length), [1, 1])
   assert.ok(t.men.rolling)
   assert.ok(!apply([heap({ balls: [.4, .27], nose: 1 })], { act: 'off', id: 1, x: 0, z: 0 }, 0))
+})
+
+test('looking at a snowman offers only complete decorations, with the exact material and cost', () => {
+  const t = walk(), { men, s } = t
+  const [man] = place(t, heap({ z: -1.2, balls: [.4, .27] }))
+  t.look({ x: 0, y: 5.4, z: -1.2 })
+  Object.assign(s, { food: 'alenka', blueberries: 1, lingonberries: 2, rezistory: 1, ledyanka: 1 })
+  const find = () => snowOffer(men.options(true))
+  assert.deepEqual(men.options(false), [])
+  const show = find()
+  assert.deepEqual([show, ...show.more].map(o => o.what.item),
+    ['sticks', 'carrot', 'lingonberries', 'burs', 'rezistory', 'ledyanka'])
+  const eyes = show.more.find(o => o.what.item === 'burs')
+  assert.match(snowLabel(eyes)[0], /× 2/)
+  assert.equal(s.burs, 20)
+  assert.equal(men.use(eyes.what), 'wear')
+  assert.equal(s.burs, 18)
+  assert.equal(s.food, 'alenka')
+  assert.ok(man.eyes)
+  const next = find()
+  assert.equal(resolveChoice(next, eyes), undefined, 'two eyes cannot become three buttons')
+  assert.ok(!next.more.some(o => o.what.item === 'lingonberries'))
+  const buttons = next.more.find(o => o.what.item === 'burs')
+  assert.match(snowLabel(buttons)[0], /× 3/)
+  s.burs = 2
+  assert.equal(men.use(buttons.what), undefined)
+  assert.equal(man.buttons, 0)
+  assert.equal(s.burs, 2)
+  s.food = 'carrot'
+  assert.equal(find().what.item, 'carrot')
+  s.food = null
+  t.look(placed(man, 5, spots(man).eyes[0]))
+  assert.equal(find().what.act, 'bare')
+  assert.ok(find().more.some(o => o.what.item === 'carrot'))
 })
 
 test('a snowball tips the head, never knocks it down, and somebody puts it straight', () => {

@@ -826,7 +826,8 @@ def snowman_walk():
             host.wait_for_timeout(100)
         raise AssertionError((a, b))
     try:
-        host = open_game(base + snowy + place(1022.5, -349, 0, 42), motion='no-preference', bag='{"food":{"carrot":4,"tarelka":1}}')
+        # Start on the powder just west of the packed path.
+        host = open_game(base + snowy + place(1021.5, -349, 0, 42), motion='no-preference', bag='{"food":{"carrot":4,"tarelka":1}}')
         pages.append(host)
         guest = None
         host.click('#together')
@@ -834,14 +835,14 @@ def snowman_walk():
         host.wait_for_selector('#inviteLink')
         link = host.input_value('#inviteLink')
         host.click('#dismiss')
-        guest = open_game(link, True, motion='no-preference', bag='{"food":{"carrot":4}}')
+        guest = open_game(link, True, motion='no-preference', bag='{"food":{"carrot":4,"alenka":4}}')
         pages.append(guest)
         guest.locator('#joinWalk').tap()
         for p in pages:
             until(p, "t.players?.length===1")
         # A ball stops at a person's feet, and goes on when they step aside.
-        low = start(host, 1022.5, -349, 0)
-        go(guest, 1022.5, -352, 180, 20)
+        low = start(host, 1021.5, -349, 0)
+        go(guest, 1021.5, -352, 180, 20)
         push(host, "s.z<-350&&Math.hypot(t.players[0].x-s.x,t.players[0].z-s.z)<1.6")
         host.keyboard.down('w')
         host.wait_for_timeout(700)
@@ -870,7 +871,7 @@ def snowman_walk():
         until(host, "s.snowmen.list[0].by.every(n=>n<0)")
         base_ball = same()[0]
         # The phone rolls the middle one. It is too heavy for one.
-        from_ = {'x': base_ball['x'] + 1.5, 'z': base_ball['z'] + 10.5}
+        from_ = {'x': base_ball['x'] - 1.5, 'z': base_ball['z'] + 11.6}
         middle = start(guest, from_['x'], from_['z'], bearing(from_, base_ball))
         go(host, base_ball['x'] + 2.4, base_ball['z'] + 2, 200, 14)
         guest.keyboard.down('w')
@@ -893,7 +894,7 @@ def snowman_walk():
         same()
         print('Lifted together', heaps(host), flush=True)
         # The head is light enough for one.
-        from_ = {'x': base_ball['x'] - 1.3, 'z': base_ball['z'] + 5}
+        from_ = {'x': base_ball['x'] + 1.3, 'z': base_ball['z'] + 5}
         top = start(host, from_['x'], from_['z'], bearing(from_, base_ball))
         push(host, "m.rolling.r>.2")
         let_go(host)
@@ -905,22 +906,26 @@ def snowman_walk():
         press(host)
         until(guest, "s.snowmen.list.length===1&&s.snowmen.list[0].balls.length===3")
         man = same()[0]
-        # A nose from the phone, a hat from the computer.
-        go(guest, man['x'] + .5, man['z'] + 1.25, bearing({'x': man['x'] + .5, 'z': man['z'] + 1.25}, man), 0)
+        # A nose from a pocket on the phone, a held hat from the computer.
+        front = {'x': man['x'] + .5, 'z': man['z'] + 1.25}
+        go(guest, front['x'], front['z'], bearing(front, man), 0)
         guest.locator('#bagButton').tap()
-        guest.locator('#belt [data-item=carrot]').tap()
+        guest.locator('#belt [data-item=alenka]').tap()
+        until(guest, "s.food.held==='alenka'")
         door(guest, 'Приделать нос')
         press(guest)
         until(host, "s.snowmen.list[0].nose===1")
-        until(guest, "!s.food.held")
-        go(host, man['x'] - .6, man['z'] + 1.25, bearing({'x': man['x'] - .6, 'z': man['z'] + 1.25}, man), 2)
+        until(guest, "!s.food.bag.carrot && s.food.held==='alenka' && s.food.left===4")
+        # Keep both visitors on the open side of the trees.
+        go(guest, man['x'] + 2.4, man['z'] + 2, 200, 14)
+        go(host, front['x'], front['z'], bearing(front, man), 2)
         take(host, 'tarelka')
         until(host, "s.food.held==='tarelka'")
         door(host, 'Надеть на голову')
         press(host)
         until(guest, "s.snowmen.list[0].hat===2")
         finished = same()
-        go(host, man['x'] - 1.4, man['z'] + 3.2, bearing({'x': man['x'] - 1.4, 'z': man['z'] + 3.2}, man), 2)
+        go(host, man['x'] + .6, man['z'] + 3.2, bearing({'x': man['x'] + .6, 'z': man['z'] + 3.2}, man), 2)
         shot(host, 'snowman-finished')
         for page in (guest, host):
             page.reload(timeout=120000)

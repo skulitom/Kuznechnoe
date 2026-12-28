@@ -414,6 +414,30 @@ test('whoever sits behind keeps their height when the one in front gets up', () 
   assert.ok(sat > 0)
 })
 
+test('a nearby rider offers a packed slider only for E and still needs room behind them on joining', () => {
+  const game = hill(2), [a, b] = game.everybody
+  Object.assign(a.s, { food: discId, x: 0, z: 0 })
+  Object.assign(b.s, { food: 'alenka', x: 0, z: 1.3 })
+  assert.equal(a.play.press(), 'sit')
+  game.tell()
+  game.run(.2)
+  assert.equal(b.play.target(), undefined)
+  assert.equal(b.play.press(), undefined)
+  const offer = b.play.target(true)
+  assert.equal(offer.act, 'train')
+  assert.equal(b.s.food, 'alenka')
+  assert.equal(b.play.join(offer), false, 'no disc in hand yet')
+  b.s.food = discId
+  b.s.z = 5
+  assert.equal(b.play.join(offer), false, 'out of reach')
+  b.s.z = 1.3
+  assert.equal(b.play.join(offer), true)
+  game.run(.3)
+  assert.deepEqual(a.play.status().train, [1])
+  assert.equal(b.play.press(), 'go')
+  assert.ok(b.s.ride.disc && b.s.ride.own)
+})
+
 test('three on their discs hold on to each other all the way down, and whoever lets go slides on alone', () => {
   const game = hill(3), [a, b, c] = game.everybody
   for (const [i, me] of game.everybody.entries()) Object.assign(me.s, { food: discId, x: 0, z: 1.3 * i })

@@ -105,12 +105,12 @@ export function sledPlay({ s, player, friends = () => [], slot = () => 0, indoor
   }
 
   // A friend's sled with room behind them, right here and no faster than your legs.
-  function target() {
+  function target(pocketDisc = false) {
     if (!free() || s.jump) return
     let best, least = 2.1
     const mine = player.velocity?.() ?? { x: 0, z: 0 }
     for (const p of friends()) {
-      const act = owns(p) && !p.disc ? 'behind' : rides(p) ? s.food === discId && 'train' : has(p) && 'pulled'
+      const act = owns(p) && !p.disc ? 'behind' : rides(p) ? (s.food === discId || pocketDisc) && 'train' : has(p) && 'pulled'
       if (!act || next(p.slot)) continue
       const at = act === 'train' ? spotOf(p.slot) : placeOf(p.slot), vx = at?.vx ?? 0, vz = at?.vz ?? 0
       if (!at || abs(at.y - player.surface(s.x, s.z)) > .9 || hypot(vx, vz) > (act === 'pulled' ? 1.6 : 5.5) || hypot(vx - mine.x, vz - mine.z) > 2.6) continue
@@ -122,7 +122,9 @@ export function sledPlay({ s, player, friends = () => [], slot = () => 0, indoor
     return best
   }
   function join(who = target()) {
-    if (!who || !friends().some(p => p.slot === who.slot)) return false
+    if (!who) return false
+    const current = target()
+    if (!current || current.slot !== who.slot || current.act !== who.act) return false
     const disc = who.act === 'train'
     lead = who.slot
     r = null
