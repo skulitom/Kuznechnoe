@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { programKind } from './warmUp.js'
 
 // The colour pass doesn't compile the depth programs. A different sun
 // angle can bring entire stands of young trees into the shadow map for
@@ -11,7 +12,10 @@ export function compileShadows(renderer, scene, sun, seen) {
     for (const material of [mesh.material].flat()) {
       const depth = mesh.customDepthMaterial ?? plain, side = material.shadowSide ?? facing[material.side]
       const { map, alphaMap } = material, alphaTest = material.alphaToCoverage ? .5 : material.alphaTest
-      const key = [mesh.customDepthMaterial?.uuid, side, alphaTest > 0, !!map, map?.channel, alphaMap?.channel, mesh.isInstancedMesh, !!mesh.instanceColor, Object.keys(mesh.geometry.attributes).sort()].join()
+      // A face and its rigid body share the same attributes. The depth
+      // shader for the face also needs the moving vertices.
+      const key = [mesh.customDepthMaterial?.uuid, side, alphaTest > 0, !!map, map?.channel, alphaMap?.channel,
+        programKind(mesh), Object.keys(mesh.geometry.attributes).sort()].join()
       if (seen.has(key)) continue
       seen.add(key)
       // Three gives the depth material these settings of the surface when it draws the shadow.
