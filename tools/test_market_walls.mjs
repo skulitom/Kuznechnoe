@@ -5,6 +5,7 @@ import { installMarket } from '../src/marketInterior.js'
 import { shopPosition } from '../src/marketPlan.js'
 import { marketWalls } from '../src/marketWalls.js'
 import { shopFloor } from '../src/novostroyekPlan.js'
+import { exteriorScenery, ridgeCulling } from '../src/ridgeCulling.js'
 
 function point(u, d, height = 1.77) {
   const [x, z] = shopPosition(u, d)
@@ -12,6 +13,50 @@ function point(u, d, height = 1.77) {
 }
 const batch = (centre, size = 1) => new T.Box3().setFromCenterAndSize(centre, new T.Vector3(size, size, size))
 const camera = () => new T.PerspectiveCamera(74, 16 / 9, .12, 1200)
+
+test('only a furnished view missing the whole glass entrance can skip the outdoor scene', () => {
+  const scene = new T.Scene(), texture = () => new T.Texture()
+  const shop = installMarket(scene, texture, texture(), { lemonade: texture(), korochki: texture() })
+  const road = new T.Mesh(), lens = camera(), player = new T.Mesh()
+  scene.add(road, lens)
+  const exterior = exteriorScenery(scene)
+  scene.add(player)
+  let target = null
+  const renderer = { getRenderTarget: () => target }
+  const cull = ridgeCulling(scene, renderer, new T.DirectionalLight(), new Int16Array(201 ** 2), [], exterior)
+  const eye = lens.position.copy(point(1.7, 3.4))
+  const enclosure = shop(eye, { mode: 'walk', x: eye.x, z: eye.z }, 0)
+  const { walls, tiles } = enclosure
+  assert.ok(tiles.isMesh && !tiles.material.transparent && walls.isInstancedMesh)
+  const look = (at, ready = true) => {
+    lens.lookAt(at)
+    scene.updateMatrixWorld()
+    cull(eye, 720, 1, null, ready ? lens : null)
+    return cull.land.hiddenScenery(lens)
+  }
+  const aisle = point(1.7, 12)
+  assert.equal(look(aisle, false), null, 'missing floor, walls or shader')
+  const hidden = look(aisle)
+  assert.ok(hidden.has(road))
+  for (const mesh of [walls, tiles, player, ...shop.furnish().children]) assert.ok(!hidden.has(mesh))
+  assert.equal(cull.land.hiddenScenery(camera()), null)
+  target = {}
+  assert.equal(cull.land.hiddenScenery(lens), null)
+  target = null
+  assert.equal(look(point(1.7, -3)), null, 'turn in place toward the doors')
+  assert.equal(look(point(5, 1)), null, 'the doorway is still at the side of the picture')
+  assert.equal(look(aisle), hidden)
+  for (const p of [point(1.7, -.8), point(1.7, .32), point(.38, 8), point(8, 17.5),
+    point(2, 6, .29), point(2, 6, 4.72), point(2, 6, 5.5)]) {
+    eye.copy(p)
+    assert.equal(look(aisle), null, 'outside or near plane can clip a surface')
+  }
+  eye.copy(point(1.7, 3.4))
+  assert.equal(look(aisle), hidden)
+  lens.near = 2
+  lens.updateProjectionMatrix()
+  assert.equal(look(aisle), null, 'lens can change without moving')
+})
 
 test('a street batch hidden by the supermarket stays behind a real wall from every cached eye', () => {
   const scene = new T.Scene(), texture = () => new T.Texture()

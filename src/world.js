@@ -765,6 +765,8 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
   const { point, project, groundAt, sight } = screenQueries(camera, H, distance)
   const { beginFrame, resize, pixels } = frameSizing(display, lake)
   const frames = software ? softwareFrames() : null
+  const solidPanel = mesh => mesh?.visible && mesh.material.visible && mesh.layers.test(camera.layers) &&
+    (software || alreadyDrawn(renderer, mesh))
   const gesture = software && gestureView(renderer, scene, camera, ambient, sun)
   let movingWindows = false
   // The panorama comparison supplies only the camera state and time.
@@ -921,8 +923,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     // A closed room also hides the lake. Give the first loading picture
     // its reflection pass or the window will pay for it on the first turn.
     const inside = !firstTurn && !at && flat.visible && flat.wallBoxes && (software || alreadyDrawn(renderer, flat.wallBoxes))
-    const shop = !at && salesFloor?.visible && salesFloor.material.visible && salesFloor.layers.test(camera.layers) &&
-      (software || alreadyDrawn(renderer, salesFloor))
+    const shop = !firstTurn && !at && salesFloor && solidPanel(salesFloor.walls) && solidPanel(salesFloor.tiles)
     limitRidges(mode === 'walk' ? camera.position : null, pixels.height, camera.projectionMatrix.elements[5],
       inside ? camera : null, shop ? camera : null)
     // The mirror lacked the same.

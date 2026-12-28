@@ -1,3 +1,4 @@
+import { Box3, Frustum, Matrix4, Vector3 } from 'three'
 import { market, shopFloor } from './novostroyekPlan.js'
 import { rear, salesEnd } from './marketPlan.js'
 
@@ -7,17 +8,24 @@ const c = Math.cos(market.a), s = Math.sin(market.a)
 const along = [c, s], depth = [s, -c]
 const stride = .16, margin = stride + .04
 
+// The sales floor has just one exit. Allow the whole height of the
+// glazed bay, including its lintel, whether the doors are open or shut.
+const entrance = new Box3(new Vector3(0, 0, -.2), new Vector3(3.3, 5, 0))
+const placement = new Matrix4().makeRotationY(-market.a).setPosition(market.x, shopFloor, market.z)
+
 // The least a corner of a world box can project along this direction.
 function least({ min, max }, x, z) {
   return x * (x > 0 ? min.x : max.x) + z * (z > 0 ? min.z : max.z)
 }
 
 export function marketWalls() {
-  let x, y, z, clearance
+  let x, y, z, clearance, inside = false
+  const frustum = new Frustum(), view = new Matrix4()
   const walls = []
   function update(eye, camera) {
     const was = walls.length > 0
     if (!camera?.isPerspectiveCamera || eye.y <= shopFloor + margin || eye.y >= shopFloor + 4.8 - margin) {
+      inside = false
       walls.length = 0
       return was
     }
@@ -30,6 +38,10 @@ export function marketWalls() {
     z = eye.z
     clearance = near
     const u = c * (x - market.x) + s * (z - market.z), d = s * (x - market.x) - c * (z - market.z)
+    // The whole near plane must clear the walls, raised tile and roof,
+    // even after a step within the cached position.
+    inside = Math.min(u - .25, salesEnd - .05 - u, d - .2, rear - .05 - d,
+      y - shopFloor - .18, shopFloor + 4.8 - y) > near + margin
     // Each side plane goes through the eye and a panel edge. Allow the
     // eye to move a stride in any direction before retesting the street.
     function panel([nx, nz], [tx, tz], gap, beyond, left, right) {
@@ -61,5 +73,12 @@ export function marketWalls() {
     }
     return false
   }
-  return { update, hidden }
+  function closed(camera) {
+    if (!inside) return false
+    // The view can turn without invalidating the cached wall tests.
+    view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).multiply(placement)
+    frustum.setFromProjectionMatrix(view, camera.coordinateSystem, camera.reversedDepth)
+    return !frustum.intersectsBox(entrance)
+  }
+  return { update, hidden, closed }
 }

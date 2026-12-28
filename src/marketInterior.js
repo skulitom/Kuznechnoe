@@ -123,7 +123,7 @@ export function installMarket(scene, surface, signs, assets) {
     if (show(distance, inside || distance < 3 ** 2 || near && (state.doorOpen || state.doorSlide))) {
       gate(eye)
       staff(eye, time)
-      return staff.walls
+      return staff.enclosure
     } else if (near && !approaching) {
       approaching = true
       inTurns(furnish.ahead(), () => new Promise(resolve => setTimeout(resolve, 0)), 4)
@@ -620,5 +620,5 @@ function* salesFloor(parent, surface, assets) {
   return Object.assign((eye, time) => {
     staff(eye, time)
     scan(time)
-  }, { walls: parts.boxMesh })
+  }, { enclosure: { walls: parts.boxMesh, tiles: parent.children.find(mesh => mesh.material === glaze) } })
 }

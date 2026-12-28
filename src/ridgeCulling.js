@@ -244,7 +244,7 @@ export function exteriorScenery(scene) {
 export function ridgeCulling(scene, renderer, sun, heights, houses, exterior) {
   const horizon = ridgeHorizon(heights, houses), identity = new Matrix4()
   const shadow = sun.shadow.getFrustum(), flat = flatSight(), court = courtyardSight(), shop = marketWalls()
-  let active = false, revision = 0, x, z, height, zoom, camera
+  let active = false, revision = 0, x, z, height, zoom, camera, shopCamera
   // For each batch: how it is tested against the view, how far it can be seen, and what was
   // found out for the present place of the walker.
   const tests = [], reaches = [], found = []
@@ -293,7 +293,9 @@ export function ridgeCulling(scene, renderer, sun, heights, houses, exterior) {
   const land = {
     get revision() { return active && !renderer.getRenderTarget() ? revision : 0 },
     hiddenScenery(eye) {
-      if (!exterior || !active || !flat.active || eye !== camera || renderer.getRenderTarget()) return null
+      if (!exterior || !active || renderer.getRenderTarget()) return null
+      if (shopCamera && eye === shopCamera && shop.closed(eye)) return exterior
+      if (!flat.active || eye !== camera) return null
       return flat.closed(camera) ? exterior : behindWalls
     },
     hidden(box, mesh) {
@@ -304,6 +306,7 @@ export function ridgeCulling(scene, renderer, sun, heights, houses, exterior) {
   return Object.assign((eye, tall = 0, closer = 1, inside = null, market = null) => {
     active = !!eye
     camera = inside
+    shopCamera = market
     if (!active) return
     const zoomed = tall !== height || closer !== zoom, changed = flat.update(eye, inside)
     const moved = court.update(eye), pastShop = shop.update(eye, market)
