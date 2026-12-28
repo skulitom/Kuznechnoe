@@ -443,8 +443,11 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     carrying = here
     for (const id of Object.keys(slots)) if (!here.includes(id)) moved = delete slots[id]
     if (activeKeySet && crafts.get('organizer') === 2 && restoreKeys(keySets.get(activeKeySet).keys)) moved = true
-    // Loose finds can arrive even when every number is already assigned.
-    if (fillKeys(here) || moved || foundStick()) save()
+    // Reconstructing the numbers on opening a bag is a read. Only settle
+    // changes to disk after an edit or when migrating retired tool hooks.
+    const assigned = fillKeys(here)
+    const migrating = data.clips?.belt || data.clips?.hip
+    if ((revision || migrating) && (assigned || moved) || foundStick()) save()
   }
   function assignSlot(id, digit) {
     if (!carrying.includes(id) || !isDigit(digit) || digit === slots[id]) return

@@ -141,6 +141,24 @@ test('a failed first read cannot replace a packed bag with a new walk', () => {
   }
 })
 
+test('looking at the numbers in a second window does not take over a walk', () => {
+  let raw = JSON.stringify({ rockets: 4 })
+  const open = () => pocket(undefined, () => ({ getItem: () => raw, setItem: (_, text) => { raw = text } }), null)
+  const first = open(), other = open()
+  carried({ planted: [] }, other)
+  assert.ok(other.slotFor('rockets'))
+  first.petCat('Busya')
+  assert.equal(first.saved, true)
+  assert.ok(open().state().petted.includes('Busya'))
+  // A deliberate reassignment in a new window is a real edit.
+  const editor = open()
+  carried({ planted: [] }, editor)
+  editor.assignSlot('rockets', '9')
+  first.petCat('Ryzhik')
+  assert.equal(first.changedElsewhere, true)
+  assert.equal(open().slotFor('rockets'), '9')
+})
+
 test('an older walk cannot save over a newer bag from another tab', () => {
   let raw = JSON.stringify({ steps: 42 })
   const storage = () => ({ getItem: () => raw, setItem: (_, value) => { raw = value } })

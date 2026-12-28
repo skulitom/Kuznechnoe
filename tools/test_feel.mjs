@@ -227,12 +227,15 @@ test('settings are kept, and a name is cleaned before it is shown', async () => 
   const kept = new Map([['kuznechnoe.look', '1.7'], ['kuznechnoe.lens', '400'], ['kuznechnoe.invert', 'true'], ['kuznechnoe.name', '<Аня "x">']])
   const store = { getItem: k => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, v), removeItem: k => kept.delete(k) }
   globalThis.window ??= {}
-  Object.assign(window, { localStorage: store, sessionStorage: store, location: { protocol: 'https:', search: '' } })
+  const tab = new Map()
+  const sessionStorage = { getItem: k => tab.get(k) ?? null, setItem: (k, v) => tab.set(k, v), removeItem: k => tab.delete(k) }
+  Object.assign(window, { localStorage: store, sessionStorage, location: { protocol: 'https:', search: '' } })
   const { tune, tuning, tuningSheet, shown } = await import('../src/tuning.js')
   assert.deepEqual([tuning.look, tuning.lens, tuning.invert, tuning.stride, tuning.name], [1.7, 96, true, false, 'Аня x'])
   assert.equal(tuning.subtitles, 1)
   tune('subtitles', 2.5)
   assert.equal(kept.get('kuznechnoe.subtitles'), '2.5')
+  assert.ok(!tab.has('kuznechnoe.subtitles'))
   assert.equal(shown('subtitles'), '250%')
   assert.match(tuningSheet({ sound: false }), /id="panel-display"[^]*?aria-valuetext="250%" data-tune="subtitles"/)
   tune('subtitles', 1)

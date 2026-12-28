@@ -306,7 +306,11 @@ test('bins first: unsigned paper, the other lid, and the folded reply each survi
   const unread = load()
   assert.doesNotMatch(claimNote(unread, () => ''), /СОЛНЫШКО|телевизор|TV/i)
   assert.deepEqual(firstLead(unread, 1).text, ['Заглянуть на оборот копии', 'Check the back of the duplicate'])
-  assert.ok(unread.fileClaim('tune', 5), 'finding the set by yourself still works')
+  // Try the other route on a copy. The rest of this walk reads the back
+  // before tuning and must never rewind an already tuned save.
+  const shortcut = file(unread.state())
+  assert.ok(shortcut().fileClaim('tune', 5), 'finding the set by yourself still works')
+  assert.equal(shortcut().claimStage, 'tuned')
   assert.ok(readPaper('duplicate', copy, 1, true))
   assert.equal(copy.claimStage, 'copy')
   assert.match(claimNote(load(), () => ''), /СОЛНЫШКО/)

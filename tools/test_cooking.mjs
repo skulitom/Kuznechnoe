@@ -32,7 +32,8 @@ const memory = (value = null) => ({ getItem: () => value, setItem: (_, v) => { v
 const at = (x, d) => { const [a, b] = stairPoint(halfWidth + x, -flatDepth - d); return { x: a, z: b } }
 // Somebody in the kitchen of the flat, facing the cooker.
 function cook(...shopping) {
-  const earned = [], heard = [], bag = pocket(id => earned.push(id), () => memory(), null), here = at(stove[0], -4.6), to = at(...stove)
+  const store = memory()
+  const earned = [], heard = [], bag = pocket(id => earned.push(id), () => store, null), here = at(stove[0], -4.6), to = at(...stove)
   const s = { mode: 'walk', ...here, y: 0, yaw: Math.atan2(here.x - to.x, here.z - to.z), pitch: .4, jump: 0, crouch: 0, immersion: 0, stairStep: flatStep, fling: Infinity, eating: Infinity, blowing: Infinity }
   const player = { surface: () => 30, climbing: false, onRoof: false, velocity: () => ({ x: 0, z: 0 }) }
   const hold = id => { s.food = id; meals.held() }
