@@ -2,7 +2,7 @@ import { afterEach } from 'node:test'
 import assert from 'node:assert/strict'
 import { internet, stopwatch, until, wait } from './coopNetwork.mjs'
 import { ownTime } from './ownTime.mjs'
-import { LastingLink } from '../src/lastingLink.js'
+import { Emitter, LastingLink } from '../src/lastingLink.js'
 import { walkPeer } from '../src/walkPeer.js'
 
 const speed = 12, secret = '0123456789abcdef'.repeat(2), pass = { id: 'kuz1-' + 'ab'.repeat(16), key: secret }
@@ -106,6 +106,29 @@ for (const [what, strict] of [['the host', ['host']], ['the guest', ['guest']], 
     stop()
   })
 }
+
+for (const online of [true, false]) test(`a late WebRTC check recognises ${online ? 'available' : 'offline'} relays`, async () => {
+  const net = internet()
+  if (!online) {
+    net.hive.fail()
+    net.emqx.fail()
+  }
+  const { Socket } = net.on('host')
+  class Unsupported extends Emitter {
+    destroy() { this.emit('close') }
+  }
+  const host = walkPeer(Unsupported, pass.id, pass, { Socket, speed })
+  opened.add(() => host.destroy())
+  const events = []
+  host.on('open', () => events.push('open'))
+  host.on('error', err => events.push(err.type))
+  await until(() => host.line.list.every(s => online ? s.open : s.down))
+  assert.deepEqual(events, [])
+  // PeerJS reports incompatibility on a timer, possibly after both sockets answered.
+  host.inner.emit('error', { type: 'browser-incompatible' })
+  host.inner.destroy()
+  assert.deepEqual(events, [online ? 'open' : 'network'])
+})
 
 test('steps go past everything that waits for a lost packet, and need not arrive themselves', async () => {
   const net = internet(), { a, b, stop } = await pair(net)

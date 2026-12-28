@@ -444,6 +444,13 @@ export function walkPeer(Peer, id, pass, { page = '', Socket, urls, speed = 1, t
     if (!once) peer.emit('error', Object.assign(new Error('No server answers'), { type: 'network' }))
     else peer.emit('disconnected')
   }
+  // PeerJS can report missing WebRTC on a timer after every relay has
+  // already answered. Check their current state whichever reply comes last.
+  function relayStatus() {
+    if (mayBeDirect) return
+    if (line.list.some(s => s.open)) opened()
+    else if (line.list.every(s => s.down)) noWay()
+  }
   class Walker extends Peer {
     _createServerConnection() {
       return meeting({
@@ -466,8 +473,10 @@ export function walkPeer(Peer, id, pass, { page = '', Socket, urls, speed = 1, t
     inner.on('call', call => call.close())
     inner.on('error', err => {
       if (peer.destroyed) return
-      if (err.type === 'browser-incompatible') mayBeDirect = false
-      else if (err.type === 'unavailable-id' || (err.type === 'peer-unavailable' && ![...links.values()].some(l => l.open))) peer.emit('error', err)
+      if (err.type === 'browser-incompatible') {
+        mayBeDirect = false
+        relayStatus()
+      } else if (err.type === 'unavailable-id' || (err.type === 'peer-unavailable' && ![...links.values()].some(l => l.open))) peer.emit('error', err)
     })
     inner.on('close', () => { inner = null })
     if (host) inner.on('connection', conn => {
@@ -506,9 +515,9 @@ export function walkPeer(Peer, id, pass, { page = '', Socket, urls, speed = 1, t
         // It may be another network now, without the VPN that was in the way.
         if (!link.attempt) link.directAt = Math.min(link.directAt, Date.now() + 1500 / speed)
       }
-      if (!mayBeDirect) opened()
+      relayStatus()
     },
-    lost: () => !mayBeDirect && line.list.every(s => s.down) && noWay(),
+    lost: relayStatus,
   })
   // Sealing takes a moment that a closing page does not have.
   async function prepare(server, to, about) {
