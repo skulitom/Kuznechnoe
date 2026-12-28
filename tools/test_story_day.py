@@ -51,6 +51,8 @@ def exercise(p):
         p.click('[data-wear=light] summary')
     p.click('[data-light]')
     until(p, 's.flashlight')
+    if p.locator('[data-wear=light][open]').count():
+        p.click('[data-wear=light] summary')
     for item in ['alenka', 'rockets', 'kryuk', 'nitka']:
         p.click(f'.slot[data-item={item}]', button='right')
         p.wait_for_selector(f'.itemMenu [data-hold={item}]')
