@@ -27,7 +27,8 @@ export function walkPrompt(label, icon) {
 }
 
 export function freightPrompt({ act, what }) {
-  if (act === 'print') return { pose: 'lever' }
+  if (act === 'print' || what === 'lever') return { pose: 'lever' }
+  if (typeof what === 'string') return
   const loaded = what === 1
   return { pose: loaded ? 'freight' : 'empties', mark: act === 'ring' ? Bell : act === 'down' ? ArrowDown : loaded ? ArrowRight : ArrowLeft }
 }

@@ -138,3 +138,23 @@ test('reduced motion prints immediately and a new carbon replaces the previous s
   print([65536])
   assert.ok(!item('pencil mark'))
 })
+
+test('a scratch travels on a blank delivery too, but the room needs a return address', () => {
+  const { show, item } = make()
+  const send = (blankProof, claimMark) => show(pressMachine, {
+    pressCycle: 1, blankProof, claimMark, pressInk: [2, 17, 50, -1, 72, 1144],
+  })
+  send(true, 'fish')
+  const envelope = item('unaddressed envelope')
+  assert.ok(envelope.visible && item('pencil mark').visible)
+  assert.ok(!item('calendar wall').visible && !item('study furniture').visible && !item('home die'))
+  send(false, 'fish')
+  assert.ok(!envelope.visible && item('calendar wall').visible && item('study furniture').visible)
+  const seal = item('home die')
+  assert.equal(seal.userData.symbol, 'fish')
+  send(false, 'pine')
+  assert.ok(!seal.parent)
+  assert.equal(item('home die').userData.symbol, 'pine')
+  send(true)
+  assert.ok(envelope.visible && !item('home die').visible)
+})

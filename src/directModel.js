@@ -32,7 +32,7 @@ function shade() {
   return merge(parts)
 }
 
-function shadow() {
+export function chairShadow() {
   const ink = 0x553720
   const patch = disc(0, 0, 0, 100, 1, 0xffda7c).scale(.83, 1, 1)
   const chair = [
@@ -70,7 +70,7 @@ export function directModel(group) {
   const handle = add('direct receiver', handset())
   const lamp = add('cradle light', shade())
   lamp.position.set(0, 77, 15)
-  const cast = add('absent chair', shadow(), true)
+  const cast = add('absent chair', chairShadow(), true)
   cast.position.set(0, 8, 220)
   const ease = T.MathUtils.smoothstep
   return s => {

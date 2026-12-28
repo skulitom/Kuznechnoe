@@ -3,8 +3,9 @@
 **Story script for writers, level designers and developers. Full spoilers, including puzzle solutions.**
 
 Start with [the first three mornings](#the-first-three-mornings) and [the first delivery](#the-first-delivery).
-After that, follow [mining](#mining), [power](#power) or [railway](#railway) in any order. The
-[return call](#the-return-call) is one possible stopping place. The [draft scenes](#draft-scenes) are unbuilt.
+After that, follow [mining](#mining), [power](#power) or [railway](#railway) in any order.
+Bring all three together at [Where you leave it](#where-you-leave-it). The [return call](#the-return-call)
+is another possible stopping place. The [draft scenes](#draft-scenes) are unbuilt.
 
 This is a script for things players can do. Scene descriptions are directions for the team. Only words
 that actually appear on a prop, in dialogue or in the interface belong on screen. For the technical
@@ -595,9 +596,8 @@ holds a place. Loose supplies still go through the bins.
 ### The granite run
 
 **Playable. What leaves the quarry at 23:59:59?** The bill of lading says crushed stone. Some of
-the granite splits into printing plates. The last layer in the sample bears a picture of the
-computer room exactly as it will stand when the passenger wakes up. Someone is making mornings
-at Bench 7. Leave open how much of the town gets printed and who places the order.
+the granite splits into printing plates. The last layer carries a destination. Someone is making
+mornings at Bench 7. Leave open how much of the town gets printed and who places the order.
 
 1. Turn over a second calendar leaf. Find **61543963** on the first rust-red freight wagon.
    From coach 01, go past the open door and down the north steps. Beyond the lamp tower and
@@ -606,11 +606,12 @@ at Bench 7. Leave open how much of the town gets printed and who places the orde
 2. Open the sample hatch. Another passenger nearby can open it too, or light the seam with a
    torch. Examine the granite. Drag across the section or try the three layers. The first
    shows the scales at **23:59** with the cuts and mass of the crew's actual test block. The
-   second shows the loaded train at **23:59:59**. The third shows the study at **06:00**.
-   The calendar has the familiar gap in the 4.
+   second shows the loaded train at **23:59:59**. At **06:00**, the third shows a blank envelope
+   and the pencil on a string from the courtyard. Feed a duplicate into your own printer and look
+   again. Now it's the study with your mark in the printer. The 4 has the same nick as the strip.
 3. There is a nail on a string. Scratch any line across the soft band and slide the sample back.
-   Leave the wall alone until dawn. The stroke then turns up on the calendar. Tear off a leaf
-   and look at both faces. The player can start here before the insert, pass or quarry visit.
+   If you pinned the railway strip, the stroke turns up there at dawn. Tear off a leaf and look
+   at both faces. A bare wall stays bare. The player can start here before the insert, pass or quarry visit.
    The phone only records personal observations on sync. No objective announces the result.
 4. A passenger with a rubbing from the restored block and a worn insert can take the empty
    train back to the scales. Tear off a marked leaf before **07:15**. That train waits on its
@@ -642,11 +643,12 @@ same yellow paint on its cuff as the pull ring on the step beside the through li
    the station. On arrival, step off beside a cast-iron press. The same place can be found
    on foot. No chip, ticket or quarry visit is required. The press has the same **7–20**
    cast into its frame as the number on the station ticket.
-3. Pull the yellow lever. The stone goes between the rollers. What comes out flat unfolds
-   into the computer room, complete with the blue quilt, little desk lamp and chipped 4.
-   The clock reads **06:00**. If you returned a scratched sample, *your* line is already on
-   the proof, even if the calendar at home hasn't printed it yet. Check the wall at dawn.
-   The press can run again. Each passenger sees their own mark and keeps their own notes.
+3. Pull the yellow lever. The stone goes between the rollers. What comes out flat unfolds.
+   With no return address it is just the envelope and the pencil. The same press after
+   [feeding the duplicate](#the-first-delivery) makes a miniature study with the blue quilt,
+   lamp, biscuit and chipped 4. The clock reads **06:00**. If you returned a scratched sample,
+   *your* line is already on the proof, even before dawn. Try [moving something in the
+   print](#where-you-leave-it). Each passenger sees their own version, whoever pulled the lever.
 4. Completing a print in person puts the press on the Map of Tomorrow. With the map equipped,
    use the pin or the list in Objectives to come back, facing the lever. Seeing a friend's print
    leaves your map alone. They can still flag a train down for you.
@@ -719,25 +721,83 @@ The boundary stays put and there is still a town to go walking in.
 
 [Handset](../src/powerHousePlan.js) · [Deck](../src/tapePlay.js) · [Fittings test](../tools/test_fitting.mjs) · [Backpack test](../tools/test_mounted_receiver.py)
 
+## Where you leave it
+
+**Playable ending.** Ask a small question the player can answer by moving one thing.
+If somebody came in before you woke up, would you leave them a place at the desk?
+
+**What the crew has learned.** The collection service can deliver to an address across a night.
+The scales and the power meter can put a missing weight back by charging an entire Tuesday.
+The freight is delivering printing plates. The press has made a very convincing picture of the
+player's room. Compare it with the room at home. There's nowhere to sit.
+
+### The fifth castor
+
+The three experiments can be done in any order. Each has a separate control, a visible result and
+a way to try again. A jam brings up a little enamel picture where the next time would have been.
+Give the player a lead only after they have actually tried the control.
+
+| Touch | If it sticks | What changes |
+| --- | --- | --- |
+| The red wheel | A block with a blue vein on scales. Restore the test block, compare the meter strips and take the waybill from your printer. | The wheel punches one of the two times above it. The little screen tells you which. |
+| The green shade | Two phones. Answer the ivory one at the [duty desk](#a-chair-on-the-line). | The lamp casts the missing shadow on the rug. The minute on the screen changes. A flashlight on the shade works too. |
+| The hanging strip | A nail on a string beside a green hatch. Return a [marked sample](#the-granite-run) and print again. | Your granite scratch folds under the sheet. The pencil line on the original envelope stays on the paperwork from home. |
+
+Punch **05:59** in the dark and **06:01** in the light, in either order. Turn twice in the same
+light and the pin goes through the same hole. The first punch waits. Someone else can hold
+the beam while you work the wheel. Alone, the filament stays hot long enough to turn around.
+The lamp switch also stays where you set it.
+
+With the strip folded and both holes punched, the shadow stands up on five wheels. Try pushing
+the chair under the desk. The back wheel rolls over the cable. The little screen goes out.
+Pull it out and the screen comes back on. You can walk away here.
+
+### The last collection
+
+The lever has become **Send the print home**. Leave the chair where you want it. Sign with
+the insert. The lever comes down and two little shoe prints cross the blue quilt. A slip with
+a black clip and a round red seal appears on the back of the miniature chair.
+
+> Room accepted. The addressee is already home.
+
+Step on the quilt to get home. Once the landing is clear the fold puts an idle hook, wire rocket
+or dial away. **The real chair is still bare.** Stay up, catch a train, or turn in.
+Only the next morning brings the slip. It is the one object the player asked the
+service to deliver. It travels with the moving backrest. The furniture, the floor and the real
+bedspread haven't changed.
+
+The front shows the wagon number, the address, the position of the chair, the scratch and
+**05:58**. Turn the sheet over.
+
+| You left it | The back of the paper |
+| --- | --- |
+| Out | A tea ring. *Тебе по-прежнему два?* / *Still two sugars?* |
+| In | Bare toes in the ink. *Я на цыпочках. Спи.* / *Just me. Go back to sleep.* |
+
+Under the words is the player's mark from the stone. Leave the last two minutes unaccounted for.
+Let the ordinary sound of breakfast carry on. Who knew how you took your tea? Who signed for
+the room? Who was it important not to wake?
+
+**Afterwards.** Fold the slip to return to the press. Print a fresh room and the quilt still
+works. The town is open for another walk. The boundary stays. Each passenger can file their own
+version. Sending a new order before dawn replaces only your pending print. The one already on the
+chair stays until the next delivery. Reading both replies over different mornings leaves both in
+the synced notebook. The [return call](#the-return-call) is still there for anyone who wants to listen.
+
+[Mechanism](../src/roomProof.js) · [Miniature](../src/proofModel.js) ·
+[Return journey](../src/roomReply.js) · [Chair](../src/roomReplyView.js) · [Slip](../src/roomCard.js) ·
+[Controls and saves](../tools/test_room_proof.mjs) · [Four arrivals](../tools/test_room_reply.mjs) ·
+[Two signatures](../tools/test_crew_room_proof.py) · [Five mornings from a fresh start](../tools/test_tuesday_journey.py)
+
 ## Draft scenes
 
 **Proposals only.** These retain the useful possibilities from the early script and its alternate
 ending. They confer no abilities and impose no prerequisites on the playable routes above.
 
-- **A room for two.** Two stools, each outlined in pencil on the floor. One has been pushed back.
-  A phone wire disappears under the door and comes in again over the lintel. Lift the receiver and
-  a pencil rolls on the far seat. A wooden spool can hold the cradle open for a solo walker. Friends
-  can listen at opposite ends. Under the seat somebody has drawn six mushroom caps.
-- **Where you leave it.** Straighten the stool and one foot pinches the wire. The line goes quiet.
-  Sit opposite it. A chair scrapes upstairs. Leave the line open instead and the first sound tomorrow
-  is a receiver being put down. The last action could be a small courtesy to somebody the player
-  suspects may be there. Leaving the furniture alone should work too.
 - **Inspection of the inspector.** Leave a mushroom under the pearl. The Exchange lists it as the
   examiner. It has assigned Stepan a provisional Latin name. He has corrected the spelling twice.
 - **A wire with two near ends.** Pluck a line between courtyards. A spoon taps a glass at the far
   end. Walk over to the glass and pluck again. This time a spoon in the player's bag jumps.
-- **Reserved.** An orbiting chair reappears at the kitchen table facing the wall. Set an extra place
-  or leave it alone. The phone only rings while somebody is washing the extra plate.
 - **Earlier traces.** The recurring initials **IRT** have no agreed expansion. Keep their meaning unresolved.
 
 One early reading was that a machine keeps the last quiet day because it cannot bear the next one.

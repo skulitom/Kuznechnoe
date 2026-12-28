@@ -1,9 +1,11 @@
 import * as T from 'three'
-import { readPencil } from './claimPlan.js'
+import { carbonInk } from './carbonInk.js'
+import { marks, readPencil } from './claimPlan.js'
 import { timeStamp, tokenPrint } from './deskCarbon.js'
 import { part, plain } from './foodParts.js'
 import { story } from './gameMode.js'
 import { pressBoard, pressExit, pressMachine } from './pressSidingPlan.js'
+import { proofModel } from './proofModel.js'
 import { metalwork } from './throughTrainModel.js'
 
 // Millimetres, +Z towards the passenger. The platform and the machinery
@@ -125,7 +127,7 @@ function machine(root) {
   box(0, 1957, -32, 1043, 23, 475, green)
   box(0, 1873, 207, 478, 140, 37, dark)
   box(0, 1873, 229, 454, 120, 15, cream)
-  add(root, 'six o’clock', part(timeStamp('06:00'), red).scale(2.85, 2.85, 1), -54, 1856, 238)
+  const clock = add(root, 'six o’clock', part(timeStamp('06:00'), red).scale(2.85, 2.85, 1), -54, 1856, 238)
   rod([400, 1115, 175], [400, 1115, 245], 59, iron, 14)
   rod([400, 1115, 242], [400, 1115, 283], 39, brass, 12)
   box(0, 1382, -26, 652, 52, 382, iron)
@@ -133,6 +135,7 @@ function machine(root) {
   box(0, 1112, 303, 616, 38, 430, steel)
   box(0, 1106, 480, 685, 66, 26, brass)
   add(root, 'press castings', bed)
+  return clock
 }
 
 function drum(root, side) {
@@ -188,6 +191,32 @@ function mechanism(root) {
   return { crank, flywheel, hammer, rock, top: drum(root, 1), bottom: drum(root, -1) }
 }
 
+// An unaddressed delivery has the knotted pencil and the empty row of dies
+// that the walker can find under any lid. It leaves the same paper edge
+// free for a scratch made in the sample hatch.
+function unsignedEnvelope() {
+  const e = metalwork(), { box, rod } = e
+  box(0, 131, 0, 496, 257, 7, cream)
+  for (const side of both) {
+    rod([247 * side, 255, 6], [0, 114, 6], 3, 0x946746)
+    rod([247 * side, 5, 5], [67 * side, 150, 5], 2, 0xb6885b)
+    box(238 * side, 129, 4, 2, 233, 3, 0xb6885b)
+  }
+  for (const x of [-64, 0, 64]) {
+    rod([x, 79, 4], [x, 79, 7], 21, red, 20)
+    rod([x, 79, 7], [x, 79, 8], 18, cream, 20)
+  }
+  for (let i = -6; i <= 6; i++) box(i * 16, 37, 5, 9, 3, 3, ink)
+  const knots = [[151, 212], [186, 241], [220, 218], [204, 183], [166, 183]]
+  for (let i = 1; i < knots.length; i++) rod([...knots[i - 1], 10], [...knots[i], 10], 3, ink)
+  rod([151, 212, 4], [151, 212, 8], 9, brass)
+  rod([164, 195, 14], [194, 59, 14], 13, yellow, 6)
+  rod([158, 219, 14], [164, 195, 14], 13, red, 6)
+  e.face(copper, [181, 61, 16], [201, 30, 16], [207, 61, 16])
+  rod([200, 35, 16], [202, 27, 16], 3, ink)
+  return e
+}
+
 // A flat card leaves the rollers first. The wall folds up along the desk,
 // then the furniture rises off the floor like the tabs of a pop-up book.
 function study(root) {
@@ -209,33 +238,41 @@ function study(root) {
   wall.box(-80, 151, 15, 9, 204, 5, white)
   for (const s of both) wall.box(-71 + s * 116, 148, 16, 31, 217, 7, 0xffedc0)
   // The same missing chip of red ink in the 4 as the study calendar.
-  wall.box(159, 185, 9, 131, 153, 8, white)
-  wall.box(159, 248, 15, 131, 26, 5, ink)
-  wall.box(159, 127, 15, 115, 4, 4, red)
-  wall.box(130, 182, 15, 13, 77, 4, red)
-  wall.box(127, 217, 15, 22, 10, 4, red)
-  wall.box(185, 182, 15, 13, 77, 4, red)
-  wall.box(180, 171, 15, 48, 12, 4, red)
-  wall.face(red, [156, 177, 18], [169, 177, 18], [191, 220, 18], [179, 220, 18])
-  wall.box(184, 172, 18, 9, 4, 2, white)
+  wall.box(189, 191, 9, 131, 153, 8, white)
+  wall.box(189, 254, 15, 131, 26, 5, ink)
+  wall.box(189, 133, 15, 115, 4, 4, red)
+  wall.box(160, 188, 15, 13, 77, 4, red)
+  wall.box(157, 223, 15, 22, 10, 4, red)
+  wall.box(215, 188, 15, 13, 77, 4, red)
+  wall.box(210, 177, 15, 48, 12, 4, red)
+  wall.face(red, [186, 183, 18], [199, 183, 18], [221, 226, 18], [209, 226, 18])
+  wall.box(214, 178, 18, 9, 4, 2, white)
   const room = add(sheet, 'calendar wall', wall, 0, 10, 8)
   const kit = metalwork(), { box, rod } = kit
   const cherry = 0x77452e
-  box(-8, 83, 71, 281, 10, 92, cherry)
-  for (const x of [-136, 122]) box(x, 39, 71, 17, 78, 87, cherry)
-  box(-32, 95, 64, 17, 18, 9, white)
-  box(-32, 135, 64, 86, 68, 12, white)
-  box(-32, 136, 71, 75, 54, 4, dark)
-  box(-30, 90, 100, 79, 7, 25, dark)
-  for (const x of [-87, 24]) {
+  // Face it from the same side as the walker in the study and the TV.
+  // Leave the width of the little chair clear beneath the keyboard.
+  box(17, 83, 71, 303, 10, 92, cherry)
+  for (const x of [-122, 157]) box(x, 39, 71, 17, 78, 87, cherry)
+  box(43, 95, 64, 17, 18, 9, white)
+  box(43, 135, 64, 86, 68, 12, white)
+  box(43, 136, 71, 75, 54, 4, dark)
+  box(43, 171, 66, 13, 7, 5, dark)
+  box(43, 90, 100, 79, 7, 25, dark)
+  for (const x of [-13, 99]) {
     box(x, 109, 70, 18, 41, 18, cherry)
     rod([x, 104, 79], [x, 104, 82], 7, dark, 10)
+    rod([x, 120, 79], [x, 120, 82], 4, dark, 8)
   }
-  rod([-132, 88, 74], [-112, 157, 69], 4, white)
-  rod([-112, 157, 69], [-134, 196, 78], 7, white)
-  box(79, 102, 75, 63, 28, 46, white)
-  box(79, 100, 99, 45, 6, 3, dark)
-  box(79, 117, 60, 42, 31, 3, white)
+  rod([149, 88, 74], [128, 157, 69], 4, white)
+  rod([128, 157, 69], [151, 196, 78], 7, white)
+  rod([149, 88, 74], [149, 94, 74], 15, white, 16)
+  rod([117, 88, 99], [117, 91, 99], 17, white, 16)
+  rod([117, 91, 99], [117, 97, 99], 6, yellow, 10)
+  box(-66, 102, 75, 81, 28, 46, white)
+  box(-66, 100, 99, 58, 6, 3, dark)
+  box(-66, 129, 60, 52, 40, 3, white)
+  box(-66, 97, 109, 47, 2, 19, cream)
   box(-194, 29, 169, 116, 58, 220, 0xb98f6d)
   box(-194, 61, 169, 115, 12, 220, white)
   box(-194, 71, 93, 88, 16, 47, white)
@@ -272,12 +309,13 @@ function carbon(receipt, line) {
 
 function press(scene) {
   const root = place(scene, 'dawn press', pressMachine)
-  machine(root)
+  const clock = machine(root)
   const { crank, flywheel, hammer, rock, top, bottom } = mechanism(root)
   const { sheet, room, furniture, receipt } = study(root)
-  let last, mark
+  const showProof = proofModel({ root, sheet, furniture, receipt, clock, crank, flywheel, add })
+  let last, mark, blank, stamp
   const ease = T.MathUtils.smoothstep
-  function turn(t, line) {
+  function turn(t, line, proof, unsigned, symbol) {
     const stroke = ease(t, .13, .37), lift = ease(t, .4, .55)
     crank.rotation.x = 1.87 * (ease(t, 0, .14) - ease(t, .78, .95))
     rock.position.y = 1415 - Math.max(0, 205 * stroke - 47)
@@ -288,10 +326,23 @@ function press(scene) {
     bottom.rotation.x = -top.rotation.x
     const feed = ease(t, .48, .82), fold = ease(t, .78, .92)
     sheet.visible = feed > 0
+    showProof(proof)
     if (!sheet.visible) return
     sheet.position.z = -313 + feed * 538
-    room.rotation.x = (1 - fold) * PI / 2
-    room.position.y = 9 + 12 * (1 - fold)
+    if (unsigned && !blank) blank = add(sheet, 'unaddressed envelope', unsignedEnvelope(), 0, 10, 8)
+    room.visible = furniture.visible = !unsigned
+    if (blank) blank.visible = !!unsigned
+    const pop = unsigned ? blank : room
+    pop.rotation.x = (1 - fold) * PI / 2
+    pop.position.y = 9 + 12 * (1 - fold)
+    if (!unsigned && marks.includes(symbol) && stamp?.userData.symbol !== symbol) {
+      stamp?.removeFromParent()
+      stamp?.geometry.dispose()
+      stamp = add(furniture, 'home die', carbonInk(symbol), -66, 138, 63)
+      stamp.userData.symbol = symbol
+      stamp.scale.setScalar(.36)
+    }
+    if (stamp) stamp.visible = stamp.userData.symbol === symbol
     furniture.scale.y = .02 + .98 * ease(t, .83, 1)
     // The perforated strip feeds vertically over the edge of the tray.
     receipt.visible = feed === 1
@@ -338,6 +389,6 @@ export function pressSidingView(scene, reduced) {
     printer ??= press(scene)
     printer.root.visible = true
     const t = s.pressCycle
-    printer.turn(t == null ? 0 : reduced ? 1 : t, s.pressInk)
+    printer.turn(t == null ? 0 : reduced ? 1 : t, s.pressInk, s.roomProof, s.blankProof, s.claimMark)
   }
 }

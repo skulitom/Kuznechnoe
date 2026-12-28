@@ -43,7 +43,7 @@ import { strandKind } from './strandTools.js'
 import { strandPlay } from './strandPlay.js'
 import { dialMenu } from './dialMenu.js'
 import { mapperId } from './mapperPlan.js'
-import { mapEquipped, returnLanding, returnObstacle, returnStop, summitStops } from './returnVisit.js'
+import { foldTool, mapEquipped, returnLanding, returnObstacle, returnStop, summitStops } from './returnVisit.js'
 import { notebookPage } from './notebookPage.js'
 import { insertSketch } from './summitSketch.js'
 import { discoveryList } from './fieldNotes.js'
@@ -264,6 +264,8 @@ import { hatchLabel, hatchPlay, openLoad, ridePrint, trainLabel } from './loadHa
 import { strideLabel, surveyOffer, surveyStride } from './surveyStep.js'
 import { directLabel, directLine } from './directLine.js'
 import { sidingLabel, sidingPlay } from './pressSiding.js'
+import { foldRoom, replyTarget } from './roomReply.js'
+import { openReply } from './roomCard.js'
 import { pressBlocks } from './pressSidingPlan.js'
 import { loadHatch, nearHatch } from './loadHatchPlan.js'
 import './loadHatch.css'
@@ -605,6 +607,7 @@ const s = { ...pose(home()), ...loadPreferences(), get shoes() { return story() 
   get pencil() { return bag.pencil },
   get calendar() { return bag.calendar },
   get loadInk() { return bag.loadInk },
+  get roomPrint() { return bag.roomPrint },
   get trainReady() { return bag.trainReady(this.watch?.day) },
   get freightFriends() { return friends?.others ?? [] },
   get sleepers() { return this.watch && friends ? occupiedBedding(this.seat, friends.others) : 0 },
@@ -1762,6 +1765,16 @@ function switchMode(request, capture = true) {
 // Opening the map stops a slide or a hook pull. Check before it does,
 // then again when the walker asks to return.
 const returnBlocked = (ticket = false) => returnObstacle(s, player, aid?.status().health, fort?.carrying(), ticket)
+function rideRoom(home) {
+  if (turningDay || friends.waiting) return
+  const trip = foldRoom(s, bag, player, friends.others, friends.slot, home, returnBlocked('proof'))
+  if (!trip || trip.error) return trip?.error
+  if (foldTool(s.food)) putInHand(null, 'stow')
+  if (modal.open) modal.close()
+  travel({ ...trip.at, flashlight: s.flashlight, fov: s.fov, autoLens: s.autoLens })
+  friends.moved(true)
+  ambience.forage('rustle', s, .55)
+}
 let blockedOnEntry, blockedInBag, freightBlocked
 function rideInParcel(blocked = freightBlocked) {
   if (friends.waiting || turningDay) return
@@ -2514,6 +2527,7 @@ const providers = [
   },
   // Look at a handle to move the front, or at the contents to take them.
   () => s.stairStep === flatStep && kitchenTarget(s, walkEye(), offBy),
+  () => replyTarget(s, walkEye, offBy),
   () => s.stairStep === flatStep && chairTarget(s, offBy),
   () => s.stairStep === flatStep && drapeTarget(s, walkEye(), offBy),
   () => {
@@ -3368,8 +3382,25 @@ function interact(expected) {
     friends.moved(true)
     ambience.forage('clink', s, .6)
     if (bag.learn('sight-step')) syncNotebook()
+  } else if (kind === 'roomReply') {
+    if (turningDay || friends.waiting || replyTarget(s, walkEye, offBy)?.what !== what) return
+    const day = s.watch.day
+    openReply({ dialog: walkDialog, modal, bag,
+      valid: () => !turningDay && !friends.waiting && s.watch.day === day && inStudy(s),
+      sound: name => ambience.forage(name, at, .5), recorded: syncNotebook, leave: () => rideRoom(false) })
   } else if (kind === 'siding') {
-    if (turningDay || friends.waiting || !siding.use(prompt.shown, world.freight, player, friends.others, friends.slot)) return
+    if (turningDay || friends.waiting) return
+    if (prompt.shown.act === 'home') {
+      if (siding.target()?.act !== 'home') return
+      const error = rideRoom(true)
+      if (error) tell(error)
+      return
+    }
+    const result = siding.use(prompt.shown, world.freight, player, friends.others, friends.slot)
+    if (!result) return
+    if (typeof result === 'string') return tell(result)
+    if (prompt.shown.act.startsWith('send-'))
+      tell(tr('Комната принята. Получатель уже дома.', 'Room accepted. The addressee is already home.'))
     prompt.clear()
     friends.moved(true)
     syncJump()
@@ -3752,6 +3783,8 @@ function syncDoor() {
     showOffer(name, Coffee, { item: here.act === 'thermos' ? 'thermos' : undefined })
   } else if (is('stride')) {
     showOffer(strideLabel(here.metres), Footprints, { item: 'lens' })
+  } else if (is('roomReply')) {
+    showOffer(tr('Посмотреть записку на кресле', 'Read the slip on the chair'), NotebookPen)
   } else if (is('siding')) {
     const name = sidingLabel(here)
     showOffer(name, Hand, freightPrompt(here))
@@ -6208,7 +6241,7 @@ async function start(resumeView) {
     if (simulate(dt, time, now, redraw.lastFrame)) dirty = true
     if (direct.step(dt, reduced, turningDay)) dirty = true
     const riding = s.seat?.wagon
-    if (siding.step(dt, world?.freight, player, friends.awake, friends.slot, turningDay)) {
+    if (siding.step(dt, world?.freight, player, friends.awake, friends.slot, turningDay, reduced)) {
       dirty = true
       if (riding) {
         friends.moved(!s.seat?.wagon)
@@ -6411,7 +6444,8 @@ async function start(resumeView) {
         ...(s.watch && { samovar: { hot: !!s.samovarHot, pouring: !!s.samovarPour, rattling: !!s.samovarRattle } }),
         ...(s.watch && { pressSiding: { act: prompt.shown?.kind === 'siding' ? prompt.shown.act : null,
           direction: s.shunt?.direction ?? null, phase: s.shunt?.phase ?? null, riding: !!s.seat?.wagon,
-          cycle: s.pressCycle ?? null, mark: !!s.pressInk, printed: bag.knows('day-press'), visited: bag.knows('granite-run') } }),
+          proof: s.roomProof, order: bag.roomOrder?.place, print: bag.roomPrint?.place,
+          cycle: s.pressCycle ?? null, mark: !!s.pressInk, printed: bag.knows('day-press') || bag.knows('blank-press'), blank: !!s.blankProof, visited: bag.knows('granite-run') } }),
         ...(s.watch && { loadHatch: { open: !!s.loadOpen, lit: !!s.loadLit, near: nearHatch(s),
           pending: !!bag.loadPending, printed: !!bag.loadInk, ready: s.trainReady,
           used: !!bag.calendar?.punched && bag.calendar.day === s.watch.day } }),

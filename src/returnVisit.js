@@ -1,5 +1,6 @@
 import { Mountain, Printer, Scale } from 'lucide'
 import { indoors } from './ambience.js'
+import { dialId } from './dialPlan.js'
 import { story } from './gameMode.js'
 import { tr } from './language.js'
 import { mapperId } from './mapperPlan.js'
@@ -8,6 +9,7 @@ import { heldItem } from './pocket.js'
 import { pressLandings, pressMachine, sidingLanding } from './pressSidingPlan.js'
 import { scalePoint } from './quarryPath.js'
 import { stairBay, stairEntry, stairPoint } from './stairPlan.js'
+import { strandKind } from './strandTools.js'
 import { cairnRadius, tops } from './summitPlan.js'
 import { facing } from './walkView.js'
 import { inStudy } from './television.js'
@@ -32,7 +34,7 @@ const home = { id: 'home', shortRu: 'Домой', name: 'Home', walk: stairPoint
 export const mapEquipped = bag => story() && bag.neural && bag.portions(mapperId) > 0 && bag.wornTools().map === mapperId
 
 function learned(id, bag) {
-  if (id === press.id) return bag.knows?.('day-press') ? press : undefined
+  if (id === press.id) return bag.knows?.('day-press') || bag.knows?.('blank-press') ? press : undefined
   if (id === home.id) return bag.visits?.inside ? home : undefined
   if (id === bench.id) return bag.weighbill && bag.stampCount ? bench : undefined
   const top = summits.get(id)
@@ -67,17 +69,24 @@ export function returnStops(bag) {
   return list
 }
 
+// The return fold can stow idle tools. A live line, loose cargo and a
+// parcel in somebody's hands still take priority.
+export const foldTool = id => !!strandKind(id) || id === dialId
+
 export function returnObstacle(s, player, health, carrying, ticket = false) {
-  const desk = ticket === 'calendar' && inStudy(s)
+  const desk = (ticket === 'calendar' || ticket === 'proof') && inStudy(s)
   if (s.splintered) return tr('Вы раздвоились. Присядьте на скамейку или подождите.',
     'Splintered. Sit on a bench or wait before travelling again.')
   if (health !== (s.maxHealth ?? 100) || s.hurtRest || s.arms < 1 || s.limp > 0 || s.smart > 0)
-    return ticket === 'freight' ? tr('Тара хрупкая. Сначала поправься.', 'Fragile cargo. Recover before boarding.')
+    return ticket === 'proof' ? tr('Помятых не сгибать. Сперва поправься.', 'Do not fold damaged goods. Recover first.')
+      : ticket === 'freight' ? tr('Тара хрупкая. Сначала поправься.', 'Fragile cargo. Recover first.')
       : ticket === 'coach' || ticket === 'calendar' ? tr('Место за тобой. Сначала отдохни и поправься.', 'Your seat is safe. Rest and recover first.')
       : ticket ? tr('Бак принимает только целых свидетелей. Сначала поправься.',
       'The bin only accepts witnesses in one piece. Recover first.') : tr('Карта перевозит только целых пассажиров. Сначала отдохните и поправьтесь.', 'The map requires intact passengers. Rest and recover first.')
-  if (s.hold || carrying || s.cast || s.fling < Infinity || s.tied || s.offer || s.binoculars || heldItem(s) && !s.paper && s.food !== mapperId)
-    return ticket ? tr('Сначала освободи руки. Талон подождёт.', 'Free your hands first. The ticket can wait.') : tr('Ручная кладь запрещена. Для себя карта сделала исключение.', 'Empty hands only. The map has made an exception for itself.')
+  const occupied = heldItem(s) && !s.paper && s.food !== mapperId && !(ticket === 'proof' && foldTool(s.food))
+  if (s.hold || carrying || s.cast || s.fling < Infinity || s.tied || s.offer || s.binoculars || occupied)
+    return ticket === 'proof' ? tr('Освободи руки. Сгиб подождёт.', 'Free your hands first. The fold will wait.')
+      : ticket ? tr('Сначала освободи руки. Талон подождёт.', 'Free your hands first. The ticket can wait.') : tr('Ручная кладь запрещена. Для себя карта сделала исключение.', 'Empty hands only. The map has made an exception for itself.')
   if (s.seat || s.seatMotion || s.ride || s.jump || s.stuck || s.struggle || s.swimming || s.wading ||
     s.onIce || s.onShoulders || s.press || s.sunUpper || player.onRoof || player.reeling ||
     player.climbing || player.sliding || player.velocity().up || !desk && (s.stairStep || indoors(s.x, s.z)))

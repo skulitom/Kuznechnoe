@@ -1,3 +1,4 @@
+import { hasReturnAddress } from './claimPlan.js'
 import { useTime } from './busyPlan.js'
 import { beamHitsStamp } from './carbonLight.js'
 import { food, mealTime } from './foodPlan.js'
@@ -112,11 +113,13 @@ export function openLoad({ s, bag, icon, modal, dialog, valid, sound }) {
     if (cut === i || !active()) return
     if (cut != null) sound('clink')
     cut = i
-    image.innerHTML = granitePlate(i, s.discoveries)
+    const addressed = hasReturnAddress(bag)
+    image.innerHTML = granitePlate(i, s.discoveries, addressed, bag.claim?.mark)
     tabs.forEach((tab, k) => tab.setAttribute('aria-pressed', String(i === k)))
     strip.hidden = i !== 2
     refresh()
-    if (i === 2 && !bag.knows('granite') && !bag.learn('granite', true)) status.textContent = failed()
+    const scene = addressed ? 'granite' : 'blank-granite'
+    if (i === 2 && !bag.knows(scene) && !bag.learn(scene, true)) status.textContent = failed()
   }
   tabs.forEach((tab, i) => { tab.onclick = () => show(i) })
   tray.onkeydown = e => {

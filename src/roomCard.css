@@ -1,0 +1,40 @@
+dialog.glass.roomCard {
+  width: min(94vw, 590px);
+  max-width: 96vw;
+  max-height: 97dvh;
+  padding: 0 18px 13px;
+  text-align: center;
+}
+.roomCard h2 { font-size: 16px; line-height: 49px; letter-spacing: -.15px }
+[data-turn-reply] { position: relative; display: block; margin: auto; color: #294259; border-radius: 6px }
+[data-turn-reply] > svg {
+  display: block;
+  width: min(calc(94vw - 40px), 548px, (97dvh - 153px) * 1.73);
+  height: auto;
+  filter: drop-shadow(0 6px 4px #00162058);
+}
+[data-turn-reply] > span {
+  position: absolute;
+  top: 6%;
+  right: 8%;
+  font: 600 clamp(10px, 2vw, 13px)/1.2 system-ui, sans-serif;
+  border-bottom: 1px dashed currentColor;
+  background: #fff1c9;
+}
+[data-fold-reply] {
+  margin: 9px 0 0;
+  min-height: 40px;
+  white-space: normal;
+  padding: 7px 18px;
+  border: 1px dashed #cfdaab;
+  border-radius: 3px;
+  background: #214349;
+  color: #ffedbe;
+  font-size: 14px;
+}
+.roomCard [role=status]:not(:empty) { display: block; margin-top: 6px; color: #ffd392; font-size: 14px }
+@media (max-height: 380px) {
+  dialog.glass.roomCard { padding: 9px 42px 7px }
+  .roomCard h2 { display: none }
+  [data-turn-reply] > svg { width: min(calc(94vw - 90px), 548px, (97dvh - 91px) * 1.73) }
+}

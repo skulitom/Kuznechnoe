@@ -1,12 +1,14 @@
+import { hasReturnAddress } from './claimPlan.js'
 import { useTime } from './busyPlan.js'
 import { food, mealTime } from './foodPlan.js'
 import { tr } from './language.js'
 import { pressBoard, pressExit, pressMachine, pressPoint, sidingLanding } from './pressSidingPlan.js'
 import { callShunter } from './pressTrain.js'
+import { advanceProof, controls, facesPress, newProof, proofLabel, proofTarget, reviseProof } from './roomProof.js'
 
 const bell = site => pressPoint(site, .45, 1.35, -.21)
 const out = bell(pressBoard), back = bell(pressExit)
-const lever = pressPoint(pressMachine, .4, 1.24, .294)
+const { lever } = controls
 const throat = pressPoint(pressMachine, 0, 1.58, .04)
 const tray = pressPoint(pressMachine, 0, 1.19, .34)
 const near = (p, q, r) => Math.abs(p.x - q.x) < r && Math.hypot(p.x - q.x, p.z - q.z) < r
@@ -16,6 +18,7 @@ const handAt = (p, q) => p.use && !p.busy && !p.hid && p.seatYaw == null && !p.c
   near(p, q, 2.8) && Math.hypot(p.use.x - q.x, p.use.y - q.y, p.use.z - q.z) < .015
 
 export function sidingLabel({ act, what }) {
+  if (typeof what === 'string' && act !== 'print') return proofLabel(act)
   if (act === 'print') return tr('Опустить рычаг', 'Pull the lever')
   if (act === 'down') return tr('Слезть с вагона', 'Climb down')
   if (act === 'board') return what === 1 ? tr('Забраться на вагон с гранитом', 'Climb aboard the granite train')
@@ -48,7 +51,8 @@ export function sidingPlay({ s, bag, eye, offBy, sound, onProof }) {
       if (off < (boarding ? .95 : .29) && (boarding || canCall(order)))
         return { kind: 'siding', what, act: boarding ? 'board' : 'ring', at, off }
     }
-    if (near(s, lever, 2.55) && onStep(s, pressMachine) && Math.abs(eye() - lever.y) < 1.45 && (s.pressCycle == null || s.pressCycle === 1)) {
+    if (s.roomProof) return proofTarget(s, eye, offBy, bag.roomOrder || bag.roomPrint?.seen)
+    if (near(s, lever, 2.55) && facesPress(s) && Math.abs(eye() - lever.y) < 1.45 && (s.pressCycle == null || s.pressCycle === 1)) {
       const off = Math.min(offBy(lever), offBy(throat), offBy(tray))
       if (off < .26) return { kind: 'siding', what: 'lever', act: 'print', at: lever, off }
     }
@@ -61,6 +65,8 @@ export function sidingPlay({ s, bag, eye, offBy, sound, onProof }) {
     sound('clink', direction === 1 ? out : back, .9)
   }
   function print(personal) {
+    s.roomProof = null
+    s.blankProof = !hasReturnAddress(bag)
     s.pressInk = bag.loadPending || bag.loadInk || null
     s.pressCycle = 0
     printing = personal
@@ -103,18 +109,19 @@ export function sidingPlay({ s, bag, eye, offBy, sound, onProof }) {
     } else {
       s.use = { ...at, left: useTime }
       if (act === 'ring') ring(what)
-      else print(true)
+      else if (act === 'print') print(true)
+      else return reviseProof(s, bag, part, sound)
     }
     return true
   }
 
-  function step(dt, train, player, others, slot, turning) {
+  function step(dt, train, player, others, slot, turning, reduced) {
     // A cancelled vote can reopen the same day with the rider still seated.
     if (!s.watch || turning) return false
     let dirty = false
     if (s.watch.day !== day) {
       day = s.watch.day
-      s.shunt = s.pressInk = null
+      s.shunt = s.pressInk = s.roomProof = null
       s.pressCycle = phase = undefined
       reaching = 0
       printing = false
@@ -130,7 +137,7 @@ export function sidingPlay({ s, bag, eye, offBy, sound, onProof }) {
       hands |= bit
       if (reaching & bit) continue
       if (direction && canCall(s.shunt)) ring(direction)
-      if (!direction && onStep(p, pressMachine) && near(s, lever, 20) && (s.pressCycle == null || s.pressCycle === 1)) print(false)
+      if (!direction && !s.roomProof && onStep(p, pressMachine) && near(s, lever, 20) && (s.pressCycle == null || s.pressCycle === 1)) print(false)
     }
     reaching = hands
     if (phase !== s.shunt?.phase) {
@@ -158,7 +165,7 @@ export function sidingPlay({ s, bag, eye, offBy, sound, onProof }) {
     }
     if (s.pressCycle != null && !near(s, lever, 20)) {
       s.pressCycle = undefined
-      s.pressInk = null
+      s.pressInk = s.roomProof = null
       printing = false
       dirty = true
     }
@@ -168,9 +175,13 @@ export function sidingPlay({ s, bag, eye, offBy, sound, onProof }) {
       for (const beat of [.37, .56, .9]) {
         if (last < beat && s.pressCycle >= beat) sound(beat === .9 ? 'clink' : 'clunk', lever, .6)
       }
-      if (s.pressCycle === 1 && printing && bag.learn('day-press')) onProof?.()
+      if (s.pressCycle === 1 && printing) {
+        if (!s.blankProof) s.roomProof = newProof(!!(bag.roomOrder || bag.roomPrint?.seen))
+        if (bag.learn(s.blankProof ? 'blank-press' : 'day-press')) onProof?.()
+      }
       dirty = true
     }
+    if (s.roomProof && advanceProof(s, dt, eye, others, reduced, bag.knows('direct-line'), sound)) dirty = true
     return dirty
   }
   return { target, use, step }

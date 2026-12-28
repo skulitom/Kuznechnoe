@@ -197,9 +197,15 @@ function observed(s, bag, keep) {
   note(knows('direct-line'), 'shift', 'direct-line', ['Прямая линия', 'Direct line'],
     ['Белый телефон в дежурке. Вместо гудка из него вылезла настольная лампа. На листке тень кресла на пяти колёсиках. Самого кресла нет.',
       'The ivory phone in the duty room grew a desk lamp. A chair with five little wheels cast a shadow on the paper. No chair.'])
+  note(knows('blank-granite'), 'rail', 'blank-granite', ['Пустая строка', 'Blank line'],
+    ['Внутри камня — поезд. Ещё глубже — конверт с карандашом на бечёвке. Обратный адрес пустой.',
+      'A train inside the stone. Underneath, an envelope with a pencil on a string. The return address was blank.'])
+  note(knows('blank-press'), 'rail', 'blank-press', ['До востребования', 'Poste restante'],
+    ['На повороте из гранита выдавили конверт. К чему ещё привязывают карандаш на бечёвке?',
+      'At the bend they squeezed an envelope out of a stone. How many things come with a pencil on a string?'])
   note(knows('granite'), 'rail', 'granite', ['Срез породы', 'Cross section'],
-    ['Верхний слой — весовая в полночь. Чуть глубже — наша комната в шесть утра. У четвёрки скол, как на календаре.',
-      'The top layer shows the scales at midnight. A little deeper, our room at six. Even the 4 has the same chip as our calendar.'])
+    ['Верхний слой — весовая в полночь. Чуть глубже — наша комната в шесть утра. У четвёрки скол, как на листке из принтера.',
+      'The top layer shows the scales at midnight. A little deeper, our room at six. Even the 4 has the same nick as the strip from our printer.'])
   note(bag.calendar?.etchings?.at(-1), 'rail', 'granite-proof', ['Печатная форма', 'Printing plate'],
     ['На листке моя царапина из вагона. Похоже, на карьере добывают печатные формы для утра. Кто утвердил тираж?',
       'That scratch on the calendar is mine, from the wagon. Looks like they quarry printing plates for the morning. Who ordered this many copies?'])
@@ -209,6 +215,24 @@ function observed(s, bag, keep) {
   note(knows('day-press'), 'rail', 'day-press', ['Пробный оттиск', 'Proof copy'],
     ['Под вал попал гранит. На выходе наша комната, шесть утра. Даже кровать заправлена. Можно печатать сразу выспавшихся?',
       'Granite went under the roller. Out came our room at six in the morning, bed made. Can they print us well rested?'])
+  note(knows('balance-mark'), 'rail', 'balance-mark', ['Заело маховик', 'Wheel stuck'],
+    ['Вместо времени выскочил рисунок. Кирки, весы, камень с голубой жилкой.',
+      'Instead of a time I got a drawing. Crossed picks, scales, a block of stone with a blue vein.'])
+  note(knows('ivory-mark'), 'rail', 'ivory-mark', ['Под абажуром', 'Under the shade'],
+    ['Нажимаю на лампу, получаю два телефона. У белого горит зелёный глазок.',
+      'Pressed a lamp and got two phones. The ivory one has a little green eye.'])
+  note(knows('wagon-mark'), 'rail', 'wagon-mark', ['Не хватает подписи', 'Unsigned'],
+    ['Вместо подписи у них гвоздь. Рядом красный вагон с зелёным люком.',
+      'In the space for a signature, a nail. Beside it a rusty red wagon with a green hatch.'])
+  note(knows('proof-clock'), 'rail', 'proof-clock', ['Минута туда, минута сюда', 'A minute either way'],
+    ['На верхнем штампе два времени. Поворачиваю колесо, прокалывается только одно.',
+      'Two times on the stamp above the wheel. Each turn punches just one.'])
+  note(knows('spare-place'), 'rail', 'spare-place', ['Свободное место', 'A place laid'],
+    ['Оставил место за столом. На обороте оттиска — след от стакана. Откуда я знаю этот почерк?',
+      'I left a place at the desk. A tea ring on the back of the slip. Where do I know that handwriting from?'])
+  note(knows('quiet-room'), 'rail', 'quiet-room', ['Потише', 'Keep it down'],
+    ['Задвинул кресло. Экран погас. На обороте оттиска — следы. Кто-то прошёл по бумаге на цыпочках.',
+      'I tucked the chair in. The screen went dark. Someone walked across the back of the slip on tiptoe.'])
   note(knows('ink-ride'), 'rail', 'ink-ride', ['Порожняком', 'Running empty'],
     ['Сорванный до 07:15 листок довёз меня до весовой. Теперь на бумаге одни рельсы.',
       'I tore the page off before 07:15. It took me back to the scales. Just the tracks left on the paper.'])

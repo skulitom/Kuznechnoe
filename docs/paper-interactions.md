@@ -41,7 +41,9 @@ Jump to [home and the first delivery](#home-and-the-first-delivery), [post and t
 | [Morning earnings](../src/quarryShift.js) | Take the dated statement. Inspect the rows and bonus. | Dawn replaces it. Reopening it makes no payment. |
 | [Mail notice](../src/mailNotice.js) | Take the collection notice from the tray. | The notice uses current parcel records and distances. Collection stays at the bin. |
 | [Calendar leaves](../src/wallCalendar.js) | Tear off a leaf to hold it. The second leaf has a wagon sketch on the back. Scratch a line on the [granite sample](../src/loadHatch.js) and check both faces after dawn. | With the insert worn and a quarry rubbing, a marked train caught before 07:15 can take its passenger to Bench 7 once that day. Board at the pin or from the held page in Inspect. |
-| [Proof copy](../src/pressSiding.js) | Follow the spilled stone from the sample hatch to the yellow ring. Ride the freight to the bend, or walk there. Pull the lever on the press. | A miniature room unfolds over your latest granite scratch. Compare it to the wall calendar after dawn. The proof stays on the press. Each rider keeps their own drawing and observations. |
+| [Proof copy](../src/pressSiding.js) | Follow the spilled stone from the sample hatch to the yellow ring. Ride the freight to the bend, or walk there. Pull the lever on the press. | An envelope unless you fed the duplicate to your printer. After that, a miniature study unfolds over your granite scratch. Only a personal pull records it. |
+| [Where you leave it](story.md#where-you-leave-it) | Fold the graphite strip under, punch both times and try the little chair. Pull the lever to send it. | A signed order puts one slip on your own chair at dawn. A second order replaces the pending one. |
+| [Chair slip](../src/roomCard.js) | Read it on the backrest. Click, tap or press F to turn. R or Escape closes it. | The back records your version and permits a fold to the press. Step on the printed quilt to go home. Both journeys check the insert, your health, your hands and the landing. |
 | [Salvage packets](../src/threadLine.js) | Check the red thread across the open back of Vintik’s TV. | The component is still the pickup. |
 
 ### Post, travel and summits
@@ -106,4 +108,5 @@ Jump to [home and the first delivery](#home-and-the-first-delivery), [post and t
 
 - First fax and morning sequence — [pickup](../tools/test_paper_pickup.mjs), [hand and portrait framing](../tools/test_paper_hand.mjs), [printer](../tools/test_printer.mjs), [first delivery](../tools/test_bin_route.py), [objectives and inventory](../tools/test_quest_tracker.py) and [co-op](../tools/test_crew_paper.py).
 - Other routes — [postmarks](../tools/test_postmarks.py), [summits](../tools/test_ridge_route.py), [railway](../tools/test_railway_lead.py), [quarry](../tools/test_quarry_shift.py), [power](../tools/test_thermal_hatches.mjs) and [anomalies](../tools/test_loop_desk.mjs).
+- Final delivery — [press](../tools/test_room_proof.mjs), [slip](../tools/test_room_reply.mjs), [crew](../tools/test_crew_room_proof.py) and [the whole trip](../tools/test_tuesday_journey.py).
 - Town and records — [wall writing](../tools/test_read_sketch.mjs), [posters](../tools/test_posters.mjs), [Tishka](../tools/test_tishka.py) and [archive](../tools/test_field_notes.mjs).

@@ -7,6 +7,11 @@ export const channels = Object.freeze(keys)
 export const marks = Object.freeze(bands)
 export const channelFor = mark => keys[bands.indexOf(mark)]
 
+// Addressing is personal, including on a shared train or at a shared lever.
+// A folded or collected check is evidence of a delivery on older saves.
+export const hasReturnAddress = bag => !!(bag.hasToken || bag.linked ||
+  ['pending', 'return', 'sent'].includes(bag.claimStage))
+
 export function readClaim(data, collected) {
   if (collected || data?.stage === 'sent')
     return { stage: 'sent', ...(bands.includes(data?.mark) && { mark: data.mark }) }

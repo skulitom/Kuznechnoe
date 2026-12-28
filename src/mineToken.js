@@ -10,6 +10,7 @@ import { story } from './gameMode.js'
 import { paperOrigin, paperShape, printSheet } from './paperHand.js'
 import { printerSheet } from './paperStock.js'
 import { powered } from './powerCut.js'
+import { roomReplyView } from './roomReplyView.js'
 import { printerRate, printerSpectrum } from './printerSignal.js'
 import { halfWidth, rise, stairBay, stairLocal, stairPoint } from './stairPlan.js'
 import { inStudy } from './television.js'
@@ -159,6 +160,7 @@ export function tokenView(scene, reduced = false) {
   let model, slip, copy, lamp, fedDay, fedPage, feeding, stamp, input
   const showCarbon = deskCarbonView(scene)
   const showHandles = carbonDoorView(scene, reduced)
+  const showReply = roomReplyView(scene)
   const stock = {}
   // The two surfaces have different local units and face opposite directions.
   function impress(mark, surface, page) {
@@ -200,6 +202,7 @@ export function tokenView(scene, reduced = false) {
       input.position.copy(printerTray)
       input.translateZ(-.106 * (1 - T.MathUtils.smoothstep(s.feedingCopy, .04, .43)))
     }
+    showReply(s)
     if (lamp) lamp.visible = false
     if (stamp) stamp.visible = false
     const visible = waiting(s)

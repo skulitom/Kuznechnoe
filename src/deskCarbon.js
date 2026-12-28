@@ -44,7 +44,7 @@ export function carbonStock() {
 
 // The two settings of the time stamp share the same personal impression.
 const digits = {
-  0: 'abcdef', 1: 'bc', 5: 'afgcd', 6: 'afgecd', 9: 'abfgcd',
+  0: 'abcdef', 1: 'bc', 5: 'afgcd', 6: 'afgecd', 8: 'abcdefg', 9: 'abfgcd',
 }
 export function timeStamp(time) {
   const lines = []
@@ -66,7 +66,7 @@ export function timeStamp(time) {
 }
 
 export function impression(mark, drawing) {
-  const strokes = [carbonInk(mark).scale(.62, .62, 1).translate(-51, 6, 0)]
+  const strokes = mark ? [carbonInk(mark).scale(.62, .62, 1).translate(-51, 6, 0)] : []
   let previous
   for (const point of readPencil(drawing) ?? []) {
     if (point === -1) {

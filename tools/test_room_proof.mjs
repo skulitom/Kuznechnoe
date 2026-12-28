@@ -1,0 +1,258 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { Raycaster, Scene, Vector3 } from 'three'
+import { fieldNotes, savedDiscoveries } from '../src/fieldNotes.js'
+import { play } from '../src/gameMode.js'
+import { english, toggleLanguage } from '../src/language.js'
+import { sameOffer } from '../src/offers.js'
+import { pocket } from '../src/pocket.js'
+import { sidingPlay, sidingLabel } from '../src/pressSiding.js'
+import { pressLandings, pressMachine, pressPoint } from '../src/pressSidingPlan.js'
+import { pressSidingView } from '../src/pressSidingView.js'
+import { dayPlan, questBits } from '../src/questTracker.js'
+import { controls } from '../src/roomProof.js'
+import { installCanvas } from './pageParts.mjs'
+
+installCanvas()
+test.beforeEach(() => play('tuesday'))
+test.afterEach(() => {
+  if (english) toggleLanguage()
+  play('explore')
+})
+
+const ink = [10, 150, 1751, -1, 1432]
+const seed = { neural: true, weighbill: 3, issued: true, learned: ['direct-line'], loadInk: ink }
+
+function pose(p, at) {
+  const x = p.x - at.x, z = p.z - at.z
+  return { ...p, yaw: Math.atan2(x, z), pitch: Math.atan2(p.y + 1.77 - at.y, Math.hypot(x, z)) }
+}
+
+function atPress(initial = seed, slot = 0, reduced = false) {
+  let raw = JSON.stringify(initial)
+  const disk = { getItem: () => raw, setItem(_, value) {
+    if (disk.full) throw Error('quota')
+    raw = value
+  } }
+  const load = () => pocket(undefined, () => disk, null)
+  const bag = load(), s = { mode: 'walk', watch: { day: 1 }, ...pressLandings(1)[slot] }
+  const eye = () => s.y + 1.77
+  const offBy = at => {
+    const x = s.x - at.x, y = eye() - at.y, z = s.z - at.z
+    const d = (Math.sin(s.yaw) * x + Math.cos(s.yaw) * z) * Math.cos(s.pitch) + Math.sin(s.pitch) * y
+    return Math.acos(Math.min(1, d / Math.hypot(x, y, z)))
+  }
+  const sounds = []
+  const siding = sidingPlay({ s, bag, eye, offBy, sound: key => sounds.push(key) })
+  const step = (t = .1, others = [], turning = false) => siding.step(t, null, null, others, slot, turning, reduced)
+  const use = part => siding.use(part, null, null, [], slot)
+  const aim = key => {
+    Object.assign(s, pose(s, controls[key]))
+    return siding.target()
+  }
+  const press = (key, act) => {
+    const shown = aim(key)
+    assert.equal(shown?.act, act, key)
+    const label = sidingLabel(shown)
+    toggleLanguage()
+    assert.notEqual(label, sidingLabel(shown))
+    toggleLanguage()
+    assert.equal(use(shown), true)
+    return shown
+  }
+  const tasks = () => dayPlan(questBits(s, bag), s, bag, 50).map(row => row.task)
+  step()
+  press('lever', 'print')
+  step(3.6)
+  assert.ok(s.roomProof)
+  return { s, p: s.roomProof, step, use, aim, press, tasks, sounds, bag, load, disk }
+}
+
+test('visiting the bend never lists unseen errands. Each blocked control makes its own impression', () => {
+  const { p, aim, bag, press, tasks, load } = atPress({ neural: true, issued: true })
+  const ids = ['wagon-mark', 'balance-mark', 'ivory-mark']
+  for (const id of ids) assert.ok(!tasks().includes(id))
+  for (const [key, act, id] of [['slip', 'fold', ids[0]], ['wheel', 'wind', ids[1]], ['lamp', 'light', ids[2]]]) {
+    assert.ok(!tasks().includes(id))
+    press(key, act)
+    assert.equal(p.cue, id)
+    assert.equal(tasks()[0], id)
+    assert.ok(load().knows(id))
+  }
+  assert.equal(p.stamps, 0)
+  assert.ok(!p.filed && !p.lit && !bag.roomOrder)
+  assert.equal(aim('lever').act, 'print')
+  const read = fieldNotes({}, bag, 'rail')
+  assert.deepEqual(savedDiscoveries(read.map(row => row.id))[0].notes, read)
+})
+
+test('both orders work, stale pulls and a friend’s hand cannot file my version. Stepping away clears the machine', () => {
+  for (const [slot, light] of [true, false, true, false].entries()) {
+    const { p, s, aim, step, press, use, tasks, sounds, bag, load } = atPress(seed, slot)
+    const stale = aim('lever')
+    if (light) press('lamp', 'light')
+    const wind = press('wheel', 'wind')
+    assert.equal(p.stamps, light ? 2 : 1)
+    assert.ok(!use(wind))
+    step(.7)
+    press('wheel', 'wind')
+    assert.equal(p.stamps, light ? 2 : 1)
+    step(.7)
+    press('lamp', light ? 'dark' : 'light')
+    press('wheel', 'wind')
+    assert.equal(p.stamps, 3)
+    assert.ok(!p.rise && bag.knows('proof-clock'))
+    press('slip', 'fold')
+    assert.equal(aim('lever'), undefined)
+    step(1, [], true)
+    assert.equal(p.rise, 0)
+    step(.43)
+    assert.ok(p.rise > 0 && p.rise < 1)
+    step(.55, [{ ...pressLandings(1)[1], slot: 1, use: controls.lever }])
+    assert.equal(s.pressCycle, 1)
+    assert.equal(s.roomProof, p)
+    assert.equal(p.rise, 1)
+    assert.ok(!tasks().includes('little-room'))
+    const send = aim('lever')
+    assert.ok(!sameOffer(stale, send) && !use(stale))
+    if (light) {
+      press('out', 'tuck')
+      assert.ok(!aim('in'))
+      step(.5)
+      assert.equal(aim('in').act, 'pull')
+      aim('lever')
+      assert.ok(!use(send))
+    }
+    press('lever', light ? 'send-in' : 'send-out')
+    assert.equal(aim('lever'), undefined)
+    step(2)
+    assert.ok(sounds.includes('printer') && p.sealed)
+    const place = light ? 'in' : 'out'
+    assert.deepEqual(load().roomOrder, { line: ink, seen: false, place })
+    assert.ok(!load().roomPrint)
+    assert.equal(aim('lever').act, 'print')
+    s.z += 31
+    step()
+    assert.ok(!s.roomProof && !s.pressInk && !s.pressCycle)
+    assert.equal(bag.roomOrder.place, place)
+  }
+})
+
+test('a partner on the correct side of the sheet can light it. A lone walker has time to turn', () => {
+  const { p, press, s, step, aim, bag } = atPress()
+  const beam = { ...pose(pressLandings(1)[1], controls.lamp), torch: true }
+  const behind = { ...pose(pressPoint(pressMachine, -.4, 0, -1.2), controls.lamp), torch: true }
+  step(.1, [behind, { ...beam, busy: 'away' }])
+  assert.ok(!p.beam)
+  step(.1, [{ told: beam }])
+  assert.equal(p.beam, 2.4)
+  press('wheel', 'wind')
+  assert.equal(p.stamps, 2)
+  step(2.5)
+  assert.equal(p.beam, 0)
+  s.flashlight = true
+  aim('lamp')
+  step()
+  s.flashlight = false
+  aim('wheel')
+  step(1.5)
+  assert.ok(p.beam > 0)
+  step(1)
+  press('wheel', 'wind')
+  assert.equal(p.stamps, 3)
+  assert.ok(!bag.roomOrder)
+  const before = atPress({ ...seed, learned: [] })
+  before.step(.1, [beam])
+  assert.ok(!before.p.beam)
+})
+
+test('a failed save can be retried. A scratch made later cannot change a room which has already left', () => {
+  const { s, press, step, aim, use, disk, load, bag, p, tasks } = atPress(seed, 0, true)
+  press('slip', 'fold')
+  press('wheel', 'wind')
+  step()
+  press('lamp', 'light')
+  press('wheel', 'wind')
+  step()
+  assert.equal(p.rise, 1)
+  assert.equal(p.receipt, 1)
+  const lever = aim('lever')
+  disk.full = true
+  assert.equal(typeof use(lever), 'string')
+  assert.ok(!p.sealed && !bag.roomOrder && !load().roomOrder)
+  disk.full = false
+  assert.equal(use(lever), true)
+  assert.ok(bag.scratchLoad([1619]))
+  assert.ok(Object.isFrozen(bag.roomOrder.line))
+  bag.nextDay()
+  s.watch.day++
+  step()
+  assert.ok(!s.roomProof && !load().roomOrder)
+  assert.deepEqual(load().loadInk, [1619])
+  assert.deepEqual(load().roomPrint.line, ink)
+  assert.equal(tasks()[0], 'return-room')
+  const sheet = bag.roomPrint
+  assert.ok(!bag.openRoom(load().roomPrint))
+  disk.full = true
+  assert.ok(!bag.openRoom(sheet) && !bag.knows('spare-place') && !bag.roomPrint.seen)
+  disk.full = false
+  assert.ok(bag.openRoom(sheet) && load().knows('spare-place') && load().roomPrint.seen)
+  assert.ok(!tasks().includes('return-room') && !load().knows('quiet-room'))
+  bag.nextDay()
+  assert.deepEqual(load().roomPrint.line, ink)
+})
+
+test('the press shows the actual drawing and every control can be seen from each of four arrivals', () => {
+  const scene = new Scene(), render = pressSidingView(scene)
+  const { s, p } = atPress()
+  const item = name => scene.getObjectByName(name)
+  const check = (keys, patch) => {
+    Object.assign(p, patch)
+    render(s)
+    scene.updateMatrixWorld()
+    const visible = []
+    item('dawn press').traverseVisible(mesh => { if (mesh.isMesh) visible.push(mesh) })
+    for (const [slot, at] of pressLandings(1).slice(0, 4).entries()) {
+      const eye = new Vector3(at.x, at.y + 1.77, at.z)
+      for (const [key, name] of Object.entries(keys)) {
+        const ray = new Raycaster(eye, new Vector3().subVectors(controls[key], eye).normalize())
+        const [hit] = ray.intersectObjects(visible, false)
+        assert.ok(name.includes(hit?.object.name), slot + ' ' + key + ' ' + hit?.object.name)
+      }
+    }
+  }
+  const parts = { lamp: ['green shade', 'light switch'], lever: ['press lever'], wheel: ['flywheel'] }
+  for (const cue of ['ivory-mark', 'wagon-mark', 'balance-mark']) {
+    check({ ...parts, slip: ['carbon slip', 'pencil mark'] }, { cue })
+    assert.ok(item(cue).visible)
+  }
+  check({ ...parts, out: ['fifth castor'] },
+    { cue: null, stamps: 3, lit: true, receipt: 1, rise: 1, filed: true })
+  assert.ok(item('CRT 06:01').visible && !item('CRT 05:59').visible && !item('balance-mark').visible)
+  check({ ...parts, in: ['fifth castor'] }, { slide: 0, out: false })
+  assert.ok(!item('CRT 06:01').visible && !item('CRT 05:59').visible)
+  assert.ok(!item('blanket print').visible && !item('dispatch').visible)
+  check({ bed: ['study furniture', 'blanket print'] }, { sealed: true, seal: 1 })
+  assert.ok(item('blanket print').visible && item('dispatch').visible)
+  s.roomProof = null
+  render(s)
+  assert.ok(!item('double register').visible && !item('fifth castor').visible && item('six o’clock').visible)
+})
+
+test('a removal, an unfamiliar impression or a broken order cannot forge a delivery', () => {
+  for (const value of [{ neural: false, linked: true }, { weighbill: 1 }, { learned: ['day-press'] }]) {
+    const { bag } = atPress({ ...seed, ...value })
+    assert.ok(!bag.sendRoom('out', bag.loadInk))
+  }
+  const { bag } = atPress()
+  assert.ok(!bag.sendRoom('over', bag.loadInk) && !bag.sendRoom('out', ink))
+  for (const order of [{ place: 'out', line: [-1] }, { place: 'in', line: '123' }, { place: 'in' },
+    { place: 'outside', line: ink }, null]) {
+    const { bag } = atPress({ ...seed, learned: ['day-press', 'direct-line'], roomOrder: order, roomPrint: order })
+    assert.ok(!bag.roomOrder && !bag.roomPrint)
+  }
+  play('explore')
+  const plain = pocket(undefined, () => ({ getItem: () => JSON.stringify({ ...seed, learned: ['day-press', 'direct-line'],
+    roomPrint: { place: 'in', line: ink } }) }), null)
+  assert.ok(!plain.roomPrint && !plain.sendRoom('in', ink))
+})

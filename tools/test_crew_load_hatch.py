@@ -43,6 +43,8 @@ def scratch(host, guest=None):
     until(host, 's.loadHatch.open')
     take(host, 'examine granite')
     host.click('[data-layer="2"]')
+    if not state(host)['phone'].get('neural'):
+        assert 'Unaddressed envelope' in host.get_attribute('[data-rock] svg', 'aria-label')
     host.locator('[data-pencil]').scroll_into_view_if_needed()
     line = draw_mark(host)
     host.click('[data-load-send]')

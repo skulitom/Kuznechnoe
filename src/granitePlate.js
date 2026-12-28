@@ -1,3 +1,4 @@
+import { claimStamp } from './claimPaper.js'
 import { tr } from './language.js'
 import { clues } from './questTracker.js'
 import { mass } from './quarryShift.js'
@@ -128,7 +129,7 @@ function freight() {
 
 // The study window, printer, white-framed monitor and June leaf match the
 // desk at home. Even the missing nib of ink in the 4 is on this copy.
-function study() {
+function study(mark) {
   const print = '#1c5262', red = '#b63526'
   return `<path fill="#c4845e" d="M75 53H531V270H75Z"/>
     <path fill="#ffd991" stroke="#744737" stroke-width="8" d="M110 48H372V199H110Z"/>
@@ -142,6 +143,7 @@ function study() {
     <path stroke="#4b2e28" d="M82 227H535M82 241H525" stroke-width="5"/>
     <path fill="#3c3e44" d="M127 160H204V208H127Z"/>
     <path fill="#efe6d3" d="M140 116H193L198 170H146Z"/>
+    ${claimStamp(mark, 168, 136, .39)}
     <path fill="#fff7dd" d="M118 170L129 153H201L215 170Z"/>
     <path fill="#e3d0ae" d="M118 170H215V205H118Z"/>
     <path d="M128 191H204" stroke="${ink}" stroke-width="10"/>
@@ -158,7 +160,7 @@ function study() {
     <path fill="${ink}" d="M259 205H348L359 222H249Z"/>
     <path stroke="#879195" stroke-dasharray="4 3" stroke-width="3" d="M259 211H348M255 217H352"/>
     <path stroke="#fff6dd" stroke-width="7" d="M418 204L394 165L409 129M402 204H436M404 127L380 116" fill="none"/>
-    <g transform="translate(451 128) rotate(3)">
+    <g transform="translate(458 128) rotate(3)">
       <path fill="${cream}" stroke="#76462b" stroke-width="5" d="M-40-45H40V50H-40Z"/>
       <path fill="${print}" d="M-39-44H39V-25H-39ZM-39 44H39V48H-39Z"/>
       ${label(0, -29, tr('И Ю Н Ь', 'J U N E'), 14)}
@@ -182,11 +184,33 @@ const band = `<path fill="#733f32" d="M112 297L132 277H463L482 293V355L463 374H1
     <path stroke="${copper}" stroke-dasharray="2 2" stroke-width="12" d="M0 8V32"/>
   </g>`
 
-export function granitePlate(cut = 0, bits = 0) {
+// On a first visit there may be no address to put on the six o'clock load.
+// Use the same knotted pencil and three empty dies as the courtyard.
+function envelope() {
+  return `<path d="M66 38h460v244H66z" fill="#295660"/>
+    <g transform="rotate(-6 295 163)" stroke="#8c6740" stroke-width="3" stroke-linejoin="round">
+      <path fill="#e4bc7f" d="M160 102h280v140H160z"/>
+      <path fill="#fff1c7" d="M160 242l134-101 146 101Z"/>
+      <path fill="#f9e2b7" d="M160 102l138 83 142-83Z"/>
+      <path stroke="#514d44" d="M222 224h144" stroke-dasharray="5 5"/>
+      ${[252,298,344].map(x => `<circle cx="${x}" cy="201" r="12" fill="none" stroke="#a34529"/>`).join('')}
+      <circle cx="401" cy="120" r="6" fill="#422c17"/>
+      <path d="M401 120q57-42 64 7t-10 15 14-4" fill="none" stroke="#edc58b" stroke-width="4"/>
+    </g>
+    <g transform="translate(471 103) rotate(13)" stroke="#38241c" stroke-width="2">
+      <path fill="#ecac28" d="M-10 0h20v93L0 119l-10-26z"/>
+      <path fill="#c4482e" d="M-10 0h20v20h-20z"/>
+      <path fill="#fed3aa" d="M-10 93h20L0 119Z"/>
+      <path d="M-3 111H3L0 119Z"/><path stroke="#fff3c9" d="M-4 20v70"/>
+    </g>`
+}
+
+export function granitePlate(cut = 0, bits = 0, addressed = true, mark) {
   if (cut !== 1 && cut !== 2) cut = 0
   const id = 'granite' + cut
-  const scene = cut === 2 ? study() : cut === 1 ? freight() : bench(bits, id)
-  const title = cut === 2 ? tr('Домашний факс, 14 июня', 'Home fax, June 14')
+  const scene = cut === 2 ? addressed ? study(mark) : envelope() : cut === 1 ? freight() : bench(bits, id)
+  const title = cut === 2 ? addressed ? tr('Домашний факс, 14 июня', 'Home fax, June 14')
+    : tr('Конверт без адреса и карандаш на бечёвке', 'Unaddressed envelope and a pencil on a string')
     : cut === 1 ? tr('Вагоны со щебнем', 'Gravel wagons') : tr('Весовая', 'Quarry scales') + ' · ' + mass(bits)
   const time = cut === 2 ? '06:00' : cut === 1 ? '23:59:59' : '23:59'
   const width = cut === 1 ? 152 : 108

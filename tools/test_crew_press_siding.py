@@ -53,6 +53,7 @@ def look_while_moving(p, before):
 
 
 def journey(host, route, direction, guest=None):
+    departure = state(host)['watch']['day']
     start, destination = route if direction == 1 else reversed(route)
     aim(host, start['host'], start['bell'])
     if guest:
@@ -90,7 +91,7 @@ def journey(host, route, direction, guest=None):
                 f"Math.hypot(s.x-{destination['bell']['x']},s.z-{destination['bell']['z']})<10")
     landed = state(host)
     assert any(distance(landed, at) < .08 for at in destination['landings']), landed['pressSiding']
-    assert landed['pressSiding']['visited'] and landed['watch']['day'] == 1
+    assert landed['pressSiding']['visited'] and landed['watch']['day'] == departure
     if guest:
         until(guest, f"t.players.some(q=>Math.hypot(q.x-{landed['x']},q.z-{landed['z']})<.08)")
         assert distance(observer, state(guest)) < .08
@@ -102,6 +103,7 @@ def print_sample(host, guest=None):
     until(host, 's.pressSiding.printed')
     printed = state(host)
     assert printed['pressSiding']['mark'] == (guest is None)
+    assert printed['pressSiding']['blank'] and not printed['pressSiding'].get('proof')
     if guest:
         other = state(guest)['pressSiding']
         assert not other['visited'] and not other['printed'] and not other['riding']

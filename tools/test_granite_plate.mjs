@@ -56,3 +56,17 @@ test('only the dawn cut leaves the entire drawing surface smooth and opaque', as
     assert.equal(surface[3], 255)
   }
 })
+
+test('the last cut can hold a pencil and blank dies without disclosing a room', () => {
+  for (const en of [false, true]) {
+    if (english !== en) toggleLanguage()
+    const blank = granitePlate(2, 0, false, 'moon')
+    assert.match(blank, en ? /Unaddressed envelope/ : /Конверт без адреса/)
+    assert.doesNotMatch(blank, /Home fax|Домашний факс|TUESDAY|ВТОРНИК|>14</)
+    assert.match(blank, />06:00</)
+    assert.equal(blank, granitePlate(2, 0, false, 'fish'))
+    const mine = granitePlate(2, 0, true, 'moon')
+    assert.match(mine, en ? /Home fax/ : /Домашний факс/)
+    assert.notEqual(mine, granitePlate(2, 0, true, 'fish'))
+  }
+})

@@ -748,6 +748,18 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   }
   let loadPending = story() && engraving(data.loadPending)
   let loadInk = story() && engraving(data.loadInk)
+  // A proof goes with the signature that was on it when the lever came
+  // down. A second visit to the sample hatch mustn't rewrite that order.
+  const proved = () => story() && !!(loadInk || loadPending) && weighbill === 3 &&
+    learned.has('direct-line') && learned.has('day-press')
+  const placement = place => place === 'out' || place === 'in'
+  function readRoom(value, delivered) {
+    if (!proved() || !placement(value?.place)) return
+    const line = engraving(value.line)
+    if (line) return Object.freeze({ place: value.place, line, seen: delivered && value.seen === true })
+  }
+  let roomOrder = readRoom(data.roomOrder, false)
+  let roomPrint = readRoom(data.roomPrint, true)
   if (calendar && loadInk && Array.isArray(pinned.etchings) && pinned.etchings.length === calendar.count) {
     const lines = pinned.etchings.map(line => engraving(line) ?? null)
     if (lines.some(Boolean)) calendar.etchings = lines
@@ -1227,6 +1239,10 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       loadInk = loadPending
       loadPending = undefined
     }
+    if (roomOrder) {
+      roomPrint = roomOrder
+      roomOrder = undefined
+    }
     seatUsed = false
     if (seatReturn) seatReturn = seatReturn.overnight ? null : Object.freeze({ ...seatReturn, overnight: true })
     // A parcel that arrived early stays an express delivery even if left until morning.
@@ -1352,6 +1368,8 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       ...(calendar && { calendar }),
       ...(loadPending && { loadPending }),
       ...(loadInk && { loadInk }),
+      ...(roomOrder && { roomOrder }),
+      ...(roomPrint && { roomPrint }),
       ...(watchGrade && { watchGrade }),
       ...(threadMask && { threadMask }),
       ...(loopMask && { loopMask }),
@@ -1756,6 +1774,28 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     get checkedDate() { return checkedDate },
     get loadPending() { return loadPending },
     get loadInk() { return loadInk },
+    get roomOrder() { return roomOrder },
+    get roomPrint() { return roomPrint },
+    sendRoom(place, line) {
+      if (!neural || !proved() || !placement(place) || !line || line !== (loadPending || loadInk)) return false
+      const before = roomOrder
+      roomOrder = Object.freeze({ place, line, seen: false })
+      if (save(true)) return true
+      roomOrder = before
+      return false
+    },
+    openRoom(sheet) {
+      if (!story() || !sheet || sheet !== roomPrint) return false
+      if (sheet.seen) return true
+      const id = sheet.place === 'out' ? 'spare-place' : 'quiet-room'
+      const known = learned.has(id)
+      learned.add(id)
+      roomPrint = Object.freeze({ ...sheet, seen: true })
+      if (save(true)) return true
+      if (!known) learned.delete(id)
+      roomPrint = sheet
+      return false
+    },
     scratchLoad(line) {
       const next = engraving(line)
       if (!story() || !next || loadPending) return false

@@ -192,6 +192,42 @@ function canPost(s, bag) {
 
 const canStore = (s, bag) => !!(s?.watch?.late && s.overnight?.gear && bag?.neural && canPost(s, bag))
 
+// A jam leaves a drawing in the press. A completed drawing can send a
+// walker back to the bend without exposing the other two experiments.
+function pressLead(s, bag) {
+  if (!bag?.knows?.('day-press')) {
+    if (bag?.neural && bag.knows?.('blank-press'))
+      return ['retry-press', ['Проверить пресс ещё раз', 'Try the siding press again'],
+        ['На конверте с пресса не было адреса. На моей копии он теперь есть.',
+          'The press gave me an unaddressed envelope. My copy has an address now.']]
+    return
+  }
+  if (bag.roomOrder) return
+  if (bag.roomPrint) {
+    if (!bag.roomPrint.seen) return ['return-room', ['Сверить кресло с оттиском', 'Compare the chair with the print'],
+      ['На спинке крошечного кресла появилась бумажка. А что на настоящем?',
+        'A slip of paper appeared on the back of the little chair. What about the real one?']]
+    return
+  }
+  const missing = {
+    'ivory-mark': !bag.knows('direct-line') && ['ivory-mark', ['Найти пару телефонов', 'Find the pair of phones'],
+      ['Вместо света пресс выдал рисунок. Телефоны стоят вплотную. Один чёрный, другой белый.',
+        'Instead of light the press gave me a drawing. Two phones side by side, one black and one ivory.']],
+    'balance-mark': !bag.weighbill && ['balance-mark', ['Найти весы с рисунка', 'Find the scales in the drawing'],
+      ['Кирки как на жетоне. На весах кусок гранита.', 'The same picks as on the token. A block of granite on the scales.']],
+    'wagon-mark': !(bag.loadInk || bag.loadPending) && ['wagon-mark', ['Найти вагон с зелёным люком', 'Find the wagon with a green hatch'],
+      ['На рисунке с пресса гвоздь рядом с маленьким люком. На борту красного вагона.',
+        'The press drew a nail beside a little hatch in the side of a red freight wagon.']],
+  }
+  if (missing[s?.roomProof?.cue]) return missing[s.roomProof.cue]
+  for (const [key, row] of Object.entries(missing)) if (row && bag.knows(key)) return row
+  if (bag.weighbill === 3 && bag.knows('direct-line') && (bag.loadInk || bag.loadPending) &&
+      !(s?.roomProof?.stamps === 3 && s.roomProof.filed))
+    return ['little-room', ['Проверить комнату на прессе', 'Test the room on the press'],
+      ['На весах списали часы. В дежурке есть тень кресла. На оттиске комнаты как раз не хватает кресла.',
+        'The scales deducted hours. The duty desk had a chair’s shadow. That’s what’s missing from the little room.']]
+}
+
 // Some older deliveries carry no record of the service used. Keep the
 // receipt and route intact. A fresh pickup can supply a missing print.
 export const unmarkedMail = (bag, proofs = bag.postmarks) =>
@@ -544,6 +580,12 @@ export function dayPlan(bits, s, bag, limit = 2) {
     add('railway', 0, train.detail, train.text)
     order.unshift('railway')
   }
+  const press = pressLead(s, bag)
+  if (press) {
+    const [id, text, detail] = press
+    add(id, 0, detail, text)
+    order.unshift(id)
+  }
   // Ranking can never introduce a task the player hasn't uncovered.
   const tasks = [...new Set(order)].filter(id => leads.has(id))
   if (bag?.focusLead) {
@@ -569,6 +611,7 @@ export function questRows(bits, s, bag) {
 
 export function dayContext(s, bag) {
   return [neighbourhood(s), s.sharedJournal, bag.flashCell, bag.flashCell && flashAvailable(s, bag), bag.knows('bin'), bag.knows('bin') && !bag.parcel && bag.revision, bag.focusLead, canStore(s, bag), s.season, s.timeOfDay, s.grandma?.basket, s.strandPower, s.strandWire, !!(s.strandA || s.strandB), !!(s.strandA && s.strandB), s.strandLatch, s.foldOn, s.surveyOn, s.feederOn, bag.expressUsed,
+    bag.knows('blank-press'), bag.knows('day-press') && bag.revision, s.roomProof?.cue, s.roomProof?.stamps, s.roomProof?.filed,
     s.watch?.day, bag.fitted('lens'), bag.fitted('felt'), bag.signed.size, bag.stampCount, bag.weighbill, bag.benchTicket, bag.knows('roll-back'), bag.tracingCount, bag.counterfoil, bag.roubles >= stampPrice,
     bag.hasPaper?.('waybill'), bag.hasPaper?.('workOrder'), bag.hasPaper?.('duplicate'), bag.hasPaper?.('reply'),
     bag.claimStage === 'copy' && bag.paperSeen?.('duplicate', true), bag.needsFax, bag.hasPaper?.('fax'), bag.hasPaper?.('envelope'),
