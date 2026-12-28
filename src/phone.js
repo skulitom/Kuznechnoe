@@ -988,7 +988,9 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
   }
   function showActions(id, variant) {
     const place = entries.find(i => i.slot === id)
-    if (!place || planning) return
+    // A live exchange may have removed the exact choice while its
+    // actions were open. Return to the bag or results, never a replacement.
+    if (!place || planning || variant && !place.items.some(item => item.id === variant)) return
     const root = modal.querySelector('.screen')
     root.querySelector('details[open]')?.removeAttribute('open')
     root.querySelector('.inventoryBag').insertAdjacentHTML('beforeend', menuPanel(itemActions(place, variant), id, place.name, cell(id)?.classList.contains('slot')))

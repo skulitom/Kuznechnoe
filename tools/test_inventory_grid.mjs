@@ -44,7 +44,8 @@ test('a stack can be moved off the number row, swapped and bound again across re
 test('manual moves never pull a neighbour into the gap in a crowded bag', t => {
   const food = Object.fromEntries(['alenka', 'buratino', 'chips-crab', 'tetrad', 'druzhba', 'myach',
     'udochka', 'pepsi', 'lisichka', 'okun', 'sushki', 'plata'].map(id => [id, 1]))
-  const { cells, load } = pack(t, { food })
+  const { s, cells, load } = pack(t, { food })
+  s.packedHelmet = 1
   const bag = load(), expected = cells(bag)
   assert.ok(expected[13] && !expected[18])
   function move(from, to) {
@@ -55,6 +56,10 @@ test('manual moves never pull a neighbour into the gap in a crowded bag', t => {
     assert.deepEqual(cells(bag), expected)
     assert.deepEqual(cells(load()), expected)
   }
+  // A helmet in a numbered square is a placement, not a shortcut.
+  // Taking it out must still leave that number empty.
+  assert.ok(expected.includes('helmet'))
+  move(0, expected.indexOf('helmet'))
   move(0, 18)
   move(18, 1)
   move(11, 0)

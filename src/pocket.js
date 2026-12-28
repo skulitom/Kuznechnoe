@@ -455,13 +455,11 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     const id = cells[from], other = cells[to]
     if (from === to || to >= cells.length || !validPlace(id, to)) return
     if (other) return moveCells([id, to], [other, from])
-    if (!layout.has(id)) {
-      for (let i = slotKeys.length; i < cells.length; i++) {
-        const loose = cells[i]
-        if (loose === id || !validPlace(loose, i) || slots[loose] || layout.has(loose)) continue
-        for (const [item, at] of layout) if (at === i) layout.delete(item)
-        layout.set(loose, i)
-      }
+    for (let i = slotKeys.length; i < cells.length; i++) {
+      const loose = cells[i]
+      if (loose === id || !validPlace(loose, i) || slots[loose] || layout.has(loose)) continue
+      for (const [item, at] of layout) if (at === i) layout.delete(item)
+      layout.set(loose, i)
     }
     moveCells([id, to])
   }
