@@ -73,6 +73,25 @@ class TestHitches(unittest.TestCase):
         with patch.dict(start, fov=73), self.assertRaises(ValueError):
             profile.validate('resume', data)
 
+    def test_inventory_needs_real_items_both_visits_and_the_phone(self):
+        start = dict(walk(profile.street), timeOfDay='night', season='Summer', weather='overcast',
+                     page=None, packed=0)
+        rows = {}
+        for name in ('first', 'repeat', 'phone'):
+            phone = name == 'phone'
+            rows[name] = sample(dict(start, page='home' if phone else 'inventory', packed=0 if phone else 8))
+            rows[name + '-close'] = sample(start.copy())
+        data = {'start': start, 'results': rows}
+        profile.validate('inventory', data)
+        for point, invalid in [(start, dict(page='home')), (rows['first']['end'], dict(packed=0)),
+                               (rows['repeat']['end'], dict(page=None)), (rows['phone']['end'], dict(page='inventory')),
+                               (rows['phone-close']['end'], dict(page='home')), (rows['repeat-close']['end'], dict(x=0))]:
+            with patch.dict(point, invalid), self.assertRaises(ValueError):
+                profile.validate('inventory', data)
+        del rows['repeat']
+        with self.assertRaises(ValueError):
+            profile.validate('inventory', data)
+
     def test_poster_and_two_unopened_packs_in_each_mode(self):
         for name, hour, sky in [('actions', 'night', 'overcast'), ('tuesday-actions', 'morning', 'clear')]:
             start = dict(walk(profile.porch), timeOfDay=hour, season='Summer', weather=sky, held=None, heard=False)
@@ -423,6 +442,16 @@ class TestHitches(unittest.TestCase):
         row['inputAfterReadyMs'] = 2800
         with self.assertRaisesRegex(ValueError, 'Premature'):
             profile.validate('night', {'start': start, 'results': {'night': row}})
+
+    def test_night_diagnostics_need_the_first_completed_view(self):
+        start = walk(profile.starts['night'])
+        row = sample(dict(start, timeOfDay='night'))
+        row.update(frames=[{'calls': 0}] + [{'calls': 1}] * 59, submitMs=19, redrawMs=1210)
+        data = {'start': start, 'results': {'night': row}}
+        profile.validate('night', data)
+        for bad in (dict(submitMs=2), dict(redrawMs=0), dict(redrawMs=float('inf'))):
+            with patch.dict(row, bad), self.assertRaisesRegex(ValueError, 'redraw'):
+                profile.validate('night', data)
 
     def test_gap_limit_checks_every_run(self):
         rows = [{'metrics': profile.metrics([16, gap])} for gap in (16, 1000, 999.999)]

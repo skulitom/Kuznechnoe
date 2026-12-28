@@ -15,13 +15,16 @@ from profile_walk import serve, views
 default_cases = ('turn', 'sprint', 'shop', 'night')
 looking = ('turn', 'spins', 'power', 'weave', 'market', 'stairs')
 snacks = ('actions', 'tuesday-actions')
+summer_nights = ('actions', 'resume', 'stairs', 'inventory')
 porch = '61.12222657,29.88245054,111.801,15.255,65'  # the missing-cat poster at the front door
+street = '61.120568,29.881136,238,4,56'  # southwest walk after Settings
 entrance = '61.12283027,29.88452301,311.6177,1.2,68'  # Pyaterochka
 upstairs = '61.12212793,29.88260168,211.8,12,73,25'  # Nyusha’s room
 starts = {
     **dict.fromkeys(snacks, porch),
     'stairs': porch,
-    'resume': '61.120568,29.881136,238,4,56',  # southwest walk after Settings
+    'resume': street,
+    'inventory': street,
     'swim': '61.13662290,29.84476526,180,9,67',  # Okunovka Beach
     'quarry': '61.12962299,29.83262015,295,8,72',  # upper rim
     'bridge': '61.12395962,29.86519540,239.7,4,72',  # marsh footbridge
@@ -77,10 +80,17 @@ def visit(browser, base, scenario, device, cpu, timeout, diagnostics=False, requ
           observer.observe(document, {childList: true, subtree: true})
         }""")
         query = 'season=summer&sky=clear&time=daytime'
-        if scenario in ('actions', 'resume', 'stairs'):
+        if scenario in summer_nights:
             query = 'season=summer&sky=overcast&time=night'
         elif scenario == 'tuesday-actions':
             query = 'game=tuesday'
+        if scenario == 'inventory':
+            page.add_init_script("""if (self === top && location.protocol.startsWith('http')) {
+              localStorage.setItem('kuznechnoe.pocket.v1', JSON.stringify({
+                rockets:2, sparklers:3, food:{stakan:4, lakomka:4, alenka:2, pogoda:1, kopeek:4, lasunka:4},
+                slots:{stakan:'1', lakomka:'2', alenka:'3', pogoda:'4', rockets:'5', sparklers:'6'}
+              }))
+            }""")
         if scenario in snacks:
             # A fresh browser context for each visit. Both packs must be
             # unopened on every run, including repeats of the benchmark.
@@ -196,17 +206,17 @@ def check_view(state, link):
 
 def validate(scenario, data):
     start, rows = data['start'], data['results']
-    hour = {'actions': 'night', 'resume': 'night', 'stairs': 'night', 'tuesday-actions': 'morning'}.get(scenario, 'daytime')
+    hour = 'night' if scenario in summer_nights else 'morning' if scenario == 'tuesday-actions' else 'daytime'
     require(start['mode'] == 'walk' and start['timeOfDay'] == hour, f'Expected {hour} walk: {start}')
     check_view(start, starts[scenario])
-    if scenario in snacks or scenario in ('resume', 'stairs'):
+    if scenario in summer_nights or scenario == 'tuesday-actions':
         sky = 'clear' if scenario == 'tuesday-actions' else 'overcast'
         for point in [start, *(row['end'] for row in rows.values())]:
             require(point['season'] == 'Summer' and point['weather'] == sky and point['timeOfDay'] == hour,
                     f'Changed test conditions: {point}')
     for name, row in rows.items():
         require(row['end']['mode'] == 'walk' and len(row['gaps']) >= 10, f'Incomplete {name} sample')
-        if scenario in ('swim', 'quarry', 'stadium', 'church', 'storm-shop', 'resume', 'stairs') + snacks and 'frames' in row:
+        if scenario in ('swim', 'quarry', 'stadium', 'church', 'night', 'storm-shop', 'resume', 'stairs') + snacks and 'frames' in row:
             # A slow first draw may finish after the next input.
             # Only submission must be inside the first interval with a draw.
             first = next((i for i, frame in enumerate(row['frames']) if frame['calls']), None)
@@ -408,6 +418,16 @@ def validate(scenario, data):
             for point in (turn, end):
                 require(abs(point['heading'] - start['heading']) < 1 and abs(point['pitch'] - pitch) < 1,
                         'Unexpected turn after Settings')
+    elif scenario == 'inventory':
+        expected = {'first': 'inventory', 'repeat': 'inventory', 'phone': 'home'}
+        require(set(rows) == set(expected) | {name + '-close' for name in expected}, 'Incomplete inventory visit')
+        require(start['page'] is None, 'Expected to start with the bag closed')
+        for name, page in expected.items():
+            opened, closed = rows[name]['end'], rows[name + '-close']['end']
+            require(opened['page'] == page and closed['page'] is None, f'Missed {name} toggle')
+            require(max(distance(start, point) for point in (opened, closed)) < .5, 'Moved while checking the bag')
+            if page == 'inventory':
+                require(opened['packed'] >= 6, 'Expected a populated inventory')
     elif scenario in snacks:
         expected = {'poster'} | {f'{phase}-{food}' for phase in ('hold', 'open', 'bite', 'stow')
                                  for food in ('stakan', 'lakomka')}

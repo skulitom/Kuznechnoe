@@ -51,6 +51,7 @@ Each case starts in a fresh browser context. Unless specified below, the walk st
 | `sprint` | Hold Shift and W for 4.5 seconds of movement along the pine route. Require over 25 metres of displacement. |
 | `shop` | Jump from town to Pyaterochka via a walk link. Check the door is closed and offers Open. Press E, wait for the sliding doors and hold W to enter. Verify the doors opened, the walker moved over five metres and the shop reports the walker inside. Compare `arrival` and `entry` separately. |
 | `resume` | On an overcast summer night, open Settings → Display, enable freeze recording and close the dialog. The first sample starts at dismissal. Walk forward about 7.5 metres, back and repeat, checking the direction, weather and return position. |
+| `inventory` | At the same spot as `resume`, open and close a populated bag twice with I, then the phone with Z. Check the contents and the return to the walk each time. |
 | `actions` | On an overcast summer night, tear off a Tishka strip at the front door. Take out, unwrap, bite and put away each of two ice creams. Check the strip animation, the new entry in the phone, both eating animations and the portions left after each bite. |
 | `tuesday-actions` | Repeat the same actions in Tuesday Again, using the story’s clear summer morning. The two unopened packs and their shortcut keys exist only in the test context. |
 | `stairs` | On an overcast summer night, walk from the poster to the entrance, open both doors and climb to the flat. Walk down the hall to the study doorway and back outside. Repeat on foot. Check the top landing, the hall and the courtyard on both visits. |
@@ -73,7 +74,9 @@ The two food cases seed the same two unopened packs in each fresh context. They 
 
 The `resume` case toggles the in-game recorder. With `--diagnostics` the benchmark takes over recording to avoid measuring the same frame twice. Omit that flag to exercise the recorder itself.
 
-With `--diagnostics`, every `resume`, `actions`, `tuesday-actions`, `stairs`, `swim`, `quarry`, `stadium`, `church` and `storm-shop` phase also measures from the first input to the first 3D scene submission (`submitMs`) and observed GPU completion (`redrawMs`). The WebGL fence includes queued work and polling delay. A skipped draw does not count. A submission must occur within its phase, but completion may follow the next input. The runner checks outstanding fences after all phases, leaving input durations and frame intervals unchanged. This measures the first new frame, which may precede the full gesture or dive. The map uses a 2D canvas, so `bridge` only checks frame intervals and game state.
+For `--case inventory`, compare the callback gaps for the first visit and the repeat. An open panel can suspend 3D drawing, so these phases do not require a new scene submission.
+
+With `--diagnostics`, every `night`, `resume`, `actions`, `tuesday-actions`, `stairs`, `swim`, `quarry`, `stadium`, `church` and `storm-shop` phase also measures from the first input to the first 3D scene submission (`submitMs`) and observed GPU completion (`redrawMs`). The WebGL fence includes queued work and polling delay. A skipped draw does not count. A submission must occur within its phase, but completion may follow the next input. The runner checks outstanding fences after all phases, leaving input durations and frame intervals unchanged. This measures the first new frame, which may precede the full gesture or dive. The map uses a 2D canvas, so `bridge` only checks frame intervals and game state.
 
 To check for pauses while walking past the shop, run
 `python tools/profile_hitches.py dist --case storefront --device desktop --diagnostics --gap-limit-ms 1000`.
@@ -129,6 +132,8 @@ Use ordinary timing to confirm a change since the diagnostics themselves add som
 Open **Settings → Display** and turn on **Record freezes**. Reproduce the pause, then return to the same tab and choose **Save freeze report (JSON)**. Recording starts after loading. Turning it off stops collection and preserves the report until the page reloads. Nothing is sent automatically.
 
 The report keeps the 100 most recent events of 250 ms or longer. It includes rounded in-game positions and headings, sky and season, selected actions, timing phases, draw counts and pixels. It excludes names, chat, key presses and saved progress. Review the file before sharing.
+
+`settingsOpen` marks a frame that started in Settings. For ten seconds after returning, `sinceSettingsMs` measures from the first recorded frame back, which has a value of zero. If `settingsViaPause` is present, the player visited Settings from the Escape menu and the timer starts when play resumes. These optional fields describe when the frame started, even if a slow draw finished several seconds later.
 
 A `callback` event describes the frame immediately before a long gap between animation callbacks. A `draw completion` event measures elapsed wall time from submission to the existing software renderer fence, including any queue and polling delay. Both can describe the same pause. Match their frame numbers before counting incidents. Hardware rendering adds no extra fences. The command-line benchmark takes priority while active.
 

@@ -8,7 +8,12 @@ async ({scenario, entrance, finger, courtyard, upstairs}) => {
     const game = JSON.parse(render_game_to_text())
     const {mode, heading, x, z, timeOfDay, shop, apartment, flashlight, weather, elevation} = game
     const view = {mode, heading, x, z, timeOfDay, shop}
-    if (snacks || scenario === 'resume' || scenario === 'stairs') Object.assign(view, {weather, season: game.season})
+    if (snacks || ['resume', 'stairs', 'inventory'].includes(scenario)) Object.assign(view, {weather, season: game.season})
+    if (scenario === 'inventory') {
+      const dialog = document.querySelector('dialog[open]')
+      view.page = dialog ? dialog.querySelector('.screen')?.dataset.page ?? 'other' : null
+      view.packed = dialog?.querySelectorAll('.inventoryBag .slot[data-item]').length ?? 0
+    }
     if (scenario === 'resume') Object.assign(view, {fov: game.verticalFov, pitch: game.pitchDown})
     if (scenario === 'stairs') Object.assign(view, {
       pitch: game.pitchDown, room: apartment.room, door: apartment.door,
@@ -35,7 +40,7 @@ async ({scenario, entrance, finger, courtyard, upstairs}) => {
     key(name, false)
   }
   const start = state(), results = {}, profile = window.walkProfiler
-  const action = profile && (gestures || snacks || ['resume', 'stairs', 'storm-shop', 'swim', 'quarry'].includes(scenario))
+  const action = profile && (gestures || snacks || ['resume', 'stairs', 'night', 'storm-shop', 'swim', 'quarry'].includes(scenario))
   const completions = []
   async function measure(name, play, delay = 0, response = action && firstDraw(name)) {
     const gaps = [], origin = state(), frames = profile && []
@@ -229,6 +234,17 @@ async ({scenario, entrance, finger, courtyard, upstairs}) => {
         for (let i = 0; i < 12; i++) await turn(frame)
         for (let i = 0; i < 12; i++) await frame()
       }
+    }
+  } else if (scenario === 'inventory') {
+    // These panels are painted by the browser. The world can stop
+    // drawing while they are open, so measure the callback gaps.
+    for (const name of ['first', 'repeat', 'phone']) {
+      const toggle = async (_, hold) => {
+        tap(name === 'phone' ? 'z' : 'i')
+        await hold(1800)
+      }
+      await measure(name, toggle)
+      await measure(name + '-close', toggle)
     }
   } else if (snacks) {
     const canvas = document.querySelector('#world')
