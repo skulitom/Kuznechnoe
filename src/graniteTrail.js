@@ -29,7 +29,9 @@ function glove() {
     pieces.push(pad(x, .014, z, .019, .016, length, -x * 3, i === 2 ? 0xf2ac31 : yellow))
     pieces.push(pad(x * 1.14, .014, z - length * .61, .019, .015, .018, 0, 0xb16825))
   }
-  return merge(pieces).rotateY(1.13).translate(-.21, 0, -.054)
+  // From the wagon the near face of the block hides the cuff if the two
+  // overlap. Lay the glove on the clear side, fingers towards the next spill.
+  return merge(pieces).rotateY(1.71).translate(-.07, 0, .34)
 }
 
 // The blue and copper bands run right through the broken stone. Little

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { Scene, Vector3 } from 'three'
+import { Box3, Color, Raycaster, Scene, Vector3 } from 'three'
 import { play } from '../src/gameMode.js'
 import { graniteTrail } from '../src/graniteTrail.js'
 import { loadHatch, loadYaw } from '../src/loadHatchPlan.js'
@@ -142,6 +142,37 @@ test('the entire ride stays within the map, clear of overhead wires, poles and s
     }
   }
   assert.ok(Number.isFinite(lowest) && lowest > 6.4)
+})
+
+test('the block leaves the cuff in sight when approaching along the spill', () => {
+  const yard = new Scene(), show = graniteTrail(yard, floor, snowDepth)
+  const [x, z] = railPoint(-51.6, 7)
+  for (const season of [1, 3]) {
+    const s = { x, z, season, mode: 'walk', freshSnow: 1 }
+    snowDepth.weather(s)
+    show(s)
+    yard.updateMatrixWorld(true)
+    const glove = yard.getObjectByName('quarry glove')
+    const { color, position } = glove.geometry.attributes
+    const ink = i => new Color().fromBufferAttribute(color, i).getHex()
+    const cuff = new Box3()
+    for (let i = 0; i < position.count; i++)
+      if (ink(i) === 0x2a4649) cuff.expandByPoint(new Vector3().fromBufferAttribute(position, i))
+    assert.ok(!cuff.isEmpty())
+    for (const [u, w] of [[-47.8, 6.07], [-50.6, 6.1]]) {
+      const [x, z] = railPoint(u, w)
+      const origin = start({ x, z }, season).eye()
+      // Allow for the yellow band running round the middle of the cuff.
+      const visible = [.2, .4, .6, .8, .95].filter(h => {
+        const at = cuff.getCenter(new Vector3())
+        at.y = cuff.min.y + (cuff.max.y - cuff.min.y) * h
+        glove.localToWorld(at)
+        const [hit] = new Raycaster(origin, at.sub(origin).normalize()).intersectObject(glove)
+        return hit && ink(hit.face.a) === 0x2a4649
+      })
+      assert.ok(visible.length >= 3)
+    }
+  }
 })
 
 test('the spills remain on the walkable side and the glove stays visible in fresh snow', () => {
