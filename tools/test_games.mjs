@@ -150,6 +150,50 @@ test('a shared visit carries its own world and identity only to the first player
   }
 })
 
+test('Resume uses the selected position, town and seat even if tab storage is full', () => {
+  for (const mode of games) {
+    play(mode, '112233445566')
+    const original = visitor()
+    const guest = { code: codeMark() + secret, host: false, slot: 2, me: 'd'.repeat(32) }
+    const shared = { doors: '102', own: { doors: '000' } }
+    townBook(original).keep(shared, shared.own)
+    keepGroup(guest, original)
+    keepPlace(spot, original)
+    keepForLater(sky, original)
+    const fresh = reopen(original)
+    // Same tab, old data from a different visit. No room to replace it.
+    keepPlace({ ...spot, x: 15 }, fresh)
+    keepGroup({ ...guest, slot: 1, me: 'e'.repeat(32) }, fresh)
+    fresh.sessionStorage.setItem(ownKey('town'), '{"doors":"111"}')
+    fresh.sessionStorage.setItem = () => { throw new DOMException('Full', 'QuotaExceededError') }
+    assert.ok(takeResume(resumeGame(fresh), fresh))
+    assert.deepEqual(lastPlace(fresh), spot)
+    assert.deepEqual(townBook(fresh).last(), shared)
+    assert.equal(lastGroup(fresh).me, guest.me)
+    assert.equal(lastGroup(fresh), null)
+    assert.equal(resumeGame(reopen(original)), null, 'a second tab cannot take the same seat')
+  }
+})
+
+test('closing a walk keeps the latest step even after a failed tab write and recovers when space returns', () => {
+  const tab = visitor()
+  keepPlace(spot, tab)
+  const write = tab.sessionStorage.setItem
+  tab.sessionStorage.setItem = () => { throw new DOMException('Full', 'QuotaExceededError') }
+  const moved = { ...spot, x: 115 }
+  assert.equal(keepPlace(moved, tab), false)
+  keepForLater(sky, tab)
+  const fresh = reopen(tab)
+  assert.ok(takeResume(resumeGame(fresh), fresh))
+  assert.deepEqual(lastPlace(fresh), moved)
+  tab.sessionStorage.setItem = write
+  keepPlace(spot, tab)
+  keepForLater(sky, tab)
+  const next = reopen(tab)
+  assert.ok(takeResume(resumeGame(next), next))
+  assert.deepEqual(lastPlace(next), spot)
+})
+
 test('a closed story never redirects a location, invitation, sky or explicit play to its slot', () => {
   play('tuesday', 'aabbccddeeff')
   const old = visitor()

@@ -6,18 +6,32 @@ import { fitPose, invitation, passOn, readConditionsMessage, readFaces, readTerm
 // closed game's position and party once the player chooses Resume.
 const placeKey = 'place', groupKey = 'group', townKey = 'town', homeKey = 'town.v1'
 const resumed = new WeakSet()
+// A full tab can still read its previous walk. Keep the newer snapshot
+// for this page, both for Resume and for the local save written on exit.
+const pending = new WeakMap()
 
 function keep(name, value, browser) {
   const key = ownKey(name)
+  let text
   try {
-    if (value) browser.sessionStorage.setItem(key, JSON.stringify(value))
+    text = value ? JSON.stringify(value) : null
+    if (value) browser.sessionStorage.setItem(key, text)
     else browser.sessionStorage.removeItem(key)
+    pending.get(browser)?.delete(key)
     return true
-  } catch { return false }
+  } catch {
+    if (text !== undefined) {
+      if (!pending.has(browser)) pending.set(browser, new Map())
+      pending.get(browser).set(key, text)
+    }
+    return false
+  }
 }
 function read(name, browser, store = 'sessionStorage') {
   try {
-    return JSON.parse(browser[store].getItem(ownKey(name))) || null
+    const key = ownKey(name)
+    const latest = store === 'sessionStorage' && pending.get(browser)
+    return JSON.parse(latest && latest.has(key) ? latest.get(key) : browser[store].getItem(key)) || null
   } catch { return null }
 }
 const returned = browser => resumed.has(browser) || returningTab(browser)
