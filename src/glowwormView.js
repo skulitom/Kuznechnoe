@@ -91,10 +91,11 @@ export function glowwormView(scene, prepare) {
     }))
     for (const o of [bodies, pools, halos]) {
       o.frustumCulled = false
+      o.visible = false
       scene.add(o)
     }
   }
-  return (list, camera, renderer, flying = []) => {
+  function draw(list, camera, renderer, flying = []) {
     if (!list.length && !flying.length) {
       if (bodies) bodies.visible = pools.visible = halos.visible = false
       return
@@ -126,4 +127,12 @@ export function glowwormView(scene, prepare) {
       o.instanceMatrix.needsUpdate = true
     }
   }
+  // The halo reaches the walker before the light on the ground.
+  // Ask for both programs before either comes into view.
+  return Object.assign(draw, {
+    prepare() {
+      if (!bodies) make()
+      return [bodies, pools, halos]
+    },
+  })
 }

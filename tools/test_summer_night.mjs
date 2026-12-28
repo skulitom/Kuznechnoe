@@ -263,6 +263,27 @@ test('glow-worms dim under a firework and recover after it has faded', () => {
   assert.ok(w.lit > .3)
 })
 
+test('preparing the glow and its pool leaves daylight empty and reuses both shapes on approach', () => {
+  const scene = new T.Scene(), camera = new T.PerspectiveCamera()
+  const draw = glowwormView(scene, () => {}), renderer = { getCurrentViewport: () => ({ w: 720 }) }
+  const surfaces = draw.prepare()
+  assert.equal(surfaces.length, 3)
+  assert.ok(surfaces.every(o => !o.visible && o.geometry.attributes.position))
+  const worm = { at: [1, .4, 0], x: 1, y: 0, z: 0, lit: 1, size: 1, yaw: 0 }
+  camera.position.x = 24
+  draw([worm], camera, renderer)
+  assert.deepEqual(surfaces.filter(o => o.visible), surfaces.filter(o => o.isPoints))
+  assert.ok(surfaces.some(o => o.isPoints))
+  camera.position.x = 0
+  draw([worm], camera, renderer)
+  assert.ok(surfaces.every(o => o.visible))
+  assert.equal(scene.children.length, surfaces.length)
+  draw.prepare().forEach((o, i) => assert.equal(o, surfaces[i]))
+  assert.ok(surfaces.every(o => o.visible))
+  draw([], camera, renderer)
+  assert.ok(surfaces.every(o => !o.visible))
+})
+
 test('warming night textures leaves daylight intact and does not repeat the survey at night', async () => {
   let painted = 0, asked = 0
   const climate = atmosphere(() => ++painted), sheet = {}

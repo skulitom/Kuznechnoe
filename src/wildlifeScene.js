@@ -110,5 +110,8 @@ export async function wildlifeScene({
     showFox(walking && fox.active)
     showGlowworms(walking ? glowworms.list : [], camera, renderer, walking ? glowworms.flying : [])
   }
-  return { wildlife: { fox, snakes, insects, dragonflies, glowworms, crickets, birds, animals }, showWildlife }
+  return {
+    wildlife: { fox, snakes, insects, dragonflies, glowworms, crickets, birds, animals },
+    showWildlife, prepareGlowworms: showGlowworms.prepare,
+  }
 }
