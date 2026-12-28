@@ -719,7 +719,9 @@ quarry recorder. Only the person looking at this plate gets those two leads. Bot
 work for someone who finds them independently. Grandma can recognise the recorder another way.
 
 Aim at a ring or contact and use the prompt. The hook or rocket comes out of the player’s pocket
-for the shot, then the previous selection returns. For a free shot or a rescue, select the tool first.
+for the shot, then the previous selection returns. A friend crouching towards you can offer a
+shoulder the same way. If they stand up before the hook arrives, you stay put. For a free shot,
+select the tool first.
 
 The shutter needs power and the blue latch, in either order. For power, thread the pink contacts
 or throw both gold hand switches. For the latch, hook the blue eye or reach it from the powered

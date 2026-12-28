@@ -110,3 +110,42 @@ test('aim and fire at a friend away from the fixed rings, with a clear shot and 
     assert.ok(!p.reeling && !s.cast)
   }
 })
+
+test('E borrows a packed hook only for a braced helper who still owns the same visit', () => {
+  for (const change of ['none', 'leave', 'stand']) {
+    const { s, p, other } = field()
+    s.food = 'alenka'
+    let visit = 1, ready = true
+    const group = { awake: [other], others: [other], moved() {}, visit: () => visit }
+    const game = strandPlay({ s, player: p, friends: () => group, sound() {},
+      eye: () => p.surface(s.x, s.z) + eyeHeight(s) + s.jump,
+      canBorrow: id => ready && id === hookId,
+      borrow(id) { assert.equal(id, hookId); s.food = id; return true },
+      release(id) { assert.equal(id, hookId); s.food = 'alenka' },
+    })
+    assert.equal(game.target(false), undefined)
+    assert.equal(game.fire(), false)
+    const aim = game.target()
+    assert.equal(aim.act, 'rescue')
+    assert.equal(s.food, 'alenka')
+    ready = false
+    assert.equal(game.fire(aim), false)
+    ready = true
+    visit++
+    assert.equal(game.fire(aim), false)
+    other.told = { ...other, crouch: 0 }
+    assert.equal(game.target(), undefined)
+    delete other.told
+    assert.ok(game.fire(game.target()))
+    assert.equal(s.food, hookId)
+    if (change === 'leave') visit++
+    if (change === 'stand') other.crouch = 0
+    for (let i = 0; i < 60; i++) {
+      game.step(.05)
+      p.step(.05, 0, 0, false, undefined, false, group.others)
+    }
+    assert.equal(s.z < -12, change === 'none')
+    assert.equal(s.food, 'alenka')
+    assert.ok(!s.cast)
+  }
+})

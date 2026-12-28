@@ -155,7 +155,8 @@ export function sameOffer(first, next) {
   if (first.kind === 'carbonDoor' || first.kind === 'direct' || first.kind === 'samovar' || first.kind === 'teaLift' || first.kind === 'loadHatch' || first.kind === 'siding')
     return first.what === next.what && first.act === next.act
   if (first.kind === 'action') return first.id === next.id
-  if (first.kind === 'strand' && first.what.act === 'rescue') return next.what.act === 'rescue' && first.what.slot === next.what.slot
+  if (first.kind === 'strand' && first.what.act === 'rescue')
+    return next.what.act === 'rescue' && first.what.slot === next.what.slot && first.what.visit === next.what.visit
   if (objects.has(first.kind)) return first.what === next.what
   // Seats and switches are calculated anew each time. A neighbour may have
   // taken this exact place on a bench, or already turned the light on.

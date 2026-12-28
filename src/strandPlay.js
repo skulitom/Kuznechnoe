@@ -74,8 +74,11 @@ export function strandPlay({ s, player, learned, eye, friends, sound, reduced, f
   function target(fromPocket = true) {
     if (!free()) return
     const yard = close()
-    // A friend's shoulder is only a target when deliberately aiming the hook.
-    const friendsInReach = s.food === hookId && friends().awake?.length && rescueSites(s, player, friends().awake)
+    // Crouching towards us offers a shoulder. A free shot still requires
+    // the hook in hand, as does the actual landing after the cast.
+    const group = friends()
+    const friendsInReach = group.awake?.length && (s.food === hookId || fromPocket && canBorrow(hookId)) &&
+      rescueSites(s, player, group.awake, fromPocket)
     if (!yard && !friendsInReach?.length && !outdoor.some(byRing)) return
     const fixed = yard ? targets : outdoor, from = start(), c = cos(s.pitch)
     let best, score = -1
@@ -94,13 +97,15 @@ export function strandPlay({ s, player, learned, eye, friends, sound, reduced, f
       score = rank
       best = site
     }
+    if (best?.act === 'rescue') best.visit = group.visit?.(best.slot)
     return best
   }
   function hit(site, cast = false) {
     // A moving shoulder can withdraw and a landing can become occupied
     // in flight. Only the effect that actually happened goes in the phone.
     let fact
-    if (site.act === 'rescue' && reelBeside(site, s, player, friends().awake ?? [])) fact = 'hook-brace'
+    if (site.act === 'rescue' && site.visit === friends().visit?.(site.slot) &&
+        reelBeside(site, s, player, friends().awake ?? [])) fact = 'hook-brace'
     if (site.act === 'a') s.strandA = true
     if (site.act === 'b') s.strandB = true
     if (site === surveyPoint) s.surveyOn = !s.surveyOn
@@ -130,7 +135,8 @@ export function strandPlay({ s, player, learned, eye, friends, sound, reduced, f
     // Only the interaction on a specific, still-valid site can draw a tool.
     // A free shot always uses the player's selection, including on a miss.
     const from = start(), site = target(!!expected)
-    if (expected && expected !== site && !(site?.act === 'rescue' && expected.act === 'rescue' && site.slot === expected.slot)) return false
+    if (expected && expected !== site && !(site?.act === 'rescue' && expected.act === 'rescue' &&
+        site.slot === expected.slot && site.visit === expected.visit)) return false
     if (site && hand(site, between(from, site))) {
       hit(site)
       return true

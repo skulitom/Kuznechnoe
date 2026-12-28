@@ -28,13 +28,13 @@ function landing(s, player, p, others) {
   }
 }
 
-const ready = s => story() && s.mode === 'walk' && s.food === hookId && !s.hurtRest
+const ready = (s, pocket) => story() && s.mode === 'walk' && (s.food === hookId || pocket) && !s.hurtRest
 const height = p => p.y + 1.47 - p.crouch
 
-export function rescueSites(s, player, others = []) {
+export function rescueSites(s, player, others = [], pocket = false) {
   const sites = []
-  if (ready(s)) for (const p of others) {
-    if (braced(s, player, p) && landing(s, player, p, others))
+  if (ready(s, pocket)) for (const p of others) {
+    if (braced(s, player, p) && (!p.told || braced(s, player, p.told)) && landing(s, player, p, others))
       sites.push({ act: 'rescue', slot: p.slot, x: p.x, y: height(p), z: p.z })
   }
   return sites
