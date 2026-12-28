@@ -24,6 +24,9 @@ add('papers', turn(-5, shape('#c57a38', 'M4 39V10Q4 7 7 7H19L23 11H41Q44 11 44 1
   shape('#efb558', 'M2 18H46L43 40Q43 42 40 42H8Q5 42 5 40Z') + line('#ffdc83', 'M5 20H43', 2) +
   box(14, 25, 20, 9, 1, ivory) + line('#8d6750', 'M18 29H30')))
 const paperInk = '#3a5c6f', stampInk = '#be523c'
+add('printout', turn(-7, shape('#fffdf6', 'M8 4H32L40 12V44H8Z') +
+  shape(steel, 'M32 4V12H40Z') + line(ink, 'M13 11H24M13 18H33M13 22H28M13 26H33M13 30H23') +
+  line(steel, 'M13 37H33M35 16v2M35 24v2M35 32v2')))
 add('fax earnings mail receipt workOrder waybill counterfoil', turn(6,
   shape(ivory, 'M10 4H38V44L33 41L28 44L24 41L19 44L14 41L10 44Z') +
   line(paperInk, 'M15 11H33M15 16H33M15 21H26', 2) + turn(-17, line(stampInk, 'M13 27H31V35H13ZM17 31H27', 2))))

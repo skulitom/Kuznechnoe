@@ -1,4 +1,5 @@
 import { tidyName } from './desktopFiles.js'
+import { printWindow } from './notepadPrint.js'
 import { calculator, levels, minefield } from './desktopGames.js'
 import { image, make } from './desktopIcons.js'
 import { tr } from './language.js'
@@ -31,7 +32,9 @@ export function software(os) {
     if (w.old) return
     const paper = make('textarea')
     let saved = file?.data ?? ''
-    const label = () => w.rename((file?.name ?? tr('Без имени', 'Untitled')) + ' — ' + tr('Блокнот', 'Notepad'))
+    const name = () => file?.name ?? tr('Без имени', 'Untitled')
+    const label = () => w.rename(name() + ' — ' + tr('Блокнот', 'Notepad'))
+    const print = () => printWindow(os, name(), paper)
     async function save(rename) {
       const data = paper.value, done = await keep(file, 'text', data, rename)
       if (!done) return false
@@ -47,6 +50,7 @@ export function software(os) {
         [tr('Открыть…', 'Open…'), () => explorer('docs')],
         [tr('Сохранить', 'Save'), () => save()],
         [tr('Сохранить как…', 'Save as…'), () => save(true)],
+        ...(os.printPage ? [null, [tr('Печать…', 'Print…'), print]] : []),
         null,
         [tr('Выход', 'Exit'), () => w.close()],
       ]],
@@ -66,9 +70,14 @@ export function software(os) {
     paper.spellcheck = false
     paper.setAttribute('aria-label', tr('Текст', 'Text'))
     paper.onkeydown = e => {
-      if (!(e.ctrlKey || e.metaKey) || e.code !== 'KeyS') return
-      e.preventDefault()
-      save()
+      if (!(e.ctrlKey || e.metaKey)) return
+      if (os.printPage && e.code === 'KeyP') {
+        e.preventDefault()
+        if (!e.repeat) print()
+      } else if (e.code === 'KeyS') {
+        e.preventDefault()
+        save()
+      }
     }
     w.body.append(paper)
     w.leaving = async () => {

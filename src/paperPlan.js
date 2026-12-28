@@ -44,6 +44,7 @@ const sections = [
     ...Object.fromEntries(posters.map(p => [stripId(p.name), [`Корешок · ${p.called[0]}`, `Strip · ${p.name}`]])),
   }],
   [['В городе', 'Around town'], {
+    printout: ['Распечатка', 'Printout'],
     calendarLeaf: ['Листок календаря', 'Calendar leaf'],
     'tracing-air': ['Копия · Лестница', 'Tracing · Stairs'],
     'tracing-call': ['Копия · Почтовые ящики', 'Tracing · Mailboxes'],
@@ -66,4 +67,4 @@ export function paperGroups(ids) {
 // earned papers follow the original transaction, even for an older save.
 export const looseIds = ['fax', 'envelope', 'duplicate', 'reply', 'earnings', 'mail', 'summitCopy',
   'workOrder', 'benchTicket', 'waybill', ...tracingIds, ...posters.map(p => stripId(p.name))]
-export const dailyPapers = ['fax', 'earnings', 'mail']
+export const dailyPapers = ['fax', 'earnings', 'mail', 'printout']

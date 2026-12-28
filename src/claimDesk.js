@@ -87,6 +87,8 @@ export function claimUseLabel(id) {
 }
 
 export function claimLabel(kind, stage, what, bag, held) {
+  if (kind === 'slip' && what === 'printout') return bag?.hasPaper(what)
+    ? tr('Заменить распечатку', 'Replace printout') : tr('Взять распечатку', 'Take printout')
   if (kind === 'slip' && what === 'duplicate') return claimUseLabel(what)
   if (kind === 'slip' && what === 'reply') {
     if (!bag?.hasPaper(what)) return tr('Взять ответ', 'Take reply')

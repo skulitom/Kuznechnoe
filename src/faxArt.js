@@ -1,5 +1,6 @@
 import { claimStamp } from './claimPaper.js'
 import { carbonLabel } from './pencil.js'
+import { rollerMarks } from './homePrint.js'
 import { tr } from './language.js'
 import { storyDate } from './storyClock.js'
 
@@ -94,6 +95,7 @@ export function faxArt(bag) {
     <path stroke="#283d50" d="M34 52h272M34 102h272"/>
     <text x="170" y="86" text-anchor="middle" font-size="${signed ? 24 : 32}" letter-spacing="2.5">${header}</text>
     ${image}
+    ${rollerMarks()}
     <g transform="translate(0 ${signed ? -55 : 0})">
     ${stamp(103, -4, '#315f90', '05:59', tr('Принято', 'Received'))}
     ${stamp(237, 3, '#a24233', '06:01', tr('Отправлено', 'Posted'))}

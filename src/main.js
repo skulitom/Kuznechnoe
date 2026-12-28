@@ -229,7 +229,7 @@ import { toolOf } from './fitPlan.js'
 import { advanceSample, discoveryLog } from './crewSave.js'
 import { storyClock } from './storyClock.js'
 import { skyClock } from './daylight.js'
-import { printerApproach, printerOrigin, printerTarget, printerTray, tokenTarget } from './mineToken.js'
+import { canPrint, printerApproach, printerOrigin, printerTarget, printerTray, tokenTarget } from './mineToken.js'
 import { isPaper } from './paperPlan.js'
 import { printerSheet } from './paperStock.js'
 import { hasLight } from './wornTools.js'
@@ -589,6 +589,7 @@ const s = { ...pose(home()), ...loadPreferences(), get shoes() { return story() 
   get receiver() { return bag.receiver },
   get claimStage() { return this.feedingCopy != null ? 'tuned' : bag.claimStage },
   get hasFax() { return bag.hasPaper('fax') },
+  get queuedPrint() { return bag.queuedPrint },
   get needsFax() { return this.feedingCopy == null && bag.needsFax },
   get hasDuplicate() { return bag.hasPaper('duplicate') },
   get pinnedDate() { return bag.pinnedDate },
@@ -2074,12 +2075,12 @@ function take(item, gained, origin) {
 }
 function receivePaper(id, origin, data) {
   if (!story() || !isPaper(id) || turningDay || s.mode !== 'walk') return false
-  const fresh = !bag.hasPaper(id)
+  const fresh = !bag.hasPaper(id) || id === 'printout' && !!bag.queuedPrint
   if (fresh && !bag.takePaper(id, data)) {
     tell(tr('Не удалось взять листок. Попробуйте ещё раз.', 'Couldn’t take the paper. Try again.'))
     return false
   }
-  if (s.paper !== id) {
+  if (fresh || s.paper !== id) {
     ambience.forage('rustle', origin ?? s)
     take(id, fresh || origin ? { [id]: 1 } : undefined, origin)
   }
@@ -3107,7 +3108,7 @@ function useCarbonDoor(door) {
 }
 
 function claimInReach(kind, what) {
-  if (turningDay || friends.waiting || s.hasToken || s.mode !== 'walk' || s.seat) return false
+  if (turningDay || friends.waiting || s.mode !== 'walk' || s.seat || s.hasToken && what !== 'printout') return false
   if (kind === 'claim') return !!what && tosses.opening() === what
   if (kind === 'tune') return shiftTarget(s, world.H, offBy)?.kind === kind
   return printerTarget(s, walkEye, offBy)?.what === what
@@ -3338,7 +3339,7 @@ function interact(expected) {
     if (kind === 'slip' && what === 'duplicate') return feedDuplicate()
     const id = kind === 'slip' ? what : kind === 'claim' && lidPaper(bag, what)
     if (!id) showClaim(kind, what, at)
-    else if (!bag.hasPaper(id)) receivePaper(id, kind === 'slip' ? printerOrigin(s, id) : at, id === 'duplicate' ? binKey(what) : undefined)
+    else if (id === 'printout' || !bag.hasPaper(id)) receivePaper(id, kind === 'slip' ? printerOrigin(s, id) : at, id === 'duplicate' ? binKey(what) : undefined)
     else if (s.paper === id && (id === 'envelope' || id === 'reply')) showClaim(kind, what, at)
     else {
       if (s.paper !== id) take(id)
@@ -4674,6 +4675,14 @@ function navigate(groundStep, preview) {
     freeCursor()
     pc ??= desktop({
       watch: s.watch,
+      printPage: s.watch && (page => {
+        if (turningDay || friends.waiting || !powered(s)) return 'offline'
+        if (!canPrint(s)) return 'busy'
+        if (!bag.queuePrint(page)) return 'failed'
+        s.printStarted = performance.now() / 1000
+        ambience.forage('printer', printerTray)
+        dirty = true
+      }),
       reduced, powered: () => powered(s), sound: kind => ambience.forage(kind, s), hearing: () => ambience.enabled, toggleSound: () => ambience.toggle(),
       leave: () => usingComputer() && modal.close(),
       changed() {
@@ -6502,7 +6511,7 @@ async function start(resumeView) {
               crouching: s.crouch > 0,
               trainCar: aboard(x, z)?.number ?? null,
               apartment: { room: !player.onRoof && flatRoom(x, z) || null, door: s.apartmentSwing || 0, action: apartmentDoor.action(s) || null,
-                printer: s.feedingCopy != null ? 'input' : s.printerFeed?.id ?? null, calendar: s.pinnedDate,
+                printer: s.feedingCopy != null ? 'input' : s.queuedPrint ? 'printout' : s.printerFeed?.id ?? null, calendar: s.pinnedDate,
                 deskLamp: lampOn(s, 'desk'), deskBeam: !!s.deskBeam, carbonDoor: s.carbonDoor ?? null, carbonTap: s.carbonTap?.id ?? null,
                 window: windowAction(s) || null, windowsOpen: Object.keys(s.windows ?? {}).filter(name => s.windows[name].open) },
               stairwell: { inside: inStairs(x, z) && !player.onRoof, step: s.stairStep, door: s.stairSwing || 0, action: stairDoor.action(s) || null },

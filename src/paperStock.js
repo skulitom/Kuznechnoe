@@ -1,6 +1,6 @@
 // Papers of the same cut share a fitted glove, even when their writing differs.
 const cuts = {
-  fax: 'slip', envelope: 'envelope', duplicate: 'carbon', reply: 'return',
+  printout: 'page', fax: 'slip', envelope: 'envelope', duplicate: 'carbon', reply: 'return',
   earnings: 'receipt', mail: 'envelope', receipt: 'receipt', postmarks: 'stamps',
   freight: 'tag', railTicket: 'ticket', luggageTag: 'tag', summitCopy: 'carbon',
   summitPass: 'stamps', workOrder: 'order', rubbing: 'strip', benchTicket: 'ticket',
@@ -11,7 +11,7 @@ export const paperCut = id => cuts[id] ?? (id.startsWith('strip') ? 'strip' : 'n
 
 // Width and height in millimetres, followed by the stock colour.
 const stock = {
-  slip: [168, 188, 0xf8eed3], printer: [168, 188, 0xc8e4df], return: [168, 188, 0xf3dda9],
+  page: [168, 188, 0xfffdf6], slip: [168, 188, 0xf8eed3], printer: [168, 188, 0xc8e4df], return: [168, 188, 0xf3dda9],
   envelope: [156, 96, 0xefd7ad], ticket: [144, 80, 0xf4cd89],
   strip: [114, 48, 0xf8ebc4], tag: [76, 126, 0xeabc62],
   calendar: [127, 154, 0xfff2dc], receipt: [100, 168, 0xffefcb],

@@ -125,6 +125,7 @@ def tune_tv(p, after_fax=None, draw=False, before_feed=None, pin=False, porch=Fa
     assert '05:59' in sheet.text_content() and '06:01' in sheet.text_content()
     assert '4 Novostroyek' in sheet.locator('[data-address]').text_content()
     assert sheet.locator('[data-tear-off]').count()
+    assert sheet.locator('[data-roller]').count() == 1
     if draw:
         assert sheet.locator('.carbonLabel path').get_attribute('d') == line
     if pin:

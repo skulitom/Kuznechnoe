@@ -11,6 +11,7 @@ import { archiveIds, knownActions } from './noteIds.js'
 import { comparisonId, fullLoop, loopBits, loopSites } from './loopIds.js'
 import { readChalk, readSighting, setSignal, traceStrip } from './observerPlan.js'
 import { readClaim, nextClaim, readPencil, validBin } from './claimPlan.js'
+import { readPrint } from './homePrint.js'
 import { dailyPapers, doorPapers, isPaper, looseIds, paperIds, paperSlot, stripId } from './paperPlan.js'
 import { cats, albumCats, visitors } from './cats.js'
 import { periods } from './conditions.js'
@@ -659,6 +660,8 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   let hasToken = neural || story() && data.hasToken === true
   let claim = readClaim(story() && data.claim, hasToken || linked)
   const papers = known(story() && data.papers, looseIds)
+  let queuedPrint = story() ? readPrint(data.queuedPrint) : undefined
+  let printout = story() ? readPrint(data.printout) : undefined
   let duplicateSource = papers.has('duplicate') && validSource(data.duplicateSource) ? data.duplicateSource : undefined
   let pencil = story() && claim.mark ? readPencil(data.pencil) : undefined
   let noticedRepeat = story() && (linked || hasToken || data.noticedRepeat === true)
@@ -1159,6 +1162,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     benchTicket: () => !weighbill && (benchTicket || papers.has('benchTicket')),
     calendarLeaf: () => calendar, coupons: () => hatchMask, impressions: () => loopMask,
     ownerNote: () => recipes.has('signal'),
+    printout: () => printout,
     envelope: () => !claim.mark && !hasToken && papers.has('envelope'),
     reply: () => claim.stage === 'return' && papers.has('reply'),
     duplicate: () => claim.mark && papers.has('duplicate') &&
@@ -1182,6 +1186,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     railTicket: back => back ? coachPrint + (seatReturn ? seatReturn.overnight ? 8 : 4 : seatUsed ? 12 : 0)
       : railway + (matched ? 4 : 0),
     freight: () => freight,
+    printout: () => printout,
     summitPass: () => stamped.size,
     summitSketch: () => solved.size,
     benchTicket: () => benchTicket,
@@ -1237,6 +1242,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
 
   function nextDay() {
     if (!story()) return
+    queuedPrint = printout = undefined
     for (const id of dailyPapers) {
       if (id === 'fax' && learned.has('addressed')) continue
       papers.delete(id)
@@ -1451,7 +1457,12 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       recipes.add(recipe)
       found.push(recipe)
     }
-    const record = JSON.stringify(state())
+    // The words from Notepad stay in the local save, outside the walk
+    // report and anything a friend can see on the wire.
+    const snapshot = state()
+    if (queuedPrint) snapshot.queuedPrint = queuedPrint
+    if (printout) snapshot.printout = printout
+    const record = JSON.stringify(snapshot)
     try {
       storage().setItem(key, record)
       saved = true
@@ -1970,10 +1981,28 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     get claimStage() { return claimStage() },
     get needsFax() { return needsFax() },
     get canMatchDoors() { return canMatchDoors() },
+    get queuedPrint() { return queuedPrint },
+    get printout() { return printout },
+    queuePrint(page) {
+      if (!story() || queuedPrint) return false
+      queuedPrint = readPrint(page)
+      if (queuedPrint && save(!!storage)) return true
+      queuedPrint = undefined
+      return false
+    },
     hasPaper, paperSeen, markPaperSeen,
     get papers() { return story() ? paperIds.filter(hasPaper) : [] },
     paperData: id => id === 'duplicate' && hasPaper(id) ? duplicateSource : undefined,
     takePaper(id, source) {
+      if (id === 'printout' && story() && queuedPrint) {
+        const old = printout
+        printout = queuedPrint
+        queuedPrint = undefined
+        if (save(!!storage)) return true
+        queuedPrint = printout
+        printout = old
+        return false
+      }
       if (!story() || !looseIds.includes(id) || hasPaper(id) || id.startsWith('strip')) return false
       if (id === 'fax' && !needsFax()) return false
       if (id === 'reply' && needsFax()) return false

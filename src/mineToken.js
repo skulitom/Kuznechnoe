@@ -42,12 +42,21 @@ const returning = s => s.claimStage === 'return' || s.claimStage === 'pending' &
 
 function printerPage(s) {
   if (!story() || !inStudy(s) || s.feedingCopy != null) return
+  if (s.queuedPrint) return 'printout'
   if (!s.neural && !s.hasToken && s.claimStage !== 'sent') {
     if (s.needsFax) return s.hasFax ? undefined : 'slip'
     if (returning(s)) return s.hasReply ? undefined : 'return'
     return
   }
   return nextSheet(s)
+}
+
+// One real tray. A full tray never discards an incoming sheet. The
+// empty rollers can also be used after the last dispatch.
+export function canPrint(s) {
+  if (!story() || !inStudy(s) || !powered(s) || s.feedingCopy != null) return false
+  const page = printerPage(s)
+  return !page || page === 'printer' && s.weighbill === 3
 }
 
 // The first fax and the reply can arrive on the same morning.
@@ -60,7 +69,7 @@ export function printerApproach(s, time = 0) {
   if (!story() || s.stairStep !== flatStep || s.seat || s.seatMotion || s.target || s.jump ||
       s.ride || s.onShoulders || s.binoculars || s.pc || !powered(s)) return false
   const page = printerPage(s), morning = s.watch?.day ?? 1
-  if (!page) return false
+  if (!page || page === 'printout') return false
   const notice = s.hasMail && !s.hasNotice
   if (page === 'printer') {
     if (s.weighbill === 3 || s.printerCopy && (!(s.hasEarnings || notice) || s.printerDay === morning)) return false
@@ -81,6 +90,8 @@ export function tokenTarget(s, eye, offBy) {
 
 export function printerTarget(s, eye, offBy) {
   if (s.feedingCopy != null) return
+  if (s.queuedPrint && story() && inStudy(s))
+    return deskTarget(s, eye, offBy, printerTray, studyPrinter.x, trayDepth, 'printout')
   if (s.claimStage === 'tuned' && s.hasDuplicate && atDesk(s) && powered(s))
     return deskTarget(s, eye, offBy, printerTray, studyPrinter.x, trayDepth, 'duplicate')
   // A pocketed reply can be laid back on the desk, even during a power cut.
@@ -107,7 +118,7 @@ function deskTarget(s, eye, offBy, at, along, from, page) {
   const off = offBy(at)
   if (page) {
     if (off < .05 + Math.atan2(.18, distance)) {
-      if (page === 'slip' || page === 'return' || page === 'duplicate') return { kind: 'slip', what: printerSheet(page), at, off }
+      if (page === 'slip' || page === 'return' || page === 'duplicate' || page === 'printout') return { kind: 'slip', what: printerSheet(page), at, off }
       return { kind: 'quarry', what: page, at, off }
     }
   } else if (off < .05 + Math.atan2(.115, distance)) return { kind: 'token', what: mineToken, at, off }
@@ -157,7 +168,7 @@ function buttonLight() {
 }
 
 export function tokenView(scene, reduced = false) {
-  let model, slip, copy, lamp, fedDay, fedPage, feeding, stamp, input
+  let model, slip, copy, lamp, fedDay, fedPage, feeding, stamp, input, local
   const showCarbon = deskCarbonView(scene)
   const showHandles = carbonDoorView(scene, reduced)
   const showReply = roomReplyView(scene)
@@ -213,16 +224,17 @@ export function tokenView(scene, reduced = false) {
     const page = printerPage(s), folded = page === 'return'
     const ticket = page === 'ticket', report = page === 'earnings' || page === 'mail', second = page === 'printer'
     const morning = s.watch?.day ?? 1
-    const fed = fedDay === morning && fedPage === page
+    const ordinary = page === 'printout'
+    const fed = fedDay === morning && fedPage === page && (!ordinary || local === s.queuedPrint)
     if (slip) slip.visible = !!page && !second && fed
     const press = second && s.weighbill === 3
     if (copy) copy.visible = second && fed && !press
     if (s.printerFeed && (!fed || press)) s.printerFeed = undefined
     if (!page || press) return
     let paper = second ? copy : slip
-    const received = second ? s.printerCopy : fedToday(s, page)
+    const received = !ordinary && (second ? s.printerCopy : fedToday(s, page))
     if (!fed) {
-      if (!received) {
+      if (!received && !ordinary) {
         if (!second && !powered(s)) return
         if (s.seat || s.seatMotion || s.pitch <= -.14 || Math.hypot(s.x - trayX, s.z - trayZ) > 2.15) return
         const heading = Math.atan2(s.x - trayX, s.z - trayZ)
@@ -240,7 +252,9 @@ export function tokenView(scene, reduced = false) {
       fedDay = morning
       fedPage = page
       paper.visible = true
-      const start = received ? (s.printerUntil ?? 0) / 1000 - 3 / printerRate : time
+      local = ordinary ? s.queuedPrint : undefined
+      const start = ordinary ? (s.printStarted ?? -2) :
+        received ? (s.printerUntil ?? 0) / 1000 - 3 / printerRate : time
       feeding = { id, day: morning, start, distance: 0 }
     }
     if ((ticket || folded || report && s.hasMail && !s.hasNotice) && marks.includes(s.claimMark)) impress(s.claimMark, paper, page)

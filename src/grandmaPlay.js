@@ -1,3 +1,4 @@
+import { nearComputer } from './computer.js'
 import { isDevice } from './foodPlan.js'
 import { beds, flatStep } from './flatPlan.js'
 import { story } from './gameMode.js'
@@ -176,7 +177,9 @@ export function grandmaPlay({ s, bag, aid, eye, sound, speak, changed, nyusha = 
       : device(s) && !visits?.mark ? 'show'
       : canAsk() && (bag.linked || visits?.mark) && !visits?.inside ? 'sew'
       : tea(s) ? 'tea' : !visits?.met ? 'greet' : null
-    if (!act) return
+    // Give the monitor to the person looking straight at the glass.
+    // A turn towards her face still offers a greeting beside the desk.
+    if (!act || act === 'greet' && nearComputer(s, true)) return
     return { kind: 'grandma', what: act, off, at: { x: pose.x, y: level + 1.22, z: pose.z } }
   }
   // Leave the aisle to someone carrying a hot pot. Always reach the next

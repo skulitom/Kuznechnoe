@@ -5,7 +5,7 @@ import { inStudy } from './television.js'
 
 // Offer the computer when the middle of the view rests on it, from the chair's
 // side of the desk. Look higher and the window behind it is offered instead.
-export function nearComputer(s) {
+export function nearComputer(s, glassOnly = false) {
   if (!inStudy(s) || s.seat && s.seat.chair !== 'chair') return false
   const p = stairLocal(s.x, s.z)
   if (!p) return false
@@ -14,6 +14,7 @@ export function nearComputer(s) {
   const reach = away / approach
   const eye = s.seat ? s.seat.y - stairBay.sill - flatStep * rise + .81 : 1.62 - (s.crouch || 0)
   const x = p[0] - halfWidth + reach * Math.sin(heading), y = eye - reach * Math.tan(s.pitch)
+  if (glassOnly) return Math.abs(x - monitor.x) <= monitor.width / 2 && Math.abs(y - monitor.y) <= monitor.height / 2
   return Math.abs(x - monitor.x) < monitor.width / 2 + 0.12 && y > 0.42 && y < monitor.y + monitor.height / 2 + 0.09
 }
 

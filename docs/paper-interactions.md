@@ -30,6 +30,7 @@ Jump to [home and the first delivery](#home-and-the-first-delivery), [post and t
 
 | Where | Player action | Progress and limits |
 | --- | --- | --- |
+| [Notepad](../src/notepadPrint.js) in the study | **File → Print…** or **Ctrl+P**. Pick one page of the document or selection. Collect it with E and inspect with R. | The printer accepts a job when powered and free. Each player has a private tray and one personal [printout](../src/homePrint.js). Taking a replacement changes that page. Dawn clears both. Saved files stay on the computer. |
 | [Bin envelope](../src/claimDesk.js) and [pencil](../src/pencil.js) | Hold the envelope at a lid. Choose **Mark and send** there with E or from Inspect. | The pencil opens. Posting consumes the envelope and keeps the drawing. |
 | [Duplicate at another lid](../src/claimDesk.js) | Take the matching duplicate from a different lid. | Inspect it to record the find. Turn it over for the sketch. The pencil line survives reload. |
 | [Unplugged TV](../src/claimDesk.js) and [lamp carbon](../src/deskCarbon.js) | Tune the set to the mark on the duplicate. | A blank return address. The next visit after registration shows the room and the lamp. |
@@ -103,6 +104,8 @@ Jump to [home and the first delivery](#home-and-the-first-delivery), [post and t
 | [Computer files](../src/desktopFiles.js), [day change](../src/dawnNote.js) and [co-op status](../src/waitingNote.js) | Use the computer or session screens. | Editing, saving and multiplayer controls stay on those screens. |
 
 ## Regression checks
+
+[Local printing](../tools/test_home_print.mjs) covers private text, wrapping, save failure and the roller mark. [The study walkthrough](../tools/test_home_print.py) prints a recipe, changes the page and checks the next morning. Add `--friends` to have two players use the same computer and printer.
 
 [Folder tests](../tools/test_paper_folder.mjs) cover personal saves and grouped slots. [Index tests](../tools/test_paper_index.mjs) check the filter and both languages. [Read markers](../tools/test_paper_reading.mjs) cover changed sides, failed writes and dawn. [Gesture tests](../tools/test_inspect_view.mjs) cover zooming, panning and turning. [Travel tests](../tools/test_travel_paper.mjs) check that reading does not spend a ticket. [Instrument tests](../tools/test_instrument_paper.mjs) check how to aim at fixed cards.
 

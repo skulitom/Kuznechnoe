@@ -293,3 +293,15 @@ test('a quiet arrival need not break a stroke, but Grandma will stop to help', (
   assert.ok(aid.status().bandaged)
   assert.equal(g.act, 'offer')
 })
+
+test('standing by the lamp, she lets me use the monitor and still answers when I turn to her', () => {
+  const { s, g, grandma } = visit()
+  Object.assign(s, spot([5.3, -2.5]))
+  Object.assign(g, grandmaStops.lamp)
+  const pc = spot([4.66, -3.944])
+  s.yaw = Math.atan2(s.x - pc.x, s.z - pc.z)
+  s.pitch = Math.atan2(.52, Math.hypot(s.x - pc.x, s.z - pc.z))
+  assert.ok(!grandma.target())
+  s.yaw = Math.atan2(s.x - g.x, s.z - g.z)
+  assert.equal(grandma.target()?.what, 'greet')
+})

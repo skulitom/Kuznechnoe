@@ -13,7 +13,7 @@ import { storyDate } from './storyClock.js'
 const { max, min, round } = Math
 const bar = 30
 
-export function desktop({ sound, hearing, toggleSound, leave, changed, reduced, powered = () => true, watch: townClock }) {
+export function desktop({ sound, hearing, toggleSound, leave, changed, reduced, powered = () => true, watch: townClock, printPage }) {
   const root = make('div', 'pc'), desk = make('div', 'pcDesk'), sky = make('canvas', 'pcSky'), icons = make('div', 'pcIcons')
   const taskbar = make('div', 'pcBar'), start = make('button', 'pcStart'), tasks = make('div', 'pcTasks'), tray = make('div', 'pcTray')
   const clock = make('time'), speaker = make('button', 'pcSpeaker'), curtain = make('div', 'pcCurtain')
@@ -297,7 +297,7 @@ export function desktop({ sound, hearing, toggleSound, leave, changed, reduced, 
     drawing.src = own
   }
   const system = {
-    open, ask, menu, menubar, tile, files, sound,
+    open, ask, menu, menubar, tile, files, sound, printPage,
     dateStamp() {
       if (townClock) return storyDate() + ' ' + townClock.time
       return new Date().toLocaleString(tr('ru-RU', 'en-GB'), { dateStyle: 'short', timeStyle: 'short' })
@@ -550,6 +550,10 @@ export function desktop({ sound, hearing, toggleSound, leave, changed, reduced, 
     // Put away a menu or a question first. False when there is nothing open.
     back() {
       if (closeMenus()) return true
+      if (front()?.id === 'print') {
+        front().close()
+        return true
+      }
       if (!asking) return false
       asking()
       return true

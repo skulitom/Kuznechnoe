@@ -7,6 +7,11 @@ const bin = (more = '') => `${fade('b', '#f4f9f4', '#a9c3b8')}${more}<path d="M7
 const drive = `${fade('d', '#f1f3f5', '#aab4be')}<path d="M4 13l4-5h16l4 5v10H4z" fill="url(#d)" stroke="#66717c"/><path d="M4 13h24" stroke="#fff"/>`
 
 const shapes = {
+  printer: `${fade('c', '#f6f3df', '#9197a2')}<g stroke="#4d586b" stroke-linejoin="round">
+    <path d="M7 15V2H24V15" fill="#fff"/><path d="M10 5H20M10 8H17" stroke="#91a1ba"/>
+    <path d="M2 15l4-5h20l4 5v10H2Z" fill="url(#c)"/><path d="M2 15H30M6 20H26" stroke-width="1.5"/>
+    <path d="M9 20H24L22 30H5Z" fill="white"/><path d="M10 24H20M9 27H16" stroke="#587aab"/>
+    <circle cx="26" cy="17.5" r="1.3" fill="#81cd58" stroke="#458e39"/></g>`,
   // A cottage window looking out on a pine and the sun.
   logo: `<rect x="2.5" y="2.5" width="27" height="27" rx="3" fill="#8f5c2f"/><rect x="5" y="5" width="22" height="22" fill="#a3d5f5"/><circle cx="22" cy="10" r="3" fill="#ffd65c"/><path d="M5 21q6-4 11-2t11-2v10H5z" fill="#76b54a"/><path d="M10.500 8l3.500 6h-7zM10.500 11.500l5 8.500h-10z" fill="#2d6d3d"/><path d="M15 5h2v22h-2zM5 15h22v2H5z" fill="#fff"/>`,
   computer: `${fade('s', '#8cc6f5', '#2b63b8')}<rect x="4" y="4" width="24" height="19" rx="2" fill="#ece8dc" stroke="#8d8877"/><rect x="7" y="7" width="18" height="12.500" fill="url(#s)" stroke="#53606f" stroke-width=".7"/><path d="M12 23h8l2 4H10z" fill="#d6d0c0" stroke="#8d8877"/><circle cx="25" cy="21.300" r=".8" fill="#4bb04f"/>`,

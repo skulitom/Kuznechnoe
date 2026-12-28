@@ -26,6 +26,10 @@ the flat for three days. Eat, sit at the computer, flip the desk light, check th
 The date will trouble an observant player. A visitor who overlooks the date should be able to
 tell a perfectly ordinary story about breakfast. Both players can share the same room.
 
+Use the computer in the study to print the blueberry pie recipe. Listen to the rollers.
+Take the sheet and look at the margin. It establishes a sound and a small imperfection that
+can be recognised much later. Someone who never uses the computer can still finish the story.
+
 The [first delivery](story.md#the-first-delivery) establishes a rule that holds all the way to
 the siding. **The sender makes the return route.** The press beside the railway can reproduce
 the room because the player gave the collection service a route into that room.

@@ -55,6 +55,11 @@ on the wall beside the television. Leave it bare. Stay indoors all week if you l
 only when a player can point to the action that brought it home. A friend's work outside, the
 number of mornings and a glance at the desk never register anyone with the collection service.
 
+**One clean sheet.** Someone left a blueberry pie recipe in My Documents. Print it from
+Notepad, or type up a shopping list. Three short pulls, then a page in the tray. A nick in
+the roller leaves a crooked fleck of ink three times down the right edge. It's been doing
+that for years. Put the page in your pocket. Leave it there. The printer goes quiet.
+
 Everyone starts in a striped summer T-shirt, trousers and canvas trainers, with bare hands and head.
 The coat rack by the front door holds each player's jacket, gloves, boots and hat. Taking them is
 optional and puts them in pockets. On older saves the rack holds the two summer pieces instead.
@@ -249,7 +254,7 @@ The four squared sheets elsewhere offer a tracing. Only the dated sketch counts 
 3. **The unplugged set.** Turn the knob until its symbol matches the paper. A test picture resolves
    into a printer. A sheet with the player's symbol dips between its rollers. Along the bottom,
    **Return address ____**. There is no view of home. Leave the channel open for as many mornings
-   as you like. Nothing will come out of the printer.
+   as you like. The printer still only prints what you ask it to.
 4. **Self-addressed.** At the study printer, choose **Feed the duplicate** or do it in Inspect
    with that paper in hand. The blue copy goes in. Its backing flies out and skims over the
    keyboard, coming to rest under the lamp. The button shimmers. Three strokes feed out
@@ -262,6 +267,7 @@ The four squared sheets elsewhere offer a tracing. Only the dated sketch counts 
    bears a train and the red 14. Pin it to the study wall from Inspect, or leave it attached. A
    folded reply waits for the next morning, or arrives straight away if the date has already been
    confirmed on two separate days. Reading the signed copy matters in either case.
+   The same crooked flecks run down both deliveries. The blue duplicate from the bins is clean.
 6. **An optional experiment.** Before collecting the token, go back to the set. Now there's a picture
    of the computer room at **Tue, 14 Jun 05:59**. Printer on the left, two speakers, a biscuit
    on a saucer by the white lamp. Press the lamp in the picture. Its real bulb lights

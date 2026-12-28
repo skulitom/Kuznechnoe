@@ -94,6 +94,17 @@ export function inkSheet(canvas, id, s, tray) {
     c.restore()
   }
   box(0, 0, w, h, '#' + colour.toString(16))
+  if (id === 'printout') {
+    // The document itself is private to this walker's Inspect view.
+    box(12, 10, 48, 3, '#6b6c6f')
+    for (const y of [16, h - 17]) box(12, y, w - 29, .7, '#898d90')
+    for (let i = 0; i < 8; i++) if (i !== 1) box(12, 26 + 8.5 * i, 65 + (37 * i) % 62, 1.7, '#404147')
+    box(12, h - 11, 55, 2, '#888387')
+  }
+  if (id === 'printout' || id === 'fax' || id === 'reply') {
+    for (const y of [23, 76, 129]) line([155, y, 155, y + 3, 158, y + 4], '#897e7c', 1.2)
+  }
+  if (id === 'printout') return
   if (id === 'fax' || id === 'waybill' || id === 'reply') {
     for (const x of [5, w - 5]) {
       box(x < 10 ? 9 : w - 10, 0, 1, h, '#baac89')

@@ -25,6 +25,10 @@ const at = (u, d, x, y) => {
 test('the computer is offered to somebody looking at its screen, and the window above it is not lost', () => {
   for (const [u, d] of [[monitor.x, -2.8], [4.2, -2.7], [5.3, -2.5]]) {
     assert.ok(nearComputer(at(u, d, monitor.x, monitor.y)), `from ${u}, ${d}`)
+    assert.ok(nearComputer(at(u, d, monitor.x, monitor.y), true))
+    const keyboard = at(u, d, monitor.x, .8)
+    assert.ok(nearComputer(keyboard))
+    assert.ok(!nearComputer(keyboard, true))
     const above = at(u, d, monitor.x, monitor.y + 0.4)
     assert.ok(!nearComputer(above))
     assert.equal(windowInView(above), 'computer')

@@ -1,5 +1,6 @@
 import { tr } from './language.js'
 import { faxArt } from './faxArt.js'
+import { printFace } from './homePrint.js'
 import { claimPaper } from './claimPaper.js'
 import { travelPaper } from './travelPaper.js'
 import { worksPaper } from './worksPaper.js'
@@ -10,6 +11,7 @@ import { filterPapers, paperIndex } from './paperIndex.js'
 
 const contents = {
   fax: (_id, _s, bag) => ({ front: faxArt(bag) }),
+  printout: (_id, _s, bag) => ({ front: printFace(bag.printout) }),
   envelope: claimPaper, duplicate: claimPaper, reply: claimPaper,
   receipt: travelPaper, postmarks: travelPaper, freight: travelPaper, railTicket: travelPaper,
   luggageTag: travelPaper, summitCopy: travelPaper, summitSketch: travelPaper, summitPass: travelPaper,

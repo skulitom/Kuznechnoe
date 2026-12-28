@@ -9,7 +9,7 @@ import { bedside, restingPlaces } from '../src/flatSeats.js'
 import { printerButton } from '../src/flatStudy.js'
 import { forageLevel, forageSound } from '../src/forageSound.js'
 import { play } from '../src/gameMode.js'
-import { faxOrigin, mineToken, printerApproach, printerOrigin, printerTarget, printerTray, tokenTarget, tokenView } from '../src/mineToken.js'
+import { canPrint, faxOrigin, mineToken, printerApproach, printerOrigin, printerTarget, printerTray, tokenTarget, tokenView } from '../src/mineToken.js'
 import { paperModel } from '../src/paperHand.js'
 import { printerRate } from '../src/printerSignal.js'
 import { halfWidth, rise, stairBay, stairPoint } from '../src/stairPlan.js'
@@ -30,13 +30,13 @@ test('the first frame in hand matches every sheet at the last visible roller pos
   const point = (mesh, i) => new T.Vector3().fromBufferAttribute(mesh.geometry.attributes.position, i).applyMatrix4(mesh.matrixWorld)
   const later = { neural: true, hasToken: true }
   for (const [id, change] of Object.entries({
-    fax: { needsFax: true }, reply: { claimStage: 'return', claimMark: 'pine' }, waybill: { ...later, weighbill: 2 },
+    printout: { queuedPrint: {}, printStarted: 1 }, fax: { needsFax: true }, reply: { claimStage: 'return', claimMark: 'pine' }, waybill: { ...later, weighbill: 2 },
     earnings: { ...later, hasEarnings: true }, mail: { ...later, hasMail: true }, benchTicket: { ...later, benchFare: 'tray' },
   })) {
     const s = { ...place(5.25, -2.8), ...change }, scene = new T.Scene(), show = tokenView(scene)
     const held = paperModel(id, s), full = printerOrigin(s, id)
     held.userData.bend?.(0)
-    assert.ok(printerApproach(s, 1000))
+    assert.equal(printerApproach(s, 1000), id !== 'printout')
     for (const time of [1, 1.22, 1.45, 2.6]) {
       show(s, time)
       const [sheet] = scene.children, pose = printerOrigin(s, id)
@@ -415,4 +415,41 @@ test('overnight post wakes the printer and its stamp fits the narrower earnings 
   assert.ok(!scene.getObjectByName('pine')?.visible)
   s.hasEarnings = false
   assert.equal(page(), undefined)
+})
+
+test('a print from the computer never flashes the signal, cancels a fax or starts a delivery', () => {
+  const s = { ...place(5.25, -2.8), pc: true }
+  const scene = new T.Scene(), show = tokenView(scene)
+  assert.ok(canPrint(s))
+  assert.ok(!canPrint({ ...s, mains: 0 }))
+  assert.ok(!canPrint({ ...s, feedingCopy: 0 }))
+  assert.ok(!canPrint({ ...s, needsFax: true }))
+  assert.ok(!canPrint({ ...s, neural: true, hasEarnings: true }))
+  assert.ok(canPrint({ ...s, neural: true, weighbill: 3 }))
+  s.queuedPrint = {}
+  s.printStarted = 1
+  assert.ok(!canPrint(s))
+  show(s, 1.2)
+  assert.equal(scene.children[0].userData.paper, 'printout')
+  assert.equal(s.printerFeed.id, 'printout')
+  assert.ok(!scene.children[0].children.length && !s.printerUntil)
+  s.pc = false
+  show(s, 3)
+  assert.equal(s.printerFeed, undefined)
+  assert.ok(!printerApproach(s, 3000) && !s.printerDay)
+  const pick = () => printerTarget(s, () => floor + 1.62, () => 0)?.what
+  assert.equal(pick(), 'printout')
+  s.mains = 0
+  assert.equal(pick(), 'printout')
+  s.queuedPrint = undefined
+  show(s, 4)
+  assert.ok(!scene.children[0].visible && !pick())
+  s.mains = 1
+  s.needsFax = true
+  assert.ok(printerApproach(s, 5000))
+  show(s, 5.1)
+  assert.equal(s.printerFeed.id, 'fax')
+  assert.ok(scene.children[0].children.some(child => child.visible))
+  play('explore')
+  assert.ok(!canPrint({ ...s, needsFax: false }))
 })

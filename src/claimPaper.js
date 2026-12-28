@@ -1,5 +1,6 @@
 import { binKey } from './claimPlan.js'
 import { tr } from './language.js'
+import { rollerMarks } from './homePrint.js'
 import { carbonLabel } from './pencil.js'
 import { storyDate } from './storyClock.js'
 
@@ -129,7 +130,7 @@ export function claimPaper(id, s, bag) {
   if (id === 'reply') return {
     front: face(mark, 350, blue, `
       <path fill="#f5e5bf" d="M0 0H340V268L251 350H0Z"/>
-      ${heading}${imprint}
+      ${heading}${imprint}${rollerMarks()}
       <path stroke="#be9568" d="M0 205L170 201L340 205" stroke-width="2" opacity=".5"/>
       <g transform="translate(120 269) rotate(-4)" fill="#973a30" text-anchor="middle">
         <rect x="-76" y="-39" width="152" height="77" rx="4" stroke="#973a30" stroke-width="3" fill="none"/>
