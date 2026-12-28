@@ -9,6 +9,7 @@ import { hatchView } from './thermalHatches.js'
 import { strandShots } from './strandPlay.js'
 import { strandKind } from './strandTools.js'
 import { strandView, strandMuzzle } from './strandModel.js'
+import { staffView } from './surveyStaff.js'
 import { sightMarks } from './sightMarks.js'
 import { quarryWorks } from './quarryWorks.js'
 import { teaLiftView } from './teaLiftView.js'
@@ -44,6 +45,7 @@ import { washView } from './washHands.js'
 // Only the story has the mushroom picker and the folding room. Leave their
 // meshes out of other visits.
 function storyViews(scene, camera, reduced, prepare, floor, picker, calm, snowDepth) {
+  const showStaffs = staffView(scene, floor, prepare)
   const showSight = sightMarks(floor)
   const showWorks = quarryWorks(scene, floor, reduced, prepare)
   const showLift = teaLiftView(scene, reduced)
@@ -81,6 +83,7 @@ function storyViews(scene, camera, reduced, prepare, floor, picker, calm, snowDe
     showRoom(state, time)
     showHatches(state, time)
     showSurvey(state, time)
+    showStaffs(state)
     showWorks(state, time)
     showLift(state, time)
     showCoach(state, time)

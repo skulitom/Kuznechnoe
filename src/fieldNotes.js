@@ -215,6 +215,9 @@ function observed(s, bag, keep) {
 
   note(bag.fitted?.('lens'), 'lens', 'range', ['Дальномер', 'Rangefinder'],
     ['В окуляре видно расстояние до колец и друзей. Даже сквозь туман.', 'The eyepiece measures the distance to rings and friends. Even in fog.'])
+  note(knows('sight-step'), 'lens', 'sight-step', ['Цена деления', 'One division'],
+    ['У жёлтой рейки свёл два полукруга в бинокле и перешагнул на другой уступ.',
+      'Two half circles met in the binoculars. One step put me beside the next yellow staff.'])
   note(knows('cuff'), 'coat', 'cuff', ['След на рукаве', 'On my sleeve'],
     ['На талоне и на спине куртки одинаковый завиток. На талоне он из меди.', 'The same curl on the ticket and on the back of the jacket. The one on the ticket is copper.'])
   note(bag.fitted?.('coat'), 'coat', 'lining', ['Медный шов', 'Copper seam'],

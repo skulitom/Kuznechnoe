@@ -258,6 +258,7 @@ import { samovarLabel, samovarPlay } from './samovar.js'
 import { teaLiftLabel, teaLiftPlay } from './teaLift.js'
 import { coachLabel, coachPlay } from './coachGlass.js'
 import { hatchLabel, hatchPlay, openLoad, ridePrint, trainLabel } from './loadHatch.js'
+import { strideLabel, surveyOffer, surveyStride } from './surveyStep.js'
 import { sidingLabel, sidingPlay } from './pressSiding.js'
 import { pressBlocks } from './pressSidingPlan.js'
 import { loadHatch, nearHatch } from './loadHatchPlan.js'
@@ -2505,6 +2506,7 @@ const providers = [
   teaLift.target,
   coach.target,
   loadTray.target,
+  () => s.binoculars && surveyOffer(s, player.surface, friends.others, offBy),
   siding.target,
   samovar.target,
   () => railwayTarget(s, bag, walkEye, offBy),
@@ -3287,6 +3289,18 @@ function interact(expected) {
         syncNotebook()
       },
     })
+  } else if (kind === 'stride') {
+    if (turningDay || friends.waiting) return
+    const step = surveyStride(s, prompt.shown, player, friends.others, friends.slot, offBy)
+    if (!step) return
+    if (step.error) return tell(step.error)
+    const { arms, limp } = s
+    putInHand(null, 'stow')
+    travel({ ...step.at, flashlight: s.flashlight, fov: s.fov, autoLens: s.autoLens })
+    Object.assign(s, { arms, limp })
+    friends.moved(true)
+    ambience.forage('clink', s, .6)
+    if (bag.learn('sight-step')) syncNotebook()
   } else if (kind === 'siding') {
     if (turningDay || friends.waiting || !siding.use(prompt.shown, world.freight, player, friends.others, friends.slot)) return
     prompt.clear()
@@ -3663,6 +3677,8 @@ function syncDoor() {
   } else if (is('samovar') || is('teaLift')) {
     const name = is('teaLift') ? teaLiftLabel(here.act) : samovarLabel(here.act)
     showOffer(name, Coffee)
+  } else if (is('stride')) {
+    showOffer(strideLabel(here.metres), Footprints, { item: 'lens' })
   } else if (is('siding')) {
     const name = sidingLabel(here)
     showOffer(name, Hand, freightPrompt(here))

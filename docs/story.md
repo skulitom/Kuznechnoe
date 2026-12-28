@@ -405,6 +405,22 @@ invoice somebody for it. Keep the ledger precise enough to support both readings
 [Inspection marks](../src/imprintPlan.js) · [Cage](../src/shiftCarbon.js) ·
 [Carbon stop](../src/carbonStop.js) · [Playtest](../tools/test_quarry_shift.py)
 
+### One step
+
+**Playable, optional.** The tripod at the recorder has two halves of a target and a tiny pair of
+binoculars. Look along the rock shelf. The second tripod is wearing the other end of the measuring
+tape, figuratively speaking. Stand near either with the token in and look through refitted binoculars.
+Bring the two half circles together. The distance is now one step.
+
+Two short readings teach the trick. At the third, the far arc is too small. Magnifying it closes the
+ring across the cut. It works in reverse, including on the return to the recorder. A partner at the
+far end can supply the missing half with a flashlight, even for a traveller with plain binoculars.
+Lowering the light cancels the offer. Only the person who takes a step moves or records the discovery.
+The benches remain walkable in either direction with no equipment.
+
+[Sights](../src/surveyStep.js) · [Eyepiece](../src/sightMarks.js) ·
+[Clearances](../tools/test_survey_step.mjs) · [Playtest](../tools/test_crew_survey_step.py)
+
 ### The sugar lift
 
 **Playable, optional.** Left of the green work-order box stands a blue and white teacup.
