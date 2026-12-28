@@ -292,7 +292,7 @@ import './freightLabel.css'
 import './postmarkDesk.css'
 import { openPostmarks } from './postmarkDesk.js'
 import { copyCall, mailCall } from './mailNotice.js'
-import { openClaim, claimLabel, claimUseLabel } from './claimDesk.js'
+import { openClaim, claimLabel, claimOffer, claimUseLabel, sheetLabel } from './claimDesk.js'
 import { lidPaper } from './claimPaper.js'
 import './claimDesk.css'
 import { railwayTarget, railwayLabel, openRailway } from './railwayLead.js'
@@ -2581,7 +2581,7 @@ const providers = [
   },
   () => threadTarget(s, walkEye, offBy, world?.H),
   () => tokenTarget(s, walkEye, offBy),
-  () => printerTarget(s, walkEye, offBy),
+  () => claimOffer(printerTarget(s, walkEye, offBy), bag),
   tare.target,
   () => worksTarget(s, walkEye, offBy),
   teaLift.target,
@@ -2626,7 +2626,7 @@ const providers = [
     if (collectionAvailable()) return located('parcel', b, b, .1)
     const pack = tosses.looseEmpty()
     if (pack) return located('discard', pack, b, .12)
-    if (looking) return located('claim', b, b, .1)
+    if (looking) return claimOffer(located('claim', b, b, .1), bag)
   },
   () => {
     const what = world?.cats.action(s, player.surface)
@@ -3223,7 +3223,7 @@ function interact(expected, picked) {
   // Choosing a row closes the dialog between two multiplayer samples.
   // Refresh our hands now or the offer still sees a busy player.
   if (picked && friends.others.length) friends.remember()
-  const { kind, what, id, stock, at } = prompt.action(expected, picked) ?? {}
+  const { kind, what, id, stock, at, intent, sheet } = prompt.action(expected, picked) ?? {}
   dirty = true
   if (!kind) return
   if (what === 'busy') return
@@ -3419,15 +3419,13 @@ function interact(expected, picked) {
   else if (kind === 'railway') stationDesk(what)
   else if (kind === 'slip' || kind === 'claim' || kind === 'tune') {
     if (!claimInReach(kind, what)) return
+    if (intent === 'inspect') return inspector.open(sheet)
     if (kind === 'slip' && what === 'duplicate') return feedDuplicate()
     const id = kind === 'slip' ? what : kind === 'claim' && lidPaper(bag, what)
     if (!id) showClaim(kind, what, at)
     else if (id === 'printout' || !bag.hasPaper(id)) receivePaper(id, kind === 'slip' ? printerOrigin(s, id) : at, id === 'duplicate' ? binKey(what) : undefined)
-    else if (s.paper === id && (id === 'envelope' || id === 'reply')) showClaim(kind, what, at)
-    else {
-      if (s.paper !== id) take(id)
-      inspector.open(id)
-    }
+    else if (id === 'envelope' || id === 'reply') showClaim(kind, what, at)
+    else inspector.open(id)
   } else if (kind === 'hatch') {
     if (turningDay || friends.waiting || hatchTarget(s, walkEye, offBy)?.what !== what) return
     reachOut()
@@ -3773,10 +3771,12 @@ function takeFind({ id, day }, origin) {
   take(id, { [id]: 1 }, origin)
 }
 function actionLabel(here, menu = false) {
+  if (here.sheet) return [sheetLabel(here), here.intent === 'inspect' ? ScanSearch : NotebookPen, { item: here.sheet }]
   if (here.kind === 'pal') return palLabel(here, friends.nameOf)
   if (here.kind === 'cat' || here.kind === 'animal') return animalLabel(here)
   if (here.kind === 'hearth') return fireLabel(here, menu)
-  return homeLabel(here, menu)
+  if (['dish', 'flask', 'refill'].includes(here.kind) || here.subject === 'kettle' || here.subject === 'sink')
+    return homeLabel(here, menu)
 }
 function syncDoor() {
   const quick = el('bagButton')
@@ -3813,8 +3813,9 @@ function syncDoor() {
   button.classList.toggle('seated', !!s.seat)
   if (!ware) delete button.dataset.ware
   const site = is('strand'), pair = is('shoes'), garment = is('garment')
-  if (pal || cat || beast || hearth || dish || is('flask') || is('refill') || here?.subject === 'kettle' || here?.subject === 'sink') {
-    showOffer(...actionLabel(here))
+  const contextual = here && actionLabel(here)
+  if (contextual) {
+    showOffer(...contextual)
   } else if (cycle) {
     const name = cycle === 'park' ? tr('Слезть с велосипеда', 'Park bicycle') : tr('Сесть на велосипед', 'Ride bicycle')
     showOffer(name, Bike)
@@ -3905,7 +3906,7 @@ function syncDoor() {
     const name = story() && friends.others.length ? verb + tr(' · каждому', ' · one each') : verb
     showOffer(name, isRare(find.id) ? Rocket : isTape(find.id) ? CassetteTape : find.id === sledId ? Sled : find.id === discId ? Disc : find.id === 'backpack' ? Backpack : find.id === 'whistle' ? Megaphone : find.id === mapperId || find.id === dialId || strandKind(find.id) ? HandHelping : Coffee, { item: find.id })
   } else if (is('slip') || is('claim') || is('tune') || is('railway')) {
-    const name = is('railway') ? railwayLabel(here.what, bag) : claimLabel(here.kind, s.claimStage, here.what, bag, s.paper)
+    const name = is('railway') ? railwayLabel(here.what, bag) : claimLabel(here.kind, s.claimStage, here.what, bag)
     showOffer(name, NotebookPen)
   } else if (is('anomaly')) {
     const name = traceLabel(here.what, s.loopMask)

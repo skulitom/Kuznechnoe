@@ -2,6 +2,7 @@ import { Fish, Moon, TreePine } from 'lucide'
 import { binKey, channels, marks } from './claimPlan.js'
 import { duplicateSketch, lidPaper } from './claimPaper.js'
 import { tr } from './language.js'
+import { choices } from './offers.js'
 import { carbonLabel, drawPencil, pencilStrip } from './pencil.js'
 import { tokenArt } from './tokenArt.js'
 import { storyDate } from './storyClock.js'
@@ -86,19 +87,37 @@ export function claimUseLabel(id) {
   if (id === 'reply') return tr('Положить на стол', 'Lay on desk')
 }
 
-export function claimLabel(kind, stage, what, bag, held) {
+// Taking the sheet, looking it over, and using it at this particular
+// fixture are separate decisions. A stowed sheet works at the same place.
+export function claimOffer(target, bag) {
+  if (!target || target.kind !== 'slip' && target.kind !== 'claim') return target
+  const sheet = target.kind === 'slip' ? target.what : lidPaper(bag, target.what)
+  if (!sheet || !bag.hasPaper(sheet)) return target
+  const use = sheet === 'envelope' || sheet === 'reply' || sheet === 'duplicate' && target.kind === 'slip'
+  if (!use) return target
+  const base = { ...target, sheet, subject: target.what }
+  return choices([{ ...base, intent: sheet }, { ...base, intent: 'inspect' }])
+}
+
+export function sheetLabel({ intent, sheet }) {
+  if (intent !== 'inspect') return claimUseLabel(sheet)
+  if (sheet === 'envelope') return tr('Осмотреть конверт', 'Inspect envelope')
+  return sheet === 'duplicate' ? tr('Осмотреть копию', 'Inspect duplicate') : tr('Осмотреть ответ', 'Inspect reply')
+}
+
+export function claimLabel(kind, stage, what, bag) {
   if (kind === 'slip' && what === 'printout') return bag?.hasPaper(what)
     ? tr('Заменить распечатку', 'Replace printout') : tr('Взять распечатку', 'Take printout')
   if (kind === 'slip' && what === 'duplicate') return claimUseLabel(what)
   if (kind === 'slip' && what === 'reply') {
     if (!bag?.hasPaper(what)) return tr('Взять ответ', 'Take reply')
-    return held === what ? claimUseLabel(what) : tr('Осмотреть ответ', 'Inspect reply')
+    return claimUseLabel(what)
   }
   if (kind === 'claim' && bag) {
     const id = lidPaper(bag, what)
     if (id === 'envelope') {
       if (!bag.hasPaper(id)) return tr('Взять конверт', 'Take envelope')
-      return held === id ? claimUseLabel(id) : tr('Осмотреть конверт', 'Inspect envelope')
+      return claimUseLabel(id)
     }
     if (id === 'duplicate') return bag.hasPaper(id) ? tr('Осмотреть копию', 'Inspect duplicate') : tr('Взять копию', 'Take duplicate')
   }

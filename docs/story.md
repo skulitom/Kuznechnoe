@@ -303,7 +303,7 @@ The four squared sheets elsewhere offer a tracing. Only the dated sketch counts 
 
 1. **Under a lid.** Coming down the front steps, the nearest bin faces away. A seal peeks up over
    its far rim. The same trick works at other lids. Taking the envelope earns the first small
-   question. A pencil is tied to the bin. With the envelope in hand, use **Mark and send** at
+   question. A pencil is tied to the bin. With the envelope in hand or stowed, use **Mark and send** at
    the lid or from Inspect there. Choose a moon, a pine or a fish. Draw something crooked beside it
    if you like. A knock comes from somewhere else.
 
@@ -339,7 +339,7 @@ The four squared sheets elsewhere offer a tracing. Only the dated sketch counts 
    In the dark its stamp is blue **05:59**. In the light it is red **06:01**. The broadcast clock
    never moves. Let a friend at home switch the lamp back. The lamp is shared. The drawing stays
    personal. A partner who stayed home can help with a torch without getting a delivery.
-7. **Second sheet.** With the reply in hand choose **Lay on desk** at the printer or from Inspect
+7. **Second sheet.** With the reply in hand or stowed, choose **Lay on desk** at the printer or from Inspect
    there. Lift the folded corner. The second date reading can happen right here. Something metal
    clinks against the desk. Pick up the mine token marked **7–20**. Operate the catch on the
    model in Inspect. The engraving inside shows where the insert goes. The player decides when

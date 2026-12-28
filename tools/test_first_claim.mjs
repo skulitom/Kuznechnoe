@@ -5,7 +5,8 @@ import { readPaper } from '../src/paperReading.js'
 import { pocket } from '../src/pocket.js'
 import { binKey, marks, channels } from '../src/claimPlan.js'
 import { claimPaper, lidPaper } from '../src/claimPaper.js'
-import { claimLabel, claimUseLabel, firstLead, claimNote } from '../src/claimDesk.js'
+import { resolveChoice } from '../src/offers.js'
+import { claimLabel, claimOffer, claimUseLabel, sheetLabel, firstLead, claimNote } from '../src/claimDesk.js'
 import { english, toggleLanguage } from '../src/language.js'
 import { dayPlan, questMask } from '../src/questTracker.js'
 import { changeWear, kinds, space } from '../src/lostPlan.js'
@@ -240,12 +241,16 @@ test('bins first: unsigned paper, the other lid, and the folded reply each survi
   const first = load()
   assert.equal(lidPaper(first, a), 'envelope')
   const pickup = claimLabel('claim', '', a, first)
+  const at = what => claimOffer({ kind: 'claim', what, off: 0 }, first)
+  assert.ok(!at(a).more, 'an unfamiliar sheet is only picked up')
   assert.ok(first.takePaper('envelope'))
-  const inspect = claimLabel('claim', '', a, first)
-  assert.notEqual(inspect, pickup)
-  assert.equal(claimLabel('claim', '', a, first, 'fax'), inspect)
-  assert.equal(claimLabel('claim', '', a, first, 'envelope'), claimUseLabel('envelope'))
-  assert.notEqual(inspect, claimUseLabel('envelope'))
+  const mark = at(a)
+  assert.notEqual(sheetLabel(mark), pickup)
+  assert.equal(claimLabel('claim', '', a, first), claimUseLabel('envelope'))
+  assert.equal(sheetLabel(mark), claimUseLabel('envelope'))
+  assert.equal(mark.more[0].intent, 'inspect')
+  assert.notEqual(sheetLabel(mark.more[0]), sheetLabel(mark))
+  assert.equal(resolveChoice(at(b), mark), undefined)
   assert.ok(!first.claimStage && !first.checkedDate)
   assert.doesNotMatch(claimPaper('envelope', {}, first).front, /СОЛНЫШКО|carbonLabel/)
   const sender = load()
@@ -282,10 +287,11 @@ test('bins first: unsigned paper, the other lid, and the folded reply each survi
   const returned = load()
   assert.ok(returned.hasPaper('reply') && returned.hasPaper('duplicate'))
   assert.equal(firstLead(returned, 2).text[1], 'Check the fold at the printer')
-  const hold = held => claimLabel('slip', returned.claimStage, 'reply', returned, held)
-  assert.equal(hold('reply'), claimUseLabel('reply'))
-  assert.equal(hold('duplicate'), hold())
-  assert.notEqual(hold('reply'), hold())
+  const desk = claimOffer({ kind: 'slip', what: 'reply' }, returned)
+  assert.equal(claimLabel('slip', returned.claimStage, 'reply', returned), claimUseLabel('reply'))
+  assert.equal(sheetLabel(desk), claimUseLabel('reply'))
+  assert.equal(desk.more[0].intent, 'inspect')
+  assert.notEqual(sheetLabel(desk.more[0]), sheetLabel(desk))
   assert.ok(!returned.noticedRepeat && !returned.takeToken())
   assert.ok(readPaper('reply', returned, 2))
   const reply = claimPaper('reply', {}, returned).front

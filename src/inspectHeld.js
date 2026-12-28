@@ -295,7 +295,9 @@ export function itemInspector({ s, bag, modal, icon, dialog, reduced, equip, map
       worn = bag.neural
       updateFacts()
     }
-    active = { panel, key, box, nested, end, syncToken, original, get pages() { return pages } }
+    // A nearby desk can open a sheet straight from the bag. A later hand
+    // change still ends the inspection, just as it does when using R.
+    active = { panel, key, box, nested, end, syncToken, hand: inspectedId(s), get pages() { return pages } }
     box.addEventListener('close', closed)
     if (nested) {
       modal.addEventListener('close', closeChild, { once: true })
@@ -331,7 +333,7 @@ export function itemInspector({ s, bag, modal, icon, dialog, reduced, equip, map
       if (!active.box.open || !active.panel.isConnected) active.end()
       else if (active.panel.dataset.item === 'token' && !bag.hasToken) active.box.close()
       else if (active.pages && !bag.hasPaper(active.panel.dataset.item)) active.box.close()
-      else if (!active.nested && (s.mode !== 'walk' || inspectedId(s) !== active.original)) active.box.close()
+      else if (!active.nested && (s.mode !== 'walk' || inspectedId(s) !== active.hand)) active.box.close()
       else active.syncToken()
     },
     key(e, k) {

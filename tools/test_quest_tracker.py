@@ -71,7 +71,7 @@ def exercise(p):
         until(page, "!s.phone.held")
         objectives(page, ['Check the date tomorrow'])
 
-    line = tune_tv(p, read_fax, draw=True)
+    line = tune_tv(p, read_fax, draw=True, pockets=True)
     assert not state(p)['watch']['noticed']
     objectives(p, ['Check the date tomorrow'])
     p.click('#settings')
@@ -103,7 +103,10 @@ def exercise(p):
     assert state(p)['watch']['noticed'] == ('--phone' in sys.argv or '--objectives' in sys.argv)
     assert not state(p)['phone'].get('hasToken')
     p.wait_for_selector('#dialog[open]', state='detached')
+    stow_paper(p)
     take(p, 'lay on desk')
+    p.wait_for_selector('[data-lift-slip]')
+    assert not state(p)['phone']['held']
     p.click('[data-lift-slip]')
     until(p, "s.watch.noticed && s.phone.claim.stage==='sent'")
     assert '05:59' in p.inner_text('.returnUnder')
