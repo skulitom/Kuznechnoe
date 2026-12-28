@@ -53,7 +53,8 @@ export function sledPlay({ s, player, friends = () => [], slot = () => 0, indoor
     },
     deep: (x, z) => !winter() && player.waterAt(x, z)?.depth > .35 && player.sled.level(x, z) <= player.waterAt(x, z).level + .05,
   }
-  const free = () => s.mode === 'walk' && !s.seat && !s.swimming && !player.climbing && !s.hang && !s.onShoulders && !s.hold && !s.wave && !s.binoculars && !(s.fling < Infinity)
+  const free = () => s.mode === 'walk' && !s.seat && !s.ride && !s.jump && !s.swimming && !player.climbing && !player.reeling &&
+    !s.hang && !s.onShoulders && !s.hold && !s.wave && !s.binoculars && !(s.fling < Infinity)
   const has = p => p.food === sledId
   const rides = p => p.ride != null && p.seatYaw != null
   const owns = p => rides(p) && p.ride === p.slot
@@ -77,7 +78,7 @@ export function sledPlay({ s, player, friends = () => [], slot = () => 0, indoor
     if (!free()) return
     const disc = s.food === discId
     const { x: vx, z: vz } = player.velocity(), f = ahead(s.yaw), pace = max(0, vx * f.x + vz * f.z)
-    const y = supported(s.x, s.z, player.surface(s.x, s.z) + s.jump)
+    const y = supported(s.x, s.z, player.surface(s.x, s.z))
     from = towed.get('me')
     joined = time
     r = sledAt({ x: s.x, z: s.z, y, yaw: wrap(s.yaw) }, pace > 1 ? { x: f.x * pace, z: f.z * pace } : {}, disc ? discId : sledId)
@@ -107,7 +108,7 @@ export function sledPlay({ s, player, friends = () => [], slot = () => 0, indoor
   // Only suggest sitting down when stopped at the head of a run. Test
   // short sections to avoid treating one high step as a snowy slope.
   function downhill() {
-    if (!winter() || !free() || s.jump || s.seatMotion || player.onRoof || s.onIce || s.pitch < .4 ||
+    if (!winter() || !free() || s.seatMotion || player.onRoof || s.onIce || s.pitch < .4 ||
         groundAt(s.x, s.z) !== 'snow' || target()) return false
     const v = player.velocity()
     if (hypot(v.x, v.z) >= .3) return false
@@ -134,7 +135,7 @@ export function sledPlay({ s, player, friends = () => [], slot = () => 0, indoor
   }
   // A friend's sled with room behind them, right here and no faster than your legs.
   function target(pocketDisc = false) {
-    if (!free() || s.jump) return
+    if (!free()) return
     let best, least = 2.1
     const mine = player.velocity?.() ?? { x: 0, z: 0 }
     for (const p of friends()) {
@@ -160,8 +161,15 @@ export function sledPlay({ s, player, friends = () => [], slot = () => 0, indoor
     rushed = strain = 0
     joined = time
     wasBack = true
-    if (disc) tail = trail({ x: s.x, z: s.z, yaw: s.yaw, vx: 0, vz: 0 }, spotOf(lead), .1)
-    const at = disc ? { ...tail, y: spotOf(lead).y } : riderAt(lead)
+    let at
+    if (disc) {
+      const front = spotOf(lead)
+      tail = trail({ x: s.x, z: s.z, vx: 0, vz: 0 }, front, .1)
+      // Start at the speed of the person in front, even after a long step into reach.
+      tail.vx = tail.wx = front.wx ?? front.vx ?? 0
+      tail.vz = tail.wz = front.wz ?? front.vz ?? 0
+      at = { ...tail, y: front.y }
+    } else at = riderAt(lead)
     sit(at, at.yaw, disc, who.act !== 'pulled')
     s.ride = { at: lead, own: false, disc, last: who.act !== 'pulled', heels: false, turn: 0, tip: 0, bank: 0, speed: 0, skid: 0 }
     return true

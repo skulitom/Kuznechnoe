@@ -23,6 +23,20 @@ function hill(food, frozen) {
   return { s, player, play, ride }
 }
 
+test('sitting on a sled or a disc cannot cancel a fall from a cliff', () => {
+  for (const food of [sledId, discId]) {
+    const s = { mode: 'walk', x: 0, z: 1, yaw: 0, pitch: 0, season: 1, food, fling: Infinity }
+    const player = walker({ buildings: [], lakes: [] }, s, true, (x, z) => z < 0 ? 0 : 12)
+    const play = sledPlay({ s, player })
+    for (let i = 0; i < 10; i++) player.step(.1, 0, -1, false)
+    assert.ok(s.jump > 6 && player.velocity().up < -10)
+    assert.equal(play.press(), undefined)
+    assert.ok(!s.seat && !s.ride)
+    for (let i = 0; i < 10; i++) player.step(.1, 0, 0, false)
+    assert.ok(!s.jump && s.limp > 0)
+  }
+})
+
 test('a pulled sled follows fresh snow and both rides follow drifts down to the tracks', () => {
   for (const make of [sledId, discId]) {
     const { s, player, play, ride } = hill(make)

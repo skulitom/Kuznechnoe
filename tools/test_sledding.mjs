@@ -468,6 +468,19 @@ test('a wall between friends blocks joining a sled, even if it appears after the
   assert.ok(!b.s.seat && !b.s.ride)
 })
 
+test('joining and letting go in one frame cannot launch a stationary disc', () => {
+  const game = hill(2, 0), [a, b] = game.everybody
+  a.s.food = discId
+  a.play.press()
+  Object.assign(b.s, { x: 0, z: 1.95, food: discId })
+  game.run(.2)
+  assert.equal(b.play.press(), 'train')
+  const start = { x: b.s.x, z: b.s.z }
+  assert.equal(b.play.press(), 'go')
+  game.run(.5)
+  assert.ok(b.s.ride.own && b.s.ride.speed === 0 && apart(start, b.s) < .01)
+})
+
 test('friends push off, jump on behind, lean and brake', () => {
   const game = hill(2, 0), [a, b] = game.everybody
   a.s.food = sledId
@@ -682,6 +695,7 @@ test('both land in the snow when they fall off', () => {
   game.run(4)
   assert.ok(a.s.ride.speed > tumbles)
   a.player.toggleSeat()
+  assert.equal(a.play.press(), undefined, 'an immediate click cannot start another ride before the fall')
   game.run(.5)
   for (const me of [a, b]) assert.ok(!me.s.ride && me.s.seat?.snow, `${me.slot}`)
 })
