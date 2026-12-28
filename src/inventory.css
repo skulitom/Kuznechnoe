@@ -1274,3 +1274,90 @@ dialog.glass.phone:has([data-page=inventory])::backdrop { background: #061619a8 
 @media (prefers-reduced-motion: no-preference) {
   .phoneMotion .stackChoices button { transition: border-color .12s, background-color .12s }
 }
+
+/* Pick up, then choose a destination without having to drag. */
+.phone .itemMenu > [data-move-slot] {
+  position: absolute;
+  top: 6px;
+  right: 44px;
+  z-index: 1;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  color: var(--highlight);
+  background: #14363f;
+}
+.itemMenu:has(> [data-move-slot]) :is(.stackTitle, .paperHeading, .item .entry) { padding-right: 70px }
+.inventoryBag .packMeter[hidden] { display: none }
+.phone .moveMeter {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  color: var(--highlight);
+}
+.moveMeter u {
+  display: grid;
+  place-items: center;
+  height: min(32px, 100%);
+  aspect-ratio: 1;
+}
+.moveMeter u svg { height: 100%; width: 100% }
+.moveMeter strong { margin-right: auto; font-size: 14px }
+.phone .moveMeter button {
+  width: 36px;
+  height: 32px;
+  padding: 0;
+  color: white;
+  background: #d5ffff24;
+  border-radius: 11px;
+}
+.inventoryBag .slots.placing .slot { cursor: pointer; touch-action: manipulation }
+.slots.placing + .slotGuide { min-height: 36px }
+.slots.placing + .slotGuide > :is(button, small) { display: none }
+.moveTarget {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 60%;
+  color: var(--highlight);
+}
+.moveTarget :is(u, i) {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+}
+.moveTarget > svg { flex: none }
+.moveTarget u svg { width: 100%; height: 100% }
+.moveTarget i { border: 1px dashed #8ee1d783; border-radius: 8px; font-style: normal }
+.moveTarget b { line-height: 1.15; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2 }
+.phone .placing [role=button] {
+  background-color: #89e8db0a;
+  border: 1px dashed #8ee1d760;
+}
+.placing [role=button]::before {
+  content: '+';
+  color: #88d9cf;
+  font-size: 24px;
+  line-height: 1;
+}
+.inventoryBag .placing .slot[aria-pressed=true] {
+  outline: 2px solid var(--sun);
+  outline-offset: -1px;
+  background-color: #ffca6519;
+}
+.inventoryBag .placing .slot:focus-visible { outline: 3px solid var(--highlight); outline-offset: -2px }
+@media (hover: hover) {
+  .inventoryBag .placing .slot:hover { background-color: #53cdba33; border-color: var(--highlight) }
+}
+@media (pointer: coarse) {
+  .slots.placing + .slotGuide { min-height: 44px }
+  .phone .itemMenu > [data-move-slot], .phone .itemMenu .closeActions { width: 38px; height: 38px; top: 4px }
+  .phone .itemMenu > [data-move-slot] { right: 48px }
+  .itemMenu:has(> [data-move-slot]) :is(.stackTitle, .paperHeading, .item .entry) { padding-right: 81px }
+}
+@media (max-width: 420px) {
+  .slotGuide > small { padding-inline: 1px }
+  .slotGuide > strong { font-size: 12px }
+}

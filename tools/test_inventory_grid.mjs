@@ -41,6 +41,33 @@ test('a stack can be moved off the number row, swapped and bound again across re
   assert.equal(back.rockets, 2)
 })
 
+test('manual moves never pull a neighbour into the gap in a crowded bag', t => {
+  const food = Object.fromEntries(['alenka', 'buratino', 'chips-crab', 'tetrad', 'druzhba', 'myach',
+    'udochka', 'pepsi', 'lisichka', 'okun', 'sushki', 'plata'].map(id => [id, 1]))
+  const { cells, load } = pack(t, { food })
+  const bag = load(), expected = cells(bag)
+  assert.ok(expected[13] && !expected[18])
+  function move(from, to) {
+    bag.moveInGrid(cells(bag), from, to)
+    const item = expected[from]
+    expected[from] = expected[to]
+    expected[to] = item
+    assert.deepEqual(cells(bag), expected)
+    assert.deepEqual(cells(load()), expected)
+  }
+  move(0, 18)
+  move(18, 1)
+  move(11, 0)
+  move(12, 19)
+  move(13, 13)
+  const loose = load()
+  loose.moveInGrid(cells(loose), 10, 11)
+  const after = cells(loose)
+  assert.equal(after[10], null)
+  assert.equal(after[11], expected[10])
+  assert.deepEqual(cells(load()), after)
+})
+
 test('spare binoculars keep their numbered cell while the neck pair stays equipped', t => {
   const { cells, load } = pack(t, { lenses: 2 })
   const bag = load()

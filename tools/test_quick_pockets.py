@@ -91,6 +91,27 @@ def exercise(p):
     p.click(f'[data-hold="{choices[0]}"]')
     held(choices[0])
     assert state(p)['phone']['stackPicks']['mushrooms'] == choices[0]
+    # Placing is reversible until confirmed. The held variant survives an
+    # unnumbered destination, a cancellation, and a return to the belt.
+    p.keyboard.press('Tab')
+    p.wait_for_selector(tile)
+    p.focus(tile)
+    p.keyboard.press('m')
+    p.wait_for_selector('.slots.placing')
+    p.keyboard.press('End')
+    p.keyboard.press('Enter')
+    assert p.locator('.slots > .slot:last-child[data-item=mushrooms]').count()
+    assert not p.get_attribute(tile, 'data-key')
+    p.keyboard.press('m')
+    p.keyboard.press('Escape')
+    assert not p.locator('.slots.placing').count()
+    assert p.locator('.slots > .slot:last-child[data-item=mushrooms]').count()
+    p.keyboard.press('m')
+    p.keyboard.press('1')
+    assert p.get_attribute(tile, 'data-key') == '1'
+    assert p.get_attribute(tile, 'data-front') == choices[0]
+    held(choices[0])
+    print('Move, cancel and return to a shortcut passed.', flush=True)
     assert not errors, errors
 
 

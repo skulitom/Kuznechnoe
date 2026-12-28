@@ -49,7 +49,7 @@ export function inventoryDrag(root, drop) {
     clear()
     suppress = null
     const tile = e.target.closest('.slot[data-item], .mirrorWear summary[data-equipped]')
-    if (!tile || !root.querySelector('.slots')) return
+    if (!tile || !root.querySelector('.slots:not(.placing)')) return
     drag = { tile, pointer: e.pointerId, x: e.clientX, y: e.clientY }
     tile.setPointerCapture(e.pointerId)
   }

@@ -448,6 +448,23 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     }
     save()
   }
+  // Only the two chosen squares should change. Moving into a gap can
+  // otherwise promote an unnumbered find to the vacated shortcut or shift
+  // every loose square after it. Keep their current places in that case.
+  function moveInGrid(cells, from, to) {
+    const id = cells[from], other = cells[to]
+    if (from === to || to >= cells.length || !validPlace(id, to)) return
+    if (other) return moveCells([id, to], [other, from])
+    if (!layout.has(id)) {
+      for (let i = slotKeys.length; i < cells.length; i++) {
+        const loose = cells[i]
+        if (loose === id || !validPlace(loose, i) || slots[loose] || layout.has(loose)) continue
+        for (const [item, at] of layout) if (at === i) layout.delete(item)
+        layout.set(loose, i)
+      }
+    }
+    moveCells([id, to])
+  }
   // Old saves also recorded cats when the prompt appeared. Only hearts count now.
   const petted = known(data.petted, catIds)
   const introductions = known(data.greeted, neighbours)
@@ -1565,7 +1582,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     rememberItem,
     slotFor: id => slots[id],
     position: id => layout.get(id),
-    moveCells,
+    moveCells, moveInGrid,
     releaseCell(id) {
       if (layout.delete(id)) save()
     },

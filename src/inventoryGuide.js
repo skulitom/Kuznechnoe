@@ -1,6 +1,7 @@
 import { Ellipsis, Hand, Layers, Search } from 'lucide'
 import { tr } from './language.js'
 import { folderTitle } from './paperIndex.js'
+import { moveButton } from './inventoryMove.js'
 import { frontItem, itemLabel } from './stackView.js'
 
 // Always show the full identity of the selected square, even where there
@@ -19,5 +20,6 @@ export function guide(place, icon, { walking, inspect }) {
   return `<strong>${name}</strong>${amount}${at}
     ${!folder && ready && walking && !place.wear ? `<button data-bar-hold="${item.id}" aria-label="${hand} · ${name}" title="${hand}">${icon(Hand, 16)}<b>${hand}</b></button>` : ''}
     ${!folder && ready && inspect ? `<button data-bar-inspect="${item.id}" aria-label="${examine} · ${name}" title="${examine} · R">${icon(Search, 16)}<kbd>R</kbd></button>` : ''}
+    ${moveButton(place.slot, icon)}
     <button data-bar-actions="${place.slot}" aria-label="${actions} · ${name}" title="${actions}" aria-haspopup="dialog">${icon(Ellipsis, 19)}</button>`
 }

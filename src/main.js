@@ -5151,7 +5151,7 @@ function navigate(groundStep, preview) {
   let pad = poll()
   // In a panel the D-pad goes from button to button by where they are on the screen.
   function focusOn(box, dx = 0, dy = 0) {
-    const all = [...box.querySelectorAll('button:not(:disabled), a[href], input, summary')].filter(n => n.checkVisibility())
+    const all = [...box.querySelectorAll('button:not(:disabled), a[href], input, summary, .placing [role=button]')].filter(n => n.checkVisibility())
     const from = all.find(n => n === document.activeElement)
     const middle = n => {
       const b = n.getBoundingClientRect()
@@ -5187,7 +5187,7 @@ function navigate(groundStep, preview) {
     const way = directions[b]
     if (inspector.press(b, way)) return
     if (picker.active() && (way || b === 'lb' || b === 'rb')) return picker.move(b)
-    const box = inspector.focusScope ?? (modal.open ? modal.querySelector('.itemMenu') ?? modal : menuOpen() && el(menus[menuOpen()]))
+    const box = inspector.focusScope ?? (modal.open ? modal.querySelector('.itemMenu, .slots.placing') ?? modal : menuOpen() && el(menus[menuOpen()]))
     if (b === 'menu') {
       if (modal.open) return modal.close()
       openMenu(menuOpen() ? null : 'settings')
