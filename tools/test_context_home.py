@@ -1,0 +1,121 @@
+"""Tap and hold on shared kitchen equipment, using supplies in any pocket."""
+import json
+import subprocess
+import sys
+
+from test_crew_breakfast import at
+from test_strand import browser, errors, state, sync_playwright, take, until, visit
+
+
+def plan():
+    return json.loads(subprocess.check_output(['node', '--input-type=module', '-e', """
+        import { spot, kettleAt, worktop } from './src/teaPlan.js'
+        import { sink } from './src/waterPlan.js'
+        import { stove, hob } from './src/cooking.js'
+        console.log(JSON.stringify([spot([1.05,-4]), sink, spot(kettleAt,worktop + .12),
+            spot([stove[0],-4.6]), spot(stove,hob)]))
+    """], text=True))
+
+
+def choose(p):
+    p.locator('#shopDoor > small:visible').wait_for()
+    p.keyboard.down('e')
+    p.wait_for_selector('.walkOptions')
+    p.keyboard.up('e')
+    return p.locator('.walkOptions')
+
+
+def choose_on_pad(p):
+    def button(index, pressed):
+        p.evaluate('([i, pressed]) => window.testPad.buttons[i].pressed = pressed', [index, pressed])
+        p.evaluate("()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done())))")
+
+    p.locator('#shopDoor > small:visible').wait_for()
+    button(2, True)
+    p.wait_for_selector('.walkOptions[data-device=pad]')
+    button(2, False)
+    assert state(p)['phone']['food']['thermos'] == 2
+    for key in [13, 0]:
+        button(key, True)
+        button(key, False)
+
+
+def exercise(p):
+    approach, sink, kettle, by_pan, pan = plan()
+    p.wait_for_function("document.querySelector('#eyelids').style.getPropertyValue('--shut')==='0'")
+    # Stand before measuring eye height for the aim.
+    at(p, approach)
+    at(p, approach, sink)
+    p.keyboard.press('7')
+    until(p, "s.phone.held==='alenka'")
+    take(p, 'turn on the tap')
+    if '--touch' in sys.argv:
+        p.locator('#shopDoor > small:visible').tap()
+        p.wait_for_selector('.walkOptions')
+        p.locator('#dismiss').tap()
+    else:
+        choose(p)
+        p.keyboard.press('Escape')
+    until(p, '!s.flask')
+    take(p, 'fill flask')
+    until(p, 's.flask?.left===2')
+    take(p, 'turn off the tap')
+    until(p, "s.phone.held==='alenka' && !s.water.sink")
+    print('Tap, cancel, fill and shut off the water.', flush=True)
+    at(p, approach, kettle)
+    if '--pad' in sys.argv:
+        choose_on_pad(p)
+    else:
+        panel = choose(p)
+        assert panel.locator('button[data-intent=boil]').count() == 1
+        assert state(p)['phone']['food']['thermos'] == 2
+        p.keyboard.press('ArrowDown')
+        p.keyboard.press('Enter')
+    until(p, 's.tea.boil!==null')
+    p.evaluate('advanceTime(6500)')
+    p.locator('#shopDoor').filter(has_text='Heat flask water').wait_for()
+    panel = choose(p)
+    assert panel.locator('button').count() == 3
+    p.keyboard.press('2')
+    until(p, "s.phone.food.thermos===7 && s.flask.kind==='cool' && s.tea.hot")
+    take(p, 'heat flask water')
+    until(p, "s.flask.kind==='hot' && s.tea.hot")
+    take(p, 'brew the tea')
+    until(p, "s.tea.pot && s.phone.held==='alenka'")
+    print('Boil, refill a pocket thermos, heat water and make tea.', flush=True)
+    at(p, by_pan, pan)
+    if '--touch' in sys.argv:
+        p.locator('#shopDoor > small').tap()
+        p.locator('.walkOptions [data-intent=potato]').tap()
+    else:
+        p.locator('#shopDoor > small').click()
+        p.locator('.walkOptions [data-intent=potato]').click()
+    until(p, "s.kitchen.pot?.dish==='home-potatoes' && !s.phone.food.potato")
+    assert state(p)['phone']['food']['muka'] == 1
+    assert state(p)['phone']['held'] == 'alenka'
+    assert not errors, errors
+    print('Choose just the potato, leaving the flour and hand alone.', flush=True)
+
+
+if __name__ == '__main__':
+    with sync_playwright() as pw:
+        b, c = browser(pw)
+        try:
+            if '--touch' in sys.argv:
+                c = b.new_context(viewport={'width': 390, 'height': 768}, has_touch=True, is_mobile=True)
+            if '--pad' in sys.argv:
+                c.add_init_script("""window.testPad = {mapping:'standard', connected:true, index:0, axes:[0,0,0,0],
+                    buttons:Array.from({length:16},()=>({value:0,pressed:false}))}
+                    navigator.getGamepads = () => [window.testPad]""")
+            c.add_init_script("""localStorage['kuznechnoe.tuesday.v2.pocket.v1'] ??= JSON.stringify({
+                crafts:{flask:2}, food:{thermos:2, alenka:2, potato:1, muka:1}, slots:{alenka:'7'}})""")
+            p = visit(c, '?lang=en&game=tuesday')
+            try:
+                exercise(p)
+            except Exception:
+                s = state(p)
+                print({k: s.get(k) for k in ('apartment','tea','kitchen','water','flask','food')},
+                      p.locator('#shopDoor').text_content(), errors)
+                raise
+        finally:
+            b.close()

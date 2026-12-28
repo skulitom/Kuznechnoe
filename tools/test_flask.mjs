@@ -4,7 +4,8 @@ import { campfirePlay } from '../src/campfire.js'
 import { expose } from '../src/exposure.js'
 import { camps, makeFire, writeFire } from '../src/firePlan.js'
 import { firstAid } from '../src/firstAid.js'
-import { flaskOptions, useFlask } from '../src/flask.js'
+import { flaskOptions, refillTea, useFlask } from '../src/flask.js'
+import { homeLabel, sinkOffer, teaOffer } from '../src/homeActions.js'
 import { flatStep } from '../src/flatPlan.js'
 import { remainder } from '../src/foodPlan.js'
 import { play } from '../src/gameMode.js'
@@ -34,6 +35,41 @@ function kitchen(data = {}) {
   const use = act => useFlask(s, bag, act)
   return { bag, s, aid, tap, tea, use, load, options: () => flaskOptions(s, bag), block(value) { fail = value } }
 }
+
+test('the running tap and the kettle each offer only the actions within reach', () => {
+  const { s, bag, tap, tea, use, load, block } = kitchen({ food: { thermos: 2 } })
+  const free = () => true, sink = () => sinkOffer(s, bag, tap.target(), free)
+  const pot = () => teaOffer(s, bag, tea, free)
+  assert.equal(sink().intent, 'on')
+  tap.use()
+  assert.equal(sink().intent, 'fill')
+  assert.equal(sink().more[0].intent, 'off')
+  assert.equal(sinkOffer(s, bag, tap.target(), () => false).intent, 'off')
+  assert.ok(use('fill'))
+  assert.equal(sink().intent, 'off')
+  assert.equal(pot().intent, 'thermos')
+  assert.equal(pot().more[0].intent, 'boil')
+  tea.use()
+  tea.step(boilTime)
+  assert.equal(pot().intent, 'heat')
+  assert.deepEqual(pot().more.map(o => o.intent), ['thermos', 'brew'])
+  assert.ok([pot(), ...pot().more].every(o => homeLabel(o)[0]))
+  s.food = 'thermos'
+  s.foodLeft = 2
+  assert.equal(pot().intent, 'thermos')
+  block(true)
+  assert.equal(refillTea(s, bag), false)
+  assert.equal(s.foodLeft, 2)
+  block(false)
+  assert.ok(refillTea(s, bag))
+  assert.equal(s.foodLeft, 7)
+  assert.equal(load().portions('thermos'), 7)
+  assert.ok(use('heat'))
+  assert.equal(pot().intent, 'brew')
+  assert.equal(tea.use(), 'brew')
+  assert.equal(pot().what.act, 'wait')
+  assert.equal(pot().more, undefined)
+})
 
 test('crafting the cup keeps the first serving, and a running kitchen tap tops up cool water', () => {
   const { bag, tap, options, use, load } = kitchen({ crafts: {} })

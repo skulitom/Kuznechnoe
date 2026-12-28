@@ -14,6 +14,7 @@ Start with the feature module when changing a single rule.
 
 | Change | Follow the code | Focused checks |
 | --- | --- | --- |
+| Actions in reach | [offers.js](../src/offers.js) chooses a target. [walkChoices.js](../src/walkChoices.js) handles a tap or hold. Give each choice a stable intent and subject, validate it on use and keep alternatives on the same target. [homeActions.js](../src/homeActions.js) covers the stove, sink and kettle. | `npm test -- offers stack_input flask cooking` and [kitchen walk](../tools/test_context_home.py) |
 | Map search and labels | [mapLayout.js](../src/mapLayout.js) indexes streets and places and fits labels around controls. [mapText.js](../src/mapText.js) places house numbers. | `npm test -- map` |
 | Place photos or captions | [places.js](../src/places.js) lists photos in order. [gallery.js](../src/gallery.js) chooses the caption and handles paging. | `npm test -- gallery language` |
 | World loading | [worldAssets.js](../src/worldAssets.js) groups requests by when the game needs their contents. [pictures.js](../src/pictures.js) budgets decoding and uploads. | `npm test -- world_assets loading` |

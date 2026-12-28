@@ -23,6 +23,18 @@ export function sameIntent(a, b) {
   return !!a?.intent && a.kind === b?.kind && a.intent === b.intent && a.subject === b.subject
 }
 
+// Only the first action competes with other objects in the scene. The
+// remaining choices belong to this one target and share its reach check.
+export function choices(list) {
+  const [first, ...more] = list
+  return more.length ? { ...first, more } : first
+}
+
+export function resolveChoice(current, picked) {
+  if (sameIntent(current, picked)) return current
+  return current?.more?.find(other => sameIntent(other, picked))
+}
+
 // While walking, an ordinary glance can reuse the last answer for 100 ms.
 // Check a turn immediately, then limit full searches during a continuous pan.
 // At a shelf even a small correction can point at a different pack, so in
@@ -63,9 +75,10 @@ export function actionPrompt(s, find, shelf, missing) {
   }
   // Input can arrive before the next paint. Re-check reach and competing
   // actions, and never substitute another pack for the one on the button.
-  function action(expected) {
+  function action(expected, picked) {
     const current = find()
     checked = -Infinity
+    if (picked) return resolveChoice(current, picked)
     if (expected && !sameOffer(expected, current)) return
     if ((shown?.intent || current?.intent) && !sameIntent(shown, current)) return
     if ((shown?.kind === 'ware' || current?.kind === 'ware') && shown?.what !== current?.what) return

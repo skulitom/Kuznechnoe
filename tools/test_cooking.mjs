@@ -15,6 +15,7 @@ import { dishIds, edible, food, foodIds, isDish, isFood, left, roomFor } from '.
 import { play } from '../src/gameMode.js'
 import { foodPlay } from '../src/foodPlay.js'
 import { forageSounds } from '../src/forageSound.js'
+import { homeLabel, stoveOffer } from '../src/homeActions.js'
 import { foodItem } from '../src/items.js'
 import { pocket } from '../src/pocket.js'
 import { powerHouse } from '../src/powerHousePlan.js'
@@ -40,6 +41,24 @@ function cook(...shopping) {
   const run = time => { for (let t = 0; t < time; t += .05) { kitchen.step(.05); meals.step(.05) } }
   return { s, bag, player, meals, kitchen, hold, heard, earned, run }
 }
+
+test('a choice at the cooker spends the exact pack shown and keeps the hand free', () => {
+  const { kitchen, bag, hold, s } = cook('alenka', 'potato', 'muka', 'slon', 'nuri')
+  hold('alenka')
+  assert.equal(stoveOffer(kitchen, () => false), undefined)
+  const first = stoveOffer(kitchen, () => true)
+  assert.equal(first.intent, 'nuri')
+  const slon = first.more.find(o => o.intent === 'slon')
+  assert.notEqual(homeLabel(first, true)[0], homeLabel(slon, true)[0])
+  const potato = first.more.find(o => o.intent === 'potato')
+  bag.lent.add('potato')
+  assert.equal(kitchen.use(potato.what), undefined)
+  assert.equal(s.pot, null)
+  assert.deepEqual(kitchen.use(slon.what), { started: 'home-tea' })
+  assert.equal(s.food, 'alenka')
+  assert.ok(bag.portions('nuri') && bag.portions('potato') && bag.portions('muka'))
+  assert.deepEqual(kitchen.options(), [])
+})
 
 test('everything that needs cooking has a dish, and every dish can be made', () => {
   for (const id of foodIds) if (food(id).way === 'cook') assert.ok(dishOf(id), id)

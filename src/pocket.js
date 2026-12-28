@@ -2154,7 +2154,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       if (!story() || !left || flask?.kind === 'cool' || flask?.left === left) return false
       return storeWater({ kind: 'hot', left })
     },
-    refillThermos: () => story() && storeThermos(food('thermos').portions),
+    refillThermos: () => storeThermos(food('thermos').portions),
     pourTea: () => storeThermos(portions('thermos') - 1),
     restoreTea: () => storeThermos(portions('thermos') + 1),
     drinkFlask() {

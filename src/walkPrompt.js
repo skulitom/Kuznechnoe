@@ -1,7 +1,7 @@
 import { ArrowDown, ArrowLeft, ArrowRight, Bell, Check } from 'lucide'
 import { onStick } from './firePlan.js'
 import { garmentArt } from './equipmentPortrait.js'
-import { itemPicture } from './craftMaterials.js'
+import { itemPicture, materialArt } from './craftMaterials.js'
 import { gesturePicture } from './walkPictures.js'
 
 // Show only the action already chosen by the game. The label is plain text,
@@ -13,7 +13,8 @@ export function walkPrompt(label, icon) {
       garment === last.garment && price === last.price && result === last.result && mark === last.mark) return
     last = { name, symbol, item, pose, garment, price, result, mark }
 
-    const picture = garment && garmentArt(garment) || item && itemPicture(item) || pose && gesturePicture(pose) || symbol && icon(symbol, 18)
+    const picture = garment && garmentArt(garment) || item === 'flask' && materialArt(item) ||
+      item && itemPicture(item) || pose && gesturePicture(pose) || symbol && icon(symbol, 18)
     const product = result === 'skewer' ? gesturePicture('skewer') : result && itemPicture(result)
     const badge = mark && icon(mark, 15)
     label.innerHTML = (picture || '') + (badge || '') + (product ? icon(ArrowRight, 15) + product : '')

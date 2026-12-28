@@ -1,0 +1,98 @@
+import './walkChoices.css'
+import { Layers } from 'lucide'
+import { tr } from './language.js'
+import { sameIntent } from './offers.js'
+import { slotKey } from './pocket.js'
+import { walkPrompt } from './walkPrompt.js'
+
+// The normal action is always first. Hold only matters when this particular
+// target accepts more than one action. Nothing happens on opening the list.
+export function walkChoices({ button, modal, show, icon, device, shortcut, prompt, describe, use, available }) {
+  const extra = document.createElement('small')
+  extra.hidden = true
+  button.append(extra)
+  const active = () => modal.open && modal.classList.contains('walkChoices')
+  function sync(here) {
+    const count = here?.more?.length ?? 0
+    if (!count) {
+      if (!extra.hidden) extra.hidden = true
+      return
+    }
+    extra.hidden = false
+    const hint = tr('Зажать', 'Hold')
+    if (extra.dataset.hint !== hint) {
+      extra.dataset.hint = hint
+      extra.innerHTML = icon(Layers, 15)
+      extra.append(hint)
+    }
+  }
+  function open(origin) {
+    if (!available() || !sameIntent(origin, prompt.action())) return
+    const list = [origin, ...origin.more]
+    const title = tr('Что сделать?', 'Choose an action')
+    show(`<section class="walkOptions" data-device="${device()}">
+      <h2>${icon(Layers, 18)}${title}</h2><div></div></section>`, 'walkChoices')
+    modal.setAttribute('aria-label', title)
+    const panel = modal.querySelector('.walkOptions > div')
+    for (const [i, offer] of list.entries()) {
+      const row = document.createElement('button')
+      row.dataset.intent = offer.intent
+      row.type = 'button'
+      if (i < 10 && device() === 'keys') {
+        const key = String((i + 1) % 10)
+        row.setAttribute('aria-keyshortcuts', key)
+        row.innerHTML = '<kbd>' + key + '</kbd>'
+      }
+      const label = document.createElement('span')
+      walkPrompt(label, icon)(...describe(offer))
+      row.append(label)
+      row.onclick = () => {
+        if (!active() || !modal.contains(row)) return
+        modal.close()
+        // Reacquire the actual target and supplies, including for a guest
+        // whose session continued while this dialog was open.
+        if (available()) use(offer)
+      }
+      panel.append(row)
+    }
+    panel.firstElementChild.focus({ preventScroll: true })
+  }
+  function key(e, k) {
+    if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return
+    const digit = slotKey(e)
+    const list = [...modal.querySelectorAll('[data-intent]')]
+    if (digit || k === 'e') {
+      e.preventDefault()
+      if (!e.repeat) (digit ? list[digit === '0' ? 9 : +digit - 1] : list.find(b => b === document.activeElement))?.click()
+    } else if (k === 'arrowup' || k === 'arrowdown') {
+      e.preventDefault()
+      const index = list.indexOf(document.activeElement) + (k === 'arrowup' ? -1 : 1)
+      list[(index + list.length) % list.length]?.focus()
+    }
+  }
+  function start(key, frameTime) {
+    const here = prompt.shown
+    if (!here?.more) return use()
+    shortcut.start(key, () => available() && use(here), () => open(here), frameTime)
+  }
+  // Keep a normal click for keyboard activation and for a single offer.
+  // Capture the choice on pointer-down so a moving target can't swap it.
+  let down
+  button.onpointerdown = e => {
+    if (e.button !== 0) return
+    down = { origin: prompt.shown }
+    if (!down.origin?.more) return
+    const press = down
+    shortcut.start(e.pointerId, () => { press.tap = true }, () => open(press.origin))
+  }
+  button.onpointerup = e => shortcut.release(e.pointerId)
+  button.onpointercancel = () => { down = undefined; shortcut.cancel() }
+  button.onclick = e => {
+    const press = e.detail && down
+    down = undefined
+    if (press?.origin?.more) {
+      if (press.tap && available()) extra.contains(e.target) ? open(press.origin) : use(press.origin)
+    } else if (!press || !prompt.shown?.more) use()
+  }
+  return { active, key, start, sync }
+}

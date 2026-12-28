@@ -11,6 +11,8 @@ import { craftStep, lensLimit } from './craftPlan.js'
 import { handHistory, quickItems, titleOf } from './items.js'
 import { stackPress, stepAlong } from './stackInput.js'
 import { quickPicker } from './quickPicker.js'
+import { walkChoices } from './walkChoices.js'
+import { homeLabel, sinkOffer, stoveOffer, teaOffer } from './homeActions.js'
 import { changeWear, fits, fitsSkewer, lostPlay, tryOnPair } from './lostPlan.js'
 import { restingGrip } from './restingGrip.js'
 import { palPlay } from './pals.js'
@@ -170,7 +172,6 @@ import {
   Scan,
   Apple,
   Cherry,
-  CookingPot,
   Lightbulb,
   ShoppingBasket,
   Grape,
@@ -259,7 +260,7 @@ import { tapeSpots } from './tapeSpots.js'
 import { sprayPaint } from './spray.js'
 import { sketchMap } from './sketch.js'
 import { finderDial } from './fieldTools.js'
-import { useFlask } from './flask.js'
+import { canTopUp, refillTea, useFlask } from './flask.js'
 import { samovarLabel, samovarPlay } from './samovar.js'
 import { tareLabel, tarePlay } from './tare.js'
 import { teaLiftLabel, teaLiftPlay } from './teaLift.js'
@@ -325,7 +326,6 @@ import { isRare, rareIds, rareSpots } from './rarePlan.js'
 import { cookPlay } from './cooking.js'
 import { breakfastDishes, kitchenCarton, mealPrompt } from './teaPlan.js'
 import { teaPlay } from './teaPlay.js'
-import { recipes } from './cookPlan.js'
 import { food, foodCount, fromFire, isFood, isRest, keeps, roomFor, single } from './foodPlan.js'
 import { partForecast } from './partForecast.js'
 import { isPart } from './partPlan.js'
@@ -342,7 +342,7 @@ import { seedPlay } from './seedPlay.js'
 import { Plantain } from './plantainIcon.js'
 import { Snowballs } from './snowmanIcon.js'
 import { gesturePicture, thumbAction } from './walkPictures.js'
-import { walkPrompt, cookingPrompt, firePrompt, freightPrompt } from './walkPrompt.js'
+import { walkPrompt, firePrompt, freightPrompt } from './walkPrompt.js'
 import { itemPicture } from './craftMaterials.js'
 import { lineText, lineWords, putLine, sign } from './lineSign.js'
 import { nudge } from './nudge.js'
@@ -728,6 +728,9 @@ const wrist = wristGlance(el('app'), s, bag)
 
 const slots = () => quickItems(s, bag)
 const shortcut = stackPress()
+const context = walkChoices({ button: el('shopDoor'), modal, show: walkDialog, icon, device: lastHand, shortcut, prompt,
+  describe: here => actionLabel(here, true), use: picked => interact(undefined, picked),
+  available: () => canThrow() && !turningDay && !menuOpen() && !friends.waiting })
 const picker = quickPicker({ modal, show: walkDialog, list: slots, pick: toggleItem, icon,
   device: lastHand, folder: () => phone.openStack('papers'), reduced: quietUI })
 const belt = makeBelt({ reduced: quietUI, root: el('belt'), s, bag, icon, touch: () => !finePointer(),
@@ -2148,7 +2151,7 @@ function canUsePocketTool(id) {
 function handsAvailable() {
   return canUseTool() && !friends.waiting && !selection.temporary && !s.binoculars && !s.cast && !s.offer && !s.tied &&
     !s.ride && !s.hold && !s.hang && !s.onShoulders && !s.swimming && !player.climbing &&
-    !s.sparkTime && !s.spraying && !s.roasting && !s.wave && !s.laserOn && !tosses.usingItem &&
+    !s.sparkTime && !s.spraying && !s.roasting && !s.wave && !s.laserOn && !tosses.usingItem && !meals.eating() &&
     (!s.line || s.line.stage === 'ready') && !player.reeling
 }
 function useNeck() {
@@ -2232,8 +2235,8 @@ function shop(stock, origin) {
   if (story() && stock.ware.price) tell('−' + money(stock.ware.price) + ' · ' + tr('Баланс ', 'Balance ') + money(bag.roubles))
   belt.show(2400, { [result]: 1 })
 }
-function cook() {
-  const result = kitchen.use()
+function cook(what) {
+  const result = kitchen.use(what)
   if (!result) return
   if (result.missing) return phone.open('cookbook')
   dirty = true
@@ -2263,8 +2266,9 @@ function gather(plant, origin) {
   belt.show()
 }
 function useWater(what) {
-  // Hands are washed empty.
-  if (what.act === 'on' && what.tap !== 'shower' && heldItem(s)) putInHand(null)
+  // Leave the selection alone when drawing water. Washing still needs bare hands.
+  if (what.act === 'on' && what.tap !== 'shower' && heldItem(s) &&
+    !(what.tap === 'sink' && canTopUp(bag))) putInHand(null)
   if (plumbing.use() !== 'bathe') return
   el('status').hidden = true
   standStill()
@@ -2688,23 +2692,20 @@ const providers = [
   // beside it goes first.
   () => {
     const what = plumbing?.target()
+    if (what?.tap === 'sink') return sinkOffer(s, bag, what, handsAvailable)
     return what && { kind: 'water', what, off: what.off }
   },
   () => {
     // Looking down at the window stool can also put the kettle in front of you.
     const bowl = s.tea?.placemat && kitchen?.helping()
-    if (bowl) return { kind: 'dish', what: bowl, off: .05 }
-    const what = tea?.target()
-    return what && { kind: 'tea', what, off: what.off }
+    if (bowl) return stoveOffer(kitchen, handsAvailable)
+    return s.stairStep === flatStep && tea && teaOffer(s, bag, tea, handsAvailable)
   },
   () => {
     const what = music?.target()
     return what && { kind: 'tape', what, off: what.off }
   },
-  () => {
-    const what = kitchen?.target()
-    return what && { kind: 'dish', what, off: what.bowl ? .05 : 0 }
-  },
+  () => s.stairStep === flatStep && kitchen && stoveOffer(kitchen, handsAvailable),
   () => {
     const what = !s.seat && fort?.target()
     return what && { kind: 'fort', what, off: what.off }
@@ -3202,12 +3203,19 @@ function showClaim(kind, what, at) {
     valid: () => claimInReach(kind, what) })
 }
 
-function interact(expected) {
+function interact(expected, picked) {
   if (s.mode !== 'walk' || world.cats.petting || modal.open) return
-  const { kind, what, id, stock, at } = prompt.action(expected) ?? {}
+  const { kind, what, id, stock, at } = prompt.action(expected, picked) ?? {}
   dirty = true
   if (!kind) return
   if (what === 'busy') return
+  if (kind === 'flask' || kind === 'refill') {
+    if (!(kind === 'flask' ? flaskAction(what) : refillTea(s, bag))) return refuse()
+    if (kind === 'refill') ambience.forage('pour', s)
+    reachOut()
+    prompt.clear()
+    return
+  }
   if (kind === 'cast') {
     putInHand(rodId, 'pocket', undefined, true)
     useRod()
@@ -3581,7 +3589,7 @@ function interact(expected) {
   else if (kind === 'leaf') layLeaf()
   else if (kind === 'hearth') tend()
   else if (kind === 'ware') shop(stock, at)
-  else if (kind === 'dish') cook()
+  else if (kind === 'dish') cook(what)
   else if (kind === 'tea') serveTea()
   else if (kind === 'tape') tapes(music.use(what))
   else if (kind === 'fort') dirty = !!fort.use(what) || dirty
@@ -3741,6 +3749,9 @@ function takeFind({ id, day }, origin) {
   }
   take(id, { [id]: 1 }, origin)
 }
+function actionLabel(here, menu = false) {
+  return homeLabel(here, menu)
+}
 function syncDoor() {
   const quick = el('bagButton')
   if (quick) {
@@ -3749,6 +3760,7 @@ function syncDoor() {
   }
   const button = el('shopDoor')
   const here = prompt.update(performance.now()), is = kind => here?.kind === kind && here.what
+  context.sync(here)
   const cycle = is('cycle'), fixture = is('fixture')
   if (cycle && cycle !== 'park') ambience.expectCycle()
   const action = is('action'), pickup = here?.id, cat = is('cat'), beast = is('animal'), secret = is('secret'), bin = is('bin'), plant = is('plant'), hearth = is('hearth'), ware = is('ware'),
@@ -3759,7 +3771,7 @@ function syncDoor() {
   const press = lastHand() === 'pad' ? 'X' : 'E', key = button.querySelector('kbd')
   if (key.textContent !== press) key.textContent = press
   button.classList.toggle('pad', press === 'X')
-  button.toggleAttribute('hidden', !here || gliding || cuppa?.act === 'wait' || tape?.act === 'wait' || strip === 'busy' || !!world?.cats.petting)
+  button.toggleAttribute('hidden', !here || context.active() || gliding || cuppa?.act === 'wait' || tape?.act === 'wait' || strip === 'busy' || !!world?.cats.petting)
   button.classList.toggle('inspect', !!is('instrument') || !!is('anomaly') || !!is('sketch') || !!is('writerRadio') || !!is('quarry') || action === 'diagram' || action === 'tv' || action === 'computer')
   button.classList.toggle('rocket', sunPacks.includes(action) || action === 'pickup' || action === 'can')
   button.classList.toggle('gather', !!(strip || paw || bin || is('feeder') || is('shift') || is('parcel') || plant || burs || dish || cuppa || tape || build || lump || fixture || light || wet || duty || hearth || pal || help || find || is('banknote') || tin || load || slippery || soothing || feeding))
@@ -3775,7 +3787,9 @@ function syncDoor() {
   button.classList.toggle('seated', !!s.seat)
   if (!ware) delete button.dataset.ware
   const site = is('strand'), pair = is('shoes'), garment = is('garment')
-  if (cycle) {
+  if (dish || is('flask') || is('refill') || here?.subject === 'kettle' || here?.subject === 'sink') {
+    showOffer(...actionLabel(here))
+  } else if (cycle) {
     const name = cycle === 'park' ? tr('Слезть с велосипеда', 'Park bicycle') : tr('Сесть на велосипед', 'Ride bicycle')
     showOffer(name, Bike)
   } else if (is('grandma')) {
@@ -3952,10 +3966,6 @@ function syncDoor() {
     const quantity = portions > 1 ? tr(' · порций ' + portions, ' · ' + portions + ' servings') : ''
     showOffer(name + quantity, ShoppingBasket, { item: ware.id, price })
     if (button.dataset.ware !== ware.id + price) button.dataset.ware = ware.id + price
-  } else if (dish) {
-    const name = dish.missing ? tr('Нужны продукты · Открыть рецепты', 'Missing ingredients · Open recipes') :
-      dish.ready ? tr('Взять ', 'Take ') + tr(...food(dish.dish).ask) : tr(...recipes.get(dish.dish).ask)
-    showOffer(name, CookingPot, cookingPrompt(dish))
   } else if (cuppa) {
     const { act, who } = cuppa
     const own = cuppa.breakfast && s.tea.settings
@@ -5058,13 +5068,15 @@ function navigate(groundStep, preview) {
   }
   el('belt').onwheel = canvas.onwheel
   function jumpOrStand() {
-    if (s.seat?.tub || inBed() || s.seat && prompt.shown?.kind === 'cast') player.toggleSeat(friends.others)
+    // The view from a bench can include food, a friend or the lake.
+    // Space still means stand, even when E has a different job.
+    if (s.seat && !s.seat.cycle && !s.seat.wagon && !s.ride && !s.seat.snow) player.toggleSeat(friends.others)
     else if (s.seat) interact()
     else if (!belaying?.clings()) player.jump()
     syncJump()
   }
-  el('shopDoor').onclick = () => interact()
   el('shopDoor').oncontextmenu = e => {
+    if (prompt.shown?.more) return e.preventDefault()
     if (!nearSet()) return
     e.preventDefault()
     chooseTape()
@@ -5110,6 +5122,7 @@ function navigate(groundStep, preview) {
       return
     }
     if (modal.open) {
+      if (context.active()) return context.key(e, k)
       if (picker.active()) return picker.key(e, k)
       if (phone.isOpen()) phone.number(e)
       if (modal.classList.contains('gallery') && (k === 'arrowleft' || k === 'arrowright'))
@@ -5260,7 +5273,7 @@ function navigate(groundStep, preview) {
     }
     if (k === 'e' && s.mode === 'walk' && e.target.tagName !== 'INPUT') {
       e.preventDefault()
-      if (!e.repeat) interact()
+      if (!e.repeat) context.start(e.code || e.key)
       return
     }
     if (k === ' ' && s.mode === 'walk') {
@@ -5373,7 +5386,7 @@ function navigate(groundStep, preview) {
     if (b === 'right') return playMusic()
     if (b === 'a') paddling() ? keys.add('swimFast') : jumpOrStand()
     else if (b === 'b') keys.add('padDuck')
-    else if (b === 'x') interact()
+    else if (b === 'x') context.start(b, performance.now())
     else if (b === 'ls') keys.has('padRun') ? keys.delete('padRun') : keys.add('padRun')
     else if (b === 'rs') s.gear.neck || s.binoculars ? useNeck() : useLens()
     // Tap to step one slot like the wheel. Hold either shoulder on a
@@ -5395,7 +5408,7 @@ function navigate(groundStep, preview) {
     else if (b === 'down') friends.wave()
   }
   function lift(b) {
-    if (b === 'lb' || b === 'rb') shortcut.release(b)
+    if (b === 'lb' || b === 'rb' || b === 'x') shortcut.release(b)
     if (b === 'rt' || b === 'lt') sketch.lift()
     if (b === 'a') keys.delete('swimFast')
     else if (b === 'b') keys.delete('padDuck')

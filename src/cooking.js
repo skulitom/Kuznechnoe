@@ -1,6 +1,7 @@
 import { batches, pieId, pieNeeds, squares } from './berryPie.js'
 import { cookTime, dishOf, recipes, takes } from './cookPlan.js'
-import { food, foodCount, left, roomFor } from './foodPlan.js'
+import { needsTea, refillTea } from './flask.js'
+import { foodCount, left, roomFor } from './foodPlan.js'
 import { flatStep, furniture } from './flatPlan.js'
 import { story } from './gameMode.js'
 import { flatRoom } from './stairPlan.js'
@@ -65,11 +66,11 @@ export function cookPlay({ s, bag, hold, sound = () => {}, fits = () => true, of
     return true
   }
   function larder() {
-    if (dishOf(s.food)) return s.food
+    if (dishOf(s.food) && bag.portions(s.food) && !bag.lent.has(s.food)) return s.food
     // An explicit choice should never quietly use the wrong groceries if
     // a friend takes the last ingredient or the next morning comes.
     const wanted = bag.markedDish
-    return bag.foods().findLast(id => wanted ? dishOf(id) === wanted : dishOf(id))
+    return bag.foods().findLast(id => !bag.lent.has(id) && (wanted ? dishOf(id) === wanted : dishOf(id)))
   }
   // Standing, you have to look at the bowl. On the couch it is within reach.
   function helping() {
@@ -80,7 +81,7 @@ export function cookPlay({ s, bag, hold, sound = () => {}, fits = () => true, of
   function cooker() {
     if (!near()) return
     if (s.pot) return s.pot.ready ? { dish: s.pot.dish, ready: true } : undefined
-    if (s.food === 'thermos') return s.foodLeft < food('thermos').portions ? { flask: true, dish: 'thermos' } : undefined
+    if (s.food === 'thermos' && needsTea(s, bag)) return { flask: true, dish: 'thermos' }
     const marked = bag.markedDish === pieId && !dishOf(s.food)
     if (s.finds === 'blueberries' || marked) {
       if (baking() === 'ready') return { from: 'blueberries', dish: pieId }
@@ -90,14 +91,25 @@ export function cookPlay({ s, bag, hold, sound = () => {}, fits = () => true, of
     if (from) return { from, dish: dishOf(from) }
     if (bag.markedDish) return { dish: bag.markedDish, missing: true }
   }
-  function use() {
-    const found = target()
+  function options() {
+    const first = target()
+    if (!first || first.ready) return first ? [first] : []
+    const list = [first]
+    for (const from of bag.foods().reverse()) {
+      const dish = dishOf(from)
+      if (dish && from !== first.from && !bag.lent.has(from)) list.push({ from, dish })
+    }
+    if (first.dish !== pieId && baking() === 'ready') list.push({ from: 'blueberries', dish: pieId })
+    return list
+  }
+  function use(picked) {
+    const found = picked ? options().find(o => o.dish === picked.dish && o.from === picked.from &&
+      o.ready === picked.ready && o.bowl === picked.bowl && o.missing === picked.missing) : target()
     if (!found) return
     if (found.missing) return { missing: found.dish }
     const { dish, from, ready, flask, bowl: shared } = found
     if (flask) {
-      bag.buyFood('thermos', food('thermos').portions - s.foodLeft)
-      s.foodLeft = food('thermos').portions
+      if (!refillTea(s, bag)) return
       sound('pour', spots.kettle)
       return { started: dish }
     }
@@ -147,5 +159,5 @@ export function cookPlay({ s, bag, hold, sound = () => {}, fits = () => true, of
   function dawn() {
     s.pot = null
   }
-  return { target, helping, use, step, baking, bake, dawn, status: () => ({ pot: s.pot && { ...s.pot }, offer: target() ?? null, cooked }) }
+  return { target, options, helping, use, step, baking, bake, dawn, status: () => ({ pot: s.pot && { ...s.pot }, offer: target() ?? null, cooked }) }
 }

@@ -87,8 +87,9 @@ says nothing. See [the last delivery](#where-you-leave-it).
 
 **A corner for Grandma.** Her recipe was in the computer all along. Solnishko sells flour.
 Two handfuls of blueberries in the little pan make a square pie. Four pieces, four corners.
-Hold the berries at the stove, or try them with the flour in Inspect. You can make it without
-ever reading the recipe. Give one to a friend, or keep one for a dark walk.
+Hold the berries at the stove, hold **E** there to choose the pie from your groceries,
+or try the berries with flour in Inspect. You can make it without ever reading the recipe.
+Give one to a friend, or keep one for a dark walk.
 The berries still help you see at night.
 
 Offer a whole piece to Grandma. She puts out her hand, takes three small bites and nods.
@@ -650,7 +651,9 @@ waits below, beside the scales. Follow the yellow posts down as usual.
    Another rider can follow while the cup stays warm. Without the insert, tap the spoon while
    the sugar floats and look just behind it for the mine stamp.
 
-For the long walk, fill a flask at home or at the station. Take a sip at the scales.
+For the long walk, fill a flask under the running kitchen tap or at the station.
+At home, hold **E** by the kettle to choose between heating water, topping up the
+beach thermos and making tea as each becomes available. Take a sip at the scales.
 A thermos with tea left, a serving poured by a friend, Grandma's tea and even hot soup
 also work. The glasses stay warm for six seconds after the last source of heat goes away.
 Shining a light is optional. Each passenger chooses to travel and keeps their injuries,

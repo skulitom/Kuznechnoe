@@ -2724,7 +2724,7 @@ dialog.preferences {
   flex: none;
   pointer-events: none;
 }
-#shopDoor :is(.bagArt, .garmentArt) {
+#shopDoor :is(.bagArt, .garmentArt, .craftArt) {
   width: 30px;
   height: 30px;
 }

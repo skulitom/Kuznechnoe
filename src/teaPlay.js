@@ -63,14 +63,17 @@ export function teaPlay({ s, bag, hold, offBy, fits = () => true, sound = () => 
     }
     return list
   }
-  function atKettle() {
-    if (s.seat || s.food && (dishOf(s.food) || s.food === 'thermos') || s.pot && recipes.get(s.pot.dish).on === 'kettle') return
+  function facingKettle() {
+    if (s.seat || dishOf(s.food) || s.finds === 'blueberries' || s.pot && recipes.get(s.pot.dish).on === 'kettle') return false
     const facing = p => {
       const dx = p.x - s.x, dz = p.z - s.z, far = hypot(dx, dz)
       return far < 1.45 ? (dx * -sin(s.yaw) + dz * -cos(s.yaw)) / far : -1
     }
     const straight = facing(kettle)
-    if (straight < .62 || straight < facing(hob)) return
+    return straight >= .62 && straight >= facing(hob)
+  }
+  function atKettle() {
+    if (!facingKettle()) return
     if (hot(tea)) return { act: 'brew', off: 0 }
     if (tea.boil === null && !tea.pot) return { act: 'boil', off: 0 }
   }
@@ -254,6 +257,7 @@ export function teaPlay({ s, bag, hold, offBy, fits = () => true, sound = () => 
   }
   return {
     target, use, sip, requested, match, step, row: () => writeTea(tea), fresh: reset,
+    atKettle: () => here() && !tea.act && waiting <= 0 && facingKettle(),
     status: () => {
       const found = target(), settings = tea.settings
       return { ...(tea.lumps && { lumps: tea.lumps }), boil: tea.boil, hot: hot(tea), pot: tea.pot, cups: [...tea.cups], ...(tea.dish && { dish: tea.dish }), ...(tea.breakfast && { breakfast: tea.breakfast }), ...(settings && { settings }), busy: tea.act?.act ?? null, offer: found ? { act: found.act, ...(found.place !== undefined && { place: found.place }), ...(found.who && { who: found.who.me ? 'me' : found.who.slot }) } : null }

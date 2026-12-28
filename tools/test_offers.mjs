@@ -1,9 +1,28 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import * as T from 'three'
-import { actionPrompt, choose, focusPosition, sameOffer, tappedOffer } from '../src/offers.js'
+import { actionPrompt, choices, choose, focusPosition, sameOffer, tappedOffer } from '../src/offers.js'
 import { aimedWare, stall, takeWare, warePosition } from '../src/wares.js'
 import { foodPlay } from '../src/foodPlay.js'
+
+test('an explicit choice survives reordering but never switches ingredients or recipients', () => {
+  const s = { mode: 'walk' }, friend = {}
+  const list = ['greet', 'feed'].map(intent => ({ kind: 'friend', off: 0, intent, subject: friend }))
+  let current = choices(list)
+  const prompt = actionPrompt(s, () => current)
+  const shown = prompt.update(0), picked = shown.more[0]
+  assert.equal(prompt.action(undefined, picked), list[1])
+  current = choices([{ ...picked, off: .05 }, list[0]])
+  assert.equal(prompt.action(), undefined)
+  assert.equal(prompt.action(undefined, picked), current)
+  current = choices([list[0], { ...picked, subject: {} }])
+  assert.equal(prompt.action(undefined, picked), undefined)
+  current = choices([list[0]])
+  assert.equal(current, list[0])
+  assert.equal(prompt.action(undefined, picked), undefined)
+  current = choices([])
+  assert.equal(prompt.action(undefined, picked), undefined)
+})
 
 test('only the point of the winning action is projected, using its actual height', () => {
   const seat = { kind: 'seat', off: .12, at: { x: 3, y: 16, z: 2 } }

@@ -1,5 +1,6 @@
 import { beamHitsStamp } from './carbonLight.js'
 import { sip } from './exposure.js'
+import { needsTea, refillTea } from './flask.js'
 import { food, mealTime } from './foodPlan.js'
 import { story } from './gameMode.js'
 import { tr } from './language.js'
@@ -27,8 +28,7 @@ function order(s, bag, what) {
     if (water?.kind === 'cool') return 'heat'
     if (!water || water.left < capacity) return 'fill'
   }
-  const left = bag.portions('thermos')
-  return left > 0 && left < food('thermos').portions && !bag.lent.has('thermos') ? 'thermos' : 'drink'
+  return needsTea(s, bag) ? 'thermos' : 'drink'
 }
 
 export function samovarPlay({ s, bag, eye, offBy, sound }) {
@@ -53,12 +53,7 @@ export function samovarPlay({ s, bag, eye, offBy, sound }) {
     }
     if (act === 'fill' && !bag.topUpHotWater()) return false
     if (act === 'heat' && !bag.heatFlask()) return false
-    if (act === 'thermos') {
-      const held = s.food === 'thermos'
-      if (held && s.foodLeft !== bag.portions('thermos')) return false
-      if (!bag.refillThermos()) return false
-      if (held) s.foodLeft = bag.portions('thermos')
-    }
+    if (act === 'thermos' && !refillTea(s, bag)) return false
     drinking = act === 'drink'
     if (drinking) sip(s.thermal, 'flask-tea')
     s.samovarPour = .95

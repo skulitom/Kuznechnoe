@@ -1,0 +1,55 @@
+#shopDoor > small:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  align-self: stretch;
+  padding: 0 10px;
+  margin: -4px -9px -4px 0;
+  color: #9aeadb;
+  border-left: 1px solid #b6f8ed40;
+  font-size: 12px;
+}
+#shopDoor > small svg { color: inherit }
+#shopDoor:has(> small:not([hidden])) { touch-action: none; user-select: none; -webkit-touch-callout: none }
+dialog.glass.walkChoices {
+  width: min(94vw, 380px);
+  padding: 14px;
+  background: linear-gradient(145deg, #21454bf7, #0c222cfb);
+  border: 1px solid #a5f1db57;
+  box-shadow: 0 12px 60px #061d25a0;
+}
+.walkChoices::backdrop { background: #061e2652; backdrop-filter: blur(2px) }
+.walkOptions, .walkOptions > div { display: grid; gap: 6px }
+.walkOptions { grid-template-rows: auto minmax(0, 1fr); max-height: calc(90dvh - 32px) }
+.walkOptions > div { overflow-y: auto; overscroll-behavior: contain; padding: 7px; gap: 8px; scroll-padding: 7px }
+.walkOptions :is(h2, button, span) {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.walkOptions h2 { padding: 0 34px 0 6px; min-height: 32px; font-size: 18px }
+.walkOptions svg { color: #94ead7; flex: none }
+.walkOptions button {
+  justify-content: flex-start;
+  text-align: left;
+  white-space: normal;
+  height: auto;
+  min-height: 52px;
+  padding: 6px 12px;
+  background: #dcfff40e;
+  border: 1px solid #dcfff41c;
+  border-radius: 12px;
+  font-size: 15px;
+  line-height: 1.25;
+}
+.walkOptions kbd {
+  font: 700 12px 'Onest Variable', sans-serif;
+  padding: 4px 6px;
+  border-radius: 6px;
+  color: #98ead8;
+  background: #142b34;
+  border: 1px solid #97d8ce4d;
+}
+.walkOptions span > svg:first-child { width: 34px; height: 34px }
+.walkOptions button:focus, .walkOptions button:hover { background: #96eed526; border-color: #82e8d4 }
