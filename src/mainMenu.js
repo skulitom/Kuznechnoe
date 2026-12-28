@@ -1,4 +1,4 @@
-import { ArrowLeft, ChevronRight, FolderOpen, Globe, Play, Plus, Save, Settings, Trees, UserRound, UsersRound } from 'lucide'
+import { ArrowLeft, ChevronRight, FolderOpen, Globe, MessagesSquare, Play, Plus, Save, Settings, Trees, UserRound, UsersRound } from 'lucide'
 import { openCrew } from './crewSave.js'
 import { crew, enterGame, game, gameLink } from './gameMode.js'
 import { toggleLanguage, tr } from './language.js'
@@ -25,7 +25,7 @@ export function showTitle(browser) {
   return game === 'tuesday' || !['season', 'sky', 'weather', 'time', 'event'].some(k => url.searchParams.has(k))
 }
 
-export function mainMenu({ app, icon, begin, language, settings, multiplayer, paused = false, save, discard }) {
+export function mainMenu({ app, icon, begin, language, settings, multiplayer, paused = false, save, discard, dialogue }) {
   const menu = document.createElement('main')
   menu.id = 'mainMenu'
   app.inert = true
@@ -42,6 +42,7 @@ export function mainMenu({ app, icon, begin, language, settings, multiplayer, pa
     saves = menuSaves()
     current = inStory ? saves.find(row => row.id === crew) : saves[0]
     const showContinue = inStory ? paused : !!current
+    const recent = !listing && dialogue?.title()
     if (!saves.length) listing = false
     const title = tr('Снова вторник', 'Tuesday Again')
     const session = interrupted && [
@@ -74,6 +75,7 @@ export function mainMenu({ app, icon, begin, language, settings, multiplayer, pa
         ${active === 'explore' ? '' : '<div class="menuActions freeWalk">' + button('menuExplore', Trees, tr('Просто гулять', 'Explore'), tr('Свободная прогулка', 'Free roam')) + '</div>'}`}
       <div class="menuTools">
         <button id="menuSettings" aria-haspopup="dialog">${icon(Settings, 18)}${tr('Настройки', 'Settings')}</button>
+        ${recent ? `<button id="pauseDialogue" title="${recent} · F2" aria-label="${recent}" aria-haspopup="dialog" aria-keyshortcuts="F2">${icon(MessagesSquare, 18)}${tr('Разговоры', 'Dialogue')}</button>` : ''}
         <button id="menuLanguage" lang="${tr('en', 'ru')}">${icon(Globe, 18)}${tr('English', 'Русский')}</button>
       </div>
     </section>`
@@ -129,6 +131,7 @@ export function mainMenu({ app, icon, begin, language, settings, multiplayer, pa
       case 'menuLoad': return list(true)
       case 'menuBack': return list(false)
       case 'menuSettings': return settings()
+      case 'pauseDialogue': return dialogue.read()
       case 'menuLanguage':
         toggleLanguage()
         language()

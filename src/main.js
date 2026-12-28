@@ -1736,6 +1736,7 @@ function openMainMenu() {
   ambience.pause(true)
   pauseMenu = mainMenu({
     app: el('app'), icon, language: translateGame, settings: settingsPage, multiplayer: !local.length, paused: true,
+    dialogue: ambience?.recentDialogue?.length ? { title: dialogueTitle, read: readDialogue } : undefined,
     save(refresh) {
       friends.saves()
       modal.addEventListener('close', refresh, { once: true })
@@ -5131,6 +5132,12 @@ function navigate(groundStep, preview) {
   keyboard.listen((e, k) => {
     if (s.seat?.woken && el('loading') && !modal.open) return
     if (k === 'escape' && (e.repeat || e.defaultPrevented)) return
+    if (k === 'f2' && onFoot() && !e.ctrlKey && !e.altKey && !e.metaKey && !e.isComposing &&
+        (!pauseMenu || pauseMenu.depth === 1) && (!modal.open || modal.classList.contains('transcript'))) {
+      e.preventDefault()
+      if (!e.repeat) modal.open ? modal.close() : readDialogue()
+      return
+    }
     if (pauseMenu) {
       if (k === 'escape' && !modal.open) pauseMenu.back()
       return
@@ -5154,11 +5161,6 @@ function navigate(groundStep, preview) {
         if (phone.isOpen() && (k === 'z' || phone.page === 'inventory')) modal.close()
         else phone.open(k === 'z' ? 'home' : 'inventory')
       }
-      return
-    }
-    if (k === 'f2' && onFoot() && !e.ctrlKey && !e.isComposing && (!modal.open || modal.classList.contains('transcript'))) {
-      e.preventDefault()
-      if (!e.repeat) modal.open ? modal.close() : readDialogue()
       return
     }
     if (k === 'e' && !e.ctrlKey && (readingRailMap() || readingNotebook())) {

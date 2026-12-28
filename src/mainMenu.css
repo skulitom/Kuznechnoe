@@ -68,6 +68,14 @@
   font-size: clamp(14px, 1.1vw, 17px);
   gap: 10px;
 }
+#mainMenu .menuTools:has(#pauseDialogue) {
+  grid-template-columns: auto auto auto;
+  gap: 5px;
+}
+#mainMenu .menuTools:has(#pauseDialogue) button { gap: 5px; padding-inline: 6px }
+@media (max-width: 380px) {
+  #mainMenu .menuTools:has(#pauseDialogue) svg { display: none }
+}
 #mainMenu .menuActions button {
   color: inherit;
   padding: 10px 17px;
