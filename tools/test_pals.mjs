@@ -305,6 +305,19 @@ test('approach before touching and do not clap again while waiting for a late lo
   assert.equal(pals.target().act, 'five')
 })
 
+test('a held leaf and a burr cannot be used through the wall that stops a pocket leaf', () => {
+  for (const [mine, theirs, act] of [[{ leaves: 1, finds: 'leaves' }, { sore: 1 }, 'leaf'], [{}, { burs: 1 }, 'bur']]) {
+    let closed = true
+    const { pals, signed } = pair(mine, theirs, { player: { ...player, snowBlocked: (x, y, z) => closed && Math.abs(z + .7) < .1 } })
+    assert.equal(pals.target(), undefined)
+    pals.use()
+    assert.deepEqual(signed, [])
+    closed = false
+    assert.equal(pals.use(), act)
+    assert.deepEqual(signed, [[act, 1]])
+  }
+})
+
 test('a wall between the players stops their hands from meeting', () => {
   const { pals, signed, met } = pair({}, { up: 'five', upTo: 0 }, { player: { ...player, snowBlocked: () => true } })
   pals.use()

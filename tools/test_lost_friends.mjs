@@ -3,10 +3,11 @@ import assert from 'node:assert/strict'
 import { column, columns, lampFar, lamps } from '../src/beacons.js'
 import { foundReach, palPlay, signs } from '../src/pals.js'
 import { pocket } from '../src/pocket.js'
+import { walker as townWalker } from '../src/walk.js'
 import { position, readPosition } from '../src/walkParty.js'
 
-const player = { surface: () => 5, climbing: false, onRoof: false }
-const walker = more => ({ mode: 'walk', x: 0, z: 0, yaw: 0, pitch: .1, jump: 0, crouch: 0, immersion: 0, burs: 0, mealAge: Infinity, fling: Infinity, snowballAge: Infinity, ...more })
+const player = { surface: () => 5, snowBlocked: () => false, climbing: false, onRoof: false }
+const walker = more => ({ mode: 'walk', x: 0, z: 0, yaw: 0, pitch: .1, jump: 0, bob: 0, crouch: 0, immersion: 0, burs: 0, mealAge: Infinity, fling: Infinity, snowballAge: Infinity, ...more })
 const told = s => readPosition(JSON.stringify(position(s, player)))
 
 test('a friend’s flashlight is seen from far away, brightest when it points this way', () => {
@@ -29,6 +30,48 @@ test('smoke stands over a burning fire that is too far away to see, thicker over
   assert.equal(columns(Array.from({ length: 9 }, (_, i) => ({ ...fire, x: i * 9 })), eye).length, 4)
 })
 
+test('a nearby hiding place behind a wall gives away neither the friend nor a burr on their coat', () => {
+  const s = walker({ season: 1 }), bag = pocket()
+  const wall = [[-2, -1.55], [2, -1.55], [2, -1.4], [-2, -1.4]]
+  const town = townWalker({ buildings: [[1, wall]], lakes: [], roads: [] }, s, false, player.surface)
+  const hider = { ...told(walker({ z: -2.8, hid: true, burs: 1 })), slot: 1 }
+  const sent = [], pals = palPlay({ s, player: town, bag, friends: () => [hider], sign: (...a) => sent.push(a) })
+  assert.equal(pals.target(), undefined)
+  assert.equal(pals.use(), undefined)
+  assert.ok(hider.hid)
+  assert.deepEqual(sent, [])
+  s.z = -2
+  assert.equal(pals.target()?.act, 'found')
+})
+
+test('standing above a low screen reveals a hider and crouching behind it hides them again', () => {
+  const s = walker(), hider = { ...told(walker({ z: -4, hid: true })), slot: 1 }
+  const screen = (x, y, z) => Math.abs(z + 2) < .09 && y < 6.58
+  const pals = palPlay({ s, player: { ...player, snowBlocked: screen }, friends: () => [hider] })
+  assert.equal(pals.target()?.act, 'found')
+  hider.crouch = .6
+  assert.equal(pals.target(), undefined)
+  s.jump = .6
+  assert.equal(pals.target()?.act, 'found')
+})
+
+test('a thin panel between two sight checks still hides a player', () => {
+  const s = walker({ z: .84, season: 1 })
+  const panel = [[-2, -.005], [2, -.005], [2, .005], [-2, .005]]
+  const town = townWalker({ buildings: [[1, panel]], lakes: [], roads: [] }, s, false, player.surface)
+  const hider = { ...told(walker({ z: -.84, hid: true })), slot: 1 }
+  const pals = palPlay({ s, player: town, friends: () => [hider] })
+  assert.equal(pals.target(), undefined)
+})
+
+test('a visible torso below an awning counts, even with another hider behind a door', () => {
+  const s = walker()
+  const people = [0, .9].map((x, slot) => ({ ...told(walker({ x, z: -3, hid: true })), slot }))
+  const blocked = (x, y, z) => Math.abs(z + 1.5) < .1 && (x < .2 || y > 6.55)
+  const pals = palPlay({ s, player: { ...player, snowBlocked: blocked }, friends: () => people })
+  assert.equal(pals.target()?.friend.slot, 1)
+})
+
 test('someone who hides stays hidden until a friend who is close looks at them', () => {
   const hider = told(walker({ z: -4, hid: true, crouch: .6 })), sent = [], people = [{ ...hider, slot: 2 }]
   assert.ok(hider.hid && !told(walker()).hid)
@@ -37,6 +80,11 @@ test('someone who hides stays hidden until a friend who is close looks at them',
   s.yaw = Math.PI
   assert.equal(pals.target(), undefined, 'not behind their back')
   s.yaw = 0
+  for (const pitch of [-1.4, 1.4]) {
+    s.pitch = pitch
+    assert.equal(pals.target(), undefined, 'neither the sky nor the boots reveal another player')
+  }
+  s.pitch = .1
   s.z = foundReach
   assert.equal(pals.target(), undefined, 'nor from far away')
   s.z = 0

@@ -2,6 +2,7 @@ import { food, isRest, keeps, mealTime, single } from './foodPlan.js'
 import { handsFull } from './busyPlan.js'
 import { heldItem } from './pocket.js'
 import { inTub } from './waterPlan.js'
+import { bodySpan, eyeHeight } from './walk.js'
 
 const { sin, cos, hypot, abs, max } = Math
 export const offerTime = 7, strikeTime = .42, palReach = 3, foundReach = 5
@@ -27,15 +28,23 @@ function inReach(s, player, friend, reach = palReach) {
   return hypot(x - s.x, z - s.z) <= reach && abs(y - player.surface(s.x, s.z)) <= 1.1
 }
 
-export function withinHands(s, player, friend, reach) {
-  if (!inReach(s, player, friend, reach)) return false
-  const { x, y, z } = friend.told ?? friend, dx = x - s.x, dz = z - s.z
-  const distance = hypot(dx, dz), feet = player.surface(s.x, s.z)
-  for (let d = .12; d < distance; d += .12) {
-    const u = d / distance
-    if (player.snowBlocked(s.x + dx * u, feet + 1 + (y - feet) * u, s.z + dz * u)) return false
+function clearLine(s, player, to, start, end) {
+  const dx = to.x - s.x, dz = to.z - s.z, dy = end - start
+  // snowBlocked checks three centimetres to either side of a wall. Keep
+  // those checks touching so even a thin door cannot fall between them.
+  const steps = Math.ceil(hypot(dx, dy, dz) / .06)
+  if (!Number.isFinite(steps)) return false
+  for (let i = 1; i < steps; i++) {
+    const u = i / steps
+    if (player.snowBlocked(s.x + dx * u, start + dy * u, s.z + dz * u)) return false
   }
   return true
+}
+
+export function withinHands(s, player, friend, reach) {
+  if (!inReach(s, player, friend, reach)) return false
+  const to = friend.told ?? friend
+  return clearLine(s, player, to, player.surface(s.x, s.z) + 1, to.y + 1)
 }
 
 // What E does with the friend you are looking at. Nothing has to be learnt:
@@ -58,15 +67,24 @@ export function palPlay({ s, player, bag, friends, slot = () => 0, visit = slot 
 
   // Close enough to a hidden friend to see that it is them.
   const spotted = () => s.mode === 'walk' && !s.hid && friends().find(p => {
+    if (!p.hid) return false
     const dx = p.x - s.x, dz = p.z - s.z, far = hypot(dx, dz)
-    return p.hid && far < foundReach && abs(p.y - level()) < 3 && (-dx * sin(s.yaw) - dz * cos(s.yaw)) > .9 * far
+    const ahead = -dx * sin(s.yaw) - dz * cos(s.yaw)
+    if (far >= foundReach || abs(p.y - level()) >= 3 || ahead <= .9 * far) return false
+    // A head above a fence or a body below an awning is enough. A solid
+    // wall between both friends must not give the hiding place away.
+    const eye = level() + eyeHeight(s), [low, high] = bodySpan(p), half = (s.fov ?? 73) * Math.PI / 360
+    const seen = y => abs(Math.atan2(eye - y, ahead) - s.pitch) <= half && clearLine(s, player, p, eye, y)
+    const aim = eye - ahead * Math.tan(s.pitch)
+    return seen(p.y + high - .1) || seen(p.y + (low + high) / 2) ||
+      seen(Math.min(p.y + high - .1, max(p.y + low + .1, aim)))
   })
   function facing() {
     if (!free()) return
     let best, least = .3
     for (const p of friends()) {
       const dx = p.x - s.x, dz = p.z - s.z, far = hypot(dx, dz)
-      if (far > palReach || far < .2 || abs(p.y - level()) > 1.1 || p.swimming || p.climbing || p.onShoulders) continue
+      if (p.hid || far > palReach || far < .2 || abs(p.y - level()) > 1.1 || p.swimming || p.climbing || p.onShoulders) continue
       // Anywhere from the knees up to the hat.
       const off = abs(Math.atan2(sin(Math.atan2(-dx, -dz) - s.yaw), cos(Math.atan2(-dx, -dz) - s.yaw))) - .18 / far
       if (off > least || s.pitch > .95 || s.pitch < -.5) continue
@@ -106,8 +124,8 @@ export function palPlay({ s, player, bag, friends, slot = () => 0, visit = slot 
   }
   function usual(friend, mine, ready, clink) {
     if (clink) return { friend, act: 'clink', back: false }
-    if (friend.sore && friend.sore < 3 && s.finds === 'leaves' && s.leaves) return { friend, act: 'leaf' }
-    if (friend.burs && (mine || s.finds === 'burs')) return { friend, act: 'bur' }
+    if (friend.sore && friend.sore < 3 && s.finds === 'leaves' && s.leaves) return withinHands(s, player, friend) ? { friend, act: 'leaf' } : undefined
+    if (friend.burs && (mine || s.finds === 'burs')) return withinHands(s, player, friend) ? { friend, act: 'bur' } : undefined
     if (s.food === 'thermos' && s.foodLeft > 1 && friend.ride == null && !s.seat?.lying) return { friend, act: 'pour' }
     // On a sled they need both hands, and nobody needs a second sled or whistle.
     if (friend.ride != null) return
