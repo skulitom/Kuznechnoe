@@ -175,6 +175,22 @@ test('a loading late arrival still gets the sky and the first snapshot from a ru
   }
 })
 
+test('the last part of loading can finish between the welcome and the first network tick', async () => {
+  const host = person({}, { conditions: () => sky, homeNow: () => ['late'] }), guest = waiting('Jo')
+  try {
+    await host.party.start()
+    await guest.party.start(host.code)
+    await new Promise(done => setImmediate(done))
+    assert.equal(guest.state, 'connected')
+    guest.load()
+    await until(() => guest.received.length)
+    assert.deepEqual(guest.sky, sky)
+  } finally {
+    guest.party.leave()
+    host.party.leave()
+  }
+})
+
 test('a shared walk pools Tishka clues on joining, after a find and for late arrivals', async () => {
   const bags = [1, 2, 0].map(tishkaTrail => pocket(undefined, () => ({
     getItem: () => JSON.stringify({ tishkaTrail }), setItem() {},

@@ -984,7 +984,9 @@ export function walkParty(game) {
           })
           status('connected')
           tellWays()
-          if (host) pump()
+          // Tell a running host that its first sky and pose may be too
+          // early, even if our town finishes before the next 40 ms tick.
+          if (host || lobby?.open) pump()
           return
         }
         if (r.links.get(link.id) !== link) return
