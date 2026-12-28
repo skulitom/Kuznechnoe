@@ -1,6 +1,6 @@
 import { swingDoor } from './swingDoor.js'
 import { sashBlocked } from './windowSash.js'
-import { kitchenBlocked } from './kitchenStore.js'
+import { kitchenBlocked } from './kitchenDoors.js'
 import { flatStep, flatDepth, flatEntry, flatHeight, yardWindows, cactusWindow, flatBlocked, roomAt, underLintel, pullout, nearBox } from './flatPlan.js'
 
 // Last projecting bay at 4 Novostroyek, centred on outline vertex 34.

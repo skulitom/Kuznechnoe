@@ -18,7 +18,7 @@ const road = [p(826.5, -1216.9), p(860.1, -1199.9), p(822.8, -1000.6), p(799.8, 
   p(689.1, -649.3), p(652.6, -466.9), p(581.2, -383.7), p(580.1, -118.6)]
 const fork = benches[4]
 const homeward = [front, benches[6], fork, ...road]
-const uphill = homeward.toReversed()
+const uphill = homeward.slice().reverse()
 const viaRecorder = [redLine, ...benches.slice(0, 5), ...road]
 const dist = (s, a) => Math.hypot(s.x - a.x, s.z - a.z)
 
