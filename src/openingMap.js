@@ -8,6 +8,18 @@ export const openMapFirst = (hash, story, returning, together) =>
 
 export const wheelZoom = e => Math.exp(-Math.max(-150, Math.min(150, turnOf(e))) * .00195)
 
+// WebKit may deliver the release to the pin even after the map took capture.
+// Let the map decide whether this was a tap. The browser can send another
+// click after a touch, even after a short pan. Keep keyboard clicks working.
+export function pinGestures(pins, { move, up, cancel, active = () => true, signal }) {
+  for (const [type, handle] of [['pointermove', move], ['pointerup', up], ['pointercancel', cancel]]) {
+    pins.addEventListener(type, e => { if (active()) handle(e) }, { signal })
+  }
+  pins.addEventListener('click', e => {
+    if (e.detail && active()) e.stopPropagation()
+  }, { capture: true, signal })
+}
+
 // Anchor a pinch at the previous midpoint, then move it with both fingers.
 export function dragMap(chart, { dx, dy, factor, cx, cy }) {
   if (factor != null) chart.zoom(factor, cx, cy)
@@ -51,7 +63,7 @@ export function openingMap({ app, map, pins, chart, guide, draw, sync }) {
     const searching = guide.searching
     if (searching) guide.dismiss()
     map.setPointerCapture(e.pointerId)
-    gestures.down(e, { pin: e.target.closest('.pin'), searching })
+    gestures.down(e, { pin: e.target.closest('.pin'), searching, capture: map })
   }
   function wheel(e) {
     e.preventDefault()
@@ -62,14 +74,14 @@ export function openingMap({ app, map, pins, chart, guide, draw, sync }) {
     layer.addEventListener('pointerdown', down, { signal })
     layer.addEventListener('wheel', wheel, { signal, passive: false })
   }
-  map.addEventListener('pointermove', e => {
+  function move(e) {
     const change = gestures.drag(e, true)
     if (change) {
       dragMap(chart, change)
       moved()
     }
-  }, { signal })
-  map.addEventListener('pointerup', e => {
+  }
+  function up(e) {
     const tap = gestures.up(e)
     if (!tap) return
     if (tap.pin) tap.pin.click()
@@ -77,7 +89,10 @@ export function openingMap({ app, map, pins, chart, guide, draw, sync }) {
       guide.reset()
       redraw()
     }
-  }, { signal })
+  }
+  map.addEventListener('pointermove', move, { signal })
+  map.addEventListener('pointerup', up, { signal })
+  pinGestures(pins, { move, up, cancel: gestures.cancel, signal })
   for (const type of ['lostpointercapture', 'pointercancel'])
     map.addEventListener(type, gestures.cancel, { signal })
   map.addEventListener('contextmenu', e => e.preventDefault(), { signal })

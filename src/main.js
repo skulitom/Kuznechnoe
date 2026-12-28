@@ -407,7 +407,7 @@ import { viewGestures } from './viewGestures.js'
 import { touchLook } from './touch.js'
 import { notches } from './wheel.js'
 import { atlas } from './atlas.js'
-import { dragMap, openingMap, openMapFirst, wheelZoom } from './openingMap.js'
+import { dragMap, openingMap, openMapFirst, pinGestures, wheelZoom } from './openingMap.js'
 import { mapGuide } from './mapGuide.js'
 import { english, toggleLanguage, t, tr, nameOf, labelOf, streetName } from './language.js'
 import { places } from './places.js'
@@ -5151,6 +5151,9 @@ function navigate(groundStep, preview) {
   }
   // Capture map gestures on the canvas even when a finger starts on a moving label.
   const pins = el('pins')
+  pinGestures(pins, {
+    move: map.onpointermove, up: map.onpointerup, cancel: map.onpointercancel, active: () => s.mode === 'map',
+  })
   pins.onpointerdown = e => {
     if (s.mode === 'map' && e.target.closest('.pin')) map.onpointerdown(e)
   }

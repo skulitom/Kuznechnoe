@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { dragMap, openingMap, openMapFirst, wheelZoom } from '../src/openingMap.js'
+import { dragMap, openingMap, openMapFirst, pinGestures, wheelZoom } from '../src/openingMap.js'
 
 test('only direct Explore map links can show the town before the usual startup checks', () => {
   assert.equal(openMapFirst('#map', false, null, false), true)
@@ -25,6 +25,29 @@ test('the early and full maps drag by screen pixels and share a pinch midpoint',
   assert.ok(wheelZoom({ deltaY: -10 }) > 1)
 })
 
+test('a pin forwards pointer releases to the map and lets only the chosen tap or keyboard click through', () => {
+  const pins = new EventTarget(), controls = new AbortController(), events = []
+  let map = true
+  const record = e => events.push(e.type)
+  pinGestures(pins, { move: record, up: record, cancel: record, active: () => map, signal: controls.signal })
+  const click = detail => {
+    const e = Object.assign(new Event('click'), { detail, stopPropagation: () => events.push('blocked') })
+    pins.dispatchEvent(e)
+  }
+  for (const type of ['pointermove', 'pointerup', 'pointercancel']) pins.dispatchEvent(new Event(type))
+  click(0) // keyboard or map's tap
+  click(1) // the browser's second click
+  assert.deepEqual(events, ['pointermove', 'pointerup', 'pointercancel', 'blocked'])
+  map = false // aerial view still uses native clicks
+  click(1)
+  pins.dispatchEvent(new Event('pointerup'))
+  controls.abort()
+  map = true
+  click(1)
+  pins.dispatchEvent(new Event('pointermove'))
+  assert.equal(events.length, 4)
+})
+
 test('only one draw per frame, and no extra listeners or late draws after handoff', t => {
   const layer = new EventTarget(), pins = new EventTarget(), app = { dataset: {}, classList: { add() {}, remove() {} } }
   const frames = new Map(), original = { ...Object.getOwnPropertyDescriptors(globalThis) }
@@ -42,7 +65,7 @@ test('only one draw per frame, and no extra listeners or late draws after handof
       else delete globalThis[name]
     }
   })
-  const chart = { resize() {}, constrain() {}, zoom() { zooms++ } }
+  const chart = { view: { x: 300, z: 450, scale: .2 }, resize() {}, constrain() {}, zoom() { zooms++ } }
   const guide = {
     mount() {}, searching: false,
     dismiss() { this.searching = false },
@@ -63,6 +86,25 @@ test('only one draw per frame, and no extra listeners or late draws after handof
   pins.dispatchEvent(new Event('wheel'))
   assert.equal(zooms, 2)
   assert.equal(guide.selected, null)
+  // While the town loads an interrupted drag cannot pan the map on hover,
+  // or turn the next finger into the second half of a pinch.
+  const captured = new Set()
+  layer.setPointerCapture = id => captured.add(id)
+  layer.hasPointerCapture = id => captured.has(id)
+  layer.closest = () => null
+  const pointer = (type, pointerId, clientX) => layer.dispatchEvent(Object.assign(new Event(type),
+    { button: 0, pointerId, clientX, clientY: 200 }))
+  pointer('pointerdown', 0, 120)
+  captured.clear()
+  pointer('pointermove', 0, 360)
+  assert.equal(chart.view.x, 300)
+  pointer('pointerdown', 1, 120)
+  captured.clear()
+  pointer('pointerdown', 2, 120)
+  pointer('pointermove', 2, 200)
+  pointer('pointerup', 2, 200)
+  assert.equal(chart.view.x, -100)
+  assert.equal(zooms, 2)
   assert.equal(frames.size, 1)
   frames.get(next)()
   frames.clear()
