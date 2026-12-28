@@ -86,7 +86,8 @@ dialog.phone:has([data-page=wardrobe])::backdrop {
   padding: 0;
   margin-bottom: 8px;
 }
-.fittingChoices .rail { display: grid; grid-template-columns: repeat(5, minmax(0,1fr)); gap: 8px }
+.fittingChoices .rail { display: grid; grid-template-columns: repeat(var(--pieces, 5), minmax(0,1fr)); gap: 8px }
+.fittingChoices .rail:has(> :nth-child(6)) { --pieces: 6 }
 .fittingChoices [data-garment] {
   position: relative;
   width: 100%;
@@ -174,7 +175,7 @@ dialog.phone:has([data-page=wardrobe])::backdrop {
   .fittingFigure { min-height: 160px }
   .fittingChoices { gap: 7px; padding: 0 }
   .fittingChoices legend { margin-bottom: 2px; font-size: 12px }
-  .fittingChoices .rail { grid-template-columns: repeat(5,minmax(0,min(16dvh,60px))); gap: 6px }
+  .fittingChoices .rail { grid-template-columns: repeat(var(--pieces, 5),minmax(0,min(16dvh,60px))); gap: 6px }
   .fittingDetail { padding-top: 6px }
   .fittingDetail p, .fittingMirror small { font-size: 12px; margin: 2px 0 4px; min-height: 0 }
   .phone .fittingHead h2, .phone .fittingDetail h3 { font-size: 18px }
@@ -187,7 +188,7 @@ dialog.phone:has([data-page=wardrobe])::backdrop {
   .fittingDetail { padding-top: 4px }
   .fittingDetail p { margin-block: 2px; font-size: 12px; line-height: 1.3; min-height: 0 }
   .fittingMirror small { display: none }
-  .fittingChoices .rail { grid-template-columns: repeat(5, minmax(0, 46px)) }
+  .fittingChoices .rail { grid-template-columns: repeat(var(--pieces, 5), minmax(0, 46px)) }
 }
 @media (max-width: 355px) {
   .phone .fittingHead h2 { font-size: 16px }

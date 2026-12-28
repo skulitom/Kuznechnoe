@@ -18,10 +18,15 @@ export const originals = {
   bottom: { id: 'starterTrousers', slot: 'bottom', name: ['Свои брюки', 'Original trousers'], art: 'legs' },
 }
 
-// Only the shop rail has prices and thermal bonuses. Original clothes
-// belong to every walker, even in a save made before the wardrobe.
-export const allGarments = { ...garments, [originals.top.id]: originals.top, [originals.bottom.id]: originals.bottom }
-export const outfitIds = { top: [originals.top.id, ...topIds], bottom: [originals.bottom.id, ...bottomIds] }
+// Personal clothes for the June opening, separate from the shop rails.
+export const summerTee = { id: 'summerTee', slot: 'top', name: ['Летняя футболка', 'Summer T-shirt'],
+  color: 0xeee8d8, stripe: 0x246284, trim: 0x368ea2 }
+export const trainers = { id: 'trainers', color: 0x284866, sole: 0xf3ebd6 }
+
+// Only the shop rail has prices and thermal bonuses. The other clothes
+// belong to the walker or are waiting on the rack at home.
+export const allGarments = { ...garments, [originals.top.id]: originals.top, [originals.bottom.id]: originals.bottom, [summerTee.id]: summerTee }
+export const outfitIds = { top: [originals.top.id, summerTee.id, ...topIds], bottom: [originals.bottom.id, ...bottomIds] }
 export const baseLayers = { top: 'baseTop', bottom: 'baseBottom' }
 export const baseColors = { top: 0xeee6d8, bottom: 0x343139, socks: 0xd3d6db }
 

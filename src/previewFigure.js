@@ -1,11 +1,11 @@
 import * as T from 'three'
 import { loft, lookOf, sockShape } from './bodyShape.js'
-import { baseColors, baseLayers, garments } from './garments.js'
+import { baseColors, baseLayers, garments, summerTee, trainers } from './garments.js'
 import { woolColor } from './handWool.js'
 import { hatColor } from './hats.js'
 import { canvasColor, jacketColor } from './partyPlayers.js'
 import { helmets } from './powerHousePlan.js'
-import { drawGear } from './previewGear.js'
+import { drawGear, watchRadius } from './previewGear.js'
 
 // Four stationary meshes share one untextured material. Bake each section's
 // colours and transforms once, then turn the whole figure about its feet.
@@ -122,13 +122,13 @@ function head({ profile, oval, box }, { slot, pose: { hat, helmet } }) {
   }
 }
 
-// Carry the bands round the elbow in the sleeve mesh. Two coincident
-// rows at a change of dye give the stripe a clean edge as the arm turns.
-function sleeve(add, side, top, dye, trim, accent) {
-  const rows = [], colours = [], columns = 12
-  let cloth = trim
-  function row(y, width, next = cloth) {
-    const course = [y, width, width * 1.09]
+// Two coincident rows at a change of dye keep stripes sharp as they
+// follow the curve of a sleeve or shirt.
+function fabricRows(first, columns) {
+  const rows = [], colours = []
+  let cloth = first
+  function row(y, width, next = cloth, depth = width * 1.09) {
+    const course = [y, width, depth]
     rows.push(course)
     colours.push(cloth)
     if (next !== cloth) {
@@ -137,9 +137,28 @@ function sleeve(add, side, top, dye, trim, accent) {
       cloth = next
     }
   }
-  row(.855, .065)
-  row(.864, .074)
-  row(.91, .077, dye)
+  const colour = i => i === rows.length * columns ? first : colours[Math.floor(i / columns)] ?? cloth
+  return { rows, row, colour }
+}
+
+function sleeve(add, side, top, dye, trim, accent, skin) {
+  const short = top === summerTee.id, columns = 12
+  const { row, rows, colour } = fabricRows(short ? skin : trim, columns)
+  if (short) {
+    row(.837, .03)
+    row(.867, .036)
+    row(.95, .049)
+    row(1.056, .065)
+    row(1.113, .059)
+    row(1.21, .071, summerTee.stripe)
+    row(1.21, .092)
+    row(1.229, .093, dye)
+    row(1.34, .102)
+  } else {
+    row(.855, .065)
+    row(.864, .074)
+    row(.91, .077, dye)
+  }
   if (top === 'stripeKnit' || top === 'puffer') {
     for (let i = 0; i < 6; i++) {
       const y = .928 + .086 * i, w = .08 + i * .004
@@ -150,7 +169,7 @@ function sleeve(add, side, top, dye, trim, accent) {
         if (i < 5) row(y + .041, w + .008)
       }
     }
-  } else {
+  } else if (!short) {
     row(.935, .08)
     row(1.051, .086)
     row(1.099, .089)
@@ -173,14 +192,15 @@ function sleeve(add, side, top, dye, trim, accent) {
     p.setZ(i, p.getZ(i) - .26 * forearm)
   }
   shape.computeVertexNormals()
-  add(shape, i => i === p.count - 2 ? trim : colours[Math.floor(i / columns)] ?? dye)
+  add(shape, colour)
 }
 
 function jacket({ add, ring, box, oval, profile }, { slot, pose, gloves, bareHands, coat }) {
   const top = !coat && pose.top, dye = coat ? canvasColor : jacketColor(slot, pose)
   const trim = shade(dye, .56), dark = shade(dye, .27)
   const puff = top === 'puffer', stripe = top === 'stripeKnit', hoodie = top === 'hoodieOrange'
-  const knit = top === baseLayers.top || stripe || top === 'teal', original = !top && !coat
+  const tee = top === summerTee.id, { skin } = lookOf(slot)
+  const knit = tee || top === baseLayers.top || stripe || top === 'teal', original = !top && !coat
   const accent = hoodie ? 0xff8628 : original ? 0xd3e9db : 0xe6bd79
   // Ease the jacket in at the waist and round it over the shoulders.
   if (puff || stripe) {
@@ -192,15 +212,29 @@ function jacket({ add, ring, box, oval, profile }, { slot, pose, gloves, bareHan
       else ring(i % 2 ? 0x55616f : dye, 0, y + .043, 0, w - .003, w, .086, d / w, 16)
     }
     profile(dye, 0, 1.35, 0, [[0, .221, .153], [.047, .19, .138], [.086, .115, .094]], 16)
+  } else if (tee) {
+    const { row, rows, colour } = fabricRows(dye, 16)
+    row(.83, .219, dye, .156)
+    row(.86, .225, dye, .16)
+    row(1.035, .205, dye, .15)
+    row(1.269, .214, summerTee.trim, .15)
+    row(1.287, .216, dye, .15)
+    row(1.303, .218, summerTee.stripe, .15)
+    row(1.333, .221, dye, .15)
+    row(1.391, .201, dye, .138)
+    row(1.434, .118, dye, .098)
+    profile(colour, 0, 0, 0, rows, 16)
   } else {
     profile(dye, 0, 0, 0, [
       [.829, .225, .16], [.87, .234, .165], [1.035, .214, .155], [1.219, .217, .153],
       [1.331, .226, .15], [1.391, .204, .138], [1.434, .118, .098],
     ], 16)
   }
-  if (top !== baseLayers.top) profile(trim, 0, .809, 0, [[0, .212, .15], [.009, .235, .165], [.042, .235, .167], [.051, .224, .16]], 16)
+  if (!tee && top !== baseLayers.top) profile(trim, 0, .809, 0, [[0, .212, .15], [.009, .235, .165], [.042, .235, .167], [.051, .224, .16]], 16)
   if (hoodie) oval(dye, 0, 1.353, .107, .19, .129, .116)
-  profile(trim, 0, 1.398, 0, [
+  if (tee) profile(summerTee.stripe, 0, 1.42, 0,
+    [[0, .148, .117], [.013, .132, .111], [.023, .092, .09]], 16)
+  else profile(trim, 0, 1.398, 0, [
     [0, .127, .107], [.019, .148, .129], [knit ? .052 : .079, .138, .124], [knit ? .059 : .088, .119, .104],
   ], 16)
   if (!knit) {
@@ -212,9 +246,8 @@ function jacket({ add, ring, box, oval, profile }, { slot, pose, gloves, bareHan
   }
   for (const sign of sides) {
     const x = sign * .304
-    sleeve(add, sign, top, dye, trim, accent)
+    sleeve(add, sign, top, dye, trim, accent, skin)
     if (bareHands) {
-      const { skin } = lookOf(slot)
       profile(skin, x, .799, -.082, [
         [-.035, .024, .043], [-.009, .036, .054], [.017, .038, .052], [.052, .031, .038], [.076, .034, .04],
       ], 8, 2.2, 0, .21)
@@ -279,6 +312,19 @@ function trousers({ add, ring, box, profile }, { pose: { bottom }, gaiters, pair
       add(sockShape(), baseColors.socks, x, .003, 0, 0, 0, turn)
       continue
     }
+    if (pair === trainers.id) {
+      profile(baseColors.socks, x, 0, 0, [[.098, .057, .06], [.205, .06, .065]])
+      profile(trainers.sole, x, 0, 0, [
+        [.003, .078, .182, .087], [.013, .088, .196, .097], [.036, .086, .197, .097],
+      ], 12, 3, 0, 0, turn)
+      profile(trainers.color, x, 0, 0, [
+        [.036, .085, .193, .092], [.06, .083, .186, .091], [.074, .079, .159, .087],
+        [.119, .076, .09, .084], [.135, .073, .076, .081],
+      ], 12, 2.8, 0, 0, turn)
+      for (let i = 0; i < 3; i++) box(trainers.sole, x + sign * .012, .081 + i * .015,
+        -.15 + i * .023, .09, .008, .013, 0, -.58, turn)
+      continue
+    }
     // A longer front than heel rounds off the toe. Turn the boots slightly
     // outwards, keeping their welts and laces on the same axis.
     profile(sole, x, 0, 0, [
@@ -327,7 +373,7 @@ export function dressedWalker(initial) {
     face(kit, [slot, pose.helmet, pose.hat])
     body(kit, [slot, kit.coat, pose.top, kit.gloves, kit.bareHands])
     legs(kit, [pose.bottom, kit.pair, kit.padded, kit.gaiters])
-    gear(kit, [slot, kit.gear, pose.pack, pose.torch, kit.receiver, kit.held, pose.way, pose.can, pose.finds])
+    gear(kit, [slot, kit.gear, watchRadius(kit), pose.pack, pose.torch, kit.receiver, kit.held, pose.way, pose.can, pose.finds])
   }
   update(initial)
   return {

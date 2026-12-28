@@ -56,11 +56,12 @@ export function gripView(scene, camera) {
     const arm = new T.Group()
     // Fingers go over the bar and the thumbs point at each other.
     const fist = barHand(.0175, side)
-    const { sleeve, jacket, dress } = sleeveView(arm, fist, .46, false)
+    const { sleeve, jacket, dress, parts } = sleeveView(arm, fist, .46, false)
     // The upper arm carries on past the eyes while the elbow is straight.
     const upper = new T.Mesh(new T.CylinderGeometry(.096, .1, .5, 24).translate(0, -.25, 0), jacket)
     upper.position.y = -.522
     sleeve.add(upper)
+    parts.push(upper)
     sleeve.scale.setScalar(.92)
     arm.add(fist)
     group.add(arm)

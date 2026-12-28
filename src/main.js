@@ -286,6 +286,7 @@ import './claimDesk.css'
 import { railwayTarget, railwayLabel, openRailway } from './railwayLead.js'
 import './railwayLead.css'
 import { calendarTarget } from './wallCalendar.js'
+import { hallClothesTarget } from './homeClothes.js'
 import { carbonTarget, carbonLanding } from './carbonDoor.js'
 import { carbonAction, carbonLabel, carbonObstacle, deskBeam, litCarbon } from './carbonLight.js'
 import { townRoutine } from './townRoutine.js'
@@ -2487,6 +2488,7 @@ const providers = [
   },
   () => (s.attuned || s.loopMask) && anomalyTarget(s, player, walkEye(), reduced),
   () => calendarTarget(s, walkEye, offBy),
+  () => hallClothesTarget(s, bag, walkEye, offBy),
   () => {
     const tab = carbonTarget(s, walkEye, offBy)
     if (tab) return { ...tab, act: carbonAction(s, tab.what) }
@@ -3113,6 +3115,17 @@ function interact(expected) {
     tell(tr('Бинты выданы по норме · ', 'Dressing quota replenished · ') + aid.status().dressings)
     return
   }
+  if (kind === 'hallClothes') {
+    if (turningDay || friends.waiting || hallClothesTarget(s, bag, walkEye, offBy)?.what !== what) return
+    const clothes = bag.hallItems
+    if (!fits(s, bag, ...clothes)) return tell(tr('Освободи место в карманах.', 'Make room in your pockets.'))
+    if (!bag.takeHallKit(what)) return refuse()
+    reachOut()
+    ambience.forage('rip', s, .32)
+    belt.show(2400, Object.fromEntries(clothes.map(id => [id, 1])))
+    dirty = true
+    return
+  }
   if (kind === 'garment') return phone.open('wardrobe', what.id)
   if (kind === 'shoes') {
     if (turningDay || friends.waiting) return
@@ -3566,6 +3579,10 @@ function syncDoor() {
   } else if (is('hatch')) {
     const name = tr('Вытянуть талон', 'Pull brass ticket')
     showOffer(name, HandHelping)
+  } else if (is('hallClothes')) {
+    const name = is('hallClothes') === 'summer' ? tr('Взять летнюю одежду', 'Take summer clothes')
+      : tr('Взять тёплые вещи', 'Take warm clothes')
+    showOffer(name, Shirt, { garment: bag.hallItems[0] })
   } else if (garment) {
     const item = garments[garment.id]
     const price = story() && !bag.ownsGarment(garment.id) ? ' · ' + money(item.price) : ''

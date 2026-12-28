@@ -8,6 +8,7 @@ export const apparelIds = Object.freeze([
   'starterJacket', 'starterTrousers', 'starterGloves', 'starterBoots',
   'teal', 'hoodieOrange', 'stripeKnit', 'puffer', 'jeans', 'trousers',
   'coat', 'hands', 'legs', 'studs', 'rubber', 'felt',
+  'summerTee', 'trainers',
 ])
 export const isApparel = id => apparelIds.includes(id)
 
@@ -25,7 +26,7 @@ export function inPocket(bag, id) {
   const part = allGarments[id]?.slot
   if (part) return bag.ownsGarment?.(id) && wornGarment(bag, part) !== id
   if (id === starterPairs.hands || id === starterPairs.feet)
-    return bag.wornPair && bag.wornPair(id === starterPairs.hands ? 'hands' : 'feet') !== id
+    return bag.originalPairs && bag.wornPair(id === starterPairs.hands ? 'hands' : 'feet') !== id
   if (layerNames[id]) return bag.hasLayer?.(id) && !bag.layer(id)
   return bag.hasPair?.(id) && bag.shoes !== id
 }
@@ -37,6 +38,7 @@ const places = [
   ...outfitIds.top.map(id => [id, 'coat']),
   ...outfitIds.bottom.map(id => [id, 'legs']),
   ...shoeRack.map(({ id }) => [id, 'feet']),
+  ['trainers', 'feet'],
 ]
 export function packedApparel(bag) {
   const items = []

@@ -2,7 +2,7 @@ import { Check, Rotate3D, Wallet } from 'lucide'
 import { inClothes } from './clothesPlan.js'
 import { equipmentPortrait, garmentArt } from './equipmentPortrait.js'
 import { story } from './gameMode.js'
-import { bottomIds, garments, originals, topIds } from './garments.js'
+import { allGarments, bottomIds, garments, originals, summerTee, topIds } from './garments.js'
 import { tr } from './language.js'
 import { roomToDress } from './lostPlan.js'
 import { money } from './money.js'
@@ -13,10 +13,16 @@ import { canChangeShoes } from './shoes.js'
 
 export function fittingRoom({ root, s, bag, slot, icon, reduced, garment, gearChanged }) {
   let selected = garment
-  const label = id => tr(...(garments[id] ?? originals[id]).name)
+  const garmentFor = id => allGarments[id] ?? originals[id]
+  const label = id => tr(...garmentFor(id).name)
+  const personal = part => {
+    const pieces = bag.ownsGarment(originals[part].id) ? [part] : []
+    if (part === 'top' && bag.ownsGarment(summerTee.id)) pieces.push(summerTee.id)
+    return pieces
+  }
   const heading = tr('Одежда +', 'Odezhda +')
   const rail = (part, group, name) => `<fieldset><legend>${name}</legend><div class="rail">
-    ${[part, ...group].map(id => `<button data-garment="${id}" aria-label="${label(id)}" title="${label(id)}">
+    ${[...personal(part), ...group].map(id => `<button data-garment="${id}" aria-label="${label(id)}" title="${label(id)}">
       ${garmentArt(originals[id]?.art ?? id, slot())}
       <span class="stitch"></span></button>`).join('')}
   </div></fieldset>`
@@ -53,7 +59,7 @@ export function fittingRoom({ root, s, bag, slot, icon, reduced, garment, gearCh
   const balance = root.querySelector('.balance b')
   const worn = part => bag[part] ?? part
   function show() {
-    const item = garments[selected] ?? originals[selected], part = item.slot
+    const item = garmentFor(selected), part = item.slot
     const owned = !!item.art || bag.ownsGarment(selected), on = worn(part) === selected
     const buy = !owned && story()
     const short = buy && item.price > bag.roubles ? money(item.price - bag.roubles) : ''
@@ -75,7 +81,7 @@ export function fittingRoom({ root, s, bag, slot, icon, reduced, garment, gearCh
     figure.innerHTML = equipmentPortrait({ s: pose, bag: kit, slot: slot(), helmet: helmets[s.helmet - 1], gear: bag.wornTools() })
     mirror.mount(figure.firstElementChild)
     root.querySelector('.fittingDetail h3').textContent = label(selected)
-    root.querySelector('.fittingDetail strong').textContent = story() && !item.art ? tr(...resistanceNote(selected)) : ''
+    root.querySelector('.fittingDetail strong').textContent = story() && garments[selected] ? tr(...resistanceNote(selected)) : ''
     const available = canChangeShoes(s)
     const room = roomToDress(s, bag, part, item.id ?? selected)
     note.textContent = !available ? tr('Переоденься, стоя на земле.', 'Stand on the ground to change clothes.')
@@ -99,7 +105,7 @@ export function fittingRoom({ root, s, bag, slot, icon, reduced, garment, gearCh
     }
   }
   action.onclick = () => {
-    const item = garments[selected] ?? originals[selected]
+    const item = garmentFor(selected)
     const purchase = !item.art && !bag.ownsGarment(selected)
     if (!canChangeShoes(s) || purchase && !inClothes(s.x, s.z)) return
     if (!roomToDress(s, bag, item.slot, item.id ?? selected)) return show()

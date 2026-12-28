@@ -36,6 +36,7 @@ import { sparklerModel } from './sparklerView.js'
 import { shoulderHeight, under } from './dive.js'
 import { barAhead, hangDrop, pullHeight } from './pullUpBar.js'
 import { armAngle, legAngle, soles } from './angelPlan.js'
+import { trainers } from './garments.js'
 import { bodyView } from './bodyView.js'
 import { trailGear, workGloves } from './trailGear.js'
 import { handsFull } from './busyPlan.js'
@@ -76,9 +77,11 @@ const shoulder = (x, y, z) => new T.Quaternion().setFromEuler(new T.Euler(x, y, 
 const byHip = shoulder(-.59, .25, .4), cocked = shoulder(2.14, .16, 1.54)
 const underhand = shoulder(.88, .33, .16), overhand = shoulder(.65, 1.21, 1.2)
 const acrossChest = shoulder(.8, .69, -.09)
-// The first-person figure comes into view on a bicycle, a sled or in snow.
+// The first-person figure and its afterimage have just the body mesh.
+// Special boot fittings are separate meshes worn by other walkers.
 export function walkerClothes(s, slot) {
-  return { hat: wornHat(s, slot), top: s.top, bottom: s.bottom, canvas: s.canvas, socks: s.socks, bareHands: s.bareHands }
+  const shoes = s.shoes === trainers.id ? trainers.id : undefined
+  return { hat: wornHat(s, slot), top: s.top, bottom: s.bottom, canvas: s.canvas, shoes, socks: s.socks, bareHands: s.bareHands }
 }
 
 // `own` is your own body, seen from inside its head. `coat` is for somebody who is no friend,

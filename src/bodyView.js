@@ -24,13 +24,14 @@ export function bodyView(root, { hips, chest, head, limbs }, { own = false, hatl
   // Arms, legs and jumps stay well inside this ball, whatever the pose.
   body.boundingSphere = new T.Sphere(new T.Vector3(0, .6, 0), 2.4)
   root.add(body)
-  let worn, lastSlot, riding, tone, lastTop, lastBottom, lastCoat, lastSocks, lastBare
-  function dress(slot, hat, cycling = false, { top, bottom, canvas, socks = false, bareHands = false } = {}) {
+  let worn, lastSlot, riding, tone, lastTop, lastBottom, lastCoat, lastShoes, lastSocks, lastBare
+  function dress(slot, hat, cycling = false, { top, bottom, canvas, shoes, socks = false, bareHands = false } = {}) {
     const outer = canvas ? canvasColor : coat
     // A custom coat dyes an NPC's matching hat. A player's hat keeps its colour.
     const now = hatless ? null : canvas && hat === undefined ? hatForSlot(slot) : hat
     if (slot === lastSlot && cycling === riding && now === worn && top === lastTop && bottom === lastBottom &&
-        outer === lastCoat && socks === lastSocks && bareHands === lastBare) return tone
+        outer === lastCoat && shoes === lastShoes && socks === lastSocks && bareHands === lastBare) return tone
+    lastShoes = shoes
     lastSocks = socks
     lastBare = bareHands
     lastCoat = outer
@@ -39,7 +40,7 @@ export function bodyView(root, { hips, chest, head, limbs }, { own = false, hatl
     lastSlot = slot
     riding = cycling
     worn = now
-    const made = bodyShape(slot, { own, hat: worn, coat: outer, cycling, top, bottom, socks, bareHands })
+    const made = bodyShape(slot, { own, hat: worn, coat: outer, cycling, top, bottom, shoes, socks, bareHands })
     body.geometry = made.geometry
     return tone = made.tone
   }

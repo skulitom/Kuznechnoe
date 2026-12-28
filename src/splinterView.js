@@ -1,6 +1,6 @@
 import { FrontSide, MathUtils } from 'three'
 import { splinterAge } from './drawTiming.js'
-import { trailWalker } from './trailWalker.js'
+import { trailWalker, walkerClothes } from './trailWalker.js'
 
 // A local copy with the same clothes and gait, but no shadow or belongings.
 function afterimage() {
@@ -43,9 +43,8 @@ export function splinterView(scene, reduced) {
     }
     const { yaw } = path, distance = 3.6 + 1.45 * t
     const x = path.x - Math.sin(yaw) * distance, z = path.z - Math.cos(yaw) * distance
-    const { hat, helmet, canvas, top, bottom } = s
     figure.update({ x, y: player.surface(x, z), z, yaw, pitch: 0, crouch: 0, depth: 0, left: 0,
-      hat: helmet ? null : hat, canvas, top, bottom }, last - left, slot, null, false, 0)
+      ...walkerClothes(s, slot) }, last - left, slot, null, false, 0)
     last = left
     const away = MathUtils.smoothstep(Math.hypot(x - s.x, z - s.z), .7, 2)
     figure.view.material.opacity = .24 * away * Math.sin(Math.PI * t / 3) ** 2

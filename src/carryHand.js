@@ -494,7 +494,7 @@ class HandGroup extends T.Group {
 
 export function carryView(camera, ball) {
   const tip = new T.Vector3(), sway = carrySway(), pickup = pickupView(camera)
-  const sleeve = new T.MeshLambertMaterial({ userData: { held: true } })
+  const sleeve = new T.MeshLambertMaterial({ userData: { held: true } }), forearms = []
   const hands = cameraHands(), group = new HandGroup(hands)
   group.visible = false
   camera.add(group)
@@ -506,6 +506,7 @@ export function carryView(camera, ball) {
     ]) {
       const mesh = new T.Mesh(new T.CylinderGeometry(top, bottom, length, 24), sleeve)
       mesh.position.y = y
+      forearms.push(mesh)
       arm.add(mesh)
     }
     hands.cuff(arm)
@@ -894,7 +895,7 @@ export function carryView(camera, ball) {
       group.visible = !!hand
       if (!hand) return
       sleeves(s.worn)
-      dressSleeve(sleeve, slot, s)
+      dressSleeve(sleeve, slot, s, forearms)
       const h = .43 / camera.projectionMatrix.elements[5], { lift, reach, open } = exchange
       const paper = gift.k === 'roubles', tall = gift.k === 'rockets' || hand.userData.way === 'rocket'
       group.scale.setScalar(h * Math.min(paper ? 3.2 : tall ? 2.05 : 2.6, camera.aspect * (paper ? 4.1 : 3.2)))
@@ -979,7 +980,7 @@ export function carryView(camera, ball) {
     if (binoculars) binoculars.visible = !!s.lens
     for (const [id, tin] of tins) tin.visible = s.can === id
     if (palm) palm.visible = bare
-    dressSleeve(sleeve, slot, s)
+    dressSleeve(sleeve, slot, s, forearms)
     // An empty packet, a spent firecracker or a bare stem can still
     // take the hand down independently of the next pickup.
     let lift = 1, loosen = 0

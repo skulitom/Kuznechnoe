@@ -12,7 +12,7 @@ import { foodModel, foodPhoto, foodPhotos } from './foodModel.js'
 import { merge, part, plain } from './foodParts.js'
 import { food, fromFire, isFood, left } from './foodPlan.js'
 import { isFind } from './foragePlan.js'
-import { allGarments, originals } from './garments.js'
+import { allGarments, originals, summerTee, trainers } from './garments.js'
 import { gestureGlove } from './handModel.js'
 import { addCuff, trimColor, woolColor } from './handWool.js'
 import { isHat } from './hats.js'
@@ -131,8 +131,8 @@ export function applyInspectionBitmap(s, bitmap) {
 // Keep only those triangles, so there is no invisible head above a shoe.
 function garment(id, playerSlot = 0) {
   const slot = allGarments[id]?.slot, top = slot === 'top' || id === 'coat'
-  const outfit = !slot ? { coat: canvasColor } : id === originals[slot].id ? {} : { [slot]: id }
-  const { geometry } = bodyShape(playerSlot, { own: true, hatless: true, ...outfit })
+  const outfit = id === trainers.id ? { shoes: id } : !slot ? { coat: canvasColor } : id === originals[slot].id ? {} : { [slot]: id }
+  const { geometry, tone } = bodyShape(playerSlot, { own: true, hatless: true, ...outfit })
   const { index, attributes: { skinIndex, color } } = geometry
   const cloth = new T.BufferGeometry(), vertices = [], swatch = new T.Color()
   function keep(at, materialIndex) {
@@ -140,6 +140,8 @@ function garment(id, playerSlot = 0) {
     if (materialIndex === 1) return top
     const bone = boneNames[skinIndex.getX(at)]
     if (top) {
+      if (id === summerTee.id) return bone === 'chest' ||
+        bone.startsWith('arm') && swatch.fromBufferAttribute(color, at).getHex() !== tone
       if (bone.startsWith('fore')) {
         const dye = swatch.fromBufferAttribute(color, at).getHex()
         return dye !== woolColor && dye !== trimColor
@@ -384,7 +386,7 @@ function inHand(s, id) {
     return pack
   }
   if (allGarments[id]?.slot) return garment(id, s.jacketSlot).rotateX(.1).rotateY(Math.PI - .3)
-  if (['coat', 'legs', 'hands', 'starterGloves', 'felt', 'rubber', 'studs', 'starterBoots'].includes(id)) return clothes(id, s)
+  if (['coat', 'legs', 'hands', 'starterGloves', 'felt', 'rubber', 'studs', 'starterBoots', trainers.id].includes(id)) return clothes(id, s)
   if (id === 'light') {
     const { item, lens } = torchHand(s.lightGrade).userData
     if (story() && s.flashCell) expressStamp(lens)

@@ -112,15 +112,16 @@ export function sleeveView(camera, hand, long = .46, attached = true) {
   const coat = new T.Mesh(new T.CylinderGeometry(.057, long < .4 ? .084 : .096, long, 24), jacket)
   coat.position.y = -.045 - long / 2
   sleeve.add(coat)
+  const parts = [coat]
   hands.cuff(sleeve)
   camera.add(sleeve)
   function dress(slot, state) {
-    dressSleeve(jacket, slot, state)
+    dressSleeve(jacket, slot, state, parts)
     const color = hands.dress(slot, state)
     hand.userData.skin?.color.setHex(state?.bareHands ? color : exposed)
     return color
   }
-  return { sleeve, jacket, dress }
+  return { sleeve, jacket, dress, parts }
 }
 
 // A gift can arrive as a high five is coming down. Let the glove slip

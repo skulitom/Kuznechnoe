@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
-import { baseColors, baseLayers, garments } from './garments.js'
-import { jacketColor } from './partyPlayers.js'
+import { baseColors, baseLayers, garments, summerTee, trainers } from './garments.js'
+import { jacketColor, skinColor } from './partyPlayers.js'
 import { trimColor, woolColor } from './handWool.js'
 import { hatColor, hatForSlot } from './hats.js'
 
@@ -39,12 +39,9 @@ export function faceAt(x, y) {
 export const eyeSpot = { x: .046, y: .138 }, browY = .178, mouthY = .064
 
 // The face stays with the player. The hat here is the one they start with.
-const looks = [
-  { skin: 0xdb9f78, hair: 0x5a3a28 },
-  { skin: 0xe3ad88, hair: 0x8a5a30 },
-  { skin: 0xc98a62, hair: 0x33241f },
-  { skin: 0xe6b38f, hair: 0xb98545 },
-].map((face, slot) => ({ ...face, hat: hatForSlot(slot) }))
+const looks = [0x5a3a28, 0x8a5a30, 0x33241f, 0xb98545].map((hair, slot) => ({
+  skin: skinColor(slot), hair, hat: hatForSlot(slot),
+}))
 export const lookOf = slot => looks[slot] ?? looks[0]
 
 // Pieces that are bound to joints and painted, to become one mesh.
@@ -189,13 +186,14 @@ export function sockShape() {
 const made = new Map()
 // The whole figure as one mesh. Your own body has three sets: the limbs, the coat and the
 // head. Somebody `hatless` wears something else there.
-export function bodyShape(slot = 0, { own = false, hatless = false, hat, coat, cycling = false, top, bottom, socks = false, bareHands = false } = {}) {
-  if (coat != null || top !== baseLayers.top && garments[top]?.slot !== 'top') top = undefined
+export function bodyShape(slot = 0, { own = false, hatless = false, hat, coat, cycling = false, top, bottom, shoes, socks = false, bareHands = false } = {}) {
+  if (coat != null || top !== summerTee.id && top !== baseLayers.top && garments[top]?.slot !== 'top') top = undefined
   if (bottom !== baseLayers.bottom && garments[bottom]?.slot !== 'bottom') bottom = undefined
   const worn = hatless ? null : hat === undefined ? hatForSlot(slot) : hat
   // The yard keeper's cap still matches his coat. A traded hat keeps its own colour.
   const dye = hat === undefined ? coat : undefined
-  const key = [slot, own, worn, dye, coat, cycling, top, bottom, socks, bareHands].join()
+  const tee = top === summerTee.id, canvasShoes = !socks && shoes === trainers.id
+  const key = [slot, own, worn, dye, coat, cycling, top, bottom, canvasShoes, socks, bareHands].join()
   if (made.has(key)) return made.get(key)
   const { add, into, done } = bodyPieces(), { skin, hair } = lookOf(slot)
   const jacket = new T.Color(coat ?? jacketColor(slot, { top })), shade = jacket.clone().multiplyScalar(.62), navy = bottom === baseLayers.bottom ? baseColors.bottom : garments[bottom]?.color ?? 0x2b3947
@@ -209,7 +207,7 @@ export function bodyShape(slot = 0, { own = false, hatless = false, hat, coat, c
   const raise = (g, y = hipHeight, x = 0, z = 0) => g.translate(x, y, z)
   const coatRings = [[-.105, .219, .163], [-.075, .219, .162], [-.045, .218, .16], [-.015, .216, .157], [.015, .213, .154], [.05, .209, .15], [.1, .206, .147], [.2, .2, .144], [.35, .2, .139], [.44, .197, .131], [.5, .18, .117], [.545, .14, .102], [.57, .1, .09]]
   const striped = top === 'stripeKnit', puff = top === 'puffer', hoodie = top === 'hoodieOrange'
-  const knit = top === baseLayers.top || striped || top === 'teal'
+  const knit = tee || top === baseLayers.top || striped || top === 'teal'
   function section(y) {
     const i = max(1, coatRings.findIndex(([h]) => h >= y))
     const [a, w, d] = coatRings[i - 1], [b, width, depth] = coatRings[i]
@@ -217,10 +215,19 @@ export function bodyShape(slot = 0, { own = false, hatless = false, hat, coat, c
     return [w + t * (width - w), d + t * (depth - d)]
   }
   if (own) into(1)
-  if (striped || puff) {
+  if (tee) {
+    // Duplicate the rings at each change of dye to keep the chest bands sharp.
+    const rings = coatRings.filter(([y]) => y < .34), colours = rings.map(() => jacket)
+    for (const [low, high, ink] of [[.34, .357, summerTee.trim], [.374, .404, summerTee.stripe]]) {
+      for (const y of [low, high]) rings.push([y, ...section(y)], [y, ...section(y)])
+      colours.push(jacket, ink, ink, jacket)
+    }
+    rings.push(...coatRings.filter(([y]) => y > .404))
+    add(raise(loft(rings, 16)), i => colours[Math.floor(i / 16)] ?? jacket, drapes)
+  } else if (striped || puff) {
     fabric(add, top, jacket, drapes, g => raise(g, hipHeight - .083), y => section(y - .083), .65, 12)
   } else add(raise(loft(coatRings, 16)), jacket, drapes)
-  if (top !== baseLayers.top) add(raise(loft([[-.122, .213, .157], [-.115, .228, .172], [-.082, .227, .17], [-.074, .216, .159]], 16)), shade, drapes)
+  if (!tee && top !== baseLayers.top) add(raise(loft([[-.122, .213, .157], [-.115, .228, .172], [-.082, .227, .17], [-.074, .216, .159]], 16)), shade, drapes)
   // Sew the fasteners and pockets to the curved front. The hem and the
   // lower end of the zip follow the hip and thigh weights when sitting.
   function trim(x, y, width, height, colour, angle = 0, lift = .004) {
@@ -261,7 +268,7 @@ export function bodyShape(slot = 0, { own = false, hatless = false, hat, coat, c
   }
   const collar = knit ? [[.53, .153, .115], [.564, .136, .112], [.585, .115, .101], [.587, .08, .08]] :
     [[.525, .1, .094], [.54, .134, .12], [.575, .142, .127], [.606, .13, .117], [.614, .112, .1], [.59, .08, .08]]
-  add(raise(loft(collar, 14, 2.2)), shade, 'chest')
+  add(raise(loft(collar, 14, 2.2)), tee ? summerTee.stripe : shade, 'chest')
   into(0)
   add(raise(loft([[-.11, .1, .07], [-.09, .13, .082], [0, .145, .09], [.06, .13, .085]], 12)), navy, 'hips')
   for (const [s, side] of sides) {
@@ -285,9 +292,15 @@ export function bodyShape(slot = 0, { own = false, hatless = false, hat, coat, c
         return [width, width]
       }, h, 8)
     }
-    sleeve('arm', .079, .069, upperArm)
+    if (tee) {
+      const short = loft([[-.175, .082, .081], [-.165, .083, .082], [-.055, .085, .085], [0, .082, .082], [.047, .065, .065], [.064, .035, .035]], 12, 2)
+      add(from('arm', short), jacket, 'arm' + s)
+      add(from('arm', new T.CylinderGeometry(.084, .083, .013, 12, 1, true).translate(0, -.17, 0)), summerTee.stripe, 'arm' + s)
+      add(from('arm', tube(.059, .051, upperArm - .17).translate(0, -.17, 0)), skin, 'arm' + s)
+    } else sleeve('arm', .079, .069, upperArm)
     into(0)
-    sleeve('fore', .069, .058, .225)
+    if (tee) add(from('fore', tube(.052, .035, .27)), skin, 'fore' + s)
+    else sleeve('fore', .069, .058, .225)
     // The cuff and wrist stay on the forearm when a gesture replaces the hand.
     if (!bareHands) {
       add(from('fore', loft([[-.292, .04, .04], [-.286, .055, .055], [-.243, .061, .061], [-.236, .052, .052]], 10, 2)), woolColor, 'fore' + s)
@@ -336,6 +349,20 @@ export function bodyShape(slot = 0, { own = false, hatless = false, hat, coat, c
         const shin = ramp(y, .078, .142)
         return [['foot' + s, 1 - shin], ['shin' + s, shin]]
       })
+      continue
+    }
+    if (canvasShoes) {
+      // The sock stays with the shin. Canvas, laces and sole flex together at the toe.
+      add(from('shin', loft([[-.42, .046, .046], [-.38, .052, .052], [-.29, .056, .056]], 12, 2)), baseColors.socks, 'shin' + s)
+      const x = side * hipX
+      const bottom = loft([[0, .064, .178, .079], [.006, .069, .19, .083], [.026, .07, .191, .084], [.032, .067, .186, .081]], 16, 2.75)
+      const canvas = loft([[.029, .067, .186, .08], [.048, .067, .184, .078], [.064, .064, .171, .076], [.084, .061, .107, .074], [.112, .058, .068, .07], [.124, .055, .06, .067]], 16, 2.4)
+      add(bottom.translate(x, 0, 0), trainers.sole, bends)
+      add(canvas.translate(x, 0, 0), trainers.color, bends)
+      for (let i = 0; i < 3; i++) {
+        const lace = new T.BoxGeometry(.068, .006, .009).rotateX(.47)
+        add(lace.translate(x, .078 + i * .008, -.13 + i * .016), trainers.sole, bends)
+      }
       continue
     }
     add(from('shin', loft([[-.43, .06, .06], [-.4, .072, .074], [-.3, .078, .08], [-.285, .07, .072]], 10, 2)), boot, 'shin' + s)

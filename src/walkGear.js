@@ -11,7 +11,8 @@ const loops = [ropeId, hookId, wireId, 'thermos']
 const neck = ['lens', 'whistle'], wrist = ['watch', dialId]
 const gloves = 4, gaiters = 8, padded = 16, light = 32, map = 64, ear = 128
 // Older saves and packets show the starter pair unless explicitly removed.
-const bareHands = 1 << 18, socks = 1 << 19
+// The three special pairs already occupy every nonzero two-bit shoe code.
+const bareHands = 1 << 18, socks = 1 << 19, trainers = 1 << 20
 const loop = (id, day) => day || id === ropeId ? loops.indexOf(id) + 1 : 0
 
 export function gearMark(s) {
@@ -21,7 +22,8 @@ export function gearMark(s) {
   if (day && s.gaiters) code |= gaiters
   if (day && s.shoes === 'felt' && s.padded) code |= padded
   if (s.bareHands && !(code & gloves)) code |= bareHands
-  if (s.socks && !(code & 3)) code |= socks
+  if (day && s.shoes === 'trainers') code |= trainers
+  else if (s.socks && !(code & 3)) code |= socks
   if (!gear) return code
   if (gear.light === 'light') code |= light
   if (day && gear.map === mapperId) code |= map
@@ -34,10 +36,11 @@ export function gearMark(s) {
 }
 
 export function readGear(pose, code) {
-  if (!Number.isInteger(code) || code <= 0 || code >= (1 << 20)) return
+  if (!Number.isInteger(code) || code <= 0 || code >= (1 << 21)) return
   const day = story()
   if (day) {
     if (code & 3) pose.shoes = shoes[(code & 3) - 1]
+    else if (code & trainers) pose.shoes = 'trainers'
     if (code & gloves) pose.gloves = true
     if (code & gaiters) pose.gaiters = true
     if (pose.shoes === 'felt' && (code & padded)) pose.padded = true

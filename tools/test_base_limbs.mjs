@@ -5,7 +5,7 @@ import { boneNames, lookOf } from '../src/bodyShape.js'
 import { carryView } from '../src/carryHand.js'
 import { petModel } from '../src/catModel.js'
 import { climbView } from '../src/climbView.js'
-import { baseColors, baseLayers } from '../src/garments.js'
+import { baseColors, baseLayers, summerTee, trainers } from '../src/garments.js'
 import { gripView } from '../src/gripView.js'
 import { trimColor, wool, woolColor } from '../src/handWool.js'
 import { jacketColor } from '../src/partyPlayers.js'
@@ -61,6 +61,28 @@ test('boots and gloves change independently, with socks on the ground at both en
   }
 })
 
+test('trainers can be swapped for boots while the T-shirt leaves both forearms bare', () => {
+  for (const own of [true, false]) {
+    const walker = trailWalker(true, own), slot = own ? 0 : 3
+    const show = shoes => {
+      const outfit = { top: summerTee.id, bareHands: true, shoes }
+      walker.update({ ...still, ...(own ? walkerClothes(outfit, slot) : outfit) }, .02, slot, null, true)
+      return walker.view.body.geometry
+    }
+    const summer = show(trainers.id), paint = new T.Color()
+    const { color, skinIndex } = summer.attributes, footwear = new Set(), arms = new Set()
+    for (let i = 0; i < color.count; i++) {
+      const joint = boneNames[skinIndex.getX(i)], dye = paint.fromBufferAttribute(color, i).getHex()
+      if (/^(foot|toe)/.test(joint)) footwear.add(dye)
+      if (joint.startsWith('fore')) arms.add(dye)
+    }
+    assert.deepEqual(footwear, new Set([trainers.color, trainers.sole]))
+    assert.deepEqual(arms, new Set([lookOf(slot).skin]))
+    assert.notEqual(show(), summer)
+    assert.equal(show(trainers.id), summer)
+  }
+})
+
 test('each walker keeps their own skin on new and previously fitted grips', () => {
   const walker = trailWalker(), friend = trailWalker()
   function show(who, slot, state, gesture) {
@@ -92,6 +114,12 @@ test('the close-up palm and both hands holding a packet lose their cuffs and rec
     assert.equal(colours.includes(trimColor), !state.bareHands)
     assert.equal(colours.includes(woolColor), !state.bareHands)
     return hands
+  }
+  const summer = { top: summerTee.id, bareHands: true }
+  for (const holding of [true, false]) {
+    show(1, summer, holding)
+    const arms = visible(camera).filter(o => o.geometry.parameters?.radiusTop === .057)
+    assert.ok(arms.length && arms.every(o => colour(o) === lookOf(1).skin && o.scale.x < 1))
   }
   show(1, bare, false)
   const [grip] = show(1, bare, true)
@@ -133,6 +161,9 @@ test('climbing bare-handed keeps gloves, laces and boot soles off the holds', ()
     assert.ok(colours.includes(lookOf(2).skin))
     for (const dye of [woolColor, trimColor, 0x523e32, 0x18242e, 0xb79c79]) assert.ok(!colours.includes(dye))
   }
+  climb(wall, null, camera, 2, null, null, null, { top: summerTee.id, shoes: trainers.id, bareHands: true })
+  const summer = visible(scene).map(colour)
+  for (const dye of [summerTee.color, trainers.color, trainers.sole, lookOf(2).skin]) assert.ok(summer.includes(dye))
   climb(wall, null, camera, 2)
   assert.ok(visible(scene).map(colour).includes(0x523e32))
   assert.ok(!visible(scene).map(colour).includes(baseColors.socks))

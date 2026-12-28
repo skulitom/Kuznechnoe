@@ -42,16 +42,18 @@ export const fittingRack = [...shoeRack, ...layerRack, ...hatRack]
 
 // The starter pairs have no price or special protection in either game.
 export const starterPairs = { hands: 'starterGloves', feet: 'starterBoots' }
-export const isStarterPair = id => id === starterPairs.hands || id === starterPairs.feet
+export const isStarterPair = id => id === starterPairs.hands || id === starterPairs.feet || id === 'trainers'
 
 export const shoeNames = {
   street: ['Своя обувь', 'Street shoes'],
+  trainers: ['Кеды', 'Canvas trainers'],
   studs: ['Ледоступы', 'Ice grips'],
   rubber: ['Резиновые сапоги', 'Rubber boots'],
   felt: ['Войлочные тапочки', 'Felt slippers'],
 }
 export const shoeNotes = {
   street: ['Обычная подошва. На льду скользит.', 'Plain soles. Slippery on ice.'],
+  trainers: ['Лёгкие кеды на резиновой подошве.', 'Light canvas shoes with rubber soles.'],
   studs: ['На льду и мокрых камнях останавливаются сразу. Пассажира просьба держаться.', 'Stop short on ice and wet rock. Passenger, please hold on.'],
   rubber: ['Болота и мелководье приравнены к тротуарам. На глубине придётся плыть.', 'Bogs and shallows now count as pavement. Deep water still requires swimming.'],
   felt: withPoints('felt', 'Идут поверх снега и песка. Вытирать ноги перед выходом.', 'Stay on top of snow and sand. Please wipe your feet on the way out.'),

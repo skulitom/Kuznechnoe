@@ -88,7 +88,7 @@ export function focusPosition(offer, project, width, height) {
 
 // These providers return the actual object in the world. Buying, throwing
 // things away and spending supplies still require the action button.
-const objects = new Set(['anomaly', 'calendar', 'cat', 'animal', 'banknote', 'token', 'slip', 'claim', 'tune', 'railway', 'sketch', 'writerRadio', 'grandma', 'strand', 'feeder', 'shift', 'parcel', 'shoes', 'dressings', 'find', 'plant', 'strip', 'tin'])
+const objects = new Set(['anomaly', 'calendar', 'cat', 'animal', 'banknote', 'token', 'slip', 'claim', 'tune', 'railway', 'sketch', 'writerRadio', 'grandma', 'strand', 'feeder', 'shift', 'parcel', 'shoes', 'hallClothes', 'dressings', 'find', 'plant', 'strip', 'tin'])
 function tappable(offer) {
   if (!offer?.at || !offer.what) return false
   if (offer.kind === 'fixture') return true

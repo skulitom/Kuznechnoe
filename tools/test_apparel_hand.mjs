@@ -21,13 +21,13 @@ test('each packed item has one pocket, a matching inspection and an independent 
   t.after(() => play('explore'))
   const save = {
     wardrobe: Object.keys(garments), outfit: baseLayers, layers: layerRack.map(i => i.id),
-    shoes: 'socks', pairs: shoeRack.map(i => i.id), bareHands: true,
+    homeKit: 'both', shoes: 'socks', pairs: shoeRack.map(i => i.id), bareHands: true,
     hat: null, hats: Object.fromEntries(hatIds.map(id => [id, 1])),
   }
   const bag = pocket(undefined, () => ({ getItem: () => JSON.stringify(save), setItem() {} }))
   const s = { mode: 'walk', season: 3, x: 0, z: 0, pitch: .93, yaw: 0, jump: 0, bob: 0, crouch: 0 }
   const snow = snowPlay(s, {})
-  const expected = [...hatIds, ...Object.keys(allGarments), ...Object.values(starterPairs), ...save.layers, ...save.pairs]
+  const expected = [...hatIds, ...Object.keys(allGarments), ...Object.values(starterPairs), 'trainers', ...save.layers, ...save.pairs]
   assert.deepEqual([...apparelIds].sort(), expected.sort())
   assert.deepEqual(packedApparel(bag).map(i => i.id).sort(), expected)
   for (const id of apparelIds) {

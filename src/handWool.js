@@ -1,5 +1,6 @@
 import { CylinderGeometry, DataTexture, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshLambertMaterial } from 'three'
-import { jacketColor } from './partyPlayers.js'
+import { summerTee } from './garments.js'
+import { jacketColor, skinColor } from './partyPlayers.js'
 
 // The close-up sleeves have their own UVs and often fill half the screen.
 // Modulate the same dye as the walker's skin with a small shared weave.
@@ -27,9 +28,18 @@ function weave(top) {
   return pattern
 }
 
-export function dressSleeve(material, slot, state) {
-  material.color.setHex(jacketColor(slot, state))
-  const top = !state?.canvas && state?.top
+export const shortSleeves = state => !state?.canvas && state?.top === summerTee.id
+export const forearmColor = (slot, state) => shortSleeves(state) ? skinColor(slot) : jacketColor(slot, state)
+
+export function dressSleeve(material, slot, state, parts) {
+  const bare = shortSleeves(state)
+  if (parts) for (const part of parts) part.scale.x = part.scale.z = bare ? .7 : 1
+  dressFabric(material, slot, state, bare)
+}
+
+export function dressFabric(material, slot, state, bare = false) {
+  material.color.setHex(bare ? skinColor(slot) : jacketColor(slot, state))
+  const top = !bare && !state?.canvas && state?.top
   const pattern = top === 'stripeKnit' || top === 'puffer' ? top : top ? 'knit' : null
   if (pattern && !cloth.has(pattern)) cloth.set(pattern, weave(pattern))
   const next = cloth.get(pattern) ?? null

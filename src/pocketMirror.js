@@ -16,7 +16,7 @@ import { clips } from './wornTools.js'
 import { equipmentPortrait, garmentArt } from './equipmentPortrait.js'
 import { heldBy } from './fortPlan.js'
 import { story } from './gameMode.js'
-import { allGarments, garments, outfitIds, wornGarment } from './garments.js'
+import { allGarments, garments, outfitIds, summerTee, wornGarment } from './garments.js'
 import { hatColor, hatIds, hatNotes, wornHat } from './hats.js'
 import { baseResistance, outdoorMinimum, resistance, resistanceNote, sprintPenalty } from './resistance.js'
 import { carried, titleOf } from './items.js'
@@ -47,9 +47,9 @@ const hats = {
 }
 
 // Match the coat, hat and complexion friends see, including a borrowed hard hat.
-function reflection(slot, hat, helmet, hurt, resting) {
+function reflection(slot, hat, helmet, hurt, resting, top) {
   const { skin, hair } = lookOf(slot)
-  return `<svg class="reflection" viewBox="0 0 100 108" aria-hidden="true" color="${paint(jacketColor(slot))}">
+  return `<svg class="reflection" viewBox="0 0 100 108" aria-hidden="true" color="${paint(allGarments[top]?.color ?? jacketColor(slot))}">
     <defs>
       <clipPath id="mirrorGlass"><circle cx="50" cy="51" r="42"/></clipPath>
       <linearGradient id="mirrorBrass" x2=".26" y2="1">
@@ -66,8 +66,10 @@ function reflection(slot, hat, helmet, hurt, resting) {
       <path fill="#649a9b" d="M0 46l29 14 54-15 17 2v53H0Z"/>
       <path fill="#2d6569" d="M0 80l18-42 5 15h-2l5 11 39 6 19-20 12 17 4 33H0Z"/>
       <path fill="currentColor" d="M13 98Q13 75 45 72H55Q87 75 87 98"/>
-      <path fill="#2b3947" d="M33 70q17-7 34 0l-2 9-15 6-15-6z"/>
-      <path stroke="#ffe9aa" stroke-width="2" fill="none" d="M35 76l15 6 15-6M50 82v12"/>
+      ${top === summerTee.id ? `<path fill="${paint(summerTee.stripe)}" d="M33 71Q50 91 67 71ZM16 84h68v4H16Z"/>
+        <path stroke="${paint(summerTee.trim)}" stroke-width="2" d="M22 91h56"/>` :
+        `<path fill="#2b3947" d="M33 70q17-7 34 0l-2 9-15 6-15-6z"/>
+        <path stroke="#ffe9aa" stroke-width="2" fill="none" d="M35 76l15 6 15-6M50 82v12"/>`}
       <rect fill="${paint(hair)}" x="28" y="26" width="44" height="43" rx="16"/>
       <g fill="${paint(skin)}">
         <circle cx="29" cy="56" r="4"/><circle cx="71" cy="56" r="4"/>
@@ -239,7 +241,7 @@ const basic = {
   starterBoots: [apparelName('starterBoots'), shoeNotes.street],
   token: [['Шахтёрский жетон', 'Miner’s token'], ['Латунь · 7–20', 'Brass · 7–20']],
   watch: [['Наручные часы', 'Wristwatch'], ['Показывают время.', 'Shows the current time.']],
-  light: [['Фонарик', 'Flashlight'], ['Светит, пока закреплён на куртке. Нажмите F.', 'Clip to your jacket and press F to use.']],
+  light: [['Фонарик', 'Flashlight'], ['Закрепите фонарик и нажмите F.', 'Clip it on and press F to use.']],
   helmet: [['Каска', 'Helmet'], ['Смягчает удары камней.', 'Cushions falling rocks.']],
   backpack: [['Рюкзак', 'Backpack'], ['В рюкзаке ещё десять мест для вещей.', 'Your backpack adds ten spaces for items.']],
 }
@@ -297,8 +299,8 @@ function wardrobe({ s, bag, slot, icon, hat, helmet, hurt, resting, portraitRead
     const free = canChangeShoes(s), on = part && bag.layer(id)
     const layer = part && bag.hasLayer(id) ? `<button data-layer="${id}" ${free ? '' : 'disabled'}>${on ? tr('Снять', 'Take off') : tr('Надеть · ', 'Put on · ') + gearName(id, bag)}</button>` : ''
     // Canvas and gaiters can cover a garment. Boots and gloves swap as pairs.
-    const owned = part ? outfitIds[part].filter(piece => bag.ownsGarment(piece)) : [starterPairs[id]]
-    if (id === 'feet') owned.push(...shoeRack.map(pair => pair.id).filter(bag.hasPair))
+    const owned = part ? outfitIds[part].filter(piece => bag.ownsGarment(piece)) : bag.originalPairs ? [starterPairs[id]] : []
+    if (id === 'feet') owned.push(...['trainers', ...shoeRack.map(pair => pair.id)].filter(bag.hasPair))
     if (id === 'hands' && bag.hasLayer(id)) owned.push(id)
     const current = part ? wornGarment(bag, part) : bag.wornPair(id), equipped = on ? id : current
     const picture = piece => garmentArt(piece, slot, bag.hasLayer(piece)) || gearArt(helmet, piece)(id)
@@ -440,7 +442,7 @@ export function pocketMirror({ s, bag, aid, icon, slot, used, items = carried(s,
   return `${wardrobe({ s, bag, slot, icon, hat, helmet, hurt, resting, portraitReady })}
     <details class="mirrorStatus" name="mirror">
       <summary aria-keyshortcuts="V">
-        ${reflection(slot, hat, helmet, hurt, resting)}
+        ${reflection(slot, hat, helmet, hurt, resting, s.canvas ? undefined : s.top)}
         <span class="mirrorHeadline"><b class="effectsTitle">${tr('Эффекты', 'Status effects')}</b><b class="mirrorTitle">${mirrorTitle()}</b>
           <kbd class="hotkey">V</kbd>${icon(ChevronDown, 16)}
         </span>

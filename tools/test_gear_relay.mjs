@@ -47,6 +47,23 @@ test('both games share bare hands and socks without revealing pocket contents', 
   }
 })
 
+test('summer clothes travel on story steps without changing older outfit numbers', () => {
+  const outfit = { top: 'summerTee', shoes: 'trainers', bareHands: true, hat: null, gear }
+  const packet = wire(outfit), quick = shorten(packet)
+  assert.equal(JSON.parse(packet).top, 5)
+  assert.equal(JSON.parse(wire({ top: 'baseTop' })).top, 4)
+  assert.deepEqual(readPosition(packet), { ...bare, ...outfit })
+  assert.deepEqual(readPosition(passOn(quick, readPosition(quick, true))), { ...bare, ...outfit })
+  assert.deepEqual(readPosition(wire({ ...outfit, canvas: true, socks: true })),
+    { ...bare, shoes: 'trainers', bareHands: true, hat: null, gear, canvas: true })
+  // A conflicting extra shoe flag must not displace an equipped special pair.
+  assert.deepEqual(readPosition(JSON.stringify({ ...bare, g: (1 << 20) | (1 << 19) | 2 })), { ...bare, shoes: 'rubber' })
+  play('explore')
+  const expected = { ...bare, bareHands: true, hat: null, gear: { light: 'light', watch: 'watch', neck: 'lens', belt: 'verevka' } }
+  assert.deepEqual(readPosition(packet), expected)
+  assert.deepEqual(readPosition(wire(outfit)), expected)
+})
+
 test('held clothes travel separately from the outfit and use a checked number at every hop', () => {
   for (const mode of ['explore', 'tuesday']) {
     play(mode)
@@ -71,7 +88,7 @@ test('held clothes travel separately from the outfit and use a checked number at
 })
 
 test('gear rejects invalid indices, duplicate clips and story-only slots in exploration', () => {
-  for (const g of ['7', 1.5, -2, 1 << 20, 16, 3 << 8, 3 << 10, 5 << 12, 7 << 15]) {
+  for (const g of ['7', 1.5, -2, 1 << 21, 16, 3 << 8, 3 << 10, 5 << 12, 7 << 15]) {
     const raw = JSON.stringify({ ...bare, g, gloves: true, gear, receiver: 'linked' })
     assert.deepEqual(readPosition(raw), bare)
     assert.deepEqual(JSON.parse(passOn(raw)), bare)
@@ -90,6 +107,7 @@ test('wearing, unclipping and changing items send an action while still', () => 
   changed(s, player)
   for (const edit of [
     { gear: { ...gear, light: undefined } }, { padded: false }, { shoes: 'rubber' }, { gloves: false }, { gaiters: false },
+    { shoes: 'trainers' }, { top: 'summerTee' }, { shoes: 'street' },
     { pack: true }, { receiver: true }, { neural: true }, { flashlight: true }, { food: 'magnitofon', foodLeft: 1 }, { tapes: true },
   ]) {
     Object.assign(s, edit)

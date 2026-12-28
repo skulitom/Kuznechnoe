@@ -113,7 +113,7 @@ function observed(s, bag, keep) {
   note(knows('watch'), 'watch', 'watch', ['На запястье', 'At a glance'],
     ['На руке часы видно по клавише T. Телефон показывает то же время.', 'With the watch on, T brings it into view. The phone keeps the same time.'])
   note(knows('light'), 'light', 'light', ['Прищепка', 'The clip'],
-    ['На куртке фонарик оставляет руки свободными. Выключатель — F.', 'Clipped to my jacket, the light leaves both hands free. F works the switch.'])
+    ['С зажимом обе руки свободны. Выключатель — F.', 'The clip leaves both hands free. F works the switch.'])
   note(knows('door-sketch'), 'light', 'door-sketch', ['Две бирки', 'Two tags'],
     ['На просвет вижу шкаф в прихожей и запертую дверь у подъезда. Один луч падает на обе бирки.',
       'Through the two sheets I can see the hall cupboard and the padlocked door by the entrance. One beam catches both tags.'])

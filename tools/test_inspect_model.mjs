@@ -7,7 +7,7 @@ import { fishIds, rodId } from '../src/fishPlan.js'
 import { findOrder } from '../src/foragePlan.js'
 import { foodPhotos } from '../src/foodModel.js'
 import { food } from '../src/foodPlan.js'
-import { garments } from '../src/garments.js'
+import { garments, summerTee, trainers } from '../src/garments.js'
 import { trimColor, woolColor } from '../src/handWool.js'
 import { hatIds } from '../src/hats.js'
 import { mapperModel, syncMappers } from '../src/mapperModel.js'
@@ -142,6 +142,19 @@ test('the inspected starter outfit keeps the walker’s own jacket colour', () =
     view(inspectSnapshot({}, bag, id), id, ([mesh]) => {
       const { color } = mesh.geometry.attributes, paint = new Color()
       assert.ok(Array.from({ length: color.count }, (_, i) => paint.fromBufferAttribute(color, i).getHex()).includes(dye))
+    })
+  }
+})
+
+test('inspecting summer clothes leaves the walker’s arms and socks behind', () => {
+  for (const [id, colours] of [
+    [summerTee.id, [summerTee.color, summerTee.stripe, summerTee.trim]],
+    [trainers.id, [trainers.color, trainers.sole]],
+  ]) {
+    view(inspectSnapshot({}, null, id), id, ([mesh]) => {
+      const { color } = mesh.geometry.attributes, paint = new Color()
+      const palette = new Set(Array.from({ length: color.count }, (_, i) => paint.fromBufferAttribute(color, i).getHex()))
+      assert.deepEqual(palette, new Set(colours))
     })
   }
 })

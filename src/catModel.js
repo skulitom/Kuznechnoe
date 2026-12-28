@@ -4,9 +4,8 @@ import { raining } from './conditions.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { catFur, cream, linear, mix, pelt } from './catCoat.js'
 import { gestureGlove } from './handModel.js'
-import { cuffBands, woolColor, wristShape } from './handWool.js'
+import { cuffBands, forearmColor, woolColor, wristShape } from './handWool.js'
 import { lookOf } from './bodyShape.js'
-import { jacketColor } from './partyPlayers.js'
 
 const ink = 0x221b24
 
@@ -524,7 +523,7 @@ function petHand(parent, material, skin) {
     const sleeve = new T.CylinderGeometry(.057, .083, .69, 24).translate(0, -.39, 0)
     sleeveCount = sleeve.attributes.position.count
     return sleeve
-  }, jacketColor(0))
+  }, forearmColor(0))
   palm ??= gestureGlove({
     fingers: [[.04, .14, .08, -.045], [.02, .18, .08, 0], [.04, .19, .08, .02], [.08, .2, .1, .075]],
     thumb: [-.08, .18, .5, .14, .16],
@@ -539,7 +538,7 @@ function petHand(parent, material, skin) {
 
 export function petModel(root, material, heartMaterial) {
   const glove = group(root), mitten = petHand(glove, material)
-  let hand = mitten, bare, skin, jacket = jacketColor(0)
+  let hand = mitten, bare, skin, jacket = forearmColor(0)
   const outline = new T.Shape()
   outline.moveTo(0, -0.9)
   outline.bezierCurveTo(-0.28, -0.61, -1, -0.11, -1, 0.39)
@@ -554,7 +553,7 @@ export function petModel(root, material, heartMaterial) {
     for (const id in pieces) pieces[id].visible = id === treat && offer > 0 && eaten < 1
     glove.visible = offer > 0 || rub > 0
     heart.visible = rub > 0
-    const coat = jacketColor(slot, state), tone = state?.bareHands ? lookOf(slot).skin : undefined
+    const coat = forearmColor(slot, state), tone = state?.bareHands ? lookOf(slot).skin : undefined
     if (jacket !== coat || skin !== tone) {
       hand.visible = false
       hand = tone ? bare ??= petHand(glove, material, tone) : mitten

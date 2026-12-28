@@ -7,7 +7,7 @@ installCanvas()
 const { play } = await import('../src/gameMode.js')
 const { jacketColor, partySize } = await import('../src/partyPlayers.js')
 const { bodyShape, lookOf } = await import('../src/bodyShape.js')
-const { baseColors } = await import('../src/garments.js')
+const { baseColors, summerTee, trainers } = await import('../src/garments.js')
 const { woolColor, trimColor } = await import('../src/handWool.js')
 const { pocket } = await import('../src/pocket.js')
 const { dressedWalker } = await import('../src/previewFigure.js')
@@ -81,7 +81,7 @@ test('an unchanged outfit reuses every mesh and an equipment change only replace
   const dressed = outfit({ flashlight: true, top: 'puffer', bottom: 'jeans' }, bag, 0)
   const legs = figure.root.getObjectByName('legs')
   const floor = new Box3().setFromObject(legs, true).min.y
-  for (const pair of ['felt', 'rubber', 'studs', 'street']) {
+  for (const pair of ['felt', 'rubber', 'studs', trainers.id, 'street']) {
     figure.update({ ...dressed, pair })
     assert.equal(new Box3().setFromObject(legs, true).min.y, floor, 'the soles stay planted across footwear changes')
     assert.ok(triangles(figure) < 5800)
@@ -130,6 +130,36 @@ test('removing starter pairs reveals matching hands and plain socks in both port
   assert.ok(colours(body.geometry).has(woolColor))
   assert.ok(colours(legs.geometry).has(0x6a4a35))
   assert.ok(!colours(legs.geometry).has(baseColors.socks))
+})
+
+test('summer clothes match their folded meshes and show the walker’s forearms even with gloves on', t => {
+  const bag = pocket(), s = { top: summerTee.id, shoes: trainers.id, bareHands: true, hat: null }
+  const figure = dressedWalker(outfit(s, bag, 0))
+  t.after(() => figure.dispose())
+  assert.ok(triangles(figure) < 4800)
+  const body = figure.root.getObjectByName('body'), legs = figure.root.getObjectByName('legs')
+  const check = (part, id, dyes) => {
+    const worn = colours(part.geometry), held = colours(apparelGeometry(id))
+    for (const dye of dyes) assert.ok(worn.has(dye) && held.has(dye), id)
+  }
+  check(body, summerTee.id, [summerTee.color, summerTee.stripe, summerTee.trim])
+  check(legs, trainers.id, [trainers.color, trainers.sole])
+  assert.ok(colours(legs.geometry).has(baseColors.socks))
+  for (let slot = 0; slot < partySize; slot++) {
+    figure.update(outfit({ ...s, bareHands: false }, bag, slot))
+    const palette = colours(body.geometry)
+    assert.ok(palette.has(lookOf(slot).skin) && palette.has(woolColor))
+    figure.update(outfit({ ...s, bareHands: false, canvas: true }, bag, slot))
+    assert.ok(!colours(body.geometry).has(lookOf(slot).skin))
+  }
+  // The same watch must tighten again when the canvas sleeve comes off.
+  const kit = { ...outfit(s, bag, 0), gear: { watch: 'watch' } }
+  const watch = figure.root.getObjectByName('gear')
+  const width = () => new Box3().setFromObject(watch, true).getSize(new Vector3()).x
+  figure.update({ ...kit, coat: true })
+  const overSleeve = width()
+  figure.update(kit)
+  assert.ok(width() < overSleeve)
 })
 
 test('the fitting pose can show bare hands and socks while protective pairs still cover them', t => {

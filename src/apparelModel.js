@@ -2,7 +2,7 @@ import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { hatModel, loft } from './bodyShape.js'
 import { merge, part, plain } from './foodParts.js'
-import { allGarments, originals } from './garments.js'
+import { allGarments, originals, summerTee, trainers } from './garments.js'
 import { woolColor, trimColor } from './handWool.js'
 import { isHat } from './hats.js'
 import { canvasColor, jacketColor } from './partyPlayers.js'
@@ -22,7 +22,8 @@ function folded(id, slot) {
   const ink = 0x1b242d, brass = 0xe9bf82
   const garment = allGarments[id]
   if (garment || id === 'coat') {
-    const legs = garment?.slot === 'bottom', knit = id === 'stripeKnit' || id === 'teal'
+    const legs = garment?.slot === 'bottom', tee = id === summerTee.id
+    const knit = tee || id === 'stripeKnit' || id === 'teal'
     const dye = garment?.color ?? (legs ? 0x2b3947 : id === 'coat' ? canvasColor : jacketColor(slot))
     const fold = new T.Color(dye).multiplyScalar(.62), soft = id === 'puffer'
     // A darker fold below the front panel leaves a curved seam at the edges.
@@ -49,7 +50,11 @@ function folded(id, slot) {
       if (soft) for (let i = 0; i < 4; i++) panel(0, 64, i * 56 - 84, 270, 44, 57, dye, 20)
       if (id === 'stripeKnit') for (let i = 0; i < 3; i++)
         panel(0, 60, i * 69 - 69, 250, 5, 31, i % 2 ? 0x8f949c : 0x6d7078, 2)
-      band(0, face, -75, hoodie ? 84 : 63, knit ? 18 : 35, fold, .59)
+      if (tee) {
+        panel(0, face, -15, 250, 5, 15, summerTee.stripe, 2)
+        panel(0, face, 6, 250, 5, 8, summerTee.trim, 2)
+      }
+      band(0, face, -75, hoodie ? 84 : 63, knit ? 18 : 35, tee ? summerTee.stripe : fold, .59)
       band(0, face + (knit ? 9 : 17), -75, hoodie ? 64 : 48, 2, ink, .53)
       if (!knit) {
         panel(0, face, 32, 12, soft ? 32 : 9, 148, hoodie ? 0x82878e : ink)
@@ -92,15 +97,16 @@ function folded(id, slot) {
         panel(x, 71, z, 25, 3, 17, 0x624731)
       }
     } else {
-      const tall = id === 'rubber', felt = id === 'felt', high = tall ? 219 : felt ? 122 : 147
-      const dye = tall ? 0x51654d : felt ? 0xc7a078 : 0x6a4a35
-      panel(x, 11, 0, 118, 22, 240, 0x2a2522, 10)
+      const tall = id === 'rubber', felt = id === 'felt', low = id === trainers.id
+      const high = low ? 106 : tall ? 219 : felt ? 122 : 147
+      const dye = low ? trainers.color : tall ? 0x51654d : felt ? 0xc7a078 : 0x6a4a35
+      panel(x, 11, 0, 118, 22, 240, low ? trainers.sole : 0x2a2522, 10)
       panel(x, 48, 0, 116, 78, 236, dye, 38)
       add(loft([[49, 56, 62], [99, 52, 56], [high, 57, 58]], 16).translate(x, 0, -55), dye)
-      band(x, high, -55, 59, 22, tall ? 0xffca64 : felt ? 0xffedcd : 0x503425)
+      band(x, high, -55, 59, 22, low ? dye : tall ? 0xffca64 : felt ? 0xffedcd : 0x503425)
       band(x, high + 11, -55, 44, 2, 0x2a2522)
       if (id === 'studs') for (const z of [29, 76]) panel(x, 49, z, 121, 87, 22, 0xde7339, 10)
-      else if (!tall && !felt) for (const z of [12, 29, 46]) panel(x, 87, z, 69, 7, 8, brass, 3)
+      else if (!tall && !felt) for (const z of [12, 29, 46]) panel(x, 87, z, 69, 7, 8, low ? trainers.sole : brass, 3)
     }
   }
   return merge(pieces).scale(.001, .001, .001)

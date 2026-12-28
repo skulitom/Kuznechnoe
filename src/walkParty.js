@@ -6,7 +6,7 @@ import { codeMark, crew, story } from './gameMode.js'
 import { cleanWords, readName, writeName } from './names.js'
 import { bounds } from './walk.js'
 import { longestCut } from './powerCut.js'
-import { baseLayers, bottomIds, topIds } from './garments.js'
+import { baseLayers, bottomIds, summerTee, topIds } from './garments.js'
 import { apparelIds } from './apparel.js'
 import { isHat } from './hats.js'
 import { readHelmet } from './powerHousePlan.js'
@@ -118,8 +118,10 @@ export function poseActions() {
 }
 
 // What somebody does with both hands or holds out to a friend.
-// Append the base layers without changing the shop numbers used by older friends.
-const visibleTops = [...topIds, baseLayers.top], visibleBottoms = [...bottomIds, baseLayers.bottom]
+// Append new cuts without changing the numbers used by older friends.
+const tops = [...topIds, baseLayers.top], storyTops = [...tops, summerTee.id]
+const visibleTops = () => story() ? storyTops : tops
+const visibleBottoms = [...bottomIds, baseLayers.bottom]
 const ups = [...greetings, 'hand', 'belay', 'tied']
 // What friends see in the hand. Nothing, while it is just being thrown.
 const held = s => ({
@@ -142,7 +144,7 @@ export function dressPosition(step, s) {
     if (value !== undefined) step[key] = value
     else if (key in step) delete step[key]
   }
-  const top = visibleTops.indexOf(s.top), bottom = visibleBottoms.indexOf(s.bottom)
+  const top = visibleTops().indexOf(s.top), bottom = visibleBottoms.indexOf(s.bottom)
   set('pack', s.pack ? true : undefined)
   set('g', gearMark(s) || undefined)
   set('watchTier', story() && (s.watchTier === 1 || s.watchTier === 2) ? s.watchTier : undefined)
@@ -348,7 +350,7 @@ export function readPosition(raw, short, relayed = false) {
   if (holds.includes(p.hold) && !p.swimming && !p.jumping) pose.hold = p.hold
   if (p.torch === true) pose.torch = true
   if (p.canvas === true) pose.canvas = true
-  else if (Number.isInteger(p.top) && visibleTops[p.top]) pose.top = visibleTops[p.top]
+  else if (Number.isInteger(p.top) && visibleTops()[p.top]) pose.top = visibleTops()[p.top]
   if (Number.isInteger(p.bottom) && visibleBottoms[p.bottom]) pose.bottom = visibleBottoms[p.bottom]
   if (p.hat === null || isHat(p.hat)) pose.hat = p.hat
   if (readHelmet(p.helmet)) pose.helmet = p.helmet

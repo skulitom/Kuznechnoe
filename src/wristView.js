@@ -2,7 +2,7 @@ import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { dialId } from './dialPlan.js'
 import { gestureGlove } from './handModel.js'
-import { woolColor } from './handWool.js'
+import { shortSleeves, woolColor } from './handWool.js'
 import { english, tr } from './language.js'
 import { storyDate } from './storyClock.js'
 import { sleeveView } from './wave.js'
@@ -44,14 +44,15 @@ export function watchCase(sleeve, canvas) {
   band.position.y = -.084
   sleeve.add(band)
   const strap = matte(0x2b3038), metal = matte(0xbfc3bc), crown = matte(0xeea44e)
+  const rings = []
   for (const y of [0, -.024, .024]) {
     const ring = new T.Mesh(new T.CylinderGeometry(.063, .066, y ? .003 : .047, 30), y ? metal : strap)
     ring.position.y = y
+    rings.push(ring)
     band.add(ring)
   }
   const body = new T.Group()
   body.rotation.z = 1.39
-  body.position.z = .063
   band.add(body)
   function block(w, h, d, r, x, y, z, material) {
     const part = new T.Mesh(new RoundedBoxGeometry(w, h, d, 2, r), material)
@@ -72,7 +73,10 @@ export function watchCase(sleeve, canvas) {
   glass.position.z = .0145
   body.add(glass)
   let last, lastEnglish
-  return pose => {
+  return (pose, radius = .063) => {
+    // The strap tightens around a bare arm without shrinking the glass.
+    body.position.z = radius
+    for (const ring of rings) ring.scale.x = ring.scale.z = radius / .063
     band.visible = pose.wrist !== 'empty'
     if (!band.visible || (last?.wrist === pose.wrist && last.time === pose.time && last.day === pose.day && lastEnglish === english)) return
     paint(ctx, pose)
@@ -97,7 +101,9 @@ export function wristView(camera) {
     if (!pose) return
     const color = dress(slot, state)
     hand.material.color.setHex(state.gloves ? 0xdb8840 : color)
-    display(pose)
+    const radius = shortSleeves(state) ? .045 : .063
+    display(pose, radius)
+    middle.z = radius + .0145
     // Rotate the forearm about the watch glass, keeping every digit inside
     // the view as the lens changes. It swings up first, then turns to face us.
     const h = .23 / camera.projectionMatrix.elements[5]

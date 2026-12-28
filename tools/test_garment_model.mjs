@@ -2,8 +2,8 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { Color, MeshLambertMaterial } from 'three'
 import { installCanvas } from './pageParts.mjs'
-import { bodyShape } from '../src/bodyShape.js'
-import { bottomIds, garments, topIds } from '../src/garments.js'
+import { bodyShape, lookOf } from '../src/bodyShape.js'
+import { bottomIds, garments, summerTee, topIds } from '../src/garments.js'
 import { dressSleeve } from '../src/handWool.js'
 import { canvasColor, jacketColor } from '../src/partyPlayers.js'
 import { trailWalker } from '../src/trailWalker.js'
@@ -33,6 +33,9 @@ test('tops and bottoms change independently on one skinned walker, including a b
     assert.ok(geometry.attributes.skinWeight.array.every(Number.isFinite))
     assert.ok(bodyShape(1, { top, bottom }).geometry.index.count / 3 < 7000)
   }
+  const summer = palette(wear(summerTee.id))
+  for (const dye of [summerTee.color, summerTee.stripe, summerTee.trim]) assert.ok(summer.has(dye))
+  assert.ok(!palette(wear(summerTee.id, undefined, true)).has(summerTee.color))
   const covered = palette(wear('puffer', 'jeans', true))
   assert.ok(covered.has(canvasColor) && covered.has(garments.jeans.color) && covered.has(jacketColor(2)))
   assert.ok(!covered.has(garments.puffer.color))
@@ -59,7 +62,10 @@ test('close-up sleeves share knit patterns, with the canvas and original jacket 
   assert.equal(sleeve.color.getHex(), garments.stripeKnit.color)
   dressSleeve(sleeve, 1, { top: 'puffer' })
   assert.notEqual(sleeve.map, other.map)
-  dressSleeve(sleeve, 1, { top: 'teal', canvas: true })
+  dressSleeve(sleeve, 1, { top: summerTee.id })
+  assert.equal(sleeve.map, null)
+  assert.equal(sleeve.color.getHex(), lookOf(1).skin)
+  dressSleeve(sleeve, 1, { top: summerTee.id, canvas: true })
   assert.equal(sleeve.map, null)
   assert.equal(sleeve.color.getHex(), canvasColor)
   dressSleeve(sleeve, 1, {})

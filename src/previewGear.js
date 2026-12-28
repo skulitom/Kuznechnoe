@@ -1,6 +1,7 @@
 import { PlaneGeometry, RingGeometry } from 'three'
 import { isApparel } from './apparel.js'
 import { apparelGeometry } from './apparelModel.js'
+import { summerTee } from './garments.js'
 import { isPaper } from './paperPlan.js'
 import { paperCut, paperStock } from './paperStock.js'
 
@@ -186,7 +187,11 @@ function backpack(p, receiver) {
   }
 }
 
-export function drawGear(part, { pose, gear, held, receiver, slot }) {
+// The strap fits either over a sleeve or directly round the wrist.
+export const watchRadius = ({ pose, gear, coat }) => gear.watch && !coat && pose.top === summerTee.id ? .056 : .094
+
+export function drawGear(part, kit) {
+  const { pose, gear, held, receiver, slot } = kit
   function clipped(id, x, y, z) {
     if (!id || id === held) return
     part.mark(id)
@@ -203,8 +208,9 @@ export function drawGear(part, { pose, gear, held, receiver, slot }) {
     clipped(gear.neck, 0, 1.202, -.207)
   }
   if (gear.watch && gear.watch !== held) {
-    part.ring(0x512e25, -.309, .93, -.05, .094, .093, .052, 1.15, 8, 0, .21)
-    clipped(gear.watch, -.309, .942, -.158)
+    const radius = watchRadius(kit)
+    part.ring(0x512e25, -.309, .93, -.05, radius, radius - .001, .052, 1.15, 8, 0, .21)
+    clipped(gear.watch, -.309, .942, -.05 - radius * 1.15)
   }
   if (gear.belt || gear.hip) {
     part.box(leather, 0, .865, -.137, .39, .047, .047)

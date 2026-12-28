@@ -2,8 +2,8 @@ import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { climbGear } from './climbGear.js'
 import { sockShape } from './bodyShape.js'
-import { baseColors } from './garments.js'
-import { dressSleeve, wool } from './handWool.js'
+import { baseColors, trainers } from './garments.js'
+import { dressFabric, shortSleeves, wool } from './handWool.js'
 import { openHand, sleeveView } from './wave.js'
 
 // The walker's own hands, arms and boots on a wall. They stay on their holds in the world while the
@@ -81,15 +81,18 @@ export function climbView(scene) {
     parent.add(mesh)
     return mesh
   }
+  const coat = held(0xffffff)
   const arms = [-1, 1].map(side => {
     const turn = new T.Group(), hook = hookedHand(), flat = flatHand(), fist = ropeHand()
     turn.add(hook, flat, fist)
-    const { sleeve, jacket, dress } = sleeveView(group, turn, .27, false)
+    const { sleeve, jacket, dress, parts } = sleeveView(group, turn, .27, false)
     turn.scale.x = side
     group.add(turn)
     // From the elbow towards the shoulder, along +Y.
     const upper = part(group, new T.CapsuleGeometry(.088, .3, 5, 16).translate(0, .15, 0), jacket)
-    return { side, turn, hook, flat, fist, sleeve, upper, dress }
+    parts.push(upper)
+    const short = part(upper, new T.CylinderGeometry(.12, .12, .265, 16).translate(0, .261, 0), coat)
+    return { side, turn, hook, flat, fist, sleeve, upper, short, dress }
   })
   const stocking = sockShape().translate(0, 0, .17), cotton = held(baseColors.socks)
   const legs = [-1, 1].map(side => {
@@ -104,7 +107,6 @@ export function climbView(scene) {
     sock.visible = false
     return { side, thigh, shin, boot, sock }
   })
-  const coat = held(0xffffff)
   const body = part(group, new RoundedBoxGeometry(.37, .5, .27, 4, .12), coat)
   const belt = part(group, new T.SphereGeometry(1, 18, 12), navy)
   belt.scale.set(.19, .13, .14)
@@ -226,7 +228,7 @@ export function climbView(scene) {
       sleeved(arm, hook.visible ? hook : palm)
     })
   }
-  let wraps = 0, pads = 0, socks = false
+  let wraps = 0, pads = 0, socks = false, canvasShoes = false
   return (climb, over, camera, slot, helping, sway = null, guard = null, state) => {
     const wall = climb ?? over
     lean = sway
@@ -235,8 +237,18 @@ export function climbView(scene) {
     const wrists = state?.wrapGrade ?? 0, knees = climb ? state?.padGrade ?? 0 : 0
     if (wrists !== wraps) climbGear(arms, 'wraps', wraps = wrists)
     if (knees !== pads) climbGear(legs, 'pads', pads = knees, group)
-    for (const arm of arms) arm.dress(slot, state)
-    dressSleeve(coat, slot, state)
+    for (const arm of arms) {
+      arm.dress(slot, state)
+      arm.short.visible = shortSleeves(state)
+      if (arm.wraps) arm.wraps.scale.x = arm.wraps.scale.z = arm.upper.scale.x
+    }
+    dressFabric(coat, slot, state)
+    if (canvasShoes !== (state?.shoes === trainers.id)) {
+      canvasShoes = state?.shoes === trainers.id
+      leather.color.setHex(canvasShoes ? trainers.color : 0x523e32)
+      rubber.color.setHex(canvasShoes ? trainers.sole : 0x18242e)
+      laces.color.setHex(canvasShoes ? trainers.sole : 0xb79c79)
+    }
     if (socks !== !!state?.socks) {
       socks = !!state?.socks
       for (const { boot, sock } of legs) for (const piece of boot.children) piece.visible = piece === sock ? socks : !socks
