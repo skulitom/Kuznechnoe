@@ -424,6 +424,50 @@ test('friends are drawn a moment late, but push from where they are', () => {
   assert.ok(most > 1 && a.play.status().riding.speed > 1.2, `${most} ${a.play.status().riding.speed}`)
 })
 
+test('after a ride the runners can be heard again when pulling the sled uphill', () => {
+  const { everybody: [{ s, play, player }], run } = hill(1)
+  s.food = sledId
+  play.press()
+  run(.3)
+  player.toggleSeat()
+  run(.2)
+  assert.ok(Number.isFinite(play.sleds[0].speed))
+  run(2, () => { s.z += .04 })
+  const sled = play.sleds[0]
+  assert.ok(sled.rope && sled.speed > 2 && sledTone(sled).level > 0)
+})
+
+test('friends joining before the next message cannot share the same place on a sled or train', () => {
+  for (const make of [sledId, discId]) {
+    const game = hill(3, 0), [a, b, c] = game.everybody
+    a.s.food = make
+    a.play.press()
+    for (const me of [b, c]) Object.assign(me.s, { x: 0, z: 1.3, food: make === discId ? discId : null })
+    game.run(.2)
+    assert.ok(c.play.join())
+    assert.ok(b.play.join())
+    game.run(.4)
+    assert.deepEqual(a.play.status().train, [1])
+    assert.equal(b.s.ride.at, 0)
+    if (make === discId) assert.ok(c.s.ride.own && c.s.ride.at === c.slot)
+    else assert.ok(!c.s.ride && !c.s.seat)
+  }
+})
+
+test('a wall between friends blocks joining a sled, even if it appears after the prompt', () => {
+  const game = hill(2, 0), [a, b] = game.everybody
+  a.s.food = sledId
+  a.play.press()
+  Object.assign(b.s, { x: 0, z: 1.5 })
+  game.run(.2)
+  const offer = b.play.target()
+  assert.equal(offer.act, 'behind')
+  b.player.sled.stops = (x, z) => z > .5 && z < .9
+  assert.equal(b.play.target(), undefined)
+  assert.equal(b.play.join(offer), false)
+  assert.ok(!b.s.seat && !b.s.ride)
+})
+
 test('friends push off, jump on behind, lean and brake', () => {
   const game = hill(2, 0), [a, b] = game.everybody
   a.s.food = sledId

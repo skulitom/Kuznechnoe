@@ -60,7 +60,7 @@ export function sledPlay({ s, player, friends = () => [], slot = () => 0, indoor
   // On a disc of their own, with their arms round somebody in front.
   const holds = p => rides(p) && p.ride !== p.slot && !!p.disc
   const makeOf = p => p.disc ? discId : sledId
-  const next = who => friends().find(p => p.ride === who && p.slot !== who && p.seatYaw != null)
+  const next = (who, before = Infinity) => friends().find(p => p.ride === who && p.slot !== who && p.slot < before && p.seatYaw != null)
   // Everybody behind somebody, one after the other.
   function train(who) {
     const list = []
@@ -123,6 +123,15 @@ export function sledPlay({ s, player, friends = () => [], slot = () => 0, indoor
     return start - y >= .4
   }
 
+  // The two ends can both be on open ground with a fence between them.
+  function clear(at, far) {
+    const y = player.surface(s.x, s.z), steps = max(1, Math.ceil(far / .15))
+    for (let i = 1; i <= steps; i++) {
+      const t = i / steps
+      if (player.sled.stops(s.x + (at.x - s.x) * t, s.z + (at.z - s.z) * t, y + (at.y - y) * t)) return false
+    }
+    return true
+  }
   // A friend's sled with room behind them, right here and no faster than your legs.
   function target(pocketDisc = false) {
     if (!free() || s.jump) return
@@ -135,6 +144,7 @@ export function sledPlay({ s, player, friends = () => [], slot = () => 0, indoor
       if (!at || abs(at.y - player.surface(s.x, s.z)) > .9 || hypot(vx, vz) > (act === 'pulled' ? 1.6 : 5.5) || hypot(vx - mine.x, vz - mine.z) > 2.6) continue
       const dx = at.x - s.x, dz = at.z - s.z, far = hypot(dx, dz)
       if (far > least || far > .7 && (-dx * sin(s.yaw) - dz * cos(s.yaw)) < .55 * far) continue
+      if (!clear(at, far)) continue
       least = far
       best = { slot: p.slot, act, far }
     }
@@ -192,7 +202,7 @@ export function sledPlay({ s, player, friends = () => [], slot = () => 0, indoor
   }
   function end() {
     // Somebody may still sit on it, and needs to know how high and how steep it is.
-    if (r?.make === sledId) towed.set('me', { x: r.x - .1, y: r.y, z: r.z, yaw: r.yaw, tip: r.tip, bank: r.bank, moved: 0 })
+    if (r?.make === sledId) towed.set('me', { x: r.x - .1, y: r.y, z: r.z, yaw: r.yaw, tip: r.tip, bank: r.bank, moved: 0, pace: 0 })
     r = lead = tail = seat = s.ride = null
     kick = 0
   }
@@ -302,12 +312,14 @@ export function sledPlay({ s, player, friends = () => [], slot = () => 0, indoor
     return help(dt, right, back, pull, speed) || moved
   }
   function follow(dt, right, back, pull) {
-    if (tail) return hang(dt, right, back, pull)
+    // As on a bicycle, simultaneous claims go to the lower slot once both poses arrive.
+    const taken = next(lead, slot())
+    if (tail) return taken ? !!letGo() : hang(dt, right, back, pull)
     const p = friends().find(p => p.slot === lead), at = riderAt(lead)
     // Thrown off together. The news of it can come a moment after the stop.
     rushed = max(s.ride.speed, rushed - 6 * dt)
     const thrown = p?.sweep != null && rushed > 2.5
-    if (thrown || !at || hypot(at.x - s.x, at.z - s.z) > 7) {
+    if (thrown || taken || !at || hypot(at.x - s.x, at.z - s.z) > 7) {
       if (thrown) tumble(rushed, seat.yaw)
       else {
         player.toggleSeat()
