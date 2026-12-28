@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { Raycaster, Scene, Vector3 } from 'three'
+import { claimStamp } from '../src/claimPaper.js'
 import { dialId } from '../src/dialPlan.js'
 import { hookId, wireId } from '../src/strandTools.js'
 import { flatStep } from '../src/flatPlan.js'
@@ -203,4 +204,25 @@ test('the paper can ask how you take tea, but can only recall a preference it he
     assert.ok(!replyCard({ ...reply, place: 'in' }, true).includes(message))
     assert.equal(back.match(/<rect /g)?.length ?? 0, sugar ?? 0)
   }
+})
+
+test('the dispatch shows the freight scratch, but the hand at home signs with the first envelope', () => {
+  const pencil = [641, 4129, -1, 4801, 8199]
+  for (const place of ['in', 'out']) for (const mark of ['pine', 'moon', 'fish']) {
+    for (const drawing of [pencil, undefined]) {
+      const bag = open({ ...ink, claim: { stage: 'sent', mark }, pencil: drawing, roomPrint: { ...order, place } })
+      const front = replyCard(bag.roomPrint, false, bag), back = replyCard(bag.roomPrint, true, bag)
+      assert.ok(front.includes('M0 8h.01') && !front.includes('M129 2h.01'))
+      assert.ok(!front.includes('returnSignature'))
+      assert.ok(back.includes('M0 8h.01'), 'the other side still shows through')
+      const address = back.split('class="returnSignature"')[1]
+      assert.ok(address.includes(claimStamp(mark, 107, 204, .7)))
+      assert.equal(address.includes('M129 2h.01'), !!drawing)
+      assert.ok(!address.includes('M0 8h.01'))
+    }
+  }
+  const bad = { claim: { mark: '<img>' }, pencil: ['<image>'] }
+  const old = replyCard(order, true, bad)
+  assert.equal(old, replyCard(order, true))
+  assert.ok(!old.includes('<img>') && !old.includes('<image>'))
 })

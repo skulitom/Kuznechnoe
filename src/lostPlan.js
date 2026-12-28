@@ -7,7 +7,7 @@ import { allGarments, baseLayers, wornGarment } from './garments.js'
 import { dialId } from './dialPlan.js'
 import { hookId, wireId } from './strandTools.js'
 import { hookSpots, wireSpots } from './strandSites.js'
-import { mapperId, mapperSpot } from './mapperPlan.js'
+import { mapperBase, mapperId, mapperSpot } from './mapperPlan.js'
 import { angle, desk, heldHelmet, inDutyRoom, level, powerHouse, toggleHelmet } from './powerHousePlan.js'
 import { slotOf } from './pocket.js'
 import { canChangeShoes, layerRack, shoeRack } from './shoes.js'
@@ -169,6 +169,11 @@ export function lostPlay({ s, player, bag, ground, hidden = [] }) {
   const spots = [...lost, ...hidden].map(it => {
     // The floors of the ruin and of the old tower are not the land itself.
     const y = it.y?.(ground) ?? (it.day === undefined && !isTape(it.id) ? ground : player.surface)(it.x, it.z) + it.up
+    if (it.id === mapperId) return {
+      ...it, y, ...mapperBase(ground, y),
+      get taken() { return bag.noted.devices.has(mapperId) },
+      get mark() { return bag.claim?.mark },
+    }
     const loose = it.flat && !it.y && !it.up
     if (!loose && !isSled(it.id) || it.lean) return { ...it, y, tip: it.lean ?? it.tip ?? 0 }
     // It lies as the hill or the rock does.

@@ -16,7 +16,7 @@ import { strandRest } from './strandRest.js'
 import { strandModel } from './strandModel.js'
 import { mapperId } from './mapperPlan.js'
 import { dialGlow, dialModel } from './dialModel.js'
-import { lampGlow, mapperModel } from './mapperModel.js'
+import { mapperCradle } from './mapperCradle.js'
 import { rocketModel } from './rocketModel.js'
 import { cup, thermos } from './flaskModel.js'
 
@@ -44,7 +44,8 @@ export const lostModels = { thermos, whistle, 'flask-tea': cup, [sledId]: sled, 
 // All of them where they were left, for as long as this player has none.
 export function lostView(scene, reduced = false) {
   const shown = new Map()
-  function model({ id, flat, up }) {
+  function model(spot) {
+    const { id, flat, up } = spot
     const group = new T.Group(), inner = new T.Group()
     group.add(inner)
     if (id === 'backpack') {
@@ -71,7 +72,7 @@ export function lostView(scene, reduced = false) {
     } else if (id === dialId) {
       inner.add(dialModel(), group.userData.glow = dialGlow())
     } else if (id === mapperId) {
-      inner.add(mapperModel({ asleep: true }), group.userData.glow = lampGlow())
+      group.userData.hinge = mapperCradle(inner, spot, reduced)
     } else {
       const { group: thing, show } = lostModels[id]()
       show(1)
@@ -110,9 +111,10 @@ export function lostView(scene, reduced = false) {
       const { id, x, z } = spot
       const nearby = !!eye && Math.hypot(x - eye.x, z - eye.z) < 60
       const available = nearby && !gone(id, spot)
-      const near = available || (nearby && story() && !!strandKind(id))
+      const near = available || (nearby && story() && (id === mapperId || !!strandKind(id)))
       const it = near ? place(spot) : shown.get(spot)
       if (it) it.visible = near
+      if (near && it.userData.hinge) it.userData.hinge(available, time, Math.hypot(x - eye.x, z - eye.z))
       if (near && it.userData.tool) {
         it.userData.tool.visible = available
         if (available) it.userData.tick(time, reduced)

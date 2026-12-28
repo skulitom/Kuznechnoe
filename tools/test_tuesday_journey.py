@@ -193,8 +193,8 @@ def play(p):
     assert not saved(p).get('roomPrint')
     sleep(p, 5)
     assert not saved(p).get('roomOrder')
-    read(p, site, 0, False, signature, 'Just the one sugar?')
-    print('The fifth morning. The signature on the slip is the one from the wagon.', flush=True)
+    read(p, site, 0, False, signature, 'Just the one sugar?', address=line)
+    print('The fifth morning. The wagon on the front, the first envelope on the back.', flush=True)
 
 
 if __name__ == '__main__':

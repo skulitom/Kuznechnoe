@@ -75,7 +75,7 @@ def come_home(p, site, slot):
     until(p, "s.apartment?.room==='computer' && !s.seated && !s.pressSiding.proof")
 
 
-def read(p, site, slot, tuck, signature, words='Tea?'):
+def read(p, site, slot, tuck, signature, words='Tea?', address=None):
     at(p, site['home'][slot], site['reply'])
     take(p, 'read the slip on the chair')
     p.wait_for_selector('dialog.roomCard[open] [data-turn-reply]')
@@ -91,7 +91,10 @@ def read(p, site, slot, tuck, signature, words='Tea?'):
         p.keyboard.press('f')
     p.wait_for_selector('[data-fold-reply]')
     assert ('Go back to sleep.' if tuck else words) in button.text_content()
-    assert set(button.locator('.carbonLabel path').evaluate_all("paths=>paths.map(p=>p.getAttribute('d'))")) == {mark}
+    assert button.locator('.returnSignature .carbonLabel path').get_attribute('d') == (address or mark)
+    assert button.locator('.returnSignature circle').count() == int(bool(address))
+    if address:
+        assert address != mark
     assert saved(p)['roomPrint']['seen'] and saved(p)['roomPrint']['line'] == signature
     assert ('quiet-room' if tuck else 'spare-place') in saved(p)['learned']
     p.keyboard.press('r')

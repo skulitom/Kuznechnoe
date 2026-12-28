@@ -95,7 +95,7 @@ within five days. An early flight of curiosity should always leave a way back in
 | 2 | Opened the reply, fitted the mine check, drank tea with one sugar and switched on collection. Recycled five empties on the walk across the square. Posted my untouched pancakes. | I sent paper through a night. Can I collect yesterday’s breakfast? |
 | 3 | Collected five pancakes, kept the receipt, stamped a summit and took a chip out of a weighed stone. | The scales should still be short by exactly that much tomorrow. |
 | 4 | Came back on a ticket, compared the two weights, checked the bills, answered a phone, scratched a different mark on a stone and rode with the freight. Sent a print. | I have two drawings on two different routes. Which one comes back? |
-| 5 | Turned the slip over. One square by the tea ring. Folded to the press. Stepped onto the quilt. | If I change one thing at breakfast and send it again, who will notice? |
+| 5 | My second drawing on the front. My first on the back, next to a tea ring and one square. Folded to the press. Stepped onto the quilt. | If I change one thing at breakfast and send it again, who will notice? |
 
 The [browser journey](../tools/test_tuesday_journey.py) starts at the new game menu and uses
 walk links for long distances. It leaves the banknotes where they fall. Two stops cover the stamp
@@ -123,6 +123,7 @@ starts with the evidence to let two players leave the same chair in different po
 | Visit | What to watch for | A second way through |
 | --- | --- | --- |
 | Porch to first collection | Can I recognise a folded envelope from the back of the lid? | Approach from the shop. Turn over the duplicate to earn the next lead. |
+| Return to the TV | Did I see the back of the little set on my first trip? Can I make it lie down again by backing away? | A friend without the insert sees a dormant set, even if mine has already gone with me. |
 | Study to pavement | Does someone who used the desk light try it on the other carbon mark? | The stairs work throughout. The brass impression survives a premature attempt. |
 | Recorder to green case | Do I test the eyepiece after seeing the binoculars on the tripod? | The bench bearing follows the dry lip. A partner at the far staff can lend plain binoculars focus. |
 | Scales to duty room | Did I pack a hot drink or remember where I can return to? | Numbered posts climb back to the road between the ponds. The lift saves the climb. |

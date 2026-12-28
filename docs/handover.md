@@ -10,9 +10,25 @@ Use the script and linked tests for the current sequence. Keep spoilers in the s
 
 Read [AGENTS.md](../AGENTS.md) first, then [Finding the code for a change](development.md).
 
-## Where things stand
+## Current entry points · 28 December
 
-Everything below is on `main` and published. No story work is waiting on a branch.
+Read the [level design notes](level-design.md) before changing a route. Keep the town and flat
+faithful to their sources. New ways of getting somewhere belong to what the walker can do.
+
+- Start at the game menu with a new story. [The first outing](../tools/test_first_outing.py)
+  checks the flat over three mornings. With `--friends` one person stays home.
+- [The five-morning journey](../tools/test_tuesday_journey.py) starts from an empty save.
+  It uses walk links for long approaches and plays the discoveries, inventory and sleep in the game.
+  [Two personal choices](../tools/test_crew_room_proof.py) uses `--friends` to check both players.
+- Test walk interactions with the mouse captured. Use `walkDialog` for a panel opened from the
+  world so the player can use its buttons and look around again after closing it.
+- The story clock runs during play. The [story device](../src/dialMenu.js) controls which changes
+  are available. Explore retains manual control.
+
+## Technical snapshot · 26 December
+
+The remaining sections describe that build. Check the current script and code before taking an
+item from the old work list.
 
 | Built | In short |
 | --- | --- |
@@ -22,8 +38,6 @@ Everything below is on `main` and published. No story work is waiting on a branc
 | Two games | **Explore** is the town with everything at hand. **Tuesday Again** is the story. Each has its own saved town, bag, map, season and hour. |
 | The map in the story | There is none to begin with. Once there is one, it shows only where somebody has walked. The story has no view from above, no search, no **Walk here** and no route line. Explore keeps them all. |
 | Messages without words | Sentences over the walk became pictures, sounds and gestures. Text is left for connection problems, page errors and the first lessons in the controls. |
-
-In the story, season, weather and hour are still changed in the menu, as in Explore.
 
 ## Code of the story
 

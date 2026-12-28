@@ -1,3 +1,4 @@
+import { claimStamp } from './claimPaper.js'
 import { tr } from './language.js'
 import { carbonLabel } from './pencil.js'
 
@@ -40,7 +41,10 @@ const front = sheet => `
     <text text-anchor="middle" font-size="29" y="10" font-family="monospace" font-weight="bold">7–20</text>
   </g>`
 
-function back(sheet, words) {
+// The waybill belongs to the stone. The handwriting on the back belongs
+// to whoever registered the address, even if they just chose a stamp.
+// Deliveries predating the envelope still have the scratch from the wagon.
+function back(sheet, words, stamp, pencil) {
   const tea = sheet.place === 'out'
   const mark = tea ? `<g stroke="#94522b" opacity=".35" fill="none" transform="translate(414 192) rotate(20)">
     <circle r="63" stroke-width="5" stroke-dasharray="13 3 37 2 163 8 99 70"/>
@@ -65,17 +69,22 @@ function back(sheet, words) {
     <g transform="rotate(-3 248 140)" font-family="Georgia,serif" font-style="italic" font-size="34" fill="#234465">
       ${words.map((line, i) => `<text x="${88 + i * 32}" y="${words.length === 1 ? 139 : 99 + 44 * i}">${line}</text>`).join('')}
     </g>
-    <svg x="112" y="184" width="155" height="39" color="#254971" transform="rotate(-4 190 200)">${carbonLabel(sheet.line)}</svg>`
+    <g class="returnSignature" transform="rotate(-4 190 204)">
+      ${stamp}
+      <svg x="${stamp ? 143 : 112}" y="184" width="155" height="39" color="#254971">${carbonLabel(stamp ? pencil : sheet.line)}</svg>
+    </g>`
 }
 
-export function replyCard(sheet, turned) {
+export function replyCard(sheet, turned, bag) {
+  const stamp = turned && claimStamp(bag?.claim?.mark, 107, 204, .7)
   const tea = sheet.place === 'out'
   const words = !tea ? [tr('Я на цыпочках.', 'Just me.'), tr('Спи.', 'Go back to sleep.')]
     : sheet.sugar === 2 ? [tr('Тебе по-прежнему два?', 'Still two sugars?')]
       : sheet.sugar === 1 ? [tr('Тебе один, да?', 'Just the one sugar?')]
         : sheet.sugar === 0 ? [tr('Всё так же без сахара?', 'Still no sugar?')]
           : [tr('Тебе налить?', 'Tea?')]
-  const desc = turned ? words.join(' ') + tr(' Моя подпись.', ' My signature.')
+  const signature = stamp ? tr(' Мой штемпель с конверта.', ' My stamp from the envelope.') : tr(' Моя подпись.', ' My signature.')
+  const desc = turned ? words.join(' ') + signature
     : tr('Вагон 61543963. Новостроек, 4. Моя пометка. ', 'Wagon 61543963. 4 Novostroyek. My mark. ') +
       (tea ? tr('Кресло отодвинуто.', 'The chair is out.') : tr('Колесо на проводе.', 'A castor on the wire.')) + ' 14.VI · 05:58 · 7–20'
   return `<svg viewBox="0 0 520 300" role="img" aria-label="${desc}" xmlns="http://www.w3.org/2000/svg">
@@ -86,7 +95,7 @@ export function replyCard(sheet, turned) {
       d="M18 19v267M502 49v245"/>
     <path stroke="#b17749" opacity=".25" stroke-width="3" d="M265 5l-2 290"/>
     <path stroke="#fff" opacity=".65" stroke-width="3" d="M268 5l-2 290"/>
-    ${turned ? back(sheet, words) : front(sheet)}
+    ${turned ? back(sheet, words, stamp, bag?.pencil) : front(sheet)}
   </svg>`
 }
 
@@ -102,7 +111,7 @@ export function openReply({ dialog, modal, bag, valid, sound, recorded, leave })
   const status = modal.querySelector('[role=status]')
   function show() {
     const label = tr('Перевернуть', 'Turn over')
-    flip.innerHTML = replyCard(sheet, turned) + `<span>↻ ${label}</span>`
+    flip.innerHTML = replyCard(sheet, turned, bag) + `<span>↻ ${label}</span>`
     fold.hidden = !turned
     status.textContent = ''
     sound('rustle')

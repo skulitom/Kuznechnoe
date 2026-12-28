@@ -401,6 +401,7 @@ export function partModel(id) {
 }
 
 // A wooden television from the seventies. The back is gone, and so are most of its valves.
+export const redLeadEnd = [-.18, .006, .3]
 export function oldSetParts() {
   const w = .64, h = .47, d = .36, foot = .03, wood = speckle(0x7a4a26, 0x5c351a, .45), pale = 0x9a7a52, mid = foot + h / 2
   const valve = (x, z, r, tall) => [rod([x, foot + .075, z], [x, foot + .075 + tall, z], r, 0x7f8f8d, 9), rod([x, foot + .075 + tall, z], [x, foot + .08 + tall, z], r * .6, 0xc8cfd2, 7), rod([x, foot + .07, z], [x, foot + .077, z], r * 1.15, dark, 9)]
@@ -417,7 +418,7 @@ export function oldSetParts() {
     ...valve(-.2, .1, .012, .06), ...valve(-.13, .06, .011, .05), ...valve(.09, .1, .014, .075), rod([.15, foot + .07, .11], [.15, foot + .14, .11], .018, silver, 14), rod([-.24, foot + .07, .04], [-.24, foot + .13, .04], .016, 0x3c70a4, 14),
     ...[-.06, .0, .045].map(x => rod([x, foot + .068, .1], [x, foot + .08, .1], .013, dark, 9)),
     box(.13, mid + .1, .02, .2, .15, .004, speckle(board, 0x96682f, .4)), ...Array.from({ length: 11 }, (_, i) => box(.05 + .016 * i, mid + .1 + .05 * sin(i * 2.3), .026, .011, .005, .006, [0x3f7a4a, 0x7f2f24, silver, 0x3c70a4][i % 4], i % 3 ? 0 : PI / 2)),
-    bent([[.12, foot + .08, .12], [.06, foot + .2, .19], [-.05, foot + .12, .21], [-.1, foot + .02, .24], [-.18, .006, .3]], .003, 0xc23a2c, 14), bent([[.2, mid + .04, .03], [.22, mid - .06, .16], [.14, foot + .1, .2], [.12, .01, .27]], .003, 0x3f74b5, 14),
+    bent([[.12, foot + .08, .12], [.06, foot + .2, .19], [-.05, foot + .12, .21], [-.1, foot + .02, .24], redLeadEnd], .003, 0xc23a2c, 14), bent([[.2, mid + .04, .03], [.22, mid - .06, .16], [.14, foot + .1, .2], [.12, .01, .27]], .003, 0x3f74b5, 14),
     bent([[-.07, mid + .01, .15], [-.02, mid - .08, .17], [.02, foot + .08, .12]], .0026, 0xe3c33c, 10),
   ])
 }

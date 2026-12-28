@@ -275,9 +275,16 @@ The four squared sheets elsewhere offer a tracing. Only the dated sketch counts 
    token at home. A friend can demonstrate the route without consuming anyone else's copy.
 9. **Back to the set.** Aim at the brass reader on top of the TV to activate the bins. The loose
    circuit board is a separate part. One player can bring the service online for the crew.
-   Each user needs their own link. The Map of Tomorrow beside the set can be picked up once
-   linked. Wear it and return to a place you have visited. The map has been recording footsteps
-   since before its owner knew to look for it.
+   Each user needs their own link.
+
+   **Follow the red wire.** On the first visit there is an old portable set lying face down on
+   its stand behind the television. Nothing happens. Come back wearing the insert. As you walk up,
+   the set turns to face you. Back away and it folds down. Under its glass is the same stamp you
+   chose for your envelope. Lift it out. Leave the stand, the stub and the cut wire where they are.
+
+   The Map of Tomorrow plays back the walk that brought you here, including footsteps from before
+   you knew to look for it. Wear it to return to a place you have visited. Friends standing side by
+   side can see a sleeping set, a different stamp or an empty stand on the very same paving.
 
 Anyone can hear a lid knock. Only a player wearing the insert sees fine amber tracks in the
 reader's enamel. When the tally slides, the circuit closes in green and two lids answer in turn.
@@ -291,6 +298,7 @@ earns no discovery. See [the plan for how the town answers](discovery.md#when-th
 
 [Claims](../src/claimPlan.js) · [TV and slips](../src/claimDesk.js) · [Desk paper](../src/deskCarbon.js) ·
 [Circuit light](../src/binCircuit.js) · [Lid checks](../tools/test_bin_lids.mjs) ·
+[Portable set](../src/mapperCradle.js) · [Hinge and pickup](../tools/test_mapper_cradle.mjs) ·
 [Printer](../src/mineToken.js) · [Service](../src/shiftReader.js) · [Phone](../src/fieldNotes.js) ·
 [Objectives](../src/questTracker.js) · [Solo test](../tools/test_bin_route.py) · [Co-op test](../tools/test_crew_paper.py)
 
@@ -793,8 +801,10 @@ The front shows the wagon number, the address, the position of the chair, the sc
 | Out, two lumps | Two squares. *Тебе по-прежнему два?* / *Still two sugars?* |
 | In | Bare toes in the ink. *Я на цыпочках. Спи.* / *Just me. Go back to sleep.* |
 
-The press takes the last sip the insert remembers when the player sends the print. A second cup
-after posting cannot change what comes back. Under the words is the player's mark from the stone.
+The lever fixes the order. A second cup after posting cannot change what comes back. The mark on
+the front is the one from the stone. Let it show faintly through the paper. **The hand on the
+back signs with the mark from the first envelope.** Even a wobble comes back. Someone who only
+chose the moon gets just the moon. An old save with no envelope keeps the scratch on both sides.
 
 Let the ordinary sound of breakfast carry on. Leave the last two minutes unaccounted for.
 Who signed for the room? How did they know how you take your tea? Who were they trying not to wake?

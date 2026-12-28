@@ -1,10 +1,18 @@
 import { oldSet } from './litterPlan.js'
 
-// A device somebody has thrown out: a map that draws itself wherever its owner walks. It stands in front
-// of the old television at the bins across from 4 Novostroyek, facing the house, and only in the story.
+// The portable set lies face down at the wire end of the discarded TV,
+// across the road from 4 Novostroyek.
 export const mapperId = 'karta'
 const { a } = oldSet, out = .4, along = -.17 // Clear of the loose wires.
 export const mapperSpot = { id: mapperId, x: oldSet.x - out * Math.sin(a) + along * Math.cos(a), z: oldSet.z + out * Math.cos(a) + along * Math.sin(a), a: .12 - a, up: .072, tall: .1, story: true } // On top of the paving.
+
+// Follow the paving along the hinge. The television sits level on its own
+// feet, so the loose end of its lead can be a few centimetres higher.
+export function mapperBase(ground, y) {
+  const { x, z, a } = mapperSpot
+  const at = d => ground(x + d * Math.sin(a), z + d * Math.cos(a))
+  return { tip: Math.atan2(at(0) - at(.16), .16), wireRise: ground(oldSet.x, oldSet.z) + oldSet.lift - y }
+}
 
 // How long the first look at it takes: everything walked until then is drawn again, from the start.
 export const replayTime = 3.4
