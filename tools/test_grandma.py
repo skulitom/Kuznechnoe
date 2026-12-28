@@ -1,4 +1,4 @@
-"""Visit Grandma, check personal supplies and spend time with Nyusha. Add --friends to visit as a guest."""
+"""Visit Grandma and Nyusha. Add --friends for a guest visit or --touch for phone subtitles."""
 import json
 import subprocess
 import sys
@@ -47,6 +47,51 @@ def wake(p):
         p.wait_for_timeout(700)
 
 
+def greet(p, touch=False):
+    if touch:
+        p.locator('#shopDoor').tap()
+    else:
+        p.keyboard.press('e')
+    # A packed cup or device can immediately take the greeting's place.
+    until(p, "s.grandma.visits?.met && s.grandma.offer !== 'greet'")
+    assert not p.locator('dialog[open]').count()
+
+
+def subtitles(p):
+    wake(p)
+    face(p)
+    greet(p, touch=True)
+    caption = p.locator('#grandmaCaption')
+
+    def read():
+        caption.wait_for()
+        # Keep the speaker's face clear and the next action tappable.
+        visible, text = caption.evaluate('''el => {
+            const r = el.getBoundingClientRect()
+            const action = document.getElementById('shopDoor')
+            return [r.height > 0 && r.top >= 0 && r.bottom <= innerHeight * .4 &&
+                (action.hidden || action.getBoundingClientRect().top >= innerHeight * .55), el.innerText]
+        }''')
+        assert visible and text
+        return text
+
+    reply = read()
+    p.locator('#settings').tap()
+    p.locator('#menuDialogue').tap()
+    history = p.locator('dialog.transcript[open]')
+    assert history.locator('p').first.inner_text() in reply
+    history.locator('[data-tune=subtitles]').press('End')
+    assert p.evaluate("localStorage['kuznechnoe.subtitles']") == '3'
+    p.locator('#dismiss').tap()
+    assert read() == reply
+    p.set_viewport_size({'width': 568, 'height': 320})
+    assert read() == reply
+    # Sample the line on the same frame as each simulated time step.
+    assert caption.evaluate('el => { advanceTime(12200); return el.innerText }') == reply
+    assert caption.evaluate('el => { advanceTime(26000); return el.hidden }')
+    print('The greeting stays readable through the menu and a rotation.', flush=True)
+
+
 def exercise(p, host=None):
     wake(p)
     face(p)
@@ -54,9 +99,7 @@ def exercise(p, host=None):
         # She may have greeted the host moments before the guest arrived.
         since = state(host)['grandma']['time']
         until(host, f's.grandma.time > {since + .35}')
-    p.keyboard.press('e')
-    until(p, "s.grandma.visits?.met && !s.grandma.offer")
-    assert not p.locator('dialog[open]').count()
+    greet(p)
     for item, act, flag in [('home-tea', 'tea', 'tea'), ('kryuk', 'show', 'pocket')]:
         carry(p, item)
         until(p, f"s.grandma.offer==='{act}'")
@@ -148,9 +191,13 @@ if __name__ == '__main__':
     with sync_playwright() as pw:
         b, c = browser(pw)
         try:
+            if '--touch' in sys.argv:
+                c = b.new_context(has_touch=True, is_mobile=True, viewport={'width': 360, 'height': 640})
             c.add_init_script("""localStorage['kuznechnoe.tuesday.v2.pocket.v1'] ??= JSON.stringify({
                 neural:true, food:{'home-tea':4, kryuk:1}})""")
-            if '--friends' in sys.argv:
+            if '--touch' in sys.argv:
+                subtitles(visit(c, '?game=tuesday&lang=en'))
+            elif '--friends' in sys.argv:
                 invite(pw, c)
             else:
                 p = visit(c, '?game=tuesday&lang=en')
