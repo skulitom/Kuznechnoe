@@ -2,7 +2,7 @@ import { eyeHeight } from './walk.js'
 import { handful } from './foragePlan.js'
 import {
   addStick, aimedGround, aimsAt, around, baked, bakeTime, burn, campFires, canAdd, coldLife, glow, golden, hot, isSkewer, light, logWood, makeFire,
-  most, mostFires, mostPotatoes, need, onStick, readDeed, readFire, ready, ring, skewers, sticksIn, toasted, toastPower, wetness, writeDeed, writeFire,
+  most, mostFires, mostPotatoes, need, onStick, readDeed, readFire, ready, ring, skewerFor, skewers, sticksIn, toasted, toastPower, wetness, writeDeed, writeFire,
 } from './firePlan.js'
 
 const { hypot, min, max, abs, exp } = Math
@@ -83,8 +83,8 @@ export function campfirePlay({ s, player, bag, clear = () => true, drawn, hold =
     if (busy()) return
     const fire = aimed()
     if (fire) {
-      const id = onStick[s.food]
-      if (id && s.sticks && (hot(fire) || fire.wood) && !bag.portions(id)) return { act: 'skewer', fire, id }
+      const id = skewerFor(s, bag, s.food)
+      if (id && (hot(fire) || fire.wood)) return { act: 'skewer', fire, id }
       if (s.food === 'potato' && hot(fire) && fire.potatoes.length < mostPotatoes) return { act: 'bury', fire }
       if (baked(fire)) return { act: 'dig', fire }
       if (ready(fire)) return { act: 'light', fire }
@@ -156,21 +156,24 @@ export function campfirePlay({ s, player, bag, clear = () => true, drawn, hold =
     hold('fire-potato')
     return 'fire-potato'
   }
+  // Preparing the stick is local to the walker. Only roasting needs a hot fire.
+  function skewer(from) {
+    const id = skewerFor(s, bag, from)
+    if (!id || busy() || s.mealAge < Infinity || !fits(id, from)) return false
+    if (!bag.eatFood(from)) return false
+    s.sticks--
+    s.toasts[id] = 0
+    bag.keepToast(id, 0)
+    bag.buyFood(id)
+    hold(id)
+    sound('skewer', s)
+    return true
+  }
   function use(job = target()) {
     if (!job) return
     const { act, fire, id } = job
-    if (act === 'skewer' && !fits(id) || act === 'dig' && !fits('fire-potato')) return { act, no: true }
-    if (act === 'skewer') {
-      const from = s.food
-      bag.eatFood(from)
-      s.sticks--
-      s.toasts[id] = 0
-      bag.keepToast(id, 0)
-      bag.buyFood(id)
-      hold(id)
-      sound('skewer', s)
-      return { act, gained: id }
-    }
+    if (act === 'skewer') return onStick[s.food] === id && skewer(s.food) ? { act, gained: id } : { act, no: true }
+    if (act === 'dig' && !fits('fire-potato')) return { act, no: true }
     const deed = act === 'lay' ? { act, x: job.x, z: job.z } : { act, id: fire.id, fire }
     if (guest()) {
       if (asked.length > 5 || !ask(writeDeed(deed))) return { act, no: true }
@@ -341,7 +344,7 @@ export function campfirePlay({ s, player, bag, clear = () => true, drawn, hold =
     return moving
   }
   return {
-    target, use, stoke, press, release, after, step, receive, requested, news, keep, rekindle, adopt, fresh,
+    target, use, skewer, stoke, press, release, after, step, receive, requested, news, keep, rekindle, adopt, fresh,
     get fires() { return fires() },
     // Recheck the actual fire at the moment the flask is used. A friend
     // may have left the walk or the coals may have gone out in the meantime.

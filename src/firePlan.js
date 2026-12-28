@@ -87,6 +87,12 @@ export const onStick = { borodinsky: 'fire-bread', darnitsky: 'fire-bread', sosi
   ...Object.fromEntries(wholeFish.map(id => [id, 'fire-fish'])), ...Object.fromEntries(inPieces.map(id => [id, 'fire-chunks'])) }
 export const skewers = ['fire-bread', 'fire-sausage', 'fire-mushroom', 'fire-fish', 'fire-chunks']
 export const isSkewer = id => skewers.includes(id)
+// Both the fire prompt and the bag use one portion of the chosen food.
+// Each kind of skewer has one browning value, so never overwrite another.
+export function skewerFor(s, bag, from) {
+  const id = onStick[from]
+  if (id && s.sticks > 0 && bag.portions(from) > 0 && !bag.lent.has(from) && !bag.portions(id)) return id
+}
 // Browning runs from 0 to 1. Around the middle it is golden and best, and at
 // the end it is charcoal. Seconds from raw to burnt over a good flame.
 export const toastTime = { 'fire-bread': 19, 'fire-sausage': 27, 'fire-mushroom': 23, 'fire-fish': 26, 'fire-chunks': 30 }

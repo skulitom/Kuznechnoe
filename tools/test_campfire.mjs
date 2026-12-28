@@ -252,6 +252,61 @@ function burning(c, wood = 8) {
   return f
 }
 
+test('the chosen mushroom goes on a stick in the bag before reaching a fire', () => {
+  const id = 'fire-mushroom'
+  for (const from of ['maslenok', 'osinovik']) {
+    const c = camper()
+    c.sticks(2)
+    c.bag.buyFood('maslenok', 5)
+    c.bag.buyFood('osinovik', 3)
+    if (from === 'osinovik') c.hold('maslenok')
+    assert.equal(c.fire.skewer(from), true)
+    assert.deepEqual([c.bag.portions('maslenok'), c.bag.portions('osinovik')], from === 'maslenok' ? [4, 3] : [5, 2])
+    assert.deepEqual([c.s.sticks, c.s.finds, c.s.food, c.s.foodLeft, c.bag.portions(id)], [1, null, id, 3, 3])
+    assert.equal(c.fire.press(), false)
+    assert.equal(c.s.toasts[id], 0)
+    burning(c)
+    assert.ok(c.fire.press())
+    c.wait(10)
+    c.fire.release()
+    const brown = c.s.toasts[id]
+    assert.ok(done(brown))
+    const other = from === 'maslenok' ? 'osinovik' : 'maslenok'
+    const before = c.bag.portions(other)
+    assert.equal(c.fire.skewer(other), false, 'another mushroom would replace the half-roasted one')
+    assert.deepEqual([c.s.sticks, c.bag.portions(other), c.bag.portions(id), c.s.toasts[id]], [1, before, 3, brown])
+    assert.equal(c.bag.toast(id), Math.round(brown * 1000) / 1000)
+    c.s.pitch = -.3
+    c.meals.press()
+    c.wait(9)
+    c.meals.release()
+    assert.deepEqual([c.bag.portions(id), c.s.sticks], [0, 2])
+  }
+})
+
+test('preparing a skewer rechecks supplies, compatibility and space before spending either item', () => {
+  let room = true
+  const c = camper({ fits: () => room })
+  c.bag.buyFood('sosiski', 2)
+  c.s.sticks = 0
+  assert.equal(c.fire.skewer('sosiski'), false)
+  assert.equal(c.bag.portions('sosiski'), 2)
+  c.sticks(2)
+  for (const from of ['muhomor', 'potato']) {
+    c.bag.buyFood(from, 2)
+    assert.equal(c.fire.skewer(from), false, from)
+    assert.equal(c.bag.portions(from), 2)
+  }
+  assert.equal(c.fire.skewer('borodinsky'), false, 'the last slice is gone')
+  room = false
+  c.bag.buyFood('maslenok', 2)
+  assert.equal(c.fire.skewer('maslenok'), false)
+  assert.equal(c.bag.portions('maslenok'), 2)
+  assert.deepEqual([c.s.sticks, c.s.finds, c.s.food], [2, 'sticks', null])
+  assert.ok(skewers.every(id => !c.bag.portions(id)))
+  assert.ok(!c.heard.includes('skewer'))
+})
+
 test('rye bread, sausages and mushrooms go on a stick, brown in the flames and are eaten', () => {
   for (const [from, id] of [['borodinsky', 'fire-bread'], ['darnitsky', 'fire-bread'], ['sosiski', 'fire-sausage'], ['bely', 'fire-mushroom']]) {
     const c = camper(), f = burning(c)
