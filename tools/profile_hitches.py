@@ -534,6 +534,19 @@ def gap_failures(report, limit):
     return failures
 
 
+def shader_lookups(report):
+    # A cached driver response can be fast on this machine but block
+    # the same draw on another one. Check every visit, even a 0 ms read.
+    found = []
+    for name, sample in report['samples'].items():
+        for i, row in enumerate(sample['runs'], 1):
+            phase = row['slowest']
+            if phase['phaseUniformReads']:
+                found.append(dict(sample=name, run=i, count=phase['phaseUniformReads'],
+                                  index=phase['uniformIndex'], ms=phase['maxUniformWaitMs']))
+    return found
+
+
 def measure(browser, base, args, freeze_reports=None):
     samples = {}
     recordings = []
@@ -615,6 +628,8 @@ def main():
     capture.add_argument('--freeze-reports', type=Path, metavar='DIR',
                          help='Save in-game JSON reports from resume and pause-resume visits')
     parser.add_argument('--require-gpu', action='store_true', help='Reject known software or undisclosed renderers')
+    parser.add_argument('--require-warm-shaders', action='store_true',
+                        help='Fail on any first uniform lookup inside a measured render. Requires --diagnostics.')
     parser.add_argument('--runs', type=int, default=1)
     parser.add_argument('--timeout', type=int, default=180, help='Seconds per load or scenario')
     parser.add_argument('--output', type=Path, help='JSON report file, otherwise stdout')
@@ -624,6 +639,8 @@ def main():
     parser.add_argument('--metric', action='append', choices=('median', 'p95', 'p99', 'max', 'over33', 'over50'),
                         help='Compare these fields, default p95, p99, max and measured redraws')
     args = parser.parse_args()
+    if args.require_warm_shaders and not args.diagnostics:
+        parser.error('--require-warm-shaders needs --diagnostics')
     if args.freeze_reports and not any(key in returns for key in args.case or ()):
         parser.error('--freeze-reports needs --case resume or --case pause-resume')
     if args.runs < 1 or args.timeout < 1 or not 1 <= args.mobile_cpu < math.inf or not 0 <= args.tolerance < math.inf:
@@ -645,6 +662,8 @@ def main():
         if args.gap_limit_ms is not None:
             pauses = gap_failures(report, args.gap_limit_ms)
             report['gapLimit'] = {'ms': args.gap_limit_ms, 'failures': pauses}
+        if args.require_warm_shaders:
+            report['shaderLookups'] = shader_lookups(report)
         text = json.dumps(report, indent=2, allow_nan=False) + '\n'
         if args.output:
             args.output.write_text(text, encoding='utf-8')
@@ -657,7 +676,10 @@ def main():
             field = next(key for key in gap_metrics if key in pause)
             print(f"{pause['sample']} run {pause['run']} reached the gap limit "
                   f"({field} {pause[field]} ms >= {args.gap_limit_ms} ms)", file=sys.stderr)
-        return int(bool(failed or pauses))
+        for item in report.get('shaderLookups', []):
+            print(f"{item['sample']} run {item['run']} made {item['count']} in-render uniform lookups "
+                  f"(slowest {item['ms']:.1f} ms at index {item['index']})", file=sys.stderr)
+        return int(bool(failed or pauses or report.get('shaderLookups')))
     except (Error, OSError, AssertionError, KeyError, ValueError, TypeError) as error:
         print(f'No valid benchmark: {error}', file=sys.stderr)
         return 2

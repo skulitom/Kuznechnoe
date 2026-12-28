@@ -58,6 +58,11 @@ test('the benchmark times first shader lookups only inside renders and restores 
   assert.ok(!Object.hasOwn(gl, 'getProgramParameter'))
 })
 
+test('a context that cannot be traced does not report an apparently warm walk', () => {
+  const gl = Object.freeze({ getExtension: () => null, getProgramParameter() {} })
+  assert.throws(() => probe(gl), /getProgramParameter/)
+})
+
 test('frame diagnostics keep update, preparation, submission and final work separate even when the picture rests', () => {
   let clock = 100
   const profile = probe({ getExtension: () => null }, () => clock)

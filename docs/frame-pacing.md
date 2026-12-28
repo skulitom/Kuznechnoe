@@ -133,6 +133,10 @@ For each phase, `frames[i]` accompanies `gaps[i]`. Times are in milliseconds. Th
 - `uniformReads` counts calls to WebGL for the list of active uniforms during a render. A program can be linked but still block the page on that first lookup. The frame's `uniformWaitMs` is the longest such call, included in the render time. For the whole phase, see `slowest.phaseUniformReads`, `slowest.maxUniformWaitMs` and `slowest.uniformIndex`. The probe does not request any extra program data.
 - `maxGpuMs` is the longest available GPU render in a phase. This can belong to a different frame than the longest callback gap. Check `slowest.gpuIndex` to find that frame and `slowest.gpuSamples` for coverage. A phase with no valid timer results omits the metric. The gap limit checks every observed render, and the default baseline comparison includes this metric when both reports have it.
 
+To catch a shader preparation regression even on a machine with a warm driver cache, run
+`python tools/profile_hitches.py dist --device desktop --case resume --case pause-resume --diagnostics --require-warm-shaders --gap-limit-ms 1000 --output shaders.json`.
+The optional shader check fails on any `ACTIVE_UNIFORMS` query during a measured render, even if the response takes less than a millisecond. The `shaderLookups` list gives the phase, run, count and slowest frame index and wait for each affected visit. Use it on routes where the relevant shaders should already be prepared. It excludes loading and background queries. A clean result still allows other driver work, so check frame times too.
+
 Use ordinary timing to confirm a change since the diagnostics themselves add some overhead.
 
 ## Record a freeze during a walk

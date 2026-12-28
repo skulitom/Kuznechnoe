@@ -16,7 +16,8 @@
     frame.uniformWaitMs = Math.max(frame.uniformWaitMs ?? 0, elapsed)
     return value
   }
-  if (param) Reflect.set(gl, 'getProgramParameter', timed)
+  if (param && (!Reflect.set(gl, 'getProgramParameter', timed) || gl.getProgramParameter !== timed))
+    throw Error('Cannot trace WebGL getProgramParameter')
   if (timer) gl.getParameter(timer.GPU_DISJOINT_EXT) // clear an earlier disjoint
   function mark(name) {
     const end = now()

@@ -541,6 +541,36 @@ class TestHitches(unittest.TestCase):
                 Path(folder) / f'{device}-{case}-{run}.json' if case != 'night' else None
                 for run in (1, 2) for device in profile.screens for case in ('resume', 'night', 'pause-resume')])
 
+    def test_cli_warm_shader_check_catches_one_fast_lookup_in_three_visits(self):
+        start = walk(profile.starts['sprint'])
+        frame = dict(update=1, prepare=2, render=4, finish=3, gpu=None, calls=1)
+        frames = [frame] * 60
+        row = dict(sample(dict(start, z=start['z'] + 28)), frames=frames)
+        data = dict(start=start, results={'sprint': row}, renderer='test')
+        with patch.object(profile, 'sync_playwright') as runner, contextlib.redirect_stderr(io.StringIO()):
+            runner.return_value.__enter__.return_value.chromium.launch.return_value.__enter__.return_value.version = 'test'
+            options = ['profile_hitches', '--case', 'sprint', '--device', 'desktop', '--runs', '3', '--gap-limit-ms', '1000']
+            with patch('sys.argv', options + ['--require-warm-shaders']), self.assertRaises(SystemExit):
+                profile.main()
+            runner.assert_not_called()
+
+            def run(lookup, *args):
+                visit = dict(data, results={'sprint': dict(row, frames=[frame, lookup, *frames[2:]])})
+                out = io.StringIO()
+                with patch.object(profile, 'visit', side_effect=[data, visit, data]), contextlib.redirect_stdout(out), \
+                        patch('sys.argv', options + ['--diagnostics', *args]):
+                    return profile.main(), json.loads(out.getvalue())
+
+            first = dict(frame, uniformReads=1, uniformWaitMs=0)
+            self.assertEqual(run(first)[0], 0)
+            code, report = run(first, '--require-warm-shaders')
+            self.assertEqual(code, 1)
+            self.assertEqual(report['gapLimit']['failures'], [])
+            self.assertEqual(report['shaderLookups'], [dict(sample='desktop/sprint', run=2, count=1, index=1, ms=0)])
+            code, report = run(frame, '--require-warm-shaders')
+            self.assertEqual(code, 0)
+            self.assertEqual(report['shaderLookups'], [])
+
     def test_cli_regression_and_failed_scenario(self):
         start = walk(profile.starts['night'])
         night = dict(start, timeOfDay='night')
