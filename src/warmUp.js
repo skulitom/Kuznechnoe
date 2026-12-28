@@ -1,4 +1,4 @@
-import { BufferAttribute, BufferGeometry, ColorManagement, NoToneMapping, Object3D, PerspectiveCamera, Sphere, StaticDrawUsage, Vector3, Vector4, WebGLRenderTarget } from 'three'
+import { BufferAttribute, BufferGeometry, ColorManagement, MeshBasicMaterial, NoToneMapping, Object3D, PerspectiveCamera, Scene, Sphere, StaticDrawUsage, Vector3, Vector4, WebGLRenderTarget } from 'three'
 import { inSlices } from './frameBudget.js'
 import { pendingPaint, strokesFor, strokesOf, unpainted } from './latePaint.js'
 import { alreadyDrawn } from './sameAgain.js'
@@ -495,20 +495,53 @@ export function nearestFirst(surfaces, { x, z }) {
 // A single triangle can upload a whole street. Count the actual arrays,
 // including indices and copies, but charge shared vertex buffers only once.
 // A phone may already have released an array. Reading it back would block.
-export function portions(surfaces, most = 24, points = 12000, bytes = 512 * 1024) {
-  const parts = [], seen = new Set()
+function bufferBytes({ geometry, instanceMatrix, instanceColor }, seen) {
   function cost(holder) {
     if (!holder || seen.has(holder) || holder.numberSize) return 0
     seen.add(holder)
     return holder.array?.byteLength ?? 0
   }
+  const { attributes, index } = geometry
+  let weight = cost(index) + cost(instanceMatrix) + cost(instanceColor)
+  for (const key in attributes) weight += cost(attributes[key].data ?? attributes[key])
+  return weight
+}
+
+// A turn can expose many new terrain tiles at once. On a desktop
+// these buffers would all be sent on later frames anyway. Move the
+// terrain and the heaviest street meshes ahead of the first walk.
+function firstBuffers(streets, least = 256 * 1024) {
+  const seen = new Set()
+  return streets.filter(object => {
+    const { geometry, material } = object
+    if (!geometry.drawRange.count || !geometry.attributes.position.count || !material?.visible) return false
+    const size = bufferBytes(object, seen)
+    return size >= least || size > 0 && material.userData.terrain
+  })
+}
+
+// Upload these arrays without also drawing every street material and
+// texture. The normal queue can still prepare those in distance order.
+export function* sendBuffers(renderer, camera, streets) {
+  const stage = new Scene(), basic = new MeshBasicMaterial(), dot = new WebGLRenderTarget(1, 1)
+  try {
+    for (const part of portions(firstBuffers(streets), 128, Infinity, 4 * 1024 * 1024)) {
+      drawPart(renderer, stage, camera, part, dot, basic)
+      yield
+    }
+  } finally {
+    basic.dispose()
+    dot.dispose()
+  }
+}
+
+export function portions(surfaces, most = 24, points = 12000, bytes = 512 * 1024) {
+  const parts = [], seen = new Set()
   let count = 0, used = 0, part
   for (const object of surfaces) {
-    const { geometry, instanceMatrix, instanceColor } = object
-    const { attributes, index } = geometry, position = attributes.position
+    const { position } = object.geometry.attributes
     const size = seen.has(position.data ?? position) ? 0 : position.count
-    let weight = cost(index) + cost(instanceMatrix) + cost(instanceColor)
-    for (const key in attributes) weight += cost(attributes[key].data ?? attributes[key])
+    const weight = bufferBytes(object, seen)
     if (!part || count + size > points || used + weight > bytes || part.length >= most) {
       parts.push(part = [])
       count = used = 0
@@ -574,16 +607,20 @@ export function* drawFirstRoom(renderer, scene, camera, surfaces) {
 
 // Show the renderer nothing but these objects for one drawing, then put
 // everything back. The lights stay, because the programs depend on their number.
-export function drawPart(renderer, scene, camera, part, target) {
+export function drawPart(renderer, scene, camera, part, target, basic) {
   const undo = [], before = renderer.getRenderTarget()
   const set = (object, key, value) => {
     const own = Object.hasOwn(object, key), old = object[key]
     object[key] = value
     undo.push(() => { if (own) object[key] = old; else delete object[key] })
   }
-  for (const object of part) {
-    // Send the full shape, not the shorter list of faces for a distant view.
-    if (object.onBeforeShadow !== plain.onBeforeShadow) {
+  function show(object) {
+    // Only a real material needs its view hooks and full shadow index.
+    if (basic) {
+      set(object, 'material', basic)
+      set(object, 'onBeforeRender', plain.onBeforeRender)
+      set(object, 'onAfterRender', plain.onAfterRender)
+    } else if (object.onBeforeShadow !== plain.onBeforeShadow) {
       object.onBeforeShadow()
       set(object, 'onBeforeShadow', plain.onBeforeShadow)
       set(object, 'onBeforeRender', plain.onBeforeRender)
@@ -597,21 +634,23 @@ export function drawPart(renderer, scene, camera, part, target) {
       set(object, 'count', 1)
     }
     if (shape.isInstancedBufferGeometry && shape.instanceCount > 1) set(shape, 'instanceCount', 1)
-    if (object.isMesh && !shape.groups.length && shape.drawRange.count > 3) set(shape.drawRange, 'count', 3)
+    if (basic) set(shape, 'drawRange', { start: 0, count: 3 })
+    else if (object.isMesh && !shape.groups.length && shape.drawRange.count > 3) set(shape.drawRange, 'count', 3)
     set(object, 'visible', true)
     set(object, 'frustumCulled', false)
     set(object.layers, 'mask', camera.layers.mask)
     if (object.children.length) set(object, 'children', [])
   }
-  set(scene, 'children', [...scene.children.filter(({ isLight }) => isLight), ...part])
-  set(scene, 'matrixWorldAutoUpdate', false)
-  set(renderer.shadowMap, 'needsUpdate', false)
   try {
+    for (const object of part) show(object)
+    set(scene, 'children', [...scene.children.filter(({ isLight }) => isLight), ...part])
+    set(scene, 'matrixWorldAutoUpdate', false)
+    set(renderer.shadowMap, 'needsUpdate', false)
     renderer.setRenderTarget(target)
     renderer.render(scene, camera)
   } finally {
-    renderer.setRenderTarget(before)
     for (const back of undo.reverse()) back()
+    renderer.setRenderTarget(before)
   }
 }
 

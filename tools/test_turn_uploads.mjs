@@ -7,7 +7,7 @@ import { neighbourhoodCats } from '../src/cats.js'
 import { stairwell } from '../src/stairwell.js'
 import { breakfastDishes, fresh } from '../src/teaPlan.js'
 import { firstStep } from '../src/viewModes.js'
-import { drawBehind, drawFirstRoom, drawLater, firstDraws, flatAtStart, largeFacades, portions, roomAtStart, roomUploads, surfacesOf } from '../src/warmUp.js'
+import { drawBehind, drawFirstRoom, drawLater, firstDraws, flatAtStart, largeFacades, portions, roomAtStart, roomUploads, sendBuffers, surfacesOf } from '../src/warmUp.js'
 
 test('large painted walls get separate loading pauses within the pixel limit', () => {
   const scene = new T.Scene(), sent = []
@@ -274,6 +274,65 @@ test('neighbouring cells pay once for shared interleaved data and never read arr
   Object.defineProperty(c.geometry.index, 'array', { get() { assert.fail('read back') } })
   assert.deepEqual(portions([a, b, c], 24, 12000, shared.array.byteLength + 12), [[a, b, c]])
   assert.deepEqual(portions([a, b, c], 24, 12000, shared.array.byteLength + 6), [[a], [b, c]])
+})
+
+test('desktop sends terrain and large street buffers once without waking their materials or view hooks', () => {
+  const road = new T.Mesh(new T.PlaneGeometry(1, 1, 120, 120))
+  const empty = new T.Mesh(road.geometry.clone())
+  empty.geometry.setDrawRange(0, 0)
+  const tile = new T.Mesh(new T.PlaneGeometry())
+  tile.material.userData.terrain = true
+  const small = new T.Mesh(new T.BoxGeometry())
+  const trees = new T.InstancedMesh(small.geometry, small.material, 5000)
+  trees.visible = false
+  const hook = road.onBeforeRender = road.onAfterRender = road.onBeforeShadow = () => assert.fail('street hook')
+  const surface = road.material, range = road.geometry.drawRange, view = new T.Camera()
+  const before = {}, streets = [empty, road, road.clone(), tile, tile.clone(), small, trees]
+  let target = before, cleaned = 0, calls = 0
+  const renderer = {
+    shadowMap: { needsUpdate: true },
+    getRenderTarget: () => target,
+    setRenderTarget(next) { target = next },
+    render(scene, camera) {
+      calls++
+      assert.equal(camera, view)
+      assert.equal(target.width, 1)
+      assert.equal(renderer.shadowMap.needsUpdate, false)
+      assert.deepEqual(scene.children, [road, tile, trees])
+      assert.notEqual(road.material, surface)
+      assert.ok(road.material.isMeshBasicMaterial)
+      assert.equal(road.material, tile.material)
+      assert.equal(trees.material, road.material)
+      assert.equal(trees.count, 1)
+      assert.deepEqual(road.geometry.drawRange, { start: 0, count: 3 })
+      road.onBeforeRender()
+      road.onAfterRender()
+      target.addEventListener('dispose', () => cleaned++)
+      road.material.addEventListener('dispose', () => cleaned++)
+      if (calls === 2) throw Error('lost context')
+    },
+  }
+  for (const failure of [false, true]) {
+    const send = () => [...sendBuffers(renderer, view, streets)]
+    if (failure) assert.throws(send, /lost context/)
+    else assert.equal(send().length, 1)
+    assert.equal(road.material, surface)
+    assert.equal(road.geometry.drawRange, range)
+    assert.equal(road.onBeforeRender, hook)
+    assert.equal(road.onAfterRender, hook)
+    assert.equal(trees.visible, false)
+    assert.equal(trees.count, 5000)
+    assert.equal(trees.material, small.material)
+    assert.equal(target, before)
+    assert.equal(renderer.shadowMap.needsUpdate, true)
+    assert.equal(cleaned, 2 * calls)
+  }
+  trees.boundingSphere = null
+  trees.computeBoundingSphere = () => { throw Error('measurement failed') }
+  assert.throws(() => sendBuffers(renderer, view, streets).next(), /measurement failed/)
+  assert.equal(road.material, surface)
+  assert.equal(road.geometry.drawRange, range)
+  assert.equal(trees.material, small.material)
 })
 
 test('a first view and a quick turn free their upload slots for the unseen street', async () => {
