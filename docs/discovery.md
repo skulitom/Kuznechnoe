@@ -1,6 +1,7 @@
 # What else could this do?
 
-Design notes for [The short way](story.md#the-short-way). Includes the solution.
+Design notes for [The short way](story.md#the-short-way) and [a plan for the rest of Tuesday Again](#when-the-town-answers).
+Includes puzzle solutions.
 
 ## Where the fun comes from
 
@@ -57,3 +58,66 @@ On a first visit, watch where players look when the spoon answers. Can two peopl
 sides of the quarry tell they are touching the same thing? On a second visit, watch what they
 pack. Someone who remembers to bring tea down the yellow trail has learned something useful
 about how this town works. So has the friend who stays up top with the thermos.
+
+## When the town answers
+
+**Who can see it?** Start with the ordinary thing a neighbour would notice. Anyone can
+hear a bin lid knock. The circuits belong to the nearby wearer's chip. A friend at the same
+lid without an insert sees worn paint. Carry that question through the scenes below.
+For each effect, decide what the town witnesses, what needs a particular tool or angle
+and what only the person who left the evidence can recognise. Keep the chip's light
+close to the surface. It casts no light on bystanders and leaves no trail across town.
+
+**Starting point · [The collection point](story.md#the-first-delivery).** Watch the receiver and
+the bin lids. Can a player recognise the same circuit in two places, then predict which lid
+will answer? The envelope still matters. Only the person who made the crooked pencil line
+knows exactly how crooked the duplicate should be.
+
+**Planned effects, in order of work.** Give each story object one small impossibility that
+belongs to its material. Let a player try something here, then recognise its effect somewhere
+else. The [script](story.md) describes what is playable today. Players can still take the routes
+in any order.
+
+### 1. Follow the first piece of mail
+
+- **Before activation.** As the sample slip disappears under one lid, let its perforations
+  admit a row of pinpricks of daylight under the next. Try arriving late or skipping the fax.
+  Can a player tell which lid just swallowed something?
+- **TV, printer and token.** When the player tunes the unplugged set, a scan line catches
+  on the edge of the desk in the picture. The same line catches on the real printer roller
+  at home. Repeat the bin's branching pattern under the token catch.
+- **Sending and collecting.** Let a line of light slip through the punched holes in a waiting
+  ticket and leave a corresponding impression on the next collection notice. Try an overnight
+  parcel, an express parcel and a recall. Can the sender tell which shipment survived dawn?
+
+### 2. Bring the trick home
+
+| Scene | Proposed detail |
+| --- | --- |
+| [Three mornings](story.md#the-first-three-mornings) | Two rings spread across the tea. On the third morning the reflection in the study window ripples before the spoon moves. At the calendar, let the chipped 4 show through the next leaf. |
+| [The writer](story.md#somebody-else-is-counting) | Let a few grains of blue chalk climb the landing wall into the copied stroke. When the radio answers, the dust jumps in the player's six-key rhythm. |
+| [The short way](story.md#the-short-way) | In the flashlight beam the tag casts the shadow of the other door handle. Let it turn when the traveller pulls this one. |
+| [Worn gear](story.md#what-crosses-a-morning) | At first sync, follow a glint along the worn strap to its clasp. When fitting the watch, let the second hand's reflection fall behind as the day lengthens. |
+| [Grandma](story.md#what-grandma-recognises) | When she shows the way home, let the knot she recognises appear in the map's line at the front door. |
+
+### 3. Give each route its own material
+
+| Scene | Proposed detail |
+| --- | --- |
+| [Mining](story.md#mining) | On the restored block let yesterday's cut catch the light at a grazing angle. Carry the same hairline through the rubbing, the scales strip and the granite sample. When the survey halves meet, the two tripods briefly share a shadow. |
+| [Power](story.md#power) | A tremor passes through the gills of the mushroom at Stepan's ear. Repeat its branching shape on the fitted Forecast contacts, powered bridge and live return wire. Under the pearl, let the orbiting chair cast a seated shadow. Let frost grow inward along the jacket stitching at the cold hatch. |
+| [Railway](story.md#railway) | Daylight through the aligned ticket falls in two rows from one set of holes. Repeat the spacing on the luggage tag. A print in the coach glass warms from the wrong side. At the press a vein in the stone becomes the fold in the quilt. |
+| [Samovar](story.md#tea-on-schedule) and [sugar lift](story.md#the-sugar-lift) | The lump rises at the station. Its reflection stays on the saucer. At the quarry let the reflection ride up first. |
+| [Carbon loop](story.md#a-detail-shared-by-the-three-routes) and [return call](story.md#the-return-call) | Two shadows nearly meet under the punched strip. As the phone answers, let the clock glass reflect the room at the other hour. Leave the light outside alone. |
+
+### Check each effect
+
+Watch someone play with sound off. What do they try next? Leave the ordinary interaction
+available if they miss the cue. Keep writing legible, the camera free and the mystery intact.
+With Less motion, show the resting detail straight away. Check close up and across the road,
+in sun and snow, at night and behind a wall. Stop drawing distant effects.
+
+Try alone, with a friend at the other end, after dawn and on rejoining. Read the existing
+story state for each effect. Leave shared switches shared and personal marks private.
+Seeing light earns no evidence. Keep Explore unchanged. As each idea becomes playable,
+move its exact trigger and checks into the [corresponding scene](story.md#working-on-a-scene).
