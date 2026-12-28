@@ -771,6 +771,9 @@ export function stairwell(scene, surface, preparePatterns = false) {
     updateFlat = update
     return flat
   }, flat)
+  // The seasonal corner alone doesn't include the current place settings,
+  // steam or other movable fittings. Pose them before listing the meshes.
+  furnish.arrange = state => updateFlat(state)
   furnish.sent = () => { ready = true }
   function update(eye, state, time, ray, simple = false) {
     const light = daylightAt(state)

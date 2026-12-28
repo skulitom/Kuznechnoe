@@ -77,10 +77,8 @@ function storyViews(scene, camera, reduced, prepare, floor, picker, calm, snowDe
   const showArrival = arrivalView(scene, floor, reduced, prepare)
   const showSites = strandMarkers(scene, floor, prepare, reduced)
   const showCasts = strandView(scene, reduced)
-  const showGrandma = grandmaView(scene, reduced, prepare)
   const showPicker = pickerView(scene, floor, prepare)
   return (state, time, others, slot, player, onReading) => {
-    showGrandma(state, camera)
     showPicker(state, picker.pose)
     showRoom(state, time)
     showHatches(state, time)
@@ -120,6 +118,7 @@ function storyViews(scene, camera, reduced, prepare, floor, picker, calm, snowDe
 
 export function activityViews({ scene, camera, reduced, calm, prepare, floor, picker, stuckCar, climate, snowDepth }) {
   const showStory = picker && storyViews(scene, camera, reduced, prepare, floor, picker, calm, snowDepth)
+  const showGrandma = picker && grandmaView(scene, reduced, prepare)
   const showNotes = notesView(scene, reduced)
   const showPosters = postersView(scene, reduced)
   const showTrail = tishkaTrail(scene)
@@ -134,6 +133,7 @@ export function activityViews({ scene, camera, reduced, calm, prepare, floor, pi
   function update(state, time, { slot, others = [], heavy, snowmen, sledding, finds, banknotes, hearth, player, onReading }) {
     const walking = state.mode === 'walk', eye = walking ? camera.position : null
     showNotes(state)
+    showGrandma?.(state, camera)
     showStory?.(state, time, others, slot, player, onReading)
     showPosters(state)
     showTrail(state, walking)
@@ -148,6 +148,6 @@ export function activityViews({ scene, camera, reduced, calm, prepare, floor, pi
   }
   return Object.assign(update, {
     preparePosters: showPosters.prepare, prepareNotes: showNotes.prepare,
-    prepareFinds: showLost.prepare, prepareDeck: showTapes.prepare,
+    prepareFinds: showLost.prepare, prepareDeck: showTapes.prepare, prepareGrandma: showGrandma?.prepare,
   })
 }

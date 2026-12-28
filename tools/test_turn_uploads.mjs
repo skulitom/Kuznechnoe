@@ -5,6 +5,7 @@ import { paintLater } from '../src/latePaint.js'
 import { alreadyDrawn, drawAgain } from '../src/sameAgain.js'
 import { neighbourhoodCats } from '../src/cats.js'
 import { stairwell } from '../src/stairwell.js'
+import { breakfastDishes, fresh } from '../src/teaPlan.js'
 import { firstStep } from '../src/viewModes.js'
 import { drawBehind, drawFirstRoom, drawLater, firstDraws, flatAtStart, largeFacades, portions, roomAtStart, roomUploads, surfacesOf } from '../src/warmUp.js'
 
@@ -68,6 +69,27 @@ test('only a startup that furnishes the flat needs the landing for posters and n
   const { home, here } = flatAtStart([away, flat], flat.make, true)
   assert.equal(home, flat)
   assert.deepEqual(here, { mode: 'walk', x: 1203, z: 88 })
+})
+
+test('the hidden flat includes breakfast and steam before the first climb without changing the saved meal', () => {
+  const scene = new T.Scene(), { furnish } = stairwell(scene, () => new T.Texture()), home = furnish()
+  const tea = { ...fresh(), placemat: true, breakfast: 3, dish: breakfastDishes[1], day: 1, poured: 0 }
+  const state = { tea, season: 1, timeOfDay: 'morning' }, before = structuredClone(state)
+  const visible = home.visible
+  furnish.arrange(state)
+  const things = surfacesOf([home])
+  assert.ok(things.some(o => o.name === 'tea rings'))
+  assert.ok(things.some(o => o.isSprite && o.visible), 'hot tea')
+  const dish = things.find(o => o.parent.userData.dish === tea.dish)
+  assert.ok(dish?.isInstancedMesh)
+  assert.ok(dish.parent.visible)
+  assert.deepEqual(state, before)
+  assert.equal(home.visible, visible)
+  furnish.arrange(state)
+  assert.equal(surfacesOf([home]).length, things.length)
+  tea.breakfast = 0
+  furnish.arrange(state)
+  assert.equal(dish.parent.visible, false)
 })
 
 test('the software first draw warms only the hidden flat and restores the canvas between batches', () => {

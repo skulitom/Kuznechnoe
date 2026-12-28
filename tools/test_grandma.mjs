@@ -183,6 +183,23 @@ test('rounds can be interrupted by the weather, kettle, a power cut, a pulse, an
   assert.equal(g.visible, false)
 })
 
+test('loading can prepare the moving face and contact shadow without revealing or duplicating the figure', () => {
+  const { advance, s } = visit(), scene = new T.Scene(), camera = new T.Camera()
+  const show = grandmaView(scene, true, () => {}), root = show.prepare()
+  const meshes = []
+  root.traverse(object => { if (object.isMesh) meshes.push(object) })
+  assert.ok(meshes.some(o => o.geometry.morphAttributes.position))
+  assert.ok(meshes.some(o => o.material.transparent && o.geometry.type === 'CircleGeometry'))
+  assert.equal(root.visible, false)
+  assert.equal(show.prepare(), root)
+  advance(.2)
+  show(s, camera)
+  assert.equal(root.visible, true)
+  assert.equal(scene.children.length, 1)
+  assert.equal(show.prepare(), root)
+  assert.equal(root.visible, true)
+})
+
 test('the figure is built once, only when present, hidden outside and clear of the camera', () => {
   const { advance, s, g } = visit()
   const scene = new T.Scene(), camera = new T.Camera()

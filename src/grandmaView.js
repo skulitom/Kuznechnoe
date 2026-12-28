@@ -5,6 +5,7 @@ import { story } from './gameMode.js'
 export function grandmaView(scene, reduced, prepare) {
   let model, shadow
   function build() {
+    if (model) return model.root
     model = grandmaModel()
     const materials = new Set()
     model.root.traverse(object => {
@@ -18,9 +19,11 @@ export function grandmaView(scene, reduced, prepare) {
     shadow.position.y = .013
     shadow.scale.y = .66
     model.root.add(shadow)
+    model.root.visible = false
     scene.add(model.root)
+    return model.root
   }
-  return (s, camera) => {
+  function show(s, camera) {
     const p = s.grandma
     const inBed = p?.act === 'sleep' && p.progress > .3
     const visible = story() && s.mode === 'walk' && p?.visible &&
@@ -34,4 +37,5 @@ export function grandmaView(scene, reduced, prepare) {
     model.root.rotation.y = p.yaw
     model.pose({ ...p, reduced, tap: p.act === 'spoon' ? s.routine?.tap : 0 })
   }
+  return Object.assign(show, { prepare: build })
 }

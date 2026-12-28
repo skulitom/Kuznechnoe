@@ -1124,19 +1124,20 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     const inSight = ({ make }) => make === showNewYear.furnish ? s.event === 'new-year' :
       roomAtStart(make, make === updateStairs.furnish ? flatStart : opening, approach)
     const indoors = small ? nearby.filter(inSight) : later.map(madeLater)
-    // The first turn in Tuesday can reveal the whole study, its windows
-    // and the hall before a background upload has even started.
-    const { home, here } = flatAtStart(indoors, updateStairs.furnish, warmDesktop || waking)
+    // A turn on the staircase can reveal the flat before a background
+    // upload finishes, even when the walk began out on the street.
+    const { home, here } = flatAtStart(indoors, updateStairs.furnish, !coarse || waking)
     // Start decoding the portraits while the room builders run. Taking
     // the first generator step immediately would skip still-loading images.
-    const posters = here && showActivities.preparePosters(here, s, warmDesktop)
+    const posters = here && showActivities.preparePosters(here, s, !coarse)
     firstRoom = !!home && waking
     if (roomAtStart(updateMarket.furnish, opening, approach)) await stocked
     for (const room of indoors) {
-      const near = inSight(room)
+      const near = room === home || inSight(room)
       // Without the workers the page would paint the goods in the middle of the walk.
       if (!near && painting?.open) continue
       await inTurns(room.ahead(), rest, 8)
+      if (room === home) room.make.arrange(s)
       queueRoomAtStart(room, queue, { near, mode: s.mode, small, flat: updateStairs.furnish })
     }
     if (start.mode === 'walk') await inTurns(arrival.grow(start), rest)
@@ -1146,6 +1147,9 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     for (const object of finds) queue.add(object, () => 0)
     const details = home && surfacesOf([cats.prepareHome(), nextDoor.prepareWindow()])
     if (home) {
+      // Grandma's moving face and her shadow use separate programs. Keep
+      // the figure hidden until the story puts her in view.
+      if (showActivities.prepareGrandma) details.push(...surfacesOf([showActivities.prepareGrandma()]))
       showCooking.prepare(s.season, here)
       if (posters) details.push(...await inTurns(posters, rest, 8))
       details.push(...await inTurns(showActivities.prepareNotes(here), rest, 8))
