@@ -28,7 +28,7 @@ export function menuJoin(body, icon) {
   </section>`
   const $ = q => body.querySelector(q)
   const name = $('#joinName'), code = $('#joinCode'), target = $('#joinTarget')
-  const paste = $('#pasteInvite')
+  const paste = $('#pasteInvite'), accept = $('#acceptInvite')
   name.value = cleanName(readPreference('name'))
   const hint = tr('Попросите приглашение у ведущего.', 'Get an invite from the host.')
   function update(report = false, message = '') {
@@ -45,24 +45,36 @@ export function menuJoin(body, icon) {
       : token ? tr('Присоединиться к прогулке', 'Join walk') : tr('Присоединиться', 'Join')
     return token
   }
-  code.oninput = e => update(e.inputType === 'insertFromPaste')
+  // Clipboard permission can take a while. Let another Paste or a manual
+  // edit supersede it, even if the field ends up with its old value again.
+  let revision = 0
+  code.oninput = e => {
+    revision++
+    accept.disabled = false
+    update(e.inputType === 'insertFromPaste')
+  }
   code.onblur = () => update(!!code.value.trim())
   if (paste) paste.onclick = async () => {
-    const before = code.value
+    const request = ++revision, before = code.value
+    accept.disabled = true
     let text
     try { text = await navigator.clipboard.readText() } catch { /* Leave manual paste available. */ }
-    if (!code.isConnected || code.value !== before) return
-    code.focus()
+    if (!code.isConnected || request !== revision) return
+    accept.disabled = false
+    if (code.value !== before) return
+    const focus = [paste, code, document.body].includes(document.activeElement)
+    if (focus) code.focus()
     if (text && text.length <= code.maxLength && readInvite(text)) {
       code.value = text.trim()
       update()
     } else {
-      code.select()
+      if (focus) code.select()
       if (!code.value) update(false, tr('Вставьте ссылку или код вручную.', 'Paste the invite link or code here.'))
     }
   }
   $('#joinFriend').onsubmit = e => {
     e.preventDefault()
+    if (accept.disabled) return
     if (!update(true, code.value.trim() ? '' : hint)) return code.focus()
     savePreference('name', cleanName(name.value))
     joinInvite(code.value)

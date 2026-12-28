@@ -128,6 +128,28 @@ def exercise(browser, play):
         joiner.keyboard.press('Enter')
         joiner.fill('#joinCode', 'K1-' + ticket[3:].split('~')[0])
         assert 'Explore' in joiner.inner_text('#joinTarget')
+        # A permission prompt can outlive an edit or a second Paste. The
+        # older invitation must never win or take focus back from the name.
+        joiner.evaluate("""() => {
+            window.pending = []
+            navigator.clipboard.readText = () => new Promise(done => pending.push(done))
+        }""")
+        joiner.click('#pasteInvite')
+        joiner.fill('#joinCode', 'x')
+        joiner.fill('#joinCode', 'K1-' + ticket[3:].split('~')[0])
+        joiner.evaluate('code => pending[0](code)', ticket)
+        assert 'Explore' in joiner.inner_text('#joinTarget')
+        assert joiner.is_enabled('#acceptInvite')
+        joiner.fill('#joinCode', '')
+        joiner.click('#pasteInvite')
+        joiner.click('#pasteInvite')
+        joiner.evaluate('code => pending[1](code)', 'K1-' + ticket[3:].split('~')[0])
+        assert not joiner.input_value('#joinCode') and joiner.is_disabled('#acceptInvite')
+        joiner.fill('#joinName', 'Alex')
+        joiner.evaluate('code => pending[2](code)', ticket)
+        assert joiner.input_value('#joinCode') == ticket and joiner.is_enabled('#acceptInvite')
+        assert joiner.evaluate("document.activeElement.id === 'joinName'")
+        joiner.evaluate('() => { navigator.clipboard.readText = async () => window.clipped }')
         joiner.evaluate('text => window.clipped = text', ticket)
         joiner.click('#pasteInvite')
         assert 'Tuesday Again' in joiner.inner_text('#joinTarget')

@@ -151,7 +151,8 @@
 #joinTarget.problem { color: #ffc0ae }
 #joinFriend p { font-size: 13px; line-height: 1.48; margin: 16px 0; color: #c6d8d5 }
 #mainMenu #acceptInvite { background: #ffcf78; color: #102a34; font-weight: 720; gap: 10px; min-height: 50px }
-#mainMenu #acceptInvite:is(:hover,:focus-visible) { background: #ffe2a6 }
+#mainMenu #acceptInvite:disabled { opacity: .5; cursor: wait }
+#mainMenu #acceptInvite:enabled:is(:hover,:focus-visible) { background: #ffe2a6 }
 #mainMenu :is(.resumeWalk, .resumeGame) { margin-bottom: 20px }
 #mainMenu .resumeWalk span { flex: 1; display: flex; align-items: center; justify-content: space-between }
 #mainMenu .resumeWalk small { margin: 0; padding: 3px 7px; border: 1px solid #102c3555; border-radius: 5px }
