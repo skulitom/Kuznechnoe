@@ -85,9 +85,13 @@ after(() => {
 
 const sky = { season: 1, weather: 'mist', timeOfDay: 'morning' }
 function waiting(name) {
-  const me = { name, seen: new Set(), received: [], waves: [] }
+  const me = { name, seen: new Set(), received: [], waves: [], greetings: [] }
   const lobby = me.lobby = lobbySeats({
-    party: () => me.party, name: () => me.name, changed() {}, waved: slot => me.waves.push(slot),
+    party: () => me.party, name: () => me.name, changed() {},
+    waved(slot, who) {
+      me.waves.push(slot)
+      me.greetings.push(who)
+    },
   })
   const changed = state => { me.state = state }
   me.party = walkParty({ makePeer, lobby, changed })
@@ -187,6 +191,25 @@ test('lobby waves reach the other seats once without posing, voting or letting a
     assert.equal(other.party.lobbyWave(), false)
   } finally {
     for (const p of [other, guest, host]) p.party.leave()
+  }
+})
+
+test('a wave just after a name edit reaches every seat with the new name', async () => {
+  const people = ['Max', 'Jo', 'Nat', 'Anton'].map(waiting)
+  const [host, , , guest] = people
+  try {
+    await host.party.start()
+    for (const friend of people.slice(1)) await friend.party.start(host.party.session.code)
+    await until(() => people.every(p => p.lobby.players().get(3)?.[0] === 'Anton'))
+    guest.name = 'Шура'
+    assert.ok(guest.party.lobbyWave())
+    await until(() => people.every(p => p.waves.length))
+    for (const p of people) {
+      assert.deepEqual(p.waves, [3])
+      assert.deepEqual(p.greetings, ['Шура'])
+    }
+  } finally {
+    for (const p of people.reverse()) p.party.leave()
   }
 })
 

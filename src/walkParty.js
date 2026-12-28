@@ -709,12 +709,25 @@ export function walkParty(game) {
         link.conn.send(source ? 'from ' + source + ' ' + message : message)
     }
   }
+  function sendLobby(link, row, now) {
+    const text = 'lobby ' + (loading ? '0 ' : '1 ') + row
+    if (text !== link.lobby || !link.ready && now - link.lobbyAt >= 1800) {
+      link.conn.send(text)
+      link.lobby = text
+      link.lobbyAt = now
+    }
+  }
   // A wave works before either friend has sent a pose. Only the host
   // attaches a seat number. The sender already saw their own wave.
   function waveInLobby(slot, source) {
-    if (room?.state !== 'connected' || !seats()?.wave(slot)) return false
+    const lobby = seats()
+    if (room?.state !== 'connected' || !lobby?.wave(slot)) return false
     for (const link of room.links.values()) {
-      if (link !== source && canSend(link.conn)) link.conn.send(room.host ? 'lobby-wave ' + slot : 'lobby-wave')
+      if (link === source || !canSend(link.conn)) continue
+      // A new seat or edited name may still be waiting for the next
+      // regular update. Send it first on the same ordered channel.
+      sendLobby(link, lobby.row(), Date.now())
+      link.conn.send(room.host ? 'lobby-wave ' + slot : 'lobby-wave')
     }
     return true
   }
@@ -1750,12 +1763,7 @@ export function walkParty(game) {
         // a slow download. The regular first pose still starts world sync.
         if ((lobby || link.loading) && !(now < link.nextLobby)) {
           link.nextLobby = now + 150
-          const text = 'lobby ' + (loading ? '0 ' : '1 ') + (lobby ? lobby.row() : host ? 'playing' : '')
-          if (text !== link.lobby || !link.ready && now - link.lobbyAt >= 1800) {
-            conn.send(text)
-            link.lobby = text
-            link.lobbyAt = now
-          }
+          sendLobby(link, lobby ? lobby.row() : host ? 'playing' : '', now)
         }
         if (loading || link.loading || !host && !link.ready) continue
         if (host) sendSky(r, link)

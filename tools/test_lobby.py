@@ -285,10 +285,25 @@ def exercise(browser, play):
         for p in (host, guest, *extra):
             p.wait_for_selector('#lobbyCount:has-text("4 / 4")')
             assert not p.is_visible('#inviteLink')
+        # Watch all three screens at once. The two-second badge can be
+        # gone by the time a busy browser gets to the last screen.
+        watchers = (host, guest, extra[0])
+        for p in watchers:
+            p.evaluate("""() => {
+                const news = document.querySelector('.lobbyGreeting')
+                const observer = new MutationObserver(() => {
+                    const badge = document.querySelector('.lobbySeat[data-slot="3"] .lobbyHello')
+                    if (!badge?.checkVisibility()) return
+                    window.fourthGreeting = news.innerText
+                    observer.disconnect()
+                })
+                observer.observe(news, {childList: true})
+            }""")
+        extra[-1].fill('#ownName', 'Саша')
         extra[-1].click('#waveLobby')
-        for p in (host, guest, extra[0]):
-            p.wait_for_selector('.lobbySeat[data-slot="3"] .lobbyHello')
-            assert 'Шура' in p.inner_text('.lobbyGreeting')
+        for p in watchers:
+            p.wait_for_function('window.fourthGreeting !== undefined')
+            assert 'Саша' in p.evaluate('window.fourthGreeting')
         for friend in extra:
             friend.click('#leaveWalk')
             friend.wait_for_selector('#mainMenu')
