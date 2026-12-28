@@ -8,14 +8,19 @@ export function tapeView(scene) {
   let player
   const beside = []
   const near = (p, eye, most) => !!eye && Math.hypot(p.x - eye.x, p.y - eye.y, p.z - eye.z) < most
-  return (state, eye, time) => {
-    const { deck } = state
-    const at = deck.raised ?? (deck.by === null ? deck : null), seen = !!at && near(at, eye, deck.home ? across : far)
-    if (seen && !player) {
+  function prepare() {
+    if (!player) {
       player = deckModel(true).group
       player.traverse(o => { if (o.isMesh && !o.material.transparent) o.castShadow = o.receiveShadow = true })
+      player.visible = false
       scene.add(player)
     }
+    return player
+  }
+  function update(state, eye, time) {
+    const { deck } = state
+    const at = deck.raised ?? (deck.by === null ? deck : null), seen = !!at && near(at, eye, deck.home ? across : far)
+    if (seen && !player) prepare()
     if (player) {
       player.visible = seen
       if (seen) {
@@ -37,4 +42,5 @@ export function tapeView(scene) {
     })
     syncDecks(deck, time)
   }
+  return Object.assign(update, { prepare })
 }

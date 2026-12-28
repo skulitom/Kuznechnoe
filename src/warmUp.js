@@ -381,9 +381,16 @@ export function lightsOf(scene) {
 // switches below the colour width so a lookup needs no arrays or strings.
 export function programKind(object) {
   const a = object.geometry?.attributes ?? {}
-  return (a.color?.itemSize ?? 0) * 64 + (object.isInstancedMesh ? 32 : 0) +
+  const kind = (a.color?.itemSize ?? 0) * 64 + (object.isInstancedMesh ? 32 : 0) +
     (object.instanceColor ? 16 : 0) + (object.isSkinnedMesh ? 8 : 0) +
     (a.normal ? 4 : 0) + (a.tangent ? 2 : 0) + (a.uv1 ? 1 : 0)
+  // A spray can with a moving button shares its material with a capped
+  // can. Three builds a separate program for each morph layout.
+  const morph = object.geometry?.morphAttributes
+  const targets = morph && (morph.position ?? morph.normal ?? morph.color)
+  if (!targets && !object.morphTexture) return kind
+  return kind + 512 * ((targets?.length ?? 0) * 16 + (object.morphTexture ? 8 : 0) +
+    (morph?.color ? 4 : 0) + (morph?.normal ? 2 : 0) + (morph?.position ? 1 : 0))
 }
 
 // Some materials take other programs from now on. Make those while the walk goes on with the

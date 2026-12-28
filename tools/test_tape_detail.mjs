@@ -1,8 +1,30 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { Scene } from 'three'
 import { measure } from './measure_things.mjs'
 import { cassetteModel, deckModel, innards, syncDecks } from '../src/tapeModel.js'
-import { cassettes, fresh, side, swapping } from '../src/tapePlan.js'
+import { cassettes, fresh, home, side, swapping } from '../src/tapePlan.js'
+import { tapeView } from '../src/tapeView.js'
+
+test('the prepared player keeps its glass hidden until a visit and follows the regular range checks', () => {
+  const scene = new Scene(), update = tapeView(scene), state = { deck: fresh() }
+  const player = update.prepare()
+  assert.equal(player.visible, false)
+  let glass = 0
+  player.traverse(o => {
+    if (!o.isMesh || !o.material.transparent) return
+    assert.ok(o.material.userData.late && !o.castShadow)
+    glass++
+  })
+  assert.ok(glass)
+  update(state, home, 0)
+  assert.ok(player.visible)
+  update(state, null, 1)
+  assert.ok(!player.visible)
+  update(state, home, 2)
+  assert.ok(player.visible)
+  assert.deepEqual(scene.children, [player])
+})
 
 test('the player and loose tapes keep their footprint and share one printed sheet', () => {
   assert.deepEqual(measure('magnitofon'), [81, 193, 309])

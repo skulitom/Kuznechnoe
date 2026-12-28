@@ -465,6 +465,26 @@ test('each combination of shader inputs has its own program kind', () => {
   assert.equal(kinds.size, 3 * 64)
 })
 
+test('a moving part and its rigid surround can use the same material without sharing a program', () => {
+  const still = thing('tin'), press = thing('button')
+  press.material = still.material
+  const morph = press.geometry.morphAttributes
+  morph.position = [press.geometry.attributes.position.clone()]
+  const card = pretendCard(), link = visiblePrograms(card, null, scene, () => {})
+  const prepared = []
+  card.compile = root => root.traverse(o => prepared.push(o))
+  Array.from(link([still, press, still, press]))
+  assert.deepEqual(prepared, [still, press])
+  const keys = new Set([programKind(still), programKind(press)])
+  morph.position.push(morph.position[0])
+  keys.add(programKind(press))
+  morph.normal = morph.position
+  keys.add(programKind(press))
+  morph.color = morph.position
+  keys.add(programKind(press))
+  assert.equal(keys.size, 5)
+})
+
 test('the ground has no hole while one of its programs is still being made', async t => {
   const { rest, next } = visit(t), card = pretendCard(), queue = programQueue(card, null, null, 4, rest)
   const [near, far, other] = ['near', 'far', 'other'].map(name => thing(name)), grounds = [far.material, near.material]

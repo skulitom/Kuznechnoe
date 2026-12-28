@@ -1073,7 +1073,10 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
       if (warmDesktop) gestures.push(...surfacesOf([camera]).filter(o => o.material.userData?.held))
       showStrip ??= stripHand(camera)
       await inTurns(showSnow.prepareBites(), rest, 8)
-      for (const object of surfacesOf([camera])) {
+      // The cassette player and its transparent lid first come into
+      // range on the stairs. A handheld player shares those materials.
+      const deck = showActivities.prepareDeck()
+      for (const object of surfacesOf([camera, deck])) {
         const tags = object.material.userData
         if (tags?.held || tags?.late) {
           actions.push(object)
