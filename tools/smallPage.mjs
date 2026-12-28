@@ -49,7 +49,8 @@ export class Tag extends Heard {
         const tag = new Tag(name)
         for (const [, key, value = ''] of more.matchAll(/([\w-]+)(?:="([^"]*)")?/g)) tag.setAttribute(key, value)
         open.at(-1).append(tag)
-        if (name !== 'input') open.push(tag)
+        // Self-closing SVG paths in a portrait have no children.
+        if (name !== 'input' && !more.trimEnd().endsWith('/')) open.push(tag)
       }
     }
   }

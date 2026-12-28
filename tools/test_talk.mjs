@@ -450,13 +450,19 @@ test('friends come and go while somebody types their own name into the list', ()
   hooks.changed('connected')
   come(1)
   open()
-  const field = page.getElementById('ownName'), rows = () => modal.querySelectorAll('.companion').map(row => row.contains(field) ? field.value : row.textContent)
+  const field = page.getElementById('ownName')
+  const rows = () => modal.querySelectorAll('.companion').map(row => {
+    assert.ok(row.querySelector('.partyFace').querySelector('svg'))
+    const number = row.querySelector('.playerNumber').textContent
+    const name = row.contains(field) ? field.value : row.querySelector('div').textContent
+    return [number, name]
+  })
   field.focus()
   field.value = 'Ан'
   come(2)
   hooks.onNamed('Олег', 2)
   assert.equal(page.getElementById('ownName'), field)
-  assert.deepEqual(rows(), ['Ан', '2Игрок 2', '3Олег'])
+  assert.deepEqual(rows(), [['1', 'Ан'], ['2', 'Игрок 2'], ['3', 'Олег']])
   assert.equal(modal.querySelector('.partyCount').textContent, 'На прогулке3 / 4')
   const seats = () => modal.querySelector('.partySeats').querySelectorAll('i').map(seat => seat.dataset.seat)
   assert.deepEqual(seats(), ['1', '2', '3', undefined])
@@ -465,7 +471,7 @@ test('friends come and go while somebody types their own name into the list', ()
   assert.deepEqual(seats(), ['1', '3', undefined, undefined])
   field.value = 'Аня <3'
   field.onkeydown({ key: 'Enter', preventDefault() {} })
-  assert.deepEqual(rows(), ['Аня 3', '3Олег'])
+  assert.deepEqual(rows(), [['1', 'Аня 3'], ['3', 'Олег']])
   assert.equal(hooks.named(), 'Аня 3')
   modal.close()
 })
