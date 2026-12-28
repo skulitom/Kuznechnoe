@@ -1,8 +1,9 @@
 import { dialId } from './dialPlan.js'
-import { strandKind } from './strandTools.js'
+import { hookId, strandKind, wireId } from './strandTools.js'
 import { foldRoom } from './foldRoomPlan.js'
 import { mapperId } from './mapperPlan.js'
-import { isMushroom, poisonous } from './mushroomPlan.js'
+import { goodMushrooms, isMushroom, poisonous } from './mushroomPlan.js'
+import { choices } from './offers.js'
 import { pickerLine } from './pickerLines.js'
 
 const { hypot, abs, sin, cos, atan2, min } = Math
@@ -17,17 +18,55 @@ const pond = station(560, -121.6, -1.26, [560, -135], 1)
 export const watchPost = season => season === 3 ? pond : roadside
 const instrument = (id, season) => (season === 0 || season === 3) && (id === dialId || id === mapperId)
 const accepts = (id, season) => isMushroom(id) && !poisonous(id) || instrument(id, season) || !!strandKind(id)
+const reach = 3.35
 
 // The walkers' hands are already visible to everyone. Resolve simultaneous
 // offers in slot order, independent of which side of the walk draws the scene.
 export function pickerPlay(ground, still = false) {
   const pose = { interest: 0, point: 0, visible: false }
   const spoken = new Set()
-  let held, age = 0, linger = 0, clock = 0
+  let showing, held, age = 0, linger = 0, clock = 0
+  // Only the story has a picker. He already notices a specimen in a
+  // visitor's hand. Don't interrupt it or advertise the same reply again.
+  function target(s, bag, eye, offBy, available) {
+    if (!pose.visible || pose.item || showing || s.mode !== 'walk' || s.seat || s.jump || s.seatMotion) return
+    const post = watchPost(s.season)
+    const d = hypot(s.x - post.x, s.z - post.z)
+    if (post !== pose.at || d > reach || accepts(s.food, s.season) || abs(eye() - pose.y - 1.35) > 1.6) return
+    const at = { x: post.x, y: pose.y + 1.26, z: post.z }
+    const angle = offBy(at)
+    if (angle > .08 + atan2(.36, d) || !available()) return
+    const list = [], seen = new Set(spoken)
+    function add(id) {
+      if (!accepts(id, s.season) || !bag.portions(id) || bag.lent.has(id)) return
+      const cue = pickerLine(s.season, id, s.foldOn)
+      if (seen.has(cue)) return
+      seen.add(cue)
+      list.push({ kind: 'specimen', what: id, at, off: min(angle, .12), subject: post, intent: cue + '-' + id })
+    }
+    // He asks for a device first in the cold months. Edible mushrooms
+    // give the same answer as one another, so prefer the player's choice.
+    add(dialId)
+    add(mapperId)
+    const ready = bag.rememberedItem('mushrooms')
+    if (isMushroom(ready)) add(ready)
+    for (const id of goodMushrooms) add(id)
+    add(hookId)
+    add(wireId)
+    return choices(list)
+  }
+  function show(id, release) {
+    showing = { id, release, left: 2 }
+  }
   function step(s, dt, slot, others, sound, speak) {
     const at = watchPost(s.season)
     const distance = abs(s.x - at.x) < 58 ? hypot(s.x - at.x, s.z - at.z) : Infinity
     const near = s.mode === 'walk' && distance < 58
+    if (showing && (!near || distance > reach || s.food !== showing.id || (showing.left -= dt) <= 0)) {
+      const { id, release } = showing
+      showing = undefined
+      release(id)
+    }
     // Opening the map or backing up to read the board is still the same visit.
     if (spoken.size && (distance > 10 || at !== pose.at)) spoken.clear()
     if (!near && !pose.visible) return false
@@ -51,7 +90,7 @@ export function pickerPlay(ground, still = false) {
         visitor = p
         closest = d
       }
-      if (d <= 3.35 && who < rank && accepts(p.food, s.season)) {
+      if (d <= reach && who < rank && accepts(p.food, s.season)) {
         offer = p
         rank = who
       }
@@ -95,7 +134,7 @@ export function pickerPlay(ground, still = false) {
     pose.time = clock
     return true
   }
-  return { pose, step }
+  return { pose, step, target, show }
 }
 export function pickerBlocks(season, x, z, from) {
   const at = watchPost(season)

@@ -2169,6 +2169,9 @@ function finishTool() {
   const item = handItem(selection.recall())
   putInHand(item, item ? 'swap' : 'stow')
 }
+function releasePocketItem(id) {
+  if (selection.temporary === id) finishTool()
+}
 const canUseTool = () => canThrow() && !turningDay && !s.crackerLit && !tosses.charging &&
   !(s.fling < Infinity) && !s.tapes && !underMe() && !s.seat?.cycle
 // E may use a tool from any pocket. Never interrupt an ongoing action or
@@ -2619,6 +2622,7 @@ const providers = [
   () => writerRadioTarget(s, walkEye, offBy),
   () => sketchTarget(s, walkEye, offBy),
   () => grandma?.target(),
+  () => world?.picker?.target(s, bag, walkEye, offBy, handsAvailable),
   () => garmentOffer(s, walkEye, offBy),
   () => {
     const offer = shoeOffer(s, walkEye, offBy)
@@ -3276,6 +3280,11 @@ function interact(expected, picked) {
     if (grandma.use(what, id)) reachOut()
     return
   }
+  if (kind === 'specimen') {
+    putInHand(what, 'pocket', undefined, true)
+    if (s.food === what) world.picker.show(what, releasePocketItem)
+    return
+  }
   if (kind === 'aidFriend') {
     if (care.use(what)) {
       reachOut()
@@ -3795,6 +3804,8 @@ function takeFind({ id, day }, origin) {
 }
 function actionLabel(here, menu = false) {
   if (here.kind === 'market') return grocerLabel(here.what)
+  if (here.kind === 'specimen') return [tr('Показать Степану', 'Show Stepan') + ' · ' + titleOf(here.what),
+    HandHelping, { item: here.what }]
   if (here.kind === 'grandma') {
     const { what: act, id } = here
     const name = act === 'tea' ? tr('Чокнуться с бабушкой', 'Toast Grandma')
@@ -5905,9 +5916,6 @@ async function start(resumeView) {
     done: () => bag.unlock('snowman') })
   snow.men = snowmen
   s.pack = bag.pack
-  function releasePocketItem(id) {
-    if (selection.temporary === id) finishTool()
-  }
   strands = onFoot() ? strandPlay({ s, player, learned: id => bag.learn(id),
     canBorrow: canUsePocketTool,
     borrow(id) {

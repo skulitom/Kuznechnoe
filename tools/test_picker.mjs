@@ -8,6 +8,7 @@ import { hookId, wireId } from '../src/strandTools.js'
 import { foldRoom } from '../src/foldRoomPlan.js'
 import { exchangeFace, fieldSlip } from '../src/pickerView.js'
 import { pickerLines } from '../src/pickerLines.js'
+import { resolveChoice, sameOffer } from '../src/offers.js'
 import { toggleLanguage, tr } from '../src/language.js'
 
 const visitor = (season, food, slot = 0) => {
@@ -15,13 +16,70 @@ const visitor = (season, food, slot = 0) => {
   return { mode: 'walk', x: x + 2, z, food, slot, season }
 }
 function walk(still = false) {
-  const heard = [], spoken = [], { pose, step } = pickerPlay(() => 19, still)
+  const heard = [], spoken = [], { pose, step, target, show } = pickerPlay(() => 19, still)
   function wait(n, me, ...company) {
     for (let i = 0; i < n; i++) step(me, .05, me.slot, company, kind => heard.push(kind), key => spoken.push(key))
     return pose
   }
-  return { wait, pose, heard, spoken }
+  return { wait, pose, heard, spoken, target, show }
 }
+
+function specimens(...items) {
+  return { lent: new Set(), portions: id => +items.includes(id), rememberedItem: () => 'lisichka' }
+}
+
+test('Stepan sees a chosen pocket specimen for the same pause as a held one, once a visit', () => {
+  const { wait, target, show, pose, spoken } = walk(true)
+  const me = visitor(1, 'alenka'), bag = specimens('bely', 'lisichka', 'muhomor', dialId, hookId, wireId)
+  const look = () => target(me, bag, () => 20.6, () => .05, () => true)
+  assert.equal(look(), undefined, 'no invisible target')
+  wait(10, me)
+  const offer = look()
+  assert.equal(offer.what, 'lisichka')
+  assert.deepEqual(offer.more.map(o => o.what), [hookId, wireId])
+  assert.ok(sameOffer(offer, look()))
+  assert.deepEqual(spoken, ['pickerCap'])
+  assert.equal(me.food, 'alenka')
+  assert.equal(pose.item, undefined)
+  me.food = offer.what
+  show(offer.what, id => { assert.equal(id, me.food); me.food = 'alenka' })
+  wait(20, me)
+  assert.equal(pose.point, 0)
+  assert.equal(look(), undefined)
+  wait(12, me)
+  assert.equal(pose.point, 1)
+  assert.deepEqual(spoken, ['pickerCap', 'pickerCopper'])
+  wait(12, me)
+  assert.equal(me.food, 'alenka')
+  assert.equal(pose.item, 'lisichka', 'keep pointing for a companion to look around')
+  wait(60, me)
+  assert.equal(look().what, hookId)
+  assert.equal(resolveChoice(look(), offer), undefined)
+  me.foldOn = true
+  assert.equal(resolveChoice(look(), offer.more[0]), undefined)
+  assert.equal(look().more, undefined, 'the two tools now prompt the same response')
+})
+
+test('the active visitor, aim, seasonal request and availability determine the options', () => {
+  const { wait, target } = walk()
+  const me = visitor(3, 'alenka'), bag = specimens('muhomor', mapperId, dialId)
+  const look = (angle = 0, free = true) => target(me, bag, () => 20.6, () => angle, () => free)
+  wait(1, me)
+  assert.equal(look().what, dialId)
+  assert.equal(look(.65), undefined)
+  assert.equal(look(0, false), undefined)
+  bag.lent.add(dialId)
+  assert.equal(look().what, mapperId)
+  bag.lent.add(mapperId)
+  assert.equal(look(), undefined)
+  bag.lent.clear()
+  const friend = visitor(3, 'bely', 1)
+  wait(1, me, friend)
+  assert.equal(look(), undefined)
+  wait(70, me)
+  me.x += 1.4
+  assert.equal(look(), undefined)
+})
 
 test('each spoken cue matches both lines on the instrument in either language', () => {
   const text = []

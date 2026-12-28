@@ -686,8 +686,11 @@ On the road west between the ponds, Stepan Fomich listens to a mushroom. He is v
 about what counts as an individual. If he says there are six chanterelles behind him, there really
 are six in season. Have him listen, pause, then point. Give the second player time to turn round.
 
-Show him an edible mushroom. Check the board and the orange stake in the willows. The transformer is
-there even if nobody meets him. In spring and winter he will also take a look at the map or Forecast.
+He notices an edible mushroom in your hand. Face him and press **E** to show one from your bag.
+When there are several choices, hold **E** to pick a specimen. You keep whatever you show him.
+
+Check the board and the orange stake in the willows. The transformer is there even if nobody
+meets him. In spring and winter he will also take a look at the map or Forecast.
 In winter find him on the other bank. Follow his finger past the fir branch and the fishing box onto
 the ice. Come back in summer and try standing there.
 
