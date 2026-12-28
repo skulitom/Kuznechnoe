@@ -23,12 +23,21 @@ export const shown = key => key === 'look' ? '×' + tuning.look.toFixed(1) : key
 
 // Sliders share the readout and persistence. Only a lens change needs
 // a live 3D preview. Resize the drawing buffer once on release.
+function lensShape(degrees) {
+  const angle = degrees * Math.PI / 360
+  const dx = 21 * Math.sin(angle), y = 24 - 21 * Math.cos(angle)
+  return `M21 24L${21 - dx} ${y}A21 21 0 0 1 ${21 + dx} ${y}Z`
+}
+
 export function tuningRange(input, { lens, sound, resize }) {
   const key = input.dataset.tune
   input.oninput = () => {
     tune(key, +input.value)
     input.nextElementSibling.textContent = shown(key)
-    if (key === 'lens') lens(tuning.lens)
+    if (key === 'lens') {
+      input.previousElementSibling?.querySelector('.lensAngle path')?.setAttribute('d', lensShape(tuning.lens))
+      lens(tuning.lens)
+    }
     if (key === 'volume' || key === 'footsteps') sound(tuning.volume, tuning.footsteps)
   }
   if (key === 'resolution') input.onchange = () => resize(tuning.resolution)
@@ -54,7 +63,10 @@ export function tuningSheet({ touch, sound, enabled = true, labels = true, fulls
     footsteps: [tr('Шаги', 'Footsteps')],
   }
   const row = key => {
-    const [name, note] = names[key], words = `<span>${name}${note ? `<small>${note}</small>` : ''}</span>`
+    const diagram = key === 'lens' ? `<svg aria-hidden="true" class="lensAngle" width="38" height="26" viewBox="0 0 42 28">
+      <path d="${lensShape(tuning.lens)}" fill="#84e0d342" stroke="#87e4d3" stroke-width="1.5"/>
+      <circle cx="21" cy="24" r="3" fill="#ffda94"/></svg>` : ''
+    const [name, note] = names[key], words = `<span>${diagram}${name}${note ? `<small>${note}</small>` : ''}</span>`
     if (!ranges[key]) return `<button role="switch" aria-checked="${state[key]}" data-tune="${key}">${words}<i class="switch"></i></button>`
     const [low, high, step] = ranges[key]
     return `<label>${words}<input type="range" min="${low}" max="${high}" step="${step}" value="${tuning[key]}" data-tune="${key}"><output>${shown(key)}</output></label>`

@@ -46,7 +46,7 @@
 }
 /* Somebody whistled or said something. */
 .calling .playerNumber {
-  animation: calling .6s ease-in-out infinite alternate;
+  animation: calling .42s ease-in-out 2 alternate;
 }
 @keyframes calling {
   to { box-shadow: 0 0 0 3px #ffd37a; }
@@ -470,3 +470,42 @@ dialog.together {
   flex-basis: 100%;
   margin: 0;
 }
+
+.partyCount {
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.partySeats {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+}
+.partySeats i {
+  position: relative;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  width: 23px;
+  height: 23px;
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 760;
+  background: var(--jacket);
+  color: #0d2934;
+}
+.partySeats i:empty { border: 1px dashed #a1c1c6 }
+.partySeats svg {
+  position: absolute;
+  bottom: -3px;
+  right: -2px;
+  color: #104239;
+  background: var(--highlight, #8de5c1);
+  border-radius: 50%;
+  stroke-width: 3;
+}
+#app.quietCues :is(.calling, .marked) .playerNumber { animation: none }
+@media (prefers-reduced-motion: reduce) {
+  :is(.calling, .marked) .playerNumber { animation: none }
+}
+.calling .playerNumber { outline: 2px solid #ffd37a }

@@ -2839,3 +2839,8 @@ dialog.preferences {
     right: 5px;
   }
 }
+
+.tuning .lensAngle {
+  margin-right: 6px;
+  vertical-align: middle;
+}

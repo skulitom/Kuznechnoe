@@ -36,8 +36,8 @@ export function mainMenu({ app, icon, begin, language, settings, multiplayer, pa
   const active = paused || interrupted ? game : null
   const inStory = active === 'tuesday'
   let saves, current, listing = false, deletedOriginal = false
-  const button = (id, shape, label, note, attrs = '') =>
-    `<button id="${id}" ${attrs}>${icon(shape, 22)}<span>${label}${note ? '<small>' + note + '</small>' : ''}</span>${icon(ChevronRight, 17)}</button>`
+  const button = (id, shape, label, note, attrs = '', end = ChevronRight) =>
+    `<button id="${id}" ${attrs}>${icon(shape, 22)}<span>${label}${note ? '<small>' + note + '</small>' : ''}</span>${icon(end, 17)}</button>`
   function draw() {
     saves = menuSaves()
     current = inStory ? saves.find(row => row.id === crew) : saves[0]
@@ -54,14 +54,14 @@ export function mainMenu({ app, icon, begin, language, settings, multiplayer, pa
       const kind = inStory && row.id === crew ? tr('Сейчас', 'Playing') :
         row.together ? tr('Вместе', 'Together') : tr('В одиночку', 'Solo')
       return saveEntry(row, button('saved' + i, row.together ? UsersRound : UserRound, slotName(row) + ' · ' + saveClock(row),
-        kind + (saved ? ' · ' + saved : ''), 'data-slot="' + i + '"'), icon)
+        kind + (saved ? ' · ' + saved : ''), 'data-slot="' + i + '"' + (inStory && row.id === crew ? ' aria-current="true"' : '')), icon)
     })
     body.innerHTML = `<section class="frontPage" aria-labelledby="frontTitle">
       <h1 id="frontTitle">${tr('Кузнечное', 'Kuznechnoe')}</h1>
       ${listing ? `<button id="menuBack">${icon(ArrowLeft)}${tr('Назад', 'Back')}</button>
         <h2>${tr('Загрузить игру', 'Load game')}</h2>
         <div class="menuActions savedGames">${rows.join('')}</div>`
-        : `${interrupted ? '<div class="menuActions resumeGame">' + button('menuResume', Play, tr('Продолжить игру', 'Resume game'), session) + '</div>' : ''}
+        : `${interrupted ? '<div class="menuActions resumeGame">' + button('menuResume', Play, tr('Продолжить игру', 'Resume game'), session, '', interrupted.together ? UsersRound : UserRound) + '</div>' : ''}
         ${paused && active === 'explore' ? '<div class="menuActions resumeWalk">' + button('menuExplore', Play, tr('Продолжить прогулку', 'Resume exploring'), 'Esc') + '</div>' : ''}
         <h2>${title}</h2>
         <div class="menuActions">

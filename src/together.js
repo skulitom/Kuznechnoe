@@ -1029,13 +1029,19 @@ export function together({ journal, bagSaved, keepSky, watch, world, s, player, 
     }).join('')
   }
   const gathered = () => {
-    const count = others.length + 1
+    // Match numbered seats to the markers in the world. A tick is an actual
+    // readiness vote. A vacant seat never assumes a specific future slot.
+    const slots = [party.slot, ...others.map(p => p.slot)].sort()
+    const count = slots.length, total = gate?.waiting ? Math.max(gate.waiting, count) : partySize
+    const seats = `<span class="partySeats" aria-hidden="true">${slots.map(slot =>
+      `<i style="--jacket:${markerColor(slot)}">${slot + 1}${gate?.waiting && gate.voted(slot) ? icon(Check, 12) : ''}</i>`
+    ).join('')}${'<i></i>'.repeat(Math.max(0, total - count))}</span>`
     if (gate?.waiting) {
       const voted = [party.slot, ...others.map(p => p.slot)].filter(gate.voted).length
-      return tr('Готовы', 'Ready to start') + '<b>' + voted + ' / ' + Math.max(gate.waiting, count) + '</b>'
+      return tr('Готовы', 'Ready to start') + seats + '<b>' + voted + ' / ' + total + '</b>'
     }
     return `${mode === 'waiting' ? tr('Ждём друзей', 'Waiting for friends')
-      : count === partySize ? tr('Все в сборе', 'Group full') : tr('На прогулке', 'On this walk')}<b>${count} / ${partySize}</b>`
+      : count === partySize ? tr('Все в сборе', 'Group full') : tr('На прогулке', 'On this walk')}${seats}<b>${count} / ${partySize}</b>`
   }
   // Friends come and go. A name that is being typed stays where it is, and only the rows around it change.
   let onPage

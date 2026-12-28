@@ -181,3 +181,8 @@
 @media (max-aspect-ratio: 5/3) {
   #mainMenu .lakeScene { width: 166.667dvh; left: 69%; transform: translateX(-69%) }
 }
+
+#mainMenu .savedGames [aria-current="true"] {
+  box-shadow: inset 3px 0 #ffcf78;
+  background: #214551de;
+}
