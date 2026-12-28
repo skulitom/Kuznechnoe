@@ -75,16 +75,19 @@ export function reviseProof(s, bag, part, sound) {
   if (what === 'slip') {
     if (!s.pressInk) return tryAgain('wagon-mark')
     p.filed = true
+    bag.learn('proof-fold')
   } else if (what === 'wheel') {
     if (p.motion) return false
     if (bag.weighbill !== 3) return tryAgain('balance-mark')
     p.motion = 1
     p.stamps |= bright(p) ? 2 : 1
     bag.learn('proof-clock')
+    if (bright(p)) bag.learn('proof-light')
   } else if (what === 'lamp') {
     if (!bag.knows('direct-line')) return tryAgain('ivory-mark')
     p.lit = !p.lit
     p.beam = 0
+    if (p.lit) bag.learn('proof-light')
   } else if (what === 'chair') {
     p.out = !p.out
   } else if (what === 'lever') {

@@ -4,6 +4,7 @@ import { food, mealTime } from './foodPlan.js'
 import { tr } from './language.js'
 import { pressBoard, pressExit, pressMachine, pressPoint, sidingLanding } from './pressSidingPlan.js'
 import { callShunter } from './pressTrain.js'
+import { grams } from './quarryShift.js'
 import { advanceProof, controls, facesPress, newProof, proofLabel, proofTarget, reviseProof } from './roomProof.js'
 
 const bell = site => pressPoint(site, .45, 1.35, -.21)
@@ -181,7 +182,17 @@ export function sidingPlay({ s, bag, eye, offBy, sound, onProof }) {
       }
       dirty = true
     }
-    if (s.roomProof && advanceProof(s, dt, eye, others, reduced, bag.knows('direct-line'), sound)) dirty = true
+    if (s.roomProof) {
+      // A player can read the waybill without stepping away from the wheel.
+      const p = s.roomProof, wired = bag.knows('direct-line')
+      const weight = bag.weighbill === 3 ? grams(s.discoveries) : null
+      if (p.wired !== wired || p.counterweight !== weight) {
+        p.wired = wired
+        p.counterweight = weight
+        dirty = true
+      }
+      if (advanceProof(s, dt, eye, others, reduced, wired, sound)) dirty = true
+    }
     return dirty
   }
   return { target, use, step }

@@ -119,8 +119,31 @@ function twinStamps(root, add) {
   }
 }
 
+// The same two seams, weight and six red spokes as on the waybill.
+// Older impressions sometimes have no saved cut. Leave their weight blank.
+function balance(flywheel, add) {
+  const block = metalwork()
+  block.box(0, 0, 0, 108, 50, 18, 0x514e4c)
+  block.rod([-53, 4, 9], [53, 16, 9], 3, 0xbbe7ef)
+  block.rod([-53, -14, 9], [53, -2, 9], 4, 0xe6a871)
+  block.box(0, 2, 13, 50, 42, 2, dark)
+  const weight = add(flywheel, 'test cut', block, 0, -94, 20)
+  const numbers = new Map()
+  return grams => {
+    weight.visible = grams != null
+    if (!weight.visible) return
+    if (grams && !numbers.has(grams)) {
+      const face = timeStamp(String(grams)).translate(8.5, -6, 0)
+      const enamel = new T.MeshBasicMaterial({ color: 0xffefc1 })
+      numbers.set(grams, add(weight, grams + ' g', face, 0, 2, 15, enamel))
+    }
+    for (const [n, label] of numbers) label.visible = grams === n
+  }
+}
+
 export function proofModel({ root, sheet, furniture, receipt, clock, crank, flywheel, add }) {
   const twin = twinStamps(root, add)
+  const weigh = balance(flywheel, add)
   const readouts = ['05:59', '06:01'].map((time, i) =>
     add(furniture, 'CRT ' + time, timeStamp(time).scale(.65, .65, 1), 30, 132, 74,
       new T.MeshBasicMaterial({ color: i ? 0xffb599 : 0xa3ecfa })))
@@ -129,6 +152,8 @@ export function proofModel({ root, sheet, furniture, receipt, clock, crank, flyw
     part(new T.CylinderGeometry(32, 32, 4, 16), brass).translate(0, -13, 0),
   ]), 143, 196, 78)
   const bulb = add(shade, 'light switch', new T.SphereGeometry(15, 12, 10), 0, -15, 0, new T.MeshBasicMaterial())
+  const eye = add(shade, 'telephone eye', new T.SphereGeometry(6, 8, 6), 0, 15, 0,
+    new T.MeshBasicMaterial({ color: 0x73ffc3 }))
   const cast = add(sheet, 'shadow on the rug', chairShadow(), 43, 12, 218,
     new T.MeshBasicMaterial({ vertexColors: true }))
   cast.scale.set(.65, 1, .5)
@@ -155,6 +180,8 @@ export function proofModel({ root, sheet, furniture, receipt, clock, crank, flyw
   const ease = T.MathUtils.smoothstep
   return p => {
     twin(p)
+    weigh(p?.counterweight)
+    eye.visible = !!p?.wired
     clock.visible = !p
     for (const [id, card] of Object.entries(cards)) card.visible = p?.cue === id
     if (p?.cue && !cards[p.cue]) cards[p.cue] = add(root, p.cue, die(p.cue), 0, 1553, 218)

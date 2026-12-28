@@ -68,10 +68,27 @@ export function pressLeads(s, bag, stage) {
       : ['На рисунке с пресса гвоздь рядом с маленьким люком. На борту красного вагона.',
         'The press drew a nail beside a little hatch in the side of a red freight wagon.'])
   }
-  if (bag.weighbill === 3 && knows('direct-line') && (bag.loadInk || bag.loadPending) && !s?.roomProof) {
+  // Keep a pinned drawing alive when its other half turns up. A walker
+  // who tried one handle has no reason to know about the other two.
+  const ready = bag.weighbill === 3 && knows('direct-line') && (bag.loadInk || bag.loadPending)
+  if (ready && !s?.roomProof) {
     add('little-room', ['Снова взглянуть на оттиск', 'Take another look at the print'],
       ['На оттиске у путей всё на месте. Почти. Перед столом пустой прямоугольник ковра.',
         'Everything in the print by the tracks is in place. Almost. A rectangle of bare rug in front of the desk.'])
+  } else {
+    const retry = id => marked(id) && (!s?.roomProof || cue === id)
+    if (retry('balance-mark') && bag.weighbill === 3 && !knows('proof-clock')) add('balance-mark',
+      ['Проверить маховик на повороте', 'Check the wheel at the bend'],
+      ['Рядом с привесом в накладной — красное колесо с шестью спицами. Такое я уже пытался повернуть.',
+        'Beside the extra weight on the waybill, a red wheel with six spokes. I tried to turn one just like it.'], 'waybill')
+    if (retry('ivory-mark') && knows('direct-line') && !knows('proof-light')) add('ivory-mark',
+      ['Снова нажать на лампу у путей', 'Try the lamp by the tracks again'],
+      ['В трубке щёлкнуло. Зелёный глазок на телефоне в точности как на рисунке из-под абажура.',
+        'A click on the line. The green eye on the phone matches the one in the drawing under the shade.'])
+    if (retry('wagon-mark') && (bag.loadInk || bag.loadPending) && !knows('proof-fold')) add('wagon-mark',
+      ['Сверить царапину у пресса', 'Check the scratch at the press'],
+      ['У пресса болталась полоска без подписи. А на граните в вагоне теперь моя закорючка.',
+        'An unsigned strip hung from the press. The granite in the wagon carries my scribble now.'])
   }
   return leads
 }

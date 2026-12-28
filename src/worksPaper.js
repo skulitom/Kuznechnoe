@@ -160,6 +160,15 @@ function waybill(bits, bag) {
   const front = row(128, tr('Отгрузка · ВТ', 'Sent · TUE'), '23:59:59') +
     row(162, tr('Приёмка · ВТ', 'Received · TUE'), '06:00:00') + rule(177) +
     row(209, tr('Гранит ', 'Granite ') + mark(bits), '+' + grams(bits) + tr(' г', ' g')) +
+    `<g transform="translate(204 202)">
+      <g stroke="${rust}" stroke-width="3" fill="none">
+        <circle r="17"/><path d="M-17 0H17M-8.5-15l17 30M8.5-15l-17 30"/>
+      </g>
+      <circle r="4" fill="${ink}"/><circle cy="-17" r="3" fill="#fff2c4" stroke="${rust}"/>
+      <rect x="-9" y="9" width="18" height="10" rx="1" fill="#554f4b"/>
+      <path d="M-9 13l18-2" stroke="#bbe7ef" stroke-width="2"/>
+      <path d="M-9 17l18-2" stroke="#e6a871" stroke-width="2"/>
+    </g>` +
     row(242, tr('Ровное', 'Rovnoye'), tr('−18 ч', '−18 h')) +
     row(275, tr('Кузнечное', 'Kuznechnoe'), tr('+1 вторник', '+1 Tuesday')) + rule(288) +
     text(170, 321, tr('«Попрошу поднять — спроси,', '“If I ask for a lift,')) +

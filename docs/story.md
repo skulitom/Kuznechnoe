@@ -1019,6 +1019,14 @@ Walk away and the phone keeps each unsolved sketch separately, even if someone e
 already knows the answer. An unaddressed visit still produces only the envelope and pencil. There are no
 jammed controls to investigate yet.
 
+Each sketch has a way back. Answer the ivory phone and the same green eye lights on the
+shade. Read the waybill and a red six-spoked wheel appears beside the weight. The
+counterweight on the real wheel carries the two veins and the number of grams chipped off.
+Scratch the granite and the hanging paper picks up that exact line on the next print.
+If you pinned a sketch, it changes in place as you find the other half. Once the control
+works, the phone files what you did. A beam passing over the paper teaches a bystander
+nothing. You have to try the switch or punch a time in the light.
+
 | Touch | If it sticks | What changes |
 | --- | --- | --- |
 | The red wheel | A block on scales. Its blue and copper veins repeat in the actual test block, in the jaws and in the first layer at the wagon. Restore it, compare the strips and read the waybill from your printer. | The wheel punches one of the two times above it. The little screen tells you which. |

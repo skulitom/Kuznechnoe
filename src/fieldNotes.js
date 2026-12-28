@@ -307,6 +307,12 @@ function observed(s, bag, keep) {
   note(knows('proof-clock'), 'rail', 'proof-clock', ['Минута туда, минута сюда', 'A minute either way'],
     ['На верхнем штампе два времени. Поворачиваю колесо, прокалывается только одно.',
       'Two times on the stamp above the wheel. Each turn punches just one.'])
+  note(knows('proof-light'), 'rail', 'proof-light', ['Под лампой', 'Under the lamp'],
+    ['Под абажуром светло. На крошечном экране уже 06:01. А только что было без минуты шесть.',
+      'Light under the shade. The little screen reads 06:01. A moment ago it was a minute to six.'])
+  note(knows('proof-fold'), 'rail', 'proof-fold', ['Под полом', 'Under the floor'],
+    ['Моя царапина с гранита оказалась на полоске. Подогнул её под комнату.',
+      'My scratch in the granite turned up on the strip. I folded it under the room.'])
   note(knows('spare-place'), 'rail', 'spare-place', ['Свободное место', 'A place laid'],
     ['Оставил место за столом. На обороте оттиска — след от стакана. Откуда я знаю этот почерк?',
       'I left a place at the desk. A tea ring on the back of the slip. Where do I know that handwriting from?'])

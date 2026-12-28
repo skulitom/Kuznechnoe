@@ -9,7 +9,7 @@ import { pocket } from '../src/pocket.js'
 import { sidingPlay, sidingLabel } from '../src/pressSiding.js'
 import { pressLandings, pressMachine, pressPoint } from '../src/pressSidingPlan.js'
 import { pressSidingView } from '../src/pressSidingView.js'
-import { dayPlan, questBits, questRows } from '../src/questTracker.js'
+import { clues, dayPlan, questBits, questRows } from '../src/questTracker.js'
 import { controls } from '../src/roomProof.js'
 import { installCanvas } from './pageParts.mjs'
 
@@ -104,6 +104,55 @@ test('the stuck wheel recognises my existing paper, even when I ignored the othe
   }
 })
 
+test('one jam is enough for a return lead. Its pin follows the evidence until that same control works', () => {
+  const cases = [
+    ['lamp', 'light', 'ivory-mark', 'proof-light', bag => bag.learn('direct-line'), /lamp/],
+    ['slip', 'fold', 'wagon-mark', 'proof-fold', bag => bag.scratchLoad(ink), /scratch/],
+    ['wheel', 'wind', 'balance-mark', 'proof-clock', bag => [1, 2, 3].every(n => bag.fileWeighing(n)), /wheel/],
+  ]
+  for (const [key, act, id, lesson, find, pattern] of cases) {
+    const { s, bag, press, load, step } = atPress({ neural: true, issued: true })
+    press(key, act)
+    assert.ok(bag.focusOn(id))
+    s.z += 31
+    step()
+    assert.ok(find(bag))
+    const plan = () => dayPlan(questBits(s, bag), s, load(), 100)
+    const [lead] = plan()
+    assert.equal(lead.task, id)
+    assert.match(lead.text[1], pattern)
+    assert.equal(lead.paper, key === 'wheel' ? 'waybill' : undefined)
+    assert.equal(plan().filter(row => cases.some(c => c[2] === row.task)).length, 1)
+    assert.ok(!load().knows(lesson) && !plan().some(row => row.task === 'little-room'))
+    s.z -= 31
+    step()
+    press('lever', 'print')
+    step(3.6)
+    press(key, act)
+    s.z += 31
+    step()
+    assert.ok(load().knows(lesson) && !plan().some(row => row.task === id))
+    const read = fieldNotes({}, load(), 'rail')
+    assert.ok(read.some(row => row.id === lesson))
+    assert.deepEqual(savedDiscoveries(read.map(row => row.id))[0].notes, read)
+  }
+})
+
+test('a waybill read in front of the stuck wheel changes the machine and the open lead together', () => {
+  const { s, p, press, step, bag } = atPress({ neural: true, issued: true, weighbill: 2, papers: ['waybill'] })
+  s.discoveries = clues.right
+  press('wheel', 'wind')
+  assert.equal(p.counterweight, null)
+  assert.ok(bag.fileWeighing(3))
+  step()
+  assert.equal(p.counterweight, 40)
+  const [lead] = dayPlan(questBits(s, bag), s, bag)
+  assert.match(lead.text[1], /wheel/)
+  assert.equal(lead.paper, 'waybill')
+  press('wheel', 'wind')
+  assert.ok(!p.cue && p.stamps === 1 && !p.wired && !bag.knows('proof-light'))
+})
+
 test('both orders work, stale pulls and a friend’s hand cannot file my version. Stepping away clears the machine', () => {
   for (const [slot, light] of [true, false, true, false].entries()) {
     const { p, s, aim, step, press, use, tasks, sounds, bag, load } = atPress(seed, slot)
@@ -167,8 +216,10 @@ test('a partner on the correct side of the sheet can light it. A lone walker has
   assert.ok(!p.beam)
   step(.1, [{ told: beam }])
   assert.equal(p.beam, 2.4)
+  assert.ok(!bag.knows('proof-light'))
   press('wheel', 'wind')
   assert.equal(p.stamps, 2)
+  assert.ok(bag.knows('proof-light'))
   step(2.5)
   assert.equal(p.beam, 0)
   s.flashlight = true
@@ -251,6 +302,14 @@ test('the press shows the actual drawing and every control can be seen from each
     }
   }
   const parts = { lamp: ['green shade', 'light switch'], lever: ['press lever'], wheel: ['flywheel'] }
+  check(parts, { counterweight: null, wired: false })
+  assert.ok(!item('test cut').visible && !item('telephone eye').visible)
+  for (const counterweight of [20, 40, 60, 0, 40]) {
+    check(parts, { counterweight, wired: true })
+    assert.ok(item('test cut').visible && item('telephone eye').visible)
+    const labels = item('test cut').children.filter(child => child.visible)
+    assert.deepEqual(labels.map(child => child.name), counterweight ? [counterweight + ' g'] : [])
+  }
   for (const cue of ['ivory-mark', 'wagon-mark', 'balance-mark']) {
     check({ ...parts, slip: ['carbon slip', 'pencil mark'] }, { cue })
     assert.ok(item(cue).visible)

@@ -55,6 +55,7 @@ def turn(p, site, slot, tuck, torch=None, signature=None, sugar=None):
     press('slip', 'fold')
     press('wheel', 'wind')
     until(p, 's.pressSiding.proof?.rise===1')
+    assert {'proof-clock', 'proof-light', 'proof-fold'} <= set(saved(p)['learned'])
     assert not saved(p).get('roomOrder')
     if tuck:
         press('out', 'tuck')
@@ -137,6 +138,7 @@ def play(pages):
     turn(host, site, 0, True, guest)
     if guest:
         assert not saved(guest).get('roomOrder')
+        assert {'proof-clock', 'proof-light', 'proof-fold'}.isdisjoint(saved(guest)['learned'])
         turn(guest, site, 1, False, sugar=0)
         assert state(host)['pressSiding']['proof']['sealed']
         host.click('#settings')

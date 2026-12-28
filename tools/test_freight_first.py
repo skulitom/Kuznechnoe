@@ -44,7 +44,9 @@ def early_visit(p, site):
     until(p, "s.pressSiding.proof?.cue==='ivory-mark' && !s.pressSiding.proof.lit")
     press('wheel', 'wind')
     until(p, "s.pressSiding.proof?.cue==='balance-mark' && !s.pressSiding.proof.stamps")
-    assert {'ivory-mark', 'balance-mark'} <= set(saved(p)['learned'])
+    evidence = set(saved(p)['learned'])
+    assert {'ivory-mark', 'balance-mark', 'proof-fold'} <= evidence
+    assert {'proof-light', 'proof-clock'}.isdisjoint(evidence)
     assert not saved(p).get('roomOrder')
     print('The hanging paper worked. The lamp and the wheel both left clues.', flush=True)
 
