@@ -30,7 +30,7 @@ Jump to [home and the first delivery](#home-and-the-first-delivery), [post and t
 
 | Where | Player action | Progress and limits |
 | --- | --- | --- |
-| [Notepad](../src/notepadPrint.js) in the study | **File → Print…** or **Ctrl+P**. Pick one page of the document or selection. Collect it with E and inspect with R. | The printer accepts a job when powered and free. Each player has a private tray and one personal [printout](../src/homePrint.js). Taking a replacement changes that page. Dawn clears both. Saved files stay on the computer. |
+| [Notepad](../src/notepadPrint.js) in the study | **File → Print…** or **Ctrl+P**. Pick one page of the document or selection. Collect it with E and inspect with R. | The printer accepts a job when powered and free. Each player has a private tray and one personal [printout](../src/homePrint.js). Inspecting a fresh sheet counts the date printed in its footer. Replacing it changes that page. Dawn clears both. Saved files stay on the computer. |
 | [Bin envelope](../src/claimDesk.js) and [pencil](../src/pencil.js) | Hold the envelope at a lid. Choose **Mark and send** there with E or from Inspect. | The pencil opens. Posting consumes the envelope and keeps the drawing. |
 | [Duplicate at another lid](../src/claimDesk.js) | Take the matching duplicate from a different lid. | Inspect it to record the find. Turn it over for the sketch. The pencil line survives reload. |
 | [Unplugged TV](../src/claimDesk.js) and [lamp carbon](../src/deskCarbon.js) | Tune the set to the mark on the duplicate. | A blank return address. The next visit after registration shows the room and the lamp. |

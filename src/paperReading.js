@@ -10,6 +10,7 @@ export function readPaper(id, bag, day, reverse = false, readOrder) {
     const learn = note && !bag.knows(note) ? () => bag.learn(note, true) : undefined
     return bag.markPaperSeen(id, true, learn)
   }
+  if (id === 'printout') return bag.readPrintout(day)
   if (id === 'fax') return bag.readFax(day)
   if (id === 'duplicate' && bag.claimStage === 'posted')
     return bag.markPaperSeen(id, false, () => bag.fileClaim('copy', bag.paperData(id), undefined, day))

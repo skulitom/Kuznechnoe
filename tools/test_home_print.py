@@ -95,7 +95,9 @@ def exercise(pages):
         assert words not in str(saved(p)) and 'Blueberry pie' not in str(saved(other))
         print('Two people printed different pages from the same desk and read only their own.')
         return
+    assert not saved(p).get('checkedDate')
     printed(p, 'Flour, 2 cups')
+    assert saved(p)['checkedDate'] == 1 and not state(p)['watch']['noticed']
     words = note(p)
     printed(p, words, replace=True)
     assert 'Changed after printing' not in str(saved(p))
@@ -104,7 +106,15 @@ def exercise(pages):
     ordinary(p)
     assert 'printout' not in state(p)['phone'].get('papers', [])
     assert 'queuedPrint' not in saved(p) and 'printout' not in saved(p)
+    assert not state(p)['watch']['noticed']
     print('Two personal sheets and a clean tray at dawn. The service still has no address.', flush=True)
+
+    words = note(p)
+    assert not state(p)['watch']['noticed']
+    printed(p, words)
+    assert state(p)['watch']['noticed']
+    ordinary(p)
+    print('Read the same date on a fresh page. Still no claim, calendar or objective.', flush=True)
 
     tune_tv(p, draw=True, porch=True)
     print('The first signed fax has the same roller nick as the recipe.')

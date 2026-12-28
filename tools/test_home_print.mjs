@@ -107,3 +107,36 @@ test('unknown documents cannot put a sheet in the folder or start a print in Exp
   const other = file({ printout: sheet, queuedPrint: sheet }).load()
   assert.ok(!other.queuePrint(sheet) && !other.queuedPrint && !other.printout && !other.hasPaper('printout'))
 })
+
+test('a date on a fresh page is personal evidence even without an address or an objective', () => {
+  const { load, store } = file(), bag = load()
+  assert.ok(!bag.readPrintout(1))
+  assert.ok(bag.queuePrint(sheet) && bag.takePaper('printout'))
+  assert.ok(!bag.checkedDate)
+  assert.ok(readPaper('printout', bag, 1))
+  assert.equal(load().checkedDate, 1)
+  assert.ok(readPaper('printout', bag, 2))
+  assert.ok(!load().noticedRepeat, 'reading yesterday’s paper twice')
+  bag.nextDay()
+  const later = { ...sheet, date: 'Tue, 14 Jun 10:59' }
+  assert.ok(bag.queuePrint(later) && bag.takePaper('printout'))
+  store.full = true
+  assert.ok(!readPaper('printout', bag, 2))
+  assert.ok(!bag.noticedRepeat && !bag.paperSeen('printout'))
+  store.full = false
+  assert.ok(readPaper('printout', bag, 2))
+  const after = load()
+  assert.ok(after.noticedRepeat)
+  assert.ok(!after.claimStage && !after.hasToken && !after.needsFax && !after.knows('addressed'))
+  assert.deepEqual(dayPlan(0, {}, after), [])
+  assert.ok(!after.canPinDate && !after.linked)
+})
+
+test('a typed date and invalid footer confer no evidence', () => {
+  const bag = file().load()
+  for (const date of ['', 'Tue, 14 Jun 24:00', 'Tue, 14 Jun 06:60', 'Вт, 14 июня 05:59']) {
+    assert.ok(bag.queuePrint({ ...sheet, date, lines: [sheet.date] }))
+    assert.ok(bag.takePaper('printout') && readPaper('printout', bag, 4))
+    assert.ok(!bag.checkedDate && !bag.noticedRepeat)
+  }
+})

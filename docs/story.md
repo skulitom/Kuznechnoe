@@ -147,8 +147,10 @@ Show the hour on the phone or let the player raise the watch with **T**.
 | Midnight or sleep | The crew wakes at home | The hour returns to 06:00 and the weather clears. A complete Forecast lets the crew keep the season. The date still says June. |
 
 Reading a date on two different mornings is personal evidence. A player can tear a page, check the
-phone or read dated paperwork. Walking past the calendar, hearing a knock or seeing a friend's progress
-doesn't count. Reading an old fax again supplies no new date. No countdown or announcement of the loop.
+phone or read dated paperwork. Printing the recipe again and inspecting the new page works.
+The printer stamps the date below the player's own words. The preview stays on the computer.
+Walking past the calendar, hearing a knock or seeing a friend's progress doesn't count. Reading
+an old fax again supplies no new date. No countdown or announcement of the loop.
 
 [Clock](../src/storyClock.js) · [Weather at dawn](../src/conditions.js) · [Routine](../src/townRoutine.js) ·
 [Calendar](../src/wallCalendar.js) · [Thread](../src/threadLine.js) · [Breakfast](../src/teaPlan.js) ·

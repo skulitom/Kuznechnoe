@@ -125,7 +125,13 @@ export function periodName(period) {
   return names[periods.indexOf(period)] ?? names[0]
 }
 
-export const storyDate = (short = false) => short ? tr('ВТ 14', 'Tue 14') : tr('Вт, 14 июня', 'Tue, 14 Jun')
+const dates = ['Вт, 14 июня', 'Tue, 14 Jun']
+export const storyDate = (short = false) => short ? tr('ВТ 14', 'Tue 14') : tr(...dates)
+// A page can be printed in one language and read after switching to the other.
+export function datedPrint(stamp) {
+  return typeof stamp === 'string' && dates.includes(stamp.slice(0, -6)) &&
+    /^ (?:0[6-9]|1[0-9]|2[0-3]):[0-5][0-9]$/.test(stamp.slice(-6))
+}
 
 // The shared day advances even when neither clock is on the wrist.
 export function displayTime(s, bag) {

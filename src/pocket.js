@@ -13,6 +13,7 @@ import { readChalk, readSighting, setSignal, traceStrip } from './observerPlan.j
 import { readClaim, nextClaim, readPencil, validBin } from './claimPlan.js'
 import { pieId, pieTin } from './berryPie.js'
 import { readPrint } from './homePrint.js'
+import { datedPrint } from './storyClock.js'
 import { dailyPapers, doorPapers, isPaper, looseIds, paperIds, paperSlot, stripId } from './paperPlan.js'
 import { cats, albumCats, visitors } from './cats.js'
 import { periods } from './conditions.js'
@@ -2026,6 +2027,17 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       if (hasPaper(id) && save(!!storage)) return true
       papers.delete(id)
       if (id === 'duplicate') duplicateSource = undefined
+      return false
+    },
+    // Inspect the date in the footer once for this physical sheet. A name,
+    // a print preview or text typed by the player can't date a document.
+    readPrintout(day) {
+      if (!hasPaper('printout')) return false
+      const date = checkedDate, repeat = noticedRepeat
+      if (!paperSeen('printout') && datedPrint(printout.date)) recordDate(day)
+      if (markPaperSeen('printout')) return true
+      checkedDate = date
+      noticedRepeat = repeat
       return false
     },
     // Reading later must not rewind a claim started at a lid. Save the date
