@@ -9,7 +9,7 @@ import { badges, sealed } from './badges.js'
 import { album, heldItem, pocket, slotKey, slotKeys } from './pocket.js'
 import { craftStep, lensLimit } from './craftPlan.js'
 import { carried, pockets, shared, titleOf } from './items.js'
-import { changeWear, fits, lostPlay, tryOnPair } from './lostPlan.js'
+import { changeWear, fits, fitsSkewer, lostPlay, tryOnPair } from './lostPlan.js'
 import { restingGrip } from './restingGrip.js'
 import { palPlay } from './pals.js'
 import { handoffPlay } from './handoff.js'
@@ -4362,6 +4362,11 @@ function navigate(groundStep, preview) {
     },
     combine: { attachReceiver: () => strapReceiver(true), detachReceiver: () => strapReceiver(false),
       canLine, craft,
+      skewer(from) {
+        if (turningDay || friends.waiting || !campfire.skewer(from)) return false
+        friends.moved(true)
+        return true
+      },
       fitCoat: part => finishFitting(part, bag.fitCoat(part, canLine())),
       fitWatch: part => finishFitting(part, !turningDay && !friends.waiting && s.mode === 'walk' && bag.fitWatch(part)),
       music: () => music, fitDial, hold: putInHand, refresh: () => phone?.refresh(),
@@ -5375,7 +5380,8 @@ async function start(resumeView) {
       friends?.startle(at, 4, who)
     } })
   fishing = fishPlay({ s, player, bag, friends: company, hold: putInHand, stow: id => meals.stow(id), sound: ambience.forage, splash, turned: rodTip })
-  campfire = campfirePlay({ s, player, bag, fits: room, clear: world?.hearthSpot, drawn: groundSeen, hold: putInHand, sound: ambience.forage,
+  campfire = campfirePlay({ s, player, bag, fits: (id, from) => from ? fitsSkewer(s, bag, from) : room(id),
+    clear: world?.hearthSpot, drawn: groundSeen, hold: putInHand, sound: ambience.forage,
     guest, send: news => friends?.tellFire(news), ask: deed => friends.askFire(deed) })
   kitchen = cookPlay({ s, bag, fits: room, offBy, hold: putInHand, sound: ambience.forage })
   tea = teaPlay({ s, bag, fits: room, offBy, sound: ambience.forage,

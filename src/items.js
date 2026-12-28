@@ -46,7 +46,7 @@ const kinds = {
   burs: [Leaf, ['Репьи', 'Burs'], ['Бросьте в друга, и репей прицепится.', 'Throw one at a friend and it sticks.'], '#9ac46a'],
   leaves: [Plantain, ['Подорожник', 'Plantain'], ['В детстве лист прикладывали к больному месту. Приложите и вы: себе или другу.', 'As children we laid a leaf on whatever hurt. Try it, for yourself or a friend.'], '#8fce5d'],
   clocks: [Flower, ['Одуванчики', 'Dandelions'], ['Подуйте, и семена разлетятся.', 'Blow, and the seeds fly off.'], '#f4f1e2'],
-  sticks: [FlameKindling, ['Палки', 'Sticks'], ['Сложите костёр в лесу или наденьте на палку хлеб и сосиски.', 'Build a campfire in the woods, or toast bread and sausages on one.'], '#cfa36c'],
+  sticks: [FlameKindling, ['Палки', 'Sticks'], ['Сложите костёр или выберите «Соединить», чтобы насадить на палку съедобный гриб, рыбу, сосиску или ржаной хлеб.', 'Build a campfire or use Combine to put an edible mushroom, fish, sausage or rye bread on a stick.'], '#cfa36c'],
   ...Object.fromEntries(cans.map(({ id, paint, name }) => [id, [SprayCan, name,
     ['Удерживайте и ведите по стене. Краска держится, пока открыта страница.', 'Hold and sweep along a wall. The paint stays until you reload the page.'],
     '#' + paint.toString(16).padStart(6, '0')]])),

@@ -5,12 +5,14 @@ import { craftArt } from './craftArt.js'
 import { canCraft, craftStep, matchesPart, projectIds } from './craftPlan.js'
 import { dialId, sockets } from './dialPlan.js'
 import { garmentArt } from './equipmentPortrait.js'
+import { onStick, skewerFor } from './firePlan.js'
 import { fitting, fitIds, toolOf } from './fitPlan.js'
 import { food, isRest } from './foodPlan.js'
 import { isSketch } from './summitRiddles.js'
 import { story } from './gameMode.js'
 import { carried } from './items.js'
 import { tr } from './language.js'
+import { fitsSkewer } from './lostPlan.js'
 import { inspectionName } from './pocketMirror.js'
 import { heldHelmet } from './powerHousePlan.js'
 import { layerRack, linedName, liningWire, shoeRack } from './shoes.js'
@@ -35,6 +37,19 @@ const scraps = new Set(hidden.flatMap(id => {
 function pairing(s, bag, a, b, combine, testing = false) {
   const mismatch = tr('Не подходит', 'Doesn’t fit')
   const walk = tr('Только на прогулке', 'Only while walking')
+  if (combine.skewer && (a === 'sticks' || b === 'sticks')) {
+    const part = a === 'sticks' ? b : a
+    if (onStick[part]) {
+      if (s.mode !== 'walk') return { reason: walk }
+      if (bag.portions(onStick[part])) return { reason: tr('Уже есть на палке', 'Already on a stick') }
+      const dish = skewerFor(s, bag, part)
+      if (!dish) return { reason: mismatch }
+      if (!fitsSkewer(s, bag, part)) return { reason: tr('Нужно место в сумке', 'Make room in your bag') }
+      return { action: 'skewer', part, result: tr(...food(dish).name),
+        effect: tr('1 палка и 1 порция. Подержите над костром до румяной корочки.',
+          'Uses 1 stick and 1 portion. Hold over a campfire until golden.') }
+    }
+  }
   if (combine.craft && (isRest(a) || isRest(b))) {
     for (const project of projectIds) {
       const fit = bag.craftGrade(project) + 1
@@ -156,6 +171,7 @@ export function joinPair(s, bag, id, selected, combine) {
     combine.craft(plan.project, plan.fit, plan.part, plan.base)
   if (!plan.action || plan.action !== selected.action || plan.part !== selected.part ||
       plan.back !== selected.back || plan.fit !== selected.fit) return false
+  if (plan.action === 'skewer') return combine.skewer(plan.part)
   if (plan.action === 'craft') return plan.project === selected.project && plan.base === selected.base &&
     combine.craft(plan.project, plan.fit, plan.part, plan.base)
   if (plan.action === 'fitWatch' || plan.action === 'fitCoat') return combine[plan.action](plan.part)
@@ -223,6 +239,7 @@ export function inspectCombine({ panel, s, bag, icon, combine, id, close }) {
     const action = menu.querySelector('[data-join]')
     action.disabled = !selected
     action.textContent = selected?.action === 'insert' ? tr('Играть', 'Play')
+      : selected?.action === 'skewer' ? tr('Насадить', 'Skewer')
       : selected?.action === 'craft' ? tr('Собрать', 'Craft')
       : selected?.action === 'experiment' ? tr('Пробовать', 'Try')
       : selected?.action === 'attachReceiver' ? tr('Закрепить', 'Attach')

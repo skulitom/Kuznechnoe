@@ -1,5 +1,5 @@
 import { camps, logsAt } from './firePlan.js'
-import { isDevice, isRest } from './foodPlan.js'
+import { foodCount, isDevice, isRest, left, roomFor } from './foodPlan.js'
 import { carried } from './items.js'
 import { isPaper } from './paperPlan.js'
 import { story } from './gameMode.js'
@@ -151,6 +151,15 @@ export function fits(s, bag, ...ids) {
     here.add(slotOf(id))
   }
   return here.size <= limit
+}
+
+// A skewer takes a slot, but using the last stick or the last food in a
+// slot frees one. Other mushroom or fish species still occupy their slot.
+export function fitsSkewer(s, bag, from) {
+  const n = bag.portions(from)
+  if (left(from, n) > 1 && foodCount(bag) >= roomFor) return false
+  if (s.sticks === 1 || n === 1 && !bag.foods().some(id => id !== from && slotOf(id) === slotOf(from))) return true
+  return kinds(s, bag, carried(s, bag, false)).length < space(bag)
 }
 
 // What lies there for this player and is close and near the middle of view. What is

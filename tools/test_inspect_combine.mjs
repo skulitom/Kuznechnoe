@@ -2,11 +2,15 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { Raycaster, Vector3 } from 'three'
 import { installCanvas } from './pageParts.mjs'
+import { campfirePlay } from '../src/campfire.js'
 import { dialId, sockets } from '../src/dialPlan.js'
+import { onStick } from '../src/firePlan.js'
 import { fitIds } from '../src/fitPlan.js'
+import { food, foodIds, roomFor } from '../src/foodPlan.js'
 import { play } from '../src/gameMode.js'
 import { combineChoices, joinPair, receiverName } from '../src/inspectCombine.js'
 import { inspectModel, inspectSnapshot } from '../src/inspectModel.js'
+import { fitsSkewer, kinds, space } from '../src/lostPlan.js'
 import { pocket } from '../src/pocket.js'
 import { deckId, tapeIds } from '../src/tapeList.js'
 import { writeDeck } from '../src/tapePlan.js'
@@ -19,7 +23,9 @@ function walk(game = 'tuesday', links = {}) {
   const s = { mode: 'walk', x: 0, z: 0, yaw: 0, get dial() { return bag.dial } }
   const hold = id => { s.food = id }
   const music = tapePlay({ s, bag, hold, ...links })
+  const fire = campfirePlay({ s, bag, player: { surface: () => 0 }, hold, fits: (_, from) => fitsSkewer(s, bag, from) })
   const combine = {
+    skewer: fire.skewer,
     music: () => music, hold, fitDial: part => bag.fitDial(part), fitWatch: part => bag.fitWatch(part),
     changeTape: tape => music.change(1, tape), fitPart: part => music.refit(part),
     attachReceiver: () => bag.attachReceiver(s.deck.fit), detachReceiver: () => bag.detachReceiver(),
@@ -29,6 +35,74 @@ function walk(game = 'tuesday', links = {}) {
   const join = (a, selected) => joinPair(s, bag, a, selected, combine)
   return { s, bag, music, choices, pair, join, hold }
 }
+
+test('Combine offers each campfire food from either side of the pair before reaching a fire', () => {
+  for (const game of ['tuesday', 'explore']) {
+    const { s, bag, choices, pair, join } = walk(game)
+    s.sticks = 2
+    for (const from of [...Object.keys(onStick), 'muhomor', 'potato', 'alenka']) bag.buyFood(from)
+    const rows = choices('sticks')
+    const first = rows.slice(0, Object.keys(onStick).length)
+    assert.deepEqual(new Set(first.map(row => row.id)), new Set(Object.keys(onStick)))
+    for (const row of first) {
+      const other = pair(row.id, 'sticks')
+      assert.equal(row.action, 'skewer')
+      assert.equal(row.result, other.result)
+      assert.ok(food(onStick[row.id]).name.includes(row.result))
+    }
+    for (const id of ['muhomor', 'potato', 'alenka']) assert.ok(pair('sticks', id).reason)
+    const chosen = pair('osinovik', 'sticks')
+    assert.ok(join('osinovik', chosen))
+    assert.equal(s.food, 'fire-mushroom')
+    assert.equal(bag.portions('osinovik'), 0)
+    assert.equal(bag.portions('maslenok'), 1)
+    assert.equal(join('osinovik', chosen), false)
+    assert.ok(pair('sticks', 'maslenok').reason)
+    assert.ok(join('sticks', pair('sticks', 'sosiski')))
+    assert.equal(s.food, 'fire-sausage')
+    assert.equal(s.sticks, 0)
+    assert.equal(pair('maslenok', 'sticks'), undefined)
+  }
+})
+
+test('a changed pairing never uses a different mushroom or spends a missing stick', () => {
+  const { s, bag, pair, join } = walk()
+  s.sticks = 1
+  bag.buyFood('maslenok')
+  bag.buyFood('osinovik')
+  const selected = pair('sticks', 'maslenok')
+  s.mode = 'map'
+  assert.equal(join('sticks', selected), false)
+  s.mode = 'walk'
+  s.sticks = 0
+  assert.equal(join('sticks', selected), false)
+  s.sticks = 1
+  bag.eatFood('maslenok')
+  assert.equal(join('sticks', selected), false)
+  assert.deepEqual([s.sticks, bag.portions('osinovik'), bag.portions('fire-mushroom')], [1, 1, 0])
+})
+
+test('a full inventory counts the slot actually freed by skewering', () => {
+  const { s, bag, pair, join } = walk()
+  s.sticks = 2
+  bag.buyFood('maslenok')
+  const chosen = pair('sticks', 'maslenok')
+  for (const id of foodIds.slice(0, space(bag) - 2)) bag.buyFood(id)
+  assert.equal(kinds(s, bag).length, space(bag))
+  assert.ok(pair('sticks', 'maslenok').action)
+  bag.buyFood('osinovik')
+  assert.ok(pair('sticks', 'maslenok').reason, 'the other mushroom still occupies the slot')
+  assert.equal(join('sticks', chosen), false)
+  s.sticks = 1
+  assert.ok(join('sticks', chosen), 'the last stick frees a slot')
+  assert.equal(kinds(s, bag).length, space(bag))
+  const other = walk()
+  other.s.sticks = 1
+  other.bag.buyFood('sosiski')
+  other.bag.buyFood('maslenok', roomFor - 1)
+  assert.ok(other.pair('sticks', 'sosiski').reason, 'an opened packet would exceed the food limit')
+  assert.ok(other.pair('sticks', 'maslenok').action)
+})
 
 test('the menu distinguishes tapes sharing a slot, lists only possessions and greys out other pairs', () => {
   const { bag, music, choices, pair, join } = walk()

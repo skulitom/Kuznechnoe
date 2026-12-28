@@ -184,7 +184,7 @@ export function itemInspector({ s, bag, modal, icon, dialog, freeCursor, reduced
       if (subject.luggageTag) control = packTagControl({ panel, bag, mark: subject.claimMark, icon, pullLuggage, updateFacts, clink })
       if (story() && id === dialId && forecast && bag.neural) control = forecastButton({ panel, s, bag, forecast, updateFacts })
       image = id === mapperId && mapPicture?.()
-      menu = inspectCombine({ panel, s, bag, icon, combine, id, redraw, close: closeChild })
+      menu = inspectCombine({ panel, s, bag, icon, combine, id, close: () => box.close('combined') })
       if (frames) redraw()
       else failed()
     }
@@ -274,7 +274,8 @@ export function itemInspector({ s, bag, modal, icon, dialog, freeCursor, reduced
       if (nested) {
         modal.removeEventListener('close', closeChild)
         box.remove()
-        if ((token || control || sheet) && modal.open) combine?.refresh?.()
+        // The bag defers its refresh while the inspection is still on top.
+        if ((token || control || sheet || box.returnValue === 'combined') && modal.open) combine?.refresh?.()
       } else panel.remove()
     }
     let sealed = bag.tokenOpen, worn = bag.neural
