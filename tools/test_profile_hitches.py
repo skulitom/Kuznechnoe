@@ -24,15 +24,17 @@ def sample(end, gap=16):
 class TestHitches(unittest.TestCase):
     def test_resume_requires_two_walks_after_settings_in_the_same_weather(self):
         start = dict(walk(profile.starts['resume']), season='Summer', timeOfDay='night', weather='overcast', fov=56, pitch=4)
-        turn = dict(start, x=start['x'] - 6.45, z=start['z'] + 4.03)
+        turn = dict(start, x=start['x'] - 6.45, z=start['z'] + 4.03, fov=73)
         rows = {name: sample((start if 'return' in name else turn).copy())
                 for name in ('first', 'first-return', 'repeat', 'repeat-return')}
         data = {'start': start, 'results': rows}
         profile.validate('resume', data)
         for phase, invalid in [('first', start), ('repeat', dict(heading=0)), ('first-return', turn),
-                               ('repeat-return', dict(weather='clear')), ('first', dict(fov=74)), ('repeat', dict(pitch=18))]:
+                               ('repeat-return', dict(weather='clear')), ('repeat', dict(pitch=18))]:
             with patch.dict(rows[phase]['end'], invalid), self.assertRaises(ValueError):
                 profile.validate('resume', data)
+        with patch.dict(start, fov=73), self.assertRaises(ValueError):
+            profile.validate('resume', data)
 
     def test_poster_and_two_unopened_packs_in_each_mode(self):
         for name, hour, sky in [('actions', 'night', 'overcast'), ('tuesday-actions', 'morning', 'clear')]:

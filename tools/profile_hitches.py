@@ -369,9 +369,10 @@ def validate(scenario, data):
     elif scenario == 'resume':
         require(set(rows) == {'first', 'first-return', 'repeat', 'repeat-return'}, 'Incomplete walk after Settings')
         pitch, fov = map(float, starts[scenario].split(',')[-2:])
-        for point in [start, *(row['end'] for row in rows.values())]:
-            require(abs(point['fov'] - fov) < .1 and abs(point['pitch'] - pitch) < 1,
-                    f'Unexpected view after Settings: {point}')
+        # A walk link sets the starting lens. The first steps ease back
+        # to the normal lens for the viewport (mouseLook.widen).
+        require(abs(start['fov'] - fov) < .1 and abs(start['pitch'] - pitch) < 1,
+                f'Unexpected opening view before Settings: {start}')
         angle = math.radians(start['heading'])
         for visit in ('first', 'repeat'):
             turn, end = rows[visit]['end'], rows[visit + '-return']['end']
@@ -381,7 +382,8 @@ def validate(scenario, data):
             require(6 < forward < 9 and abs(side) < .5 and distance(start, end) < 1.25,
                     f'Wrong {visit} route after Settings: {turn}, {end}')
             for point in (turn, end):
-                require(abs(point['heading'] - start['heading']) < 1, 'Unexpected turn after Settings')
+                require(abs(point['heading'] - start['heading']) < 1 and abs(point['pitch'] - pitch) < 1,
+                        'Unexpected turn after Settings')
     elif scenario in snacks:
         expected = {'poster'} | {f'{phase}-{food}' for phase in ('hold', 'open', 'bite', 'stow')
                                  for food in ('stakan', 'lakomka')}
