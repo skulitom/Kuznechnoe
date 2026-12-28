@@ -1,12 +1,14 @@
 import { craftArt } from './craftArt.js'
 import { craftStep } from './craftPlan.js'
+import { story } from './gameMode.js'
+import { openRubbing } from './graphitePage.js'
 import { tr } from './language.js'
 import { sketches, sketchPairs, sketchProject } from './summitRiddles.js'
 import { topOf } from './summitPlan.js'
 
 const partner = id => sketchPairs[sketchProject[id]].find(top => top !== id)
 
-// The phone can point back to the tin, but never answers a question remotely.
+// The phone can point back to the tin. Lifting the sketch takes a visit.
 export function sketchLead(id, bag) {
   if (!Object.hasOwn(sketches, id) || bag.knowsRecipe(sketchProject[id])) return ''
   const other = partner(id)
@@ -22,7 +24,7 @@ export function sketchSlip(id, bag, open) {
   const title = complete ? tr('Рисунок собран', 'Sketch complete') :
     solved ? tr('Половина рисунка', 'Half a sketch') : tr('Листок между страницами', 'A slip between the pages')
   const tab = `<button data-sketch-toggle aria-expanded="${open}"><span aria-hidden="true">✎</span>${title}</button>`
-  if (!open) return tab
+  if (!open || story() && !solved) return tab
   let body
   if (complete) {
     const project = sketchProject[id]
@@ -44,8 +46,9 @@ export function sketchSlip(id, bag, open) {
   return tab + `<div class="sketchPaper">${body}</div>`
 }
 
-export function insertSketch(held, id, bag, canAnswer, sound, onSolved) {
+export function insertSketch(held, id, options) {
   if (!Object.hasOwn(sketches, id)) return
+  const { bag, valid, sound } = options
   const slip = document.createElement('div')
   slip.className = 'sketchSlip'
   held.querySelector('h2').after(slip)
@@ -57,13 +60,14 @@ export function insertSketch(held, id, bag, canAnswer, sound, onSolved) {
   show(held.dataset.sketchOpen === 'yes')
   slip.onclick = e => {
     const button = e.target.closest('button')
-    if (!button || !slip.isConnected || !canAnswer()) return
+    if (!button || !slip.isConnected || !valid()) return
     if (button.hasAttribute('data-sketch-toggle')) {
       const opening = held.dataset.sketchOpen !== 'yes'
       sound('rustle')
+      if (opening && story() && !bag.solvedSketch(id)) return openRubbing(held, id, options)
       show(opening)
       if (opening && !bag.solvedSketch(id)) held.querySelector('ol').scrollTop = 0
-    } else {
+    } else if (!story()) {
       const answer = Number(button.dataset.sketchAnswer)
       if (!bag.answerSketch(id, answer)) {
         slip.querySelector('[data-sketch-note]').textContent = answer === sketches[id].answer ?
@@ -72,7 +76,6 @@ export function insertSketch(held, id, bag, canAnswer, sound, onSolved) {
       }
       sound('scratch')
       show(true)
-      onSolved?.()
     }
     slip.querySelector('[data-sketch-toggle]').focus({ preventScroll: true })
   }

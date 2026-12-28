@@ -2,12 +2,13 @@ import { claimStamp } from './claimPaper.js'
 import { craftArt } from './craftArt.js'
 import { craftStep } from './craftPlan.js'
 import { boxStamp } from './freightLabel.js'
+import { graphiteStrip } from './graphiteArt.js'
 import { titleOf } from './items.js'
 import { tr } from './language.js'
 import { binNumber, postmarkPrint } from './postmarkDesk.js'
 import { className, classRunDrawing } from './rollDrawing.js'
 import { holes, passName, railSketch, sign } from './railwayLead.js'
-import { ridgeSketch, seat, transferSketch } from './routeSlip.js'
+import { paperBearing, ridgeSketch, seat, transferSketch } from './routeSlip.js'
 import { seatSlip } from './seatSlip.js'
 import { topOf, tops } from './summitPlan.js'
 import { sketchPairs } from './summitRiddles.js'
@@ -93,6 +94,24 @@ function drawings(bag) {
 
 const mark = bag => bag.matched ? claimStamp(bag.claim?.mark, 170, 342) : ''
 
+// Fixed bearings are from the named tin, even if the paper is read at home.
+function trails(bag) {
+  const rows = Object.values(sketchPairs).flatMap(pair =>
+    pair.filter(bag.solvedSketch).map(id => {
+      const here = topOf(id), to = topOf(pair.find(top => top !== id))
+      const label = tr(...here.name), course = paperBearing(here, to)
+      const m = Math.round(Math.hypot(here.x - to.x, here.z - to.z))
+      return `<path d="M18 24h304" stroke="#8e7b57" stroke-opacity=".41" stroke-dasharray="2 4"/>
+        <g transform="translate(18)">${graphiteStrip(id)}</g>
+        ${text(-5, label, Math.min(15, 300 / label.length), blue, 227)}
+        <g transform="translate(145 10) rotate(${parseInt(course, 10)})">
+          <path d="M0-11L-5 6 0 3 5 6Z" fill="${red}"/>
+        </g>${text(17, course + ' · ' + m + tr(' м', ' m'), 16, red, 236)}`
+    }))
+  const marks = rows.map((row, i) => `<g transform="translate(0 ${96 + (6 - rows.length) * 26 + i * 53})">${row}</g>`).join('')
+  return sheet(tr('Оттиски', 'Pencil trails'), marks + text(419, tr('От коробки до коробки', 'From tin to tin'), 16), '#f6e2bb')
+}
+
 function ticket(bag) {
   const stage = bag.railway, outward = stage === 1, done = stage === 3
   const name = tr('Кузнечное', 'Kuznechnoe')
@@ -153,7 +172,7 @@ export function travelPaper(id, s, bag, bins = []) {
     case 'railTicket': return { front: ticket(bag), ...(bag.railway === 3 && { back: seatSlip(bag) }) }
     case 'luggageTag': return { front: tags(bag, bins, false) }
     case 'summitCopy': return { front: copy() }
-    case 'summitSketch': return { front: drawings(bag) }
+    case 'summitSketch': return { front: drawings(bag), back: trails(bag) }
     case 'summitPass': return { front: pass(bag) }
   }
 }

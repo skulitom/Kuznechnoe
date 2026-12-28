@@ -1,5 +1,5 @@
 """Solve the two summit notebook clues and check the hidden recipe in Craft."""
-from test_strand import browser, errors, go, sync_playwright, take, until, visit
+from test_strand import browser, errors, go, sync_playwright, take, visit
 
 
 def exercise(p):
@@ -17,11 +17,7 @@ def exercise(p):
     p.click('#dismiss')
     p.wait_for_selector('dialog[open]', state='hidden')
 
-    # Use the same walk link as go(). Its distance check emits a double
-    # minus for a negative x, so check the western summit explicitly.
-    walk = f'walk={61.123 + 1248 / 111430:.8f},{29.86 - 805.35 / 53890:.8f},90,39,65'
-    p.evaluate('h => { location.hash = h }', walk)
-    until(p, 'Math.hypot(s.x+805.35, s.z+1248)<.6 && !s.seated')
+    go(p, -805.35, -1248, -804, -1248, 39)
     take(p, 'open the tin')
     p.click('[data-sketch-toggle]')
     p.click('[data-sketch-answer="2"]')

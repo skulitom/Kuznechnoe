@@ -1,0 +1,90 @@
+/* The slip that was underneath the original sketch. */
+.tracePage {
+  padding: 0 18px 5px 23px;
+  color: #273c53;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  overscroll-behavior: contain;
+}
+.tracePage button {
+  padding: 7px 11px;
+  border-radius: 7px;
+  font-size: 14px;
+  line-height: 1.25;
+  background: #dbe6e8;
+}
+.tracePage :focus-visible {
+  outline: 2px solid #a7402a;
+  outline-offset: 1px;
+}
+.traceHead, .traceLine {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 53px;
+  justify-content: space-between;
+}
+.traceHead { padding-right: 41px }
+.traceHead strong {
+  font: italic bold 17px Georgia, serif;
+  rotate: -2deg;
+  text-align: right;
+}
+.traceLeaf {
+  position: relative;
+  margin: 2px auto;
+  width: min(100%, max(213px, 188dvh - 257px));
+  rotate: -.85deg;
+  background:
+    linear-gradient(94deg, transparent 46%, #94643323 49.5%, #fff6d8a8 50%, transparent 54%),
+    repeating-linear-gradient(#f9e5bd44, #f9e5bd44 15px, #c8a97655 16px),
+    radial-gradient(ellipse at 0% 6%, #ffefcc, #f3d8a1);
+  box-shadow: 1px 3px 6px #48291246, inset 0 0 0 1px #9573484c;
+}
+.traceLeaf::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  right: 0;
+  width: 16px;
+  height: 16px;
+  background: linear-gradient(-45deg,#eee9d8 49%,#b49363 51%,#d7be8f);
+  box-shadow: -1px -1px 1px #70452036;
+  pointer-events: none;
+}
+[data-graphite] {
+  display: block;
+  width: 100%;
+  cursor: crosshair;
+  touch-action: none;
+  user-select: none;
+}
+[data-graphite]:focus:not(:focus-visible) { outline: 0 }
+[data-graphite]:active { cursor: none }
+[data-graphite] [data-patch] { opacity: 0 }
+[data-graphite] .marked { opacity: 1 }
+[data-graphite].shaded { cursor: auto }
+[data-graphite].shaded [data-lead-tip] { opacity: 0 }
+@media (prefers-reduced-motion: no-preference) {
+  [data-graphite] [data-patch], [data-lead-tip] { transition: opacity .16s ease-out }
+}
+.traceLine { font-size: 14px }
+.traceWords { font-weight: 600 }
+.traceKeys { font-size: 12px; white-space: nowrap }
+.tracePage [data-keep-tracing] {
+  color: #fff7e1;
+  background: #206354;
+  flex-shrink: 0;
+}
+.tracePage [data-keep-tracing]:hover { background: #143f39 }
+.tracePage [hidden] { display: none }
+@media (hover: none) and (pointer: coarse) { .traceKeys { display: none } }
+@media (max-width: 380px) {
+  .tracePage { padding: 0 12px 3px 15px }
+  .tracePage button { font-size: 13px; padding: 7px 8px }
+  .traceHead strong { font-size: 15px }
+  .traceLine { font-size: 13px }
+}
+@media (max-height: 390px) {
+  .traceHead, .traceLine { min-height: 44px }
+}

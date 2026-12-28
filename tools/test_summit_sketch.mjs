@@ -3,6 +3,8 @@ import test from 'node:test'
 import { craftArt } from '../src/craftArt.js'
 import { craftBook, rollView } from '../src/craftBook.js'
 import { craftStep, lensLimit } from '../src/craftPlan.js'
+import { graphite, impressions } from '../src/graphite.js'
+import { drawingName, pressureDrawing } from '../src/graphiteArt.js'
 import { play } from '../src/gameMode.js'
 import { combineChoices, joinPair } from '../src/inspectCombine.js'
 import { pocket } from '../src/pocket.js'
@@ -73,21 +75,27 @@ for (const mode of ['explore', 'tuesday']) for (const [id, [base, part, extra]] 
       const { bag, load, notices, block } = kit(mode)
       assert.ok(oldEntries[one].length)
       const correct = top => sketches[top].answer
+      const solve = (bag, top) => {
+        if (mode === 'explore') return bag.answerSketch(top, correct(top))
+        const sheet = graphite(top)
+        for (const [, x, y] of impressions[top]) sheet.stroke(x, y)
+        return bag.keepSketch(top, sheet)
+      }
       assert.equal(bag.answerSketch(one, (correct(one) + 1) % 3), false)
       assert.equal(bag.solvedSketch(one), false)
-      assert.ok(bag.answerSketch(one, correct(one)))
-      assert.equal(bag.answerSketch(one, correct(one)), false)
+      assert.ok(solve(bag, one))
+      assert.equal(solve(bag, one), false)
       bag.nextDay()
       const second = load()
       assert.ok(second.solvedSketch(one))
       assert.equal(second.knowsRecipe(id), false)
       block(true)
-      assert.equal(second.answerSketch(two, correct(two)), false)
+      assert.equal(solve(second, two), false)
       assert.equal(second.solvedSketch(two), false)
       assert.equal(second.knowsRecipe(id), false)
       assert.deepEqual(notices, [])
       block(false)
-      assert.ok(second.answerSketch(two, correct(two)))
+      assert.ok(solve(second, two))
       assert.ok(load().knowsRecipe(id))
       assert.equal(load().craftGrade(id), 0)
       assert.ok(craftBook(s, second, icon).includes(`data-project="${id}"`))
@@ -168,4 +176,52 @@ test('the pencil marks follow the missing half and keep each design hidden in bo
     assert.ok(bag.answerTishka('wool'))
     assert.doesNotMatch(page(), /class="craftHints"/)
   }
+})
+
+test('only a rubbing from this notebook with all three impressions can be filed', () => {
+  const { bag, load, block } = kit('tuesday')
+  assert.equal(graphite('constructor'), undefined)
+  assert.ok(!bag.keepSketch('school', { count: 3 }))
+  assert.ok(!bag.answerSketch('school', sketches.school.answer))
+  const sheet = graphite('school')
+  assert.ok(!sheet.stroke(99, NaN) && !sheet.stroke(-10, 110))
+  assert.ok(sheet.stroke(52, 105) && !sheet.stroke(52, 105))
+  assert.ok(sheet.stroke(283, 103))
+  sheet.lift()
+  assert.ok(!sheet.stroke(120, 42))
+  sheet.lift()
+  assert.ok(!sheet.stroke(228, 42))
+  assert.equal(sheet.count, 2)
+  assert.ok(!bag.keepSketch('school', sheet))
+  assert.ok(sheet.stroke(120, 43))
+  assert.equal(sheet.count, 3)
+  assert.ok(sheet.has(1))
+  assert.ok(!bag.keepSketch('okunovka', sheet))
+  block(true)
+  assert.ok(!bag.keepSketch('school', sheet) && !bag.solvedSketch('school'))
+  block(false)
+  assert.ok(bag.keepSketch('school', sheet))
+  assert.ok(load().solvedSketch('school'))
+  assert.ok(!load().solvedSketch('okunovka'))
+  assert.ok(!kit('explore').bag.keepSketch('school', sheet))
+})
+
+test('Tuesday hides the answer lists and gives the pencil a name in both languages', t => {
+  const initial = english
+  t.after(() => { if (english !== initial) toggleLanguage() })
+  const { bag } = kit('tuesday')
+  for (const lang of [0, 1]) {
+    if (english !== !!lang) toggleLanguage()
+    for (const pair of Object.values(sketchPairs)) for (const top of pair) {
+      const slip = sketchSlip(top, bag, true)
+      assert.ok(slip.includes('data-sketch-toggle'))
+      assert.ok(!slip.includes(sketches[top].question[lang]))
+      assert.doesNotMatch(slip, /data-sketch-answer/)
+      const page = pressureDrawing(top)
+      assert.equal(page.match(/data-patch=/g).length, 3)
+      assert.ok(page.includes(lang ? 'Dents in the paper' : 'Продавленные линии'))
+      assert.ok(!page.includes(drawingName(top, 2)))
+    }
+  }
+  play('explore')
 })

@@ -482,6 +482,28 @@ when to go. Only the owner of a receipt has its drawing to follow on the map.
 [The collection run](../src/collectionRun.js) · [The lamp](../src/rollPage.js) ·
 [Four seasons](../tools/test_collection_run.mjs) · [The notebook together](../tools/test_roll_call.py)
 
+### What the pencil kept
+
+**Playable, on any walk.** The pencil in the summit tin is worn flat on one side.
+Lift the slip between the pages. Something was drawn on the sheet above it.
+Drag the side of the pencil over three dents, or use the arrow keys and space.
+On the school slip the first thing to come out of the paper on the left is
+Kostya's missing thermos lid. In the middle, wet footprints. A beach hut on the right.
+
+At Okunovka the hut comes first. Then the same cap and a school bell. Kostya's
+found the lid. He has no idea where the thermos is.
+
+Take either rubbing. Its reverse keeps the three marks and a compass bearing
+from this tin to the other one. The half drawing on the front becomes a pair of
+swim fins when the two slips meet. The pencil has also been out for a walk from
+the church overlook to Zaozyornaya Street. Those two halves make the binocular lens.
+Follow Rustam's frozen tea between the western lake and the quarry for the
+skewer rest. Bring the materials yourself. No machine, delivery or signature
+is needed to keep a drawing. Everyone can make one.
+
+[Paper and pencil](../src/graphitePage.js) · [In the folder](../src/travelPaper.js) ·
+[Two visitors](../tools/test_graphite.py) · [Both directions](../tools/test_summit_sketch.mjs)
+
 ## Mining
 
 **Playable. What did they weigh?** The first proof is a piece of stone the players have damaged

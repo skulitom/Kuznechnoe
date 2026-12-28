@@ -1,6 +1,7 @@
 import { firstMorning, threadParts } from './partDays.js'
 import { canCraft, craftAvailable, craftStep, discoverRecipes, hiddenRecipe, projectIds } from './craftPlan.js'
 import { sortParts } from './partsRoll.js'
+import { completeTrace } from './graphite.js'
 import { sketches, sketchPairs, sketchProject } from './summitRiddles.js'
 import { canAnswerTishka, validTrail } from './tishkaCase.js'
 import { beaconAt } from './beacon.js'
@@ -553,6 +554,14 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   const recipes = known(data.recipes, available)
   const solved = known(data.summitSketches, Object.keys(sketches))
   const assembled = id => sketchPairs[id].every(top => solved.has(top))
+  function saveSketch(top) {
+    if (!Object.hasOwn(sketches, top) || solved.has(top)) return false
+    const id = sketchProject[top]
+    solved.add(top)
+    if (save(true, assembled(id) ? id : undefined)) return true
+    solved.delete(top)
+    return false
+  }
   for (const id of crafts.keys()) recipes.add(id)
   for (const id of Object.keys(sketchPairs)) if (assembled(id)) recipes.add(id)
   const canPin = id => available.includes(id) && (!hiddenRecipe(id) || recipes.has(id)) && !!craftStep(id, (crafts.get(id) ?? 0) + 1)
@@ -2173,12 +2182,10 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     },
     solvedSketch: top => solved.has(top),
     answerSketch(top, answer) {
-      if (!Object.hasOwn(sketches, top) || solved.has(top) || sketches[top].answer !== answer) return false
-      const id = sketchProject[top]
-      solved.add(top)
-      if (save(true, assembled(id) ? id : undefined)) return true
-      solved.delete(top)
-      return false
+      return !story() && Object.hasOwn(sketches, top) && sketches[top].answer === answer && saveSketch(top)
+    },
+    keepSketch(top, rubbing) {
+      return story() && completeTrace(top, rubbing) && saveSketch(top)
     },
     get markedDish() { return markedDish },
     markDish(dish) {

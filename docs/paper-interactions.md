@@ -61,7 +61,7 @@ Jump to [home and the first delivery](#home-and-the-first-delivery), [post and t
 | [Coach 01](../src/seatSlip.js) | Flip the completed pass. The two time punches track the prints on opposite sides of the carriage window. | Pair the prints for a personal return stub. The first eligible station ride from Objectives holds the boarding spot through one dawn. Return from the window on the platform, by touch or with the pass in hand. |
 | [Luggage check](../src/luggageCheck.js) | Take the tag at the window when eligible. | The extra bay and [pack tag](../src/packTag.js) keep their own delivery controls. |
 | [Summit notebook](../src/notebookPage.js) and [insert](../src/routeSlip.js) | Take a personal copy of the folded insert. | The shared book stays open for signatures. The two route clues work in either order. |
-| [Summit drawings](../src/summitSketch.js) | Keep the solved halves together. | Solve [riddles](../src/summitRiddles.js) at the book. Each player's answers and pair rewards remain personal. |
+| [Summit drawings](../src/summitSketch.js) | Rub the [dents](../src/graphitePage.js) on the loose slip at a tin and take the tracing. | The reverse keeps the trail and bearing from that tin. A matched pair reveals a recipe. Friends each keep their own. Explore still uses the old riddles. |
 | [Stamp desk and pass](../src/routeSlip.js) | Pay at the desk and hold the updated pass. | One pass records all earned stamps. Permanent map stops remain available. |
 
 ### Quarry, power and anomalies

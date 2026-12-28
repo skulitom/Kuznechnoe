@@ -1,4 +1,5 @@
 import './notebook.css'
+import './graphitePage.css'
 import { english, tr } from './language.js'
 import { oldEntries, remark } from './summitPlan.js'
 

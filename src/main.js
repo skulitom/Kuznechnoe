@@ -3607,20 +3607,23 @@ function useRope(what) {
 }
 function writeNotebook(by) {
   const id = modal.dataset.top, top = topOf(id), held = modal.querySelector('.held'), page = held.querySelector('ol')
-  // The receipt sits on top. Lift it to see a friend's new line.
+  // A receipt or rubbing sits on top. Lift it to see a friend's new line.
   if (by === 'friend' && !page) return
   // Whoever is reading further up stays there while a friend writes.
   const place = by === 'friend' && page.scrollTop + page.clientHeight < page.scrollHeight - 8 ? page.scrollTop : null, reading = !!page && document.activeElement === page
   held.innerHTML = notebookPage({ top, level: player.surface(top.x, top.z), entries: summits.entries(id), mine: summits.mine, ready: summits.ready(id), named: !!tuning.name })
   const canRead = () => readingNotebook() && !turningDay && !friends.waiting
-  insertSketch(held, id, bag, canRead, kind => ambience.forage(kind, s), () => {
-    if (story()) receivePaper('summitSketch', ground(top, .6))
+  const day = s.watch?.day
+  const turningPage = {
+    bag, back: () => writeNotebook(), sound: kind => ambience.forage(kind, s, .6),
+    valid: () => canRead() && modal.dataset.top === id && s.watch?.day === day && summits.target() === top,
+  }
+  insertSketch(held, id, {
+    ...turningPage, onSolved: () => receivePaper('summitSketch', ground(top, .6)),
   })
   if (onFoot() && id === 'school') {
-    const day = s.watch?.day
     insertRoll(held, {
-      s, bag, book: summits, back: () => writeNotebook(), sound: kind => ambience.forage(kind, s, .6),
-      valid: () => canRead() && modal.dataset.top === id && s.watch?.day === day && summits.target() === top,
+      ...turningPage, s, book: summits,
       board(roll) {
         const ride = roll.board(summits, player, friends.others, friends.slot, () => returnBlocked('school'))
         if (!ride?.at) return ride?.error

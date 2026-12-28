@@ -8,7 +8,7 @@ exec(open('tools/test_games.py', encoding='utf8').read().split('with sync_playwr
 def go(p, x, z, tx, tz, pitch):
     yaw = math.degrees(math.atan2(tx-x, z-tz)) % 360
     p.evaluate("h=>{location.hash=h}", f'walk={61.123-z/111430:.8f},{29.86+x/53890:.8f},{yaw:.2f},{pitch:.2f},65')
-    until(p, f'Math.hypot(s.x-{x},s.z-({z}))<.6 && !s.seated')
+    until(p, f'Math.hypot(s.x-({x}),s.z-({z}))<.6 && !s.seated')
 
 
 def take(p, item):

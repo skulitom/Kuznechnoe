@@ -2,8 +2,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { play } from '../src/gameMode.js'
 import { english, toggleLanguage } from '../src/language.js'
+import { unreadFace } from '../src/paperIndex.js'
 import { pocket } from '../src/pocket.js'
-import { sketches } from '../src/summitRiddles.js'
+import { graphite } from '../src/graphite.js'
 import { travelPaper } from '../src/travelPaper.js'
 
 test.beforeEach(() => play('tuesday'))
@@ -66,7 +67,7 @@ test('a carried receipt, pass, luggage tag and freight tag keep independent life
   assert.ok(permanent.every(id => spent.hasPaper(id)))
 })
 
-test('a summit copy is separate from signing and the sketch paper only fills from personal answers', () => {
+test('a summit copy is separate from signing and the sketch paper only fills from personal rubbings', () => {
   const { load, block } = visit()
   const bag = load()
   block(true)
@@ -74,13 +75,31 @@ test('a summit copy is separate from signing and the sketch paper only fills fro
   block(false)
   assert.ok(bag.takePaper('summitCopy'))
   assert.ok(!bag.hasPaper('summitSketch'))
-  assert.ok(bag.answerSketch('school', sketches.school.answer))
+  const school = graphite('school')
+  for (const [x, y] of [[45, 106], [173, 37], [285, 104]]) school.stroke(x, y)
+  assert.ok(bag.keepSketch('school', school))
   const sheet = () => travelPaper('summitSketch', {}, load()).front
+  const trails = () => travelPaper('summitSketch', {}, load()).back
   assert.match(sheet(), /1 \/ 6/)
+  assert.match(trails(), /292° · 1903 м/)
+  assert.doesNotMatch(trails(), /112°|Костя|Окунёвк/)
   assert.doesNotMatch(sheet(), /Ласты|ласты|Swim fins/)
-  assert.ok(bag.answerSketch('okunovka', sketches.okunovka.answer))
+  const sketch = 'summitSketch'
+  assert.ok(bag.markPaperSeen(sketch))
+  assert.equal(unreadFace(sketch, load()), 'back')
+  assert.ok(bag.markPaperSeen(sketch, true))
+  assert.equal(unreadFace(sketch, load()), undefined)
+  const beach = graphite('okunovka')
+  for (const [x, y] of [[46, 52], [170, 109], [281, 61]]) beach.stroke(x, y)
+  assert.ok(bag.keepSketch('okunovka', beach))
+  assert.equal(unreadFace(sketch, load()), 'front')
+  assert.ok(bag.markPaperSeen(sketch))
+  assert.equal(unreadFace(sketch, load()), 'back')
   toggleLanguage()
   assert.match(sheet(), /Swim fins/)
+  assert.match(trails(), /Rock above Okunovka/)
+  assert.match(trails(), /112° · 1903 m/)
+  assert.doesNotMatch(trails(), /Church|western|Zaozyornaya/)
   bag.nextDay()
   const next = load()
   assert.ok(next.hasPaper('summitSketch') && next.hasPaper('summitCopy'))
