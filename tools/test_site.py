@@ -1040,7 +1040,10 @@ def run_and_search():
         assert not p.locator('#joystick.run').count()
         return speed
     walk, edge, run, held = drag(.7), drag(1.05), drag(1.4), drag(1)
-    assert abs(walk - 3.8) < .1 and abs(edge - 3.8) < .1 and abs(run - 8) < .1 and abs(held - 8) < .1, (walk, edge, run, held)
+    # Explore's warm starting hat costs one metre per second in summer.
+    # Check both the threshold and the held speed for the current outfit.
+    sprint = 7 if state()['phone']['resistance']['affected'] else 8
+    assert abs(walk - 3.8) < .1 and abs(edge - 3.8) < .1 and abs(run - sprint) < .1 and abs(held - sprint) < .1, (walk, edge, run, held, sprint)
     # The other thumb can open the map before this one leaves the stick.
     p.mouse.move(x, y)
     p.mouse.down()
