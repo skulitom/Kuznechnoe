@@ -982,7 +982,10 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
   }
   // Painting that can wait for the pauses in a walk. Anything that is needed
   // sooner gets finished on the spot.
+  let openingUploads
   async function prepare() {
+    openingUploads?.()
+    openingUploads = undefined
     if (small && !software) for (const strokes of unpainted()) await inSlices(strokes)
     prepareSeasons(renderer)
   }
@@ -1207,15 +1210,20 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     }
     performance.mark('loading-opening')
     queue.finish()
-    // Somebody above the town is going to set out from the last of these places.
-    const eye = () => s.mode === 'walk' ? camera.position : arrival.destination ?? places.at(-1) ?? camera.position
-    // The painters go on with the sheets of the rooms.
-    if (small) painting?.close()
-    else drawLater(renderer, scene, camera, queue, () => nearestFirst(streets, eye()), indoors, eye).then(() => {
+    async function upload() {
+      // Somebody above the town is going to set out from the last of these places.
+      const eye = () => s.mode === 'walk' ? camera.position : arrival.destination ?? places.at(-1) ?? camera.position
+      await drawLater(renderer, scene, camera, queue, () => nearestFirst(streets, eye()), indoors, eye)
       painting?.close()
       // Hands and feet find the furniture from now on too.
       seen.refresh()
-    })
+    }
+    // The fence for the opening view only covers draws submitted before
+    // it. On foot, let the first input go ahead of distant streets and
+    // rooms. A map or aerial start can still use this time to send them.
+    if (small) painting?.close()
+    else if (firstTurn) openingUploads = upload
+    else upload()
   }
   if (small && !software) {
     keepOnCard(gl, scene)
