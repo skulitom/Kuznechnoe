@@ -314,6 +314,20 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     for (const [id, digit] of Object.entries(from ?? {})) if (kept.has(id) && isDigit(digit) && !Object.values(to).includes(digit)) to[id] = digit
     return to
   }
+  // Ready items follow their stack through moves and saved layouts. A
+  // preference never grants an item or reserves a pocket or number.
+  const stackPicks = new Map()
+  for (const [slot, id] of Object.entries(data.stackPicks ?? {})) {
+    if ((food(id) || isPaper(id)) && slot !== id && slotOf(id) === slot) stackPicks.set(slot, id)
+  }
+  function rememberItem(id) {
+    if (!meals.has(id) && !hasPaper(id)) return false
+    const slot = slotOf(id)
+    if (slot === id || stackPicks.get(slot) === id) return false
+    stackPicks.set(slot, id)
+    save()
+    return true
+  }
   // The numbers in use, and those the player picked for things by hand. A thing
   // comes back to a picked number if that is still free.
   const chosen = numbers(data.chosen)
@@ -1247,6 +1261,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       ...(tishkaTrail && { tishkaTrail }),
       found: [...found],
       earned: [...earned],
+      ...(stackPicks.size && { stackPicks: Object.fromEntries(stackPicks) }),
       ...(layout.size && { layout: Object.fromEntries(layout) }),
       ...(Object.keys(slots).some(id => kept.has(id)) && { slots: numbers(slots) }),
       ...(Object.keys(chosen).some(id => kept.has(id)) && { chosen: numbers(chosen) }),
@@ -1541,6 +1556,8 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     found,
     earned,
     cans,
+    rememberedItem: slot => stackPicks.get(slot),
+    rememberItem,
     slotFor: id => slots[id],
     position: id => layout.get(id),
     moveCells,

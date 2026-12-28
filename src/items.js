@@ -200,6 +200,7 @@ export function foodItem(id, bag) {
 // Things that share a number, by what they are together.
 const together = {
   papers: folderName,
+  rests: ['Пустые упаковки', 'Empties'],
   mushrooms: ['Грибы', 'Mushrooms'],
   fish: ['Рыба', 'Fish'],
   parts: ['Радиодетали', 'Radio parts'],
@@ -245,12 +246,13 @@ export function carried(s, bag, settle = true) {
     all.push({ ...foodItem(id, bag), held: s.food === id, ...tool && { name: tr(...tool.name) },
       ...tool?.far && { shape: Radio, use: tr('Остановите кассету и слушайте.', 'Stop the tape and listen.') } })
   }
-  // Everything empty shares one place, after the rest.
-  const rests = bag.rests()
-  if (rests.length) {
-    const inHand = isRest(s.food), [id] = inHand ? [s.food] : rests, empties = rests.reduce((n, id) => n + bag.amount(id), 0)
-    all.push({ id, held: inHand, food: true, rest: 1, portions: 1, count: empties > 1 ? empties : null, shape: Trash2, colour: '#b9c2bd',
-      name: empties > 1 && !inHand ? tr('Пустые упаковки', 'Empties') : tr(...food(id).name), use: tr('Бросьте в урну или другу.', 'Throw it in a bin, or to a friend.') })
+  // Preserve the identity of each empty, including bottles of different
+  // drinks. Capacity and key assignment still count just the one slot.
+  for (const id of bag.rests()) {
+    const n = bag.amount(id), empty = food(id)
+    all.push({ id, held: s.food === id, food: true, rest: 1, portions: 1, count: n > 1 ? n : null,
+      shape: Trash2, colour: '#b9c2bd', name: tr(...empty.name), source: titleOf(empty.of),
+      use: tr('Бросьте в урну или другу.', 'Throw it in a bin, or to a friend.') })
   }
   for (const item of packedApparel(bag)) {
     all.push({ ...item, name: tr(...apparelName(item.id, bag)), shape: apparelShape[item.wear], held: s.apparel === item.id })
@@ -295,7 +297,8 @@ export function handHistory(s, bag) {
   return { sync, recall, get temporary() { return temporary }, clear() { current = previous = temporary = null } }
 }
 
-// The same by number: one place for each, with what is in the hand on top, or else the whole kind.
+// Never reorder the choices when drawing one. The front of a stack follows
+// the hand, then its last explicit pick, then the first item still present.
 export function pockets(s, bag, all = carried(s, bag)) {
   const stacks = new Map()
   for (const item of all) {
@@ -303,8 +306,9 @@ export function pockets(s, bag, all = carried(s, bag)) {
     stacks.get(item.slot).push(item)
   }
   return Array.from(stacks, ([slot, items]) => {
-    const top = items.find(i => i.held) ?? items[0]
-    if (items.length === 1) return { ...top, items }
+    if (items.length === 1) return { ...items[0], items }
+    const remembered = bag.rememberedItem(slot)
+    const top = items.find(i => i.held) ?? items.find(i => i.id === remembered) ?? items[0]
     const count = items.reduce((n, i) => n + (i.count ?? 1), 0)
     return { ...top, items, count, ...(!top.held && { name: kindName(slot) }) }
   })

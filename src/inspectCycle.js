@@ -12,7 +12,7 @@ function inspectable(s, bag) {
   const packed = packedCells(pockets(s, bag, loose.concat(gear)), bag, Object.values(tools))
   const ids = inventoryGrid(packed, space(bag), bag).flatMap(cell => {
     if (!cell || cell.count === 0 && !cell.held) return []
-    return cell.slot === 'rests' ? bag.rests() : cell.items.map(item => item.id)
+    return cell.items.map(item => item.id)
   })
   // Continue down the two wearable columns. A spare hat or pair of
   // binoculars already seen in the grid only needs one inspection page.

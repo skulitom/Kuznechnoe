@@ -153,6 +153,7 @@ import { badges, chapters, riddles, sealed } from './badges.js'
 import { posterOf } from './posterPlan.js'
 import { album, rumours, slotKey, slotKeys, themes } from './pocket.js'
 import { carried, kindName, packedCells, pockets, verbOf } from './items.js'
+import { frontItem, itemLabel, layers, portionLabel, portions, stackLabel, stackPicture } from './stackView.js'
 import { fitIds } from './fitPlan.js'
 import { food } from './foodPlan.js'
 import { dialId } from './dialPlan.js'
@@ -604,14 +605,19 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
     const paint = item => item.colour ? `style="--paint:${item.colour}"` : ''
     const tile = (key, item) => {
       if (!item) return key ? `<div class="slot" data-key="${key}"><kbd>${key}</kbd></div>` : '<div class="slot"></div>'
-      const { slot, shape, count, held } = item
+      const { slot, shape, held } = item
+      const front = frontItem(item), mixed = item.items.length > 1
+      const count = mixed ? front.count : item.count
       const folder = slot === 'papers'
       const fresh = (folder || slot === 'fax') && item.items.some(i => unreadFace(i.id, bag))
-      const name = (folder ? folderTitle() : item.name) + (count === null ? '' : ', ' + count) +
-        (fresh ? tr(' · Не прочитано', ' · Unread') : '')
-      return `<button class="slot ${held ? 'held' : ''}" ${key ? `data-key="${key}"` : ''} data-item="${slot}" aria-haspopup="dialog" aria-keyshortcuts="R Shift+F10" ${item.wear ? 'data-wear-only' : ''}
+      const name = (folder ? folderTitle() : mixed ? stackLabel(item) : itemLabel(item)) +
+        (count === null ? '' : ', ' + count) + portionLabel(front) +
+        (held ? tr(' · В руке', ' · In hand') : '') + (fresh ? tr(' · Не прочитано', ' · Unread') : '')
+      return `<button class="slot ${held ? 'held' : ''}" ${key ? `data-key="${key}"` : ''} data-item="${slot}" ${mixed ? `data-front="${item.id}"` : ''} aria-haspopup="dialog" aria-keyshortcuts="R Shift+F10" ${item.wear ? 'data-wear-only' : ''}
         aria-pressed="false" title="${name}" aria-label="${name}">${key ? `<kbd>${key}</kbd>` : ''}
-        <u ${paint(item)}>${item.art || itemPicture(folder ? slot : item.id) || icon(shape, 25)}</u>${fresh ? '<i data-unread="front"></i>' : ''}${count === null ? '' : `<span>${count}</span>`}</button>`
+        <u ${paint(item)}>${item.art || itemPicture(folder ? slot : item.id) || icon(shape, 25)}</u>
+        ${layers(item, icon)}${held ? `<i class="slotHand" aria-hidden="true">${icon(Hand, 13)}</i>` : ''}
+        ${fresh ? '<i data-unread="front"></i>' : ''}${count === null ? '' : `<span>${count}</span>`}${portions(front)}</button>`
     }
     const title = bag.pack ? tr('Рюкзак', 'Backpack') : tr('Карманы', 'Pockets')
     const capacity = space(bag), grid = inventoryGrid(packed, capacity, bag)
@@ -659,7 +665,6 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
   }
   // Generate only the actions for the requested cell, on demand.
   function itemActions(place, variant, selectionOnly = false) {
-    const keyed = matchMedia('(pointer: fine)').matches
     const disabled = s.mode === 'walk' ? '' : 'disabled'
     const worn = Object.values(bag.wornTools())
     const { slot: chosen, items: group } = place
@@ -688,8 +693,8 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
     // Only the selected variant owns action buttons. Choosing another picture
     // doesn't equip, drop or give anything, even when the list changes remotely.
     if (group.length > 1) {
-      const pick = group.find(i => i.id === variant) ?? group.find(i => i.held) ?? group[0]
-      const selection = `<b>${pick.name}</b>${pick.taste ? `<small>${pick.taste}</small>` : ''}
+      const pick = group.find(i => i.id === variant) ?? frontItem(place)
+      const selection = `<b>${itemLabel(pick)}</b>${pick.taste ? `<small>${pick.taste}</small>` : ''}
           <div>${isTape(pick.id) && s.deck?.mine
             ? action(`data-tape="${tapeNumber(pick.id)}"`, icon(Plug, 16) + tr('Вставить', 'Put in'), '', disabled || (music()?.handy() ? '' : 'disabled'))
             : `<button data-hold="${pick.id}" aria-pressed="${pick.held}" ${disabled}>${icon(Hand, 16)}${pick.held ? tr('Убрать', 'Put away') : tr('Взять', 'Hold')}</button>`}
@@ -698,13 +703,12 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
           <button data-put="${pick.id}" aria-label="${tr('Положить', 'Put down')}" title="${tr('Положить', 'Put down')}" ${disabled}>${icon(ArrowDownToLine, 17)}</button></div>`
       if (selectionOnly) return selection
       const tip = chosen === 'tapes' && s.deck?.mine ? tr('Магнитофон может остаться в рюкзаке.', 'The player can stay in the bag.')
-        : keyed && place.key ? tr(`Ещё раз ` + place.key + ' — следующий', `Press ` + place.key + ' again to cycle') : ''
+        : ''
       return `<div class="stackPicker">
-        <div class="stackTitle"><b>${kindName(chosen)}</b> <span>${group.length}</span>${tip ? `<small>${tip}</small>` : ''}</div>
+        <div class="stackTitle"><b>${kindName(chosen)}</b>${layers(place, icon)}${tip ? `<small>${tip}</small>` : ''}</div>
         <div class="stackChoices">${group.map(i =>
           `<button data-variant="${i.id}" aria-pressed="${pick === i}" ${paint(i)}>
-          ${itemPicture(i.id) || icon(i.shape, 28)}<span>${i.name}</span>${i.count === null ? '' : `<b>×${i.count}</b>`}
-          ${i.held ? `<i aria-label="${tr('В руке', 'In hand')}" role="img">${icon(Hand, 14)}</i>` : ''}</button>`).join('')}</div>
+          ${stackPicture(i, icon)}</button>`).join('')}</div>
         <div class="stackSelection" aria-live="polite">
           ${selection}
         </div></div>`
@@ -1383,13 +1387,13 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
         return
       }
       if (item) {
-        if (item === 'papers' || event.pointerType === 'touch' || !event.detail || !matchMedia('(pointer: fine)').matches) return openActions(b)
+        if (b.dataset.front || item === 'papers' || event.pointerType === 'touch' || !event.detail || !matchMedia('(pointer: fine)').matches) return openActions(b)
         root.querySelector('details[open]')?.removeAttribute('open')
         select(item)
         if (event.detail === 2) {
           const entry = entries.find(i => i.slot === item)
           if (entry?.wear) return applyWear(entry.wear, item)
-          const first = entry?.items.find(i => !isTape(i.id) || !s.deck?.mine || entry.items.length === 1)
+          const first = entry?.items[0]
           if (first && (first.count !== 0 || first.held) && s.mode === 'walk') {
             modal.close()
             toggleItem(first.id)

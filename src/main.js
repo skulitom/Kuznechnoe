@@ -2021,9 +2021,7 @@ function pickupTarget() {
   return friends && (tosses?.aimed() ?? nearbyThing(friends.drops, s, player, friends.slot) ?? tosses?.top())
 }
 const selection = handHistory(s, bag)
-let lastSheet
 function putInHand(item, pickup, origin, temporary = false) {
-  if (item !== 'fax' && isPaper(item)) lastSheet = item
   if (item) stowLaser()
   if (item && s.seat?.cycle) cycling.park()
   if (s.binoculars) lowerLens()
@@ -2033,6 +2031,8 @@ function putInHand(item, pickup, origin, temporary = false) {
   selection.sync()
   snow.takeInHand(item, pickup, origin)
   selection.sync(temporary)
+  if (!temporary && (s.paper || s.food && (pickup === 'pocket' || pickup === 'swap')))
+    bag.rememberItem(s.paper || s.food)
   meals?.held()
   tosses?.changed()
   nibbling = false
@@ -2089,7 +2089,7 @@ function endPress() {
 function toggleItem(id) {
   if (world.cats.petting) return
   if (id === 'papers') {
-    const next = s.paper && s.paper !== 'fax' ? s.paper : bag.hasPaper(lastSheet) ? lastSheet : bag.papers.find(i => i !== 'fax')
+    const next = quickItems(s, bag).find(i => i.slot === id)?.id
     return next ? toggleItem(next) : belt.show()
   }
   if (isPaper(id)) return bag.hasPaper(id) && take(s.paper === id ? null : id)
@@ -2098,7 +2098,6 @@ function toggleItem(id) {
     const all = carried(s, bag).filter(i => i.slot === id).map(i => i.id), at = all.indexOf(s.food)
     return all.length ? take(id === 'tapes' && at >= 0 ? null : all[at + 1] ?? null) : belt.show()
   }
-  if (id === 'rests') return take(isRest(s.food) ? null : bag.rests()[0] ?? null)
   if (isFind(id)) return take(s.finds === id ? null : id)
   if (isFood(id)) return take(s.food === id ? null : id)
   if (heldItem(s) === id) return take(null)

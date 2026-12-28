@@ -8,7 +8,7 @@ import { album, slotKeys } from './pocket.js'
 
 const escape = text => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;')
 const metres = n => Math.round(n) + tr(' м', ' m')
-const keyName = id => id === 'rests' ? tr('Пустые упаковки', 'Empties') : shared(id) ? kindName(id) : titleOf(id)
+const keyName = id => shared(id) ? kindName(id) : titleOf(id)
 const setName = n => tr('Набор ', 'Set ') + n
 
 export function organizerView(s, bag, icon, replace = 0) {
