@@ -5,8 +5,8 @@ import { readPaper } from '../src/paperReading.js'
 import { pocket } from '../src/pocket.js'
 import { binKey, marks, channels } from '../src/claimPlan.js'
 import { claimPaper, lidPaper } from '../src/claimPaper.js'
-import { resolveChoice } from '../src/offers.js'
-import { claimLabel, claimOffer, claimUseLabel, sheetLabel, firstLead, claimNote } from '../src/claimDesk.js'
+import { resolveChoice, sameOffer } from '../src/offers.js'
+import { claimLabel, claimOffer, claimUseLabel, lidOffer, sheetLabel, firstLead, claimNote } from '../src/claimDesk.js'
 import { english, toggleLanguage } from '../src/language.js'
 import { dayPlan, questMask } from '../src/questTracker.js'
 import { changeWear, kinds, space } from '../src/lostPlan.js'
@@ -20,6 +20,36 @@ function file(initial = {}) {
 }
 test.beforeEach(() => play('tuesday'))
 test.afterEach(() => play('explore'))
+
+test('the pack, letter, inspection and spare empties are separate choices at one lid', () => {
+  const item = 'rest-petmol', bottle = 'rest-buratino'
+  const bag = file({ food: { [item]: 1, [bottle]: 2 } })()
+  const a = { x: -1, z: 2 }, b = { x: 3, z: 4 }
+  const aim = (held, at = a) => lidOffer({ kind: 'claim', what: at, at, off: 0 }, bag, held)
+  const before = bag.state()
+  const one = aim(item), take = one.more[0]
+  assert.equal(one.kind, 'discard')
+  assert.ok(sameOffer(aim(item), one))
+  assert.ok(!sameOffer(aim(bottle), one))
+  assert.deepEqual(one.more.map(o => o.intent), ['take-envelope'])
+  assert.equal(resolveChoice(aim(item, b), take), undefined)
+  assert.equal(resolveChoice(aim(), one), undefined)
+  const all = aim().more[0]
+  assert.equal(all.kind, 'bin')
+  assert.equal(all.count, 3)
+  assert.equal(resolveChoice(one, all), undefined)
+  assert.deepEqual(bag.state(), before)
+  assert.ok(bag.takePaper('envelope'))
+  assert.deepEqual(aim(item).more.map(o => o.intent), ['envelope', 'inspect'])
+  assert.equal(resolveChoice(aim(item), take), undefined)
+  assert.equal(resolveChoice(aim(), all).count, 3)
+  bag.lent.add(item)
+  assert.equal(aim(item).kind, 'claim')
+  assert.equal(aim().more.at(-1).count, 2)
+  assert.equal(resolveChoice(aim(), all), undefined)
+  bag.lent.add(bottle)
+  assert.deepEqual(aim().more.map(o => o.intent), ['inspect'])
+})
 
 test('the sketch in Objectives keeps the personal mark and only shows the shop after a duplicate', t => {
   const initial = english, icon = () => ''

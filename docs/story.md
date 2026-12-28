@@ -112,7 +112,9 @@ crafting book for anyone who opens it.
 **Downstairs.** A hand goes out over the bin. Cardboard hits metal. The hand comes back
 empty. There's a corner of cream paper caught under the lid. Do you reach in again?
 
-Leave the carton at home and the same envelope is there. Grandma never asks about it.
+The envelope is there either way. **E** bins the carton in your hand. Hold **E** to reach
+for the envelope instead. You can still bin spare empties with the letter in hand.
+Leave the carton at home and Grandma never asks about it.
 A friend can take their own turn. After the service starts paying, an empty is worth
 five roubles. Across the square there's a television by a row of bins. On another landing
 somebody's been writing on the wall. Nobody tells the player which way to go.

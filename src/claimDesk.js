@@ -99,6 +99,30 @@ export function claimOffer(target, bag) {
   return choices([{ ...base, intent: sheet }, { ...base, intent: 'inspect' }])
 }
 
+// A lid can have a letter and still be an ordinary bin. Keep the pack
+// in hand first, and never turn a one-pack gesture into emptying the bag.
+export function lidOffer(target, bag, heldPack) {
+  const lid = target.what
+  const { more = [], ...letter } = claimOffer(target, bag)
+  if (!letter.intent) {
+    const sheet = lidPaper(bag, lid)
+    letter.subject = lid
+    letter.intent = sheet ? (bag.hasPaper(sheet) ? 'read-' : 'take-') + sheet : 'look-' + bag.claim.stage
+  }
+  const list = [letter, ...more]
+  const { spare } = bag.partsRoll()
+  if (heldPack) {
+    if (spare.has(heldPack)) list.unshift({ ...target, kind: 'discard', what: heldPack,
+      subject: lid, intent: 'discard-' + heldPack })
+  } else if (spare.size) {
+    // A recipe pin or a handoff can change even a same-size stack.
+    const contents = [...spare].map(([id, n]) => id + '_' + n).join('-')
+    const count = [...spare.values()].reduce((a, b) => a + b)
+    list.push({ ...target, kind: 'bin', what: true, count, subject: lid, intent: 'tidy-' + contents })
+  }
+  return choices(list)
+}
+
 export function sheetLabel({ intent, sheet }) {
   if (intent !== 'inspect') return claimUseLabel(sheet)
   if (sheet === 'envelope') return tr('Осмотреть конверт', 'Inspect envelope')

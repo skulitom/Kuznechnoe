@@ -129,7 +129,7 @@ export function focusPosition(offer, project, width, height) {
 const objects = new Set(['market', 'carton', 'anomaly', 'calendar', 'roomReply', 'thread', 'cat', 'animal', 'banknote', 'token', 'slip', 'claim', 'tune', 'railway', 'sketch', 'writerRadio', 'grandma', 'specimen', 'strand', 'feeder', 'shift', 'parcel', 'tare', 'shoes', 'hallClothes', 'dressings', 'find', 'plant', 'strip', 'tin'])
 function tappable(offer) {
   if (!offer?.at || !offer.what) return false
-  if (offer.kind === 'fixture') return true
+  if (offer.kind === 'fixture' || offer.kind === 'discard') return true
   const { kind, what, id } = offer
   return objects.has(kind) || kind === 'cycle' || kind === 'seat' || kind === 'lamp' || kind === 'carbonDoor' || kind === 'direct' || kind === 'samovar' || kind === 'teaLift' || kind === 'coachGlass' || kind === 'loadHatch' || kind === 'siding' ||
     kind === 'action' && what === 'pickup' && id != null
@@ -155,6 +155,7 @@ export function sameOffer(first, next) {
   if (first.kind === 'carbonDoor' || first.kind === 'direct' || first.kind === 'samovar' || first.kind === 'teaLift' || first.kind === 'loadHatch' || first.kind === 'siding')
     return first.what === next.what && first.act === next.act
   if (first.kind === 'action') return first.id === next.id
+  if (first.kind === 'discard') return first.what === next.what && first.at === next.at
   if (first.kind === 'strand' && first.what.act === 'rescue')
     return next.what.act === 'rescue' && first.what.slot === next.what.slot && first.what.visit === next.what.visit
   if (objects.has(first.kind)) return first.what === next.what

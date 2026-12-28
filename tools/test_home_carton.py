@@ -1,10 +1,11 @@
-"""An errand you can invent for yourself. Use --friends for two separate pockets."""
+"""An errand you can invent. Use --friends for two pockets or --letter to reach past the carton."""
 import json
 import subprocess
 import sys
 
 from story_crew import saved, story_crew
 from test_bin_route import examine, silent_printer
+from test_context_home import choose
 from test_crew_breakfast import at
 from test_strand import go, state, sync_playwright, take, until
 
@@ -45,6 +46,20 @@ def discard(p):
     p.locator('#shopDoor:visible').filter(has_text='Take envelope').wait_for()
 
 
+def letter_first(p):
+    choose(p).locator('[data-intent=take-envelope]').click()
+    until(p, "s.phone.held==='envelope' && s.phone.food['rest-petmol']===1")
+    assert not state(p)['phone'].get('claim')
+    panel = choose(p)
+    assert panel.locator('[data-intent=inspect]').count() == 1
+    panel.locator('[data-intent^=tidy-]').click()
+    until(p, "s.phone.held==='envelope' && !s.phone.food?.['rest-petmol']")
+    p.keyboard.press('r')
+    p.wait_for_selector('.looseSheet > svg')
+    assert not state(p)['phone'].get('claim')
+    print('Took the letter, binned the spare carton and inspected the letter without sending it.')
+
+
 def exercise(pages):
     plan = carton_route()
     for p, aisle in zip(pages, plan['aisle']):
@@ -63,6 +78,14 @@ def exercise(pages):
         p.wait_for_selector('dialog[open]', state='hidden')
     for i, p in enumerate(pages):
         go(p, 1207.183, 86.869, 1206.342, 87.437, 44)
+        if len(pages) == 1:
+            panel = choose(p)
+            assert panel.locator('button').first.get_attribute('data-intent') == 'discard-rest-petmol'
+            assert panel.locator('[data-intent=take-envelope]').count() == 1
+            p.keyboard.press('Escape')
+            assert state(p)['phone']['heldId'] == 'rest-petmol' and not saved(p).get('claim')
+            if '--letter' in sys.argv:
+                return letter_first(p)
         discard(p)
         if i + 1 < len(pages):
             assert state(pages[i+1])['food']['held'] == 'rest-petmol'

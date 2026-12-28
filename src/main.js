@@ -296,7 +296,7 @@ import './freightLabel.css'
 import './postmarkDesk.css'
 import { openPostmarks } from './postmarkDesk.js'
 import { copyCall, mailCall } from './mailNotice.js'
-import { openClaim, claimLabel, claimOffer, claimUseLabel, sheetLabel } from './claimDesk.js'
+import { openClaim, claimLabel, claimOffer, claimUseLabel, lidOffer, sheetLabel } from './claimDesk.js'
 import { lidPaper } from './claimPaper.js'
 import './claimDesk.css'
 import { railwayTarget, railwayLabel, openRailway } from './railwayLead.js'
@@ -2654,9 +2654,9 @@ const providers = [
     const b = tosses?.opening()
     if (!b) return
     if (collectionAvailable()) return located('parcel', b, b, .1)
+    if (looking) return lidOffer(located('claim', b, b, .1), bag, isRest(s.food) && s.food)
     const pack = tosses.looseEmpty()
     if (pack) return located('discard', pack, b, .12)
-    if (looking) return claimOffer(located('claim', b, b, .1), bag)
   },
   () => {
     const what = world?.cats.action(s, player.surface)
@@ -3625,7 +3625,9 @@ function interact(expected, picked) {
   else if (kind === 'discard') {
     if (!turningDay && !friends.waiting && tosses.binOne(what) === 'full') refuse()
   }
-  else if (kind === 'bin') tosses.tidy()
+  else if (kind === 'bin') {
+    if (!turningDay && !friends.waiting) tosses.tidy()
+  }
   else if (kind === 'plant') gather(what, at)
   else if (kind === 'leaf') {
     if (s.finds !== 'leaves') putInHand('leaves', 'pocket', undefined, true)
@@ -3825,6 +3827,13 @@ function actionLabel(here, menu = false) {
   }
   if (here.kind === 'lump') return snowLabel(here)
   if (here.sheet) return [sheetLabel(here), here.intent === 'inspect' ? ScanSearch : NotebookPen, { item: here.sheet }]
+  if (here.kind === 'claim') return [claimLabel('claim', s.claimStage, here.what, bag), NotebookPen]
+  if (here.kind === 'discard') return [tr('Выбросить ', 'Bin the ') + tr(...food(here.what).ask), Trash2, { item: here.what }]
+  if (here.kind === 'bin') {
+    const count = here.count ?? tosses.empties()
+    return [menu ? tr('Выбросить свободную тару · ', 'Bin spare empties · ') + count
+      : count > 1 ? tr('Выбросить пустое · ', 'Bin the empties · ') + count : tr('Выбросить', 'Put in the bin'), Trash2]
+  }
   if (here.kind === 'pal') return palLabel(here, friends.nameOf)
   if (here.kind === 'cat' || here.kind === 'animal') return animalLabel(here)
   if (here.kind === 'hearth') return fireLabel(here, menu)
@@ -3949,7 +3958,7 @@ function syncDoor() {
     const verb = (isRare(find.id) || isTape(find.id) || find.id === dialId || strandKind(find.id)) ? tr('Взять ', 'Take the ') + tr(...food(find.id).ask) : { backpack: tr('Взять рюкзак', 'Take the backpack'), whistle: tr('Взять свисток', 'Take the whistle'), thermos: tr('Взять термос', 'Take the thermos'), [sledId]: tr('Взять санки', 'Take the sled'), [discId]: tr('Взять ледянку', 'Take the snow slider'), [mapperId]: tr('Взять прибор', 'Take the device') }[find.id]
     const name = story() && friends.others.length ? verb + tr(' · каждому', ' · one each') : verb
     showOffer(name, isRare(find.id) ? Rocket : isTape(find.id) ? CassetteTape : find.id === sledId ? Sled : find.id === discId ? Disc : find.id === 'backpack' ? Backpack : find.id === 'whistle' ? Megaphone : find.id === mapperId || find.id === dialId || strandKind(find.id) ? HandHelping : Coffee, { item: find.id })
-  } else if (is('slip') || is('claim') || is('tune') || is('railway')) {
+  } else if (is('slip') || is('tune') || is('railway')) {
     const name = is('railway') ? railwayLabel(here.what, bag) : claimLabel(here.kind, s.claimStage, here.what, bag)
     showOffer(name, NotebookPen)
   } else if (is('anomaly')) {
@@ -4003,11 +4012,6 @@ function syncDoor() {
     const shift = is('shift')
     const name = !shift ? tr('Пункт сбора', 'Collection point')
       : tr('Подключить баки', 'Activate bins')
-    showOffer(name, Trash2)
-  } else if (is('discard')) {
-    showOffer(tr('Выбросить ', 'Bin the ') + tr(...food(here.what).ask), Trash2, { item: here.what })
-  } else if (bin) {
-    const count = tosses.empties(), name = count > 1 ? tr('Выбросить пустое · ', 'Bin the empties · ') + count : tr('Выбросить', 'Put in the bin')
     showOffer(name, Trash2)
   } else if (plant || burs) {
     const name = burs ? tr('Снять репьи · ', 'Pull off burs · ') + burs : plant.kind === 'part' ? tr('Взять ', 'Take the ') + tr(...food(plant.food).ask) +
