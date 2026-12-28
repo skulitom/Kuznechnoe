@@ -9,7 +9,8 @@ is another possible stopping place. The [draft scenes](#draft-scenes) are unbuil
 
 This is a script for things players can do. Scene descriptions are directions for the team. Only words
 that actually appear on a prop, in dialogue or in the interface belong on screen. For the technical
-background see the [handover](handover.md). For current behaviour follow the links beside each scene.
+background see the [handover](handover.md). For routes, influences and playtest questions see the
+[level design notes](level-design.md). For current behaviour follow the links beside each scene.
 
 ## What stays true
 

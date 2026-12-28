@@ -4,19 +4,22 @@ import math
 import subprocess
 import sys
 
-from test_crew_load_hatch import scratch
+from story_crew import saved
+from test_bin_route import tune_tv
+from test_crew_load_hatch import scratch, wagon_plan
 from test_crew_samovar import aim
 from test_crew_wake import morning
-from test_strand import browser, errors, state, sync_playwright, until, visit
+from test_strand import browser, errors, state, sync_playwright, take, until, visit
 
 
 def plan():
     return json.loads(subprocess.check_output(['node', '--input-type=module', '-e', """
         import { pressBoard, pressExit, pressLandings, pressPoint } from './src/pressSidingPlan.js'
+        import { controls } from './src/roomProof.js'
         function site(at, direction) {
             const landings = pressLandings(direction)
             const eye = x => pressPoint(at, x, 1.77 + (at === pressBoard ? .165 : 0), 1.08)
-            return {bell:pressPoint(at,.45,1.35,-.21), host:eye(.45), guest:eye(-.65), landings}
+            return {bell:pressPoint(at,.45,1.35,-.21), host:eye(.45), guest:eye(-.65), landings, lever:controls.lever}
         }
         console.log(JSON.stringify([site(pressBoard,-1), site(pressExit,1)]))
     """], text=True))
@@ -113,6 +116,30 @@ def print_sample(host, guest=None):
         print('The press picked up the engraving before the first dawn.', flush=True)
 
 
+def address_later(p, destination, engraving):
+    # The same stone and lever may learn a destination. Neither gets the
+    # address from the train ride, or a first walk back into the study.
+    assert {'blank-granite', 'blank-press'} <= set(saved(p)['learned'])
+    assert not {'day-press', 'granite'}.intersection(saved(p)['learned'])
+    tune_tv(p)
+    assert not state(p)['phone'].get('neural')
+    wagon = wagon_plan()
+    aim(p, wagon['host'], wagon['hatch'])
+    take(p, 'open sample hatch')
+    take(p, 'examine granite')
+    p.click('[data-layer="2"]')
+    assert 'Home fax' in p.get_attribute('[data-rock] svg', 'aria-label')
+    assert p.get_attribute('[data-engrave] .carbonLabel path', 'd') == engraving
+    p.click('#dismiss')
+    stop = dict(destination['landings'][0])
+    stop['y'] += 1.77
+    aim(p, stop, destination['lever'])
+    use(p, 'print')
+    until(p, 's.pressSiding.proof?.stamps===0 && s.pressSiding.mark && !s.pressSiding.blank')
+    assert {'blank-press', 'day-press', 'granite', 'addressed'} <= set(saved(p)['learned'])
+    print('The same load now has an address. It kept the original scratch.', flush=True)
+
+
 def exercise(pw, friends):
     route = plan()
     b, town = browser(pw)
@@ -136,7 +163,7 @@ def exercise(pw, friends):
         else:
             host = visit(town, '?game=tuesday&lang=en')
             pages.append(host)
-            scratch(host)
+            engraving = scratch(host)
         for p in pages:
             p.set_default_timeout(90000)
         journey(host, route, 1, guest)
@@ -145,6 +172,7 @@ def exercise(pw, friends):
             journey(host, route, -1)
             assert state(host)['pressSiding']['printed']
             print('Returned on the empty train without a pass or implant.', flush=True)
+            address_later(host, route[1], engraving)
         assert not errors, errors
     except Exception:
         for p in pages:

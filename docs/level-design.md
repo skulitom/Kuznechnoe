@@ -1,0 +1,137 @@
+# The distance between two Tuesdays
+
+Companion to the [story script](story.md). Contains solutions. These are notes for designing and
+testing the walk. Keep the explanation in this file off the player's screen.
+
+## How to shorten a journey in a fixed town
+
+Keep the roads, doorways, houses, station, quarry and water where they are. Change what a player
+can do at either end of a journey. The first time a player sees their own bedroom in a freight
+yard, the journey ought to feel enormous. The next time they need to check something in that room,
+it ought to be close.
+
+A useful way to review a route is to walk it with three different players in mind.
+
+1. **On the first visit**, I have my eyes, my feet and whatever I left the flat wearing. Can I see
+   anything interesting before the turn? If I take the wrong turn, where can I pick up the trail?
+2. **Coming back**, I remember an experiment. What did I learn that saves me a hill, a wait or a
+   second trip to the shop? Can I still choose to walk with someone who hasn't been here?
+3. **When a friend joins**, can I do something useful on my side while they make a discovery on
+   theirs? Who decides to travel? Who gets to try the experiment next?
+
+## Let home be the control in the experiment
+
+An ordinary first morning gives the player something to compare. A useful test is to stay in
+the flat for three days. Eat, sit at the computer, flip the desk light, check the phone, sleep.
+The date will trouble an observant player. A visitor who overlooks the date should be able to
+tell a perfectly ordinary story about breakfast. Both players can share the same room.
+
+The [first delivery](story.md#the-first-delivery) establishes a rule that holds all the way to
+the siding. **The sender makes the return route.** The press beside the railway can reproduce
+the room because the player gave the collection service a route into that room.
+Hold the explanation back. A mark in the player's own hand is more convincing than an address
+the writer picked for them.
+
+| Place | What earned a change here? | What can I try now? |
+| --- | --- | --- |
+| Courtyard | I posted a pine and a crooked line. A second lid jumped. | Walk past the noisy one. Does a third bin have my drawing too? |
+| Discarded TV | The knob clicked into the same position as my mark. | Look at the return address. Leave that space blank until I choose to try a printer. |
+| Study | I let my machine take the duplicate. The backing shot out under the lamp. | Toggle the desk lamp here. Try it at the set. Have a friend do it from home. |
+| Wall by the TV | I tore the railway strip off my signed receipt and pinned it up. | Catch the printed train before it leaves. Compare an early leaf with a late one. |
+| Hall | I found a pair of handles by shining through two sheets. | See which of the names in the picture is on this handle. Find the other end outside. |
+| Quarry | I chipped a block. The scales lost the weight. My rubbing shows the weight came back overnight. | Where did the weight come from? Try the same time on the duty meter. |
+| Siding | I marked a stone and rode with the freight. The same mark came through the rollers. | Look at the third layer again after signing a delivery. Does the press know the same address? |
+| Press | Wheels appeared under the shadow. The screen went dark when I tucked the chair in. | Pull the chair back out. Decide which version to post. |
+| Home again | I asked the press to send this print. A slip is clipped to the real chair. | Turn it over. Does the time on the seal come before the two punches or after? |
+
+Keep the differences personal. One person can operate a shared lamp or call a train without
+pushing their partner through the mystery. Watch a pair play through the same morning with a
+different amount of information. If the faster player can use the slower one as a second pair
+of eyes, the two are still playing together.
+
+## Five references, in order of influence
+
+1. **Abiotic Factor.** [Geoff Keene's account of the base](https://www.pcgamer.com/games/survival-crafting/abiotic-factor-interview-survival-immersive-sim/)
+   and [Morgan Park's co-op review](https://www.pcgamer.com/games/survival-crafting/abiotic-factor-review/)
+   both put value on taking time together. A chair can help you recover. A drink can make a trip
+   safer. The [personal teleporter](https://abioticfactor.wiki.gg/wiki/Personal_Teleporter)
+   binds a charge to a particular workbench. A [tram](https://abioticfactor.wiki.gg/wiki/Tram)
+   makes a journey practical for a group after the first crossing. Give each journey a purpose here. A summit stamp gives one player a way back. A freight bell can serve an entire party. The friend
+   who brought tea to the quarry can do something useful before either traveller is ready to leave.
+2. **Antichamber.** [Alexander Bruce on starting from a puzzle or a thought](https://www.gamedeveloper.com/game-platforms/road-to-the-igf-alexander-bruce-s-i-hazard-the-journey-of-life-i-)
+   and [Nathan Grayson on learning through play](https://www.rockpapershotgun.com/wot-i-think-antichamber)
+   suggest a practical test. If a player has the right idea too soon, can the world acknowledge it?
+   The cupboard teaches that a light can join two places. The sugar lift moves partway under the
+   same experiment. In the binoculars the short readings work immediately. The large gap leaves
+   one conspicuously small semicircle. Both observations invite a second attempt.
+3. **Queen's Domain.** The [game's traversal premise](https://store.steampowered.com/app/1799840/Queens_Domain/)
+   and [the reviewer's experience finding late shortcuts](https://www.pcgamer.com/games/rpg/queens-domain-review/)
+   are useful here because a new connection can explain why two places belong together. The view
+   across the quarry is the shortcut. Leave the cut in place. Stand beside the recorder, follow the
+   same shelf twice, then let the third reading cross the void.
+4. **The Stanley Parable.** The [original premise](https://store.steampowered.com/app/221910/The_Stanley_Parable/)
+   takes contrary choices seriously. In Kuznechnoe a clerk can faithfully process an impossible
+   order. Give the player a domestic decision and let the next morning show what somebody made of it.
+   Keep the identity of the person reading the order open.
+5. **Animal Well.** [The developer describes several uses per item and layers of secrets](https://www.animalwell.net/).
+   A flashlight helps somebody read, warms a samovar, holds the other end of an optical sight and
+   changes a stamp. Reward someone who tries it in the wrong place. Keep a deeper question available
+   to a pair who know how it works already.
+
+## A journey in five mornings
+
+This is one route through [the ending](story.md#where-you-leave-it). It is a test of how the
+branches fit together. There is no promise that a player will do these things in this order or
+within five days. An early flight of curiosity should always leave a way back in.
+
+| Morning | What I did | What I can now predict |
+| --- | --- | --- |
+| 1 | Drew a crooked line at a bin, found it under a second lid, tuned the discarded TV, fed the copy to my printer. | A reply should carry my drawing. |
+| 2 | Opened the reply, fitted the mine check and switched on collection. Posted my untouched pancakes. | I sent paper through a night. Can I collect yesterday’s breakfast? |
+| 3 | Collected five pancakes, kept the receipt, stamped a summit and took a chip out of a weighed stone. | The scales should still be short by exactly that much tomorrow. |
+| 4 | Came back on a ticket, compared the two weights, checked the bills, answered a phone, scratched a different mark on a stone and rode with the freight. Sent a print. | I have two drawings on two different routes. Which one comes back? |
+| 5 | Turned the slip over. Folded to the press. Stepped onto the quilt. | If I change one thing and send it again, who will notice? |
+
+The [browser journey](../tools/test_tuesday_journey.py) fixes the scatter of loose banknotes
+and uses walk links for long distances. It earns the stamps, moves the actual items, uses the
+train, turns the wheel and sleeps through the game. The [paired version](../tools/test_crew_room_proof.py)
+starts with the evidence to let two players leave the same chair in different positions.
+[Leave one at home](../tools/test_first_outing.py) to check that the flat remains ordinary for them.
+
+### Take three wrong turns on purpose
+
+- **Head for the station before posting anything.** Open the sample hatch, leave a scratch and
+  take a train out to the press. Both machines can reproduce an envelope. Neither has a route
+  home. Sign a delivery later. On the return visit the address should be new and the scratch
+  should be the old one.
+- **Join an experienced player.** Ask them to call a train or answer a switch without telling
+  you where the next clue is. Can you make your own mark and choose whether to board? Try
+  answering the phone after they have hung up. Check both notebooks separately.
+- **Ignore the printer all week.** Find a duplicate at the bins. Check the TV and its back.
+  Turn a knob, go away, come back. A day can change what someone left behind outside. It cannot give the service an
+  address at home. After tuning, take the duplicate to the printer and deliberately stop one
+  action short. There should still be nothing on the wall, under the lamp or in the tray.
+
+## What to measure
+
+| Visit | What to watch for | A second way through |
+| --- | --- | --- |
+| Porch to first collection | Can I recognise a folded envelope from the back of the lid? | Approach from the shop. Turn over the duplicate to earn the next lead. |
+| Study to pavement | Does someone who used the desk light try it on the other carbon mark? | The stairs work throughout. The brass impression survives a premature attempt. |
+| Recorder to green case | Do I test the eyepiece after seeing the binoculars on the tripod? | The bench bearing follows the dry lip. A partner at the far staff can lend plain binoculars focus. |
+| Scales to duty room | Did I pack a hot drink or remember where I can return to? | Numbered posts climb back to the road between the ponds. The lift saves the climb. |
+| Duty desk | While dialling, can I see the other phone answer early? | The second reply on a fitted receiver can reach it. A listener gets time to answer after the caller hangs up. |
+| Sample hatch to press | Can I follow the spilled stone and match the paint at the bend? | Ride the granite or walk. A passenger can call for the next group or bring the empties back. |
+| Press to the study | Does someone try the little lamp? Do they test the chair twice before touching the lever? | The other side of the room has a bed. If you miss the shoe prints, the train and map still work. |
+
+The summer walking simulation took about **2 min 6 s** from the recorder to the green case,
+and **7 min 42 s** from the scales to the substation buzzer. Those are moving times with ordinary
+shoes, the correct turns and no stops. They say very little about how long someone puzzling over
+a direction will take. That second journey alone can fill half an early day. Getting lost should
+cost an interesting detour, never the only copy of a clue.
+
+Check the [quarry walk](../tools/test_quarry_path.mjs) in all four seasons. Watch the paper at
+the hairpin. Once the walker turns towards the next bend it should stay ahead. For a shorter
+trip, check [the crossing](../tools/test_survey_step.mjs) and [the train](../tools/test_press_siding_plan.mjs).
+At home [all four places](../tools/test_room_reply.mjs) should face a readable card with the
+chair in either position. A visitor must still be able to use the computer and the chair.

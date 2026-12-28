@@ -1,7 +1,7 @@
 # What else could this do?
 
 Design notes for [The short way](story.md#the-short-way) and [a plan for the rest of Tuesday Again](#when-the-town-answers).
-Includes puzzle solutions.
+Includes puzzle solutions. For routes through the finished scenes, see [The distance between two Tuesdays](level-design.md).
 
 ## Where the fun comes from
 
