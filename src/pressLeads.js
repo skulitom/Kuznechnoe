@@ -5,7 +5,7 @@ export function pressLeads(s, bag, stage) {
   const knows = id => bag.knows(id)
   const leads = []
   function add(task, text, detail, paper) {
-    leads.push({ task, text, detail, after: 0, ...(paper && { paper }) })
+    leads.push({ task, text, detail, after: 0, press: true, ...(paper && { paper }) })
   }
   if (!knows('day-press')) {
     if (knows('blank-press')) add('retry-press',

@@ -2,10 +2,10 @@ import { hasReturnAddress } from './claimPlan.js'
 import { useTime } from './busyPlan.js'
 import { food, mealTime } from './foodPlan.js'
 import { tr } from './language.js'
-import { pressBoard, pressExit, pressMachine, pressPoint, sidingLanding } from './pressSidingPlan.js'
+import { facesPress, pressBoard, pressExit, pressMachine, pressPoint, sidingLanding } from './pressSidingPlan.js'
 import { callShunter } from './pressTrain.js'
 import { grams } from './quarryShift.js'
-import { advanceProof, controls, facesPress, newProof, proofLabel, proofTarget, reviseProof } from './roomProof.js'
+import { advanceProof, controls, newProof, proofLabel, proofTarget, reviseProof } from './roomProof.js'
 
 const bell = site => pressPoint(site, .45, 1.35, -.21)
 const out = bell(pressBoard), back = bell(pressExit)

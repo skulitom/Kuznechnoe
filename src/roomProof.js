@@ -1,6 +1,6 @@
 import { beamHitsStamp } from './carbonLight.js'
 import { tr } from './language.js'
-import { pressMachine, pressPoint } from './pressSidingPlan.js'
+import { facesPress, pressMachine, pressPoint } from './pressSidingPlan.js'
 
 // On the full-size carbon in the study, the same impression already has
 // two different times. Here the wheel can remember both on the same sheet.
@@ -12,8 +12,6 @@ export const controls = {
   bed: pin(-.194, 1.241, .456),
 }
 const reach = { wheel: .145, lever: .116, lamp: .066, slip: .085, chair: .072, bed: .077 }
-const side = p => (p.x - pressMachine.x) * Math.sin(pressMachine.yaw) + (p.z - pressMachine.z) * Math.cos(pressMachine.yaw)
-export const facesPress = p => side(p) > .47 && Math.abs(p.x - pressMachine.x) < 3.6 && Math.abs(p.z - pressMachine.z) < 3.6
 
 export function newProof(crease = false) {
   return {

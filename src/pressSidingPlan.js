@@ -12,6 +12,11 @@ export function pressPoint(site, dx, dy, dz) {
 }
 
 const c = Math.cos(pressMachine.yaw), s = Math.sin(pressMachine.yaw)
+export function facesPress(p) {
+  const dx = p.x - pressMachine.x, dz = p.z - pressMachine.z
+  return Math.abs(dx) < 3.6 && Math.abs(dz) < 3.6 && dx * s + dz * c > .47
+}
+
 export function pressBlocks(x, z) {
   const dx = x - pressMachine.x, dz = z - pressMachine.z
   return Math.abs(dx) < .8 && Math.abs(dz) < .8 && story() &&

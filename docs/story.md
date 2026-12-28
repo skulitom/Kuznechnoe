@@ -1088,7 +1088,9 @@ nothing. You have to try the switch or punch a time in the light.
 
 Punch **05:59** in the dark and **06:01** in the light, in either order. Turn twice in the same
 light and the pin goes through the same hole. The first punch waits. Someone else can hold
-the beam while you work the wheel. Alone, the filament stays hot long enough to turn around.
+the beam while you work the wheel. At the front of the machine, that helper can see their
+own clues about the press. Unrelated errands wait on the phone unless the helper pinned
+one or took out its paper. Alone, the filament stays hot long enough to turn around.
 The lamp switch also stays where you set it.
 
 With the strip folded and both holes punched, the shadow stands up on five wheels. Try pushing

@@ -43,6 +43,7 @@ def turn(p, site, slot, tuck, torch=None, signature=None, sugar=None):
         aim(torch, site['stops'][1], site['controls']['lamp'])
         torch.keyboard.press('f')
         until(p, 's.pressSiding.proof?.beam>0')
+        torch.wait_for_selector('#questTracker', state='hidden')
     else:
         press('lamp', 'light')
     press('wheel', 'wind')

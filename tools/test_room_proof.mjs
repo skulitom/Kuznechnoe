@@ -9,7 +9,7 @@ import { pocket } from '../src/pocket.js'
 import { sidingPlay, sidingLabel } from '../src/pressSiding.js'
 import { pressLandings, pressMachine, pressPoint } from '../src/pressSidingPlan.js'
 import { pressSidingView } from '../src/pressSidingView.js'
-import { clues, dayPlan, questBits, questRows } from '../src/questTracker.js'
+import { clues, dayContext, dayPlan, questBits, questRows } from '../src/questTracker.js'
 import { controls } from '../src/roomProof.js'
 import { installCanvas } from './pageParts.mjs'
 
@@ -67,6 +67,34 @@ function atPress(initial = seed, slot = 0, reduced = false) {
   assert.ok(s.roomProof)
   return { s, p: s.roomProof, step, use, aim, press, tasks, sounds, bag, load, disk }
 }
+
+test('a helper can aim at the lamp without the hook errand popping up across the controls', () => {
+  const bag = pocket(undefined, () => ({ getItem: () => JSON.stringify(seed), setItem() {} }), null)
+  bag.rememberGrandma('tea')
+  bag.learn('hook-knot')
+  const lamp = { ...pose(pressLandings(1)[1], controls.lamp), mode: 'walk', sharedJournal: true, flashlight: true }
+  const behind = { ...lamp, ...pressPoint(pressMachine, 0, 0, -1.1) }
+  const hud = at => questRows(questBits(at, bag), at, bag)
+  const first = at => dayPlan(questBits(at, bag), at, bag)[0]
+  assert.match(first(lamp).text[1], /blue ring/)
+  assert.deepEqual(hud(lamp), [])
+  assert.deepEqual(hud({ ...lamp, paper: 'rubbing' }), [])
+  assert.notEqual(dayContext(lamp, bag), dayContext(behind, bag))
+  assert.ok(hud(behind).length)
+  assert.ok(bag.focusOn(String(first(lamp).task)) && hud(lamp).length)
+  assert.ok(bag.focusOn(''))
+  assert.ok(!bag.knows('day-press') && !bag.knows('proof-light'))
+  // Arriving by train and returning to a print both have a local lead.
+  for (const [record, task] of [['granite-run', 'siding'], ['day-press', 'little-room']]) {
+    assert.ok(bag.learn(record))
+    assert.equal(first(lamp).task, task)
+    assert.equal(hud(lamp).length, 1)
+  }
+  assert.ok(bag.takePaper('summitCopy'))
+  const reading = { ...lamp, paper: 'summitCopy' }
+  assert.equal(first(reading).paper, reading.paper)
+  assert.ok(hud(reading).length)
+})
 
 test('visiting the bend never lists unseen errands. Each blocked control makes its own impression', () => {
   const { s, p, aim, bag, press, tasks, load } = atPress({ neural: true, issued: true })

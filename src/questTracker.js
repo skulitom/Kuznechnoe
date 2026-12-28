@@ -1,4 +1,5 @@
 import { pressLeads } from './pressLeads.js'
+import { facesPress } from './pressSidingPlan.js'
 import { freightLead } from './freightLead.js'
 import { flashAvailable } from './feeder.js'
 import { railwayTask } from './railwayLead.js'
@@ -723,9 +724,13 @@ export function questRows(bits, s, bag) {
   if (!first) return []
   const only = () => [{ text: tr(...first.text), done: false }]
   if (s?.roomProof) return first.task === s.roomProof.cue ? only() : []
-  if (first.task === 'return-room' || first.task === 'night-room') return only()
-  if (bag?.neural && bag.roomPrint?.seen && ['flat', 'siding'].includes(neighbourhood(s)) && String(first.task) !== bag.focusLead) return []
-  if (['siding', 'spill', 'handsets', 'little-room'].includes(first.task)) return only()
+  if (first.press || first.task === 'siding') return only()
+  if (bag?.neural && String(first.task) !== bag.focusLead) {
+    if (bag.roomPrint?.seen && ['flat', 'siding'].includes(neighbourhood(s))) return []
+    // A friend can work the light without pulling a print of their own.
+    if (s && facesPress(s) && !(s.paper && first.paper === s.paper)) return []
+  }
+  if (first.task === 'spill' || first.task === 'handsets') return only()
   // A tick belongs to the active experiment. The crew's receipt also
   // explains why a newcomer and a friend can be on different mail steps.
   const crewPost = s?.sharedJournal && ['dispatch', 'parcel'].includes(first.task) &&
@@ -755,7 +760,7 @@ export function dayContext(s, bag) {
   return [neighbourhood(s), s.sharedJournal, bag.flashCell, bag.flashCell && flashAvailable(s, bag), bag.knows('bin'), bag.knows('bin') && !bag.parcel && bag.revision, bag.focusLead, canStore(s, bag), s.season, s.timeOfDay, s.grandma?.basket, s.strandPower, s.strandWire, !!(s.strandA || s.strandB), !!(s.strandA && s.strandB), s.strandLatch, s.foldOn, s.surveyOn, s.feederOn, bag.expressUsed,
     bag.paperSeen?.('rubbing', true), bag.paperSeen?.('calendarLeaf', true), bag.knows('wagon-leaf'), bag.knows('west-gate'),
     bag.paperSeen?.('meterStrip', true), bag.knows('line-tag'), bag.knows('direct-line'), !!s.direct, s.direct?.answered,
-    !!s.seat?.wagon, !!s.seatMotion?.wagon, !!s.roomProof, s.pressCycle != null && s.pressCycle < 1,
+    !!s.seat?.wagon, !!s.seatMotion?.wagon, facesPress(s), !!s.roomProof, s.pressCycle != null && s.pressCycle < 1,
     bag.knows('wire-stamp'), bag.knows('sample'), bag.knows('spill'), bag.knows('granite-run'), bag.knows('blank-press'), bag.knows('day-press') && bag.revision, s.roomProof?.cue, s.roomProof?.stamps, s.roomProof?.filed,
     s.watch?.day, bag.fitted('lens'), bag.fitted('felt'), bag.signed.size, bag.stampCount, bag.weighbill, bag.benchTicket, bag.knows('roll-back'), bag.tracingCount, bag.counterfoil, bag.paperSeen?.('counterfoil'), bag.roubles >= stampPrice,
     bag.hasPaper?.('waybill'), bag.hasPaper?.('workOrder'), bag.hasPaper?.('duplicate'), bag.hasPaper?.('reply'),
