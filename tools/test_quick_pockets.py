@@ -1,0 +1,110 @@
+"""Take exact items from shared slots in a walk. Uses the protected browser from test_games."""
+from test_strand import browser, errors, state, sync_playwright, until, visit
+
+walk = '?lang=en&game=explore#walk=61.12222077,29.88239896,0,61.6,65'
+
+
+def exercise(p):
+    def held(item):
+        until(p, f's.phone.heldId === "{item}"' if item else 's.phone.heldId === null')
+
+    def show():
+        p.keyboard.down('1')
+        p.wait_for_selector('.quickSheet[data-stack=mushrooms]')
+        p.keyboard.up('1')
+
+    def pad(index, down=True):
+        p.evaluate('([i, pressed]) => window.testPad.buttons[i].pressed = pressed', [index, down])
+        # Let the game read both edges even on a slow software renderer.
+        p.evaluate("()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done())))")
+
+    def tap(index):
+        # The next sample sees the release, even below four frames a second.
+        p.evaluate('''i=>new Promise(done=>{
+          const b = window.testPad.buttons[i]
+          b.pressed = true
+          requestAnimationFrame(()=>{
+            b.pressed = false
+            requestAnimationFrame(()=>done())
+          })
+        })''', index)
+
+    until(p, "s.mode==='walk' && s.phone.shortcuts[0]==='mushrooms'")
+    show()
+    held(None)
+    choices = p.locator('[data-draw]').evaluate_all('all=>all.map(b=>b.dataset.draw)')
+    assert len(choices) == 3
+    p.keyboard.press('3')
+    held(choices[2])
+    p.keyboard.press('1')
+    held(None)
+    p.keyboard.press('1')
+    held(choices[2])
+    print('Tap, hold and direct draw passed.', flush=True)
+    show()
+    assert p.evaluate("document.activeElement.dataset.draw") == choices[2]
+    p.keyboard.press('Home')
+    p.keyboard.press('Escape')
+    held(choices[2])
+    p.keyboard.press(']')
+    held(choices[0])
+    p.keyboard.press('q')
+    held(choices[2])
+    p.keyboard.press('q')
+    held(choices[0])
+    print('Cancellation, wrap and exact Q recall passed.', flush=True)
+
+    # With a mixed stack in hand a single wheel notch still changes slots.
+    p.mouse.move(p.viewport_size['width'] * .5, p.viewport_size['height'] * .4)
+    p.mouse.wheel(0, 120)
+    until(p, "s.phone.held==='fish'")
+    p.mouse.wheel(0, -120)
+    held(choices[0])
+    print('Wheel passed.', flush=True)
+    pad(5)
+    p.wait_for_selector('.quickSheet[data-device=pad]')
+    pad(5, False)
+    tap(15)
+    tap(0)
+    held(choices[1])
+    print('D-pad and confirmation passed.', flush=True)
+    tap(5)
+    until(p, "s.phone.held==='fish'")
+    tap(4)
+    held(choices[1])
+    print('Wheel, shoulders, D-pad and confirmation passed.', flush=True)
+
+    # Opening another panel cancels a pending press, including on key-up.
+    p.keyboard.down('1')
+    p.keyboard.press('Tab')
+    p.keyboard.up('1')
+    tile = '.slot[data-item=mushrooms]'
+    p.wait_for_selector(tile)
+    assert p.get_attribute(tile, 'data-front') == choices[1]
+    p.click(tile)
+    assert p.get_attribute('[data-variant][aria-pressed=true]', 'data-variant') == choices[1]
+    p.click(f'[data-variant="{choices[0]}"]')
+    held(choices[1])
+    p.click(f'[data-hold="{choices[0]}"]')
+    held(choices[0])
+    assert state(p)['phone']['stackPicks']['mushrooms'] == choices[0]
+    assert not errors, errors
+
+
+if __name__ == '__main__':
+    with sync_playwright() as pw:
+        b, c = browser(pw)
+        try:
+            c.add_init_script("""{
+              localStorage['kuznechnoe.pocket.v1'] = JSON.stringify({
+                food: {bely:1, lisichka:2, openok:1, okun:1, shchuka:1, alenka:3},
+                slots: {mushrooms:'1', fish:'2', alenka:'3'}
+              })
+              window.testPad = {mapping:'standard', connected:true, index:0, axes:[0,0,0,0],
+                buttons:Array.from({length:16},()=>({value:0,pressed:false}))}
+              navigator.getGamepads = () => [window.testPad]
+            }""")
+            exercise(visit(c, walk))
+            print('Inventory handoff and saved picks passed.')
+        finally:
+            b.close()

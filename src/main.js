@@ -8,7 +8,9 @@ import './quickShapes.js'
 import { badges, sealed } from './badges.js'
 import { album, heldItem, pocket, slotKey, slotKeys } from './pocket.js'
 import { craftStep, lensLimit } from './craftPlan.js'
-import { carried, handHistory, quickItems, shared, titleOf } from './items.js'
+import { handHistory, quickItems, titleOf } from './items.js'
+import { stackPress, stepAlong } from './stackInput.js'
+import { quickPicker } from './quickPicker.js'
 import { changeWear, fits, fitsSkewer, lostPlay, tryOnPair } from './lostPlan.js'
 import { restingGrip } from './restingGrip.js'
 import { palPlay } from './pals.js'
@@ -711,7 +713,12 @@ const keyboard = walkKeyboard({ s, modal, canvas, keys, tuning, hint })
 const { standStill } = keyboard
 const wrist = wristGlance(el('app'), s, bag)
 
-const belt = makeBelt({ reduced: quietUI, root: el('belt'), s, bag, icon, touch: () => !finePointer(), pick: toggleItem, uses: beltActions, openBag: () => phone.open('inventory') })
+const slots = () => quickItems(s, bag)
+const shortcut = stackPress()
+const picker = quickPicker({ modal, show: walkDialog, list: slots, pick: toggleItem, icon,
+  device: lastHand, folder: () => phone.openStack('papers'), reduced: quietUI })
+const belt = makeBelt({ reduced: quietUI, root: el('belt'), s, bag, icon, touch: () => !finePointer(),
+  device: lastHand, pick: toggleItem, chooseStack: openStack, uses: beltActions, openBag: () => phone.open('inventory') })
 // Words are for keys, and for what somebody would be stuck without. The rest is a sign.
 const demo = { cycle: 'bike', climb: 'climb', rod: 'cast', icerod: 'down', reel: 'reel', icereel: 'reel' }
 function showLine(text, cue, translate) {
@@ -2088,20 +2095,15 @@ function endPress() {
   if (fishing?.release()) dirty = true
   letGo()
 }
-// `id` is a thing, or the number that a whole kind shares. Pressed again, such a number goes on to
-// the next one, and after the last the hand is empty. Cassettes have keys of their own for that.
+// Only an exact item ever reaches the hand. A shortcut, the wheel and
+// the belt all start at the same picture, including for a mixed slot.
+function openStack(slot) {
+  if (canThrow() && !route && !menuOpen() && !turningDay && !s.tapes) picker.open(slot)
+}
 function toggleItem(id) {
   if (world.cats.petting) return
-  if (id === 'papers') {
-    const next = quickItems(s, bag).find(i => i.slot === id)?.id
-    return next ? toggleItem(next) : belt.show()
-  }
   if (isPaper(id)) return bag.hasPaper(id) && take(s.paper === id ? null : id)
   if (isApparel(id)) return inPocket(bag, id) && take(s.apparel === id ? null : id)
-  if (shared(id)) {
-    const all = carried(s, bag).filter(i => i.slot === id).map(i => i.id), at = all.indexOf(s.food)
-    return all.length ? take(id === 'tapes' && at >= 0 ? null : all[at + 1] ?? null) : belt.show()
-  }
   if (isFind(id)) return take(s.finds === id ? null : id)
   if (isFood(id)) return take(s.food === id ? null : id)
   if (heldItem(s) === id) return take(null)
@@ -4422,6 +4424,7 @@ function navigate(groundStep, preview) {
   let sparkPointer
   // A held thumb or drag belongs to the view where it started.
   releaseControls = (keepWalk = false) => {
+    shortcut.cancel()
     sparkPointer = undefined
     lobbing = false
     letGo()
@@ -4721,7 +4724,8 @@ function navigate(groundStep, preview) {
     if (s.tapes) return leafTapes(Math.sign(by))
     // Nothing leaves the hand in the middle of a press. While the paint flows, it gets another cap.
     if (e.buttons & 3) return s.can && changeNozzle(-Math.sign(by))
-    nextItem(by, quickItems(s, bag))
+    shortcut.cancel()
+    nextItem(by, slots())
   }
   el('nozzle').onclick = () => changeNozzle()
   el('mixtape').innerHTML = icon(CassetteTape, 21)
@@ -4915,6 +4919,8 @@ function navigate(groundStep, preview) {
     if (open && !el(open).closest('.dropdown').contains(e.target)) closeMenus()
   })
   const directions = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }
+  window.addEventListener('keyup', e => shortcut.release(e.code || e.key))
+  window.addEventListener('pointerdown', shortcut.cancel, true)
   keyboard.listen((e, k) => {
     if (s.seat?.woken && el('loading') && !modal.open) return
     if (k === 'escape' && (e.repeat || e.defaultPrevented)) return
@@ -4949,6 +4955,7 @@ function navigate(groundStep, preview) {
       return
     }
     if (modal.open) {
+      if (picker.active()) return picker.key(e, k)
       if (phone.isOpen()) phone.number(e)
       if (modal.classList.contains('gallery') && (k === 'arrowleft' || k === 'arrowright'))
         el(k === 'arrowleft' ? 'previous' : 'next')?.click()
@@ -4991,10 +4998,29 @@ function navigate(groundStep, preview) {
     if (digit) {
       e.preventDefault()
       if (e.repeat) return
-      const id = quickItems(s, bag).find(i => i.key === digit)?.slot
-      if (!id) return heldItem(s) && !world.cats.petting ? take(null) : belt.show()
-      toggleItem(id)
+      shortcut.cancel()
+      const place = slots().find(i => i.key === digit)
+      if (!place) return heldItem(s) && !world.cats.petting ? take(null) : belt.show()
+      if (place.items.length === 1 || s.tapes) return toggleItem(place.id)
+      // A short tap draws the pictured item. Do not draw a replacement
+      // if the stack changed while the key was down.
+      shortcut.start(e.code || e.key, () => {
+        if (canThrow() && !route && !menuOpen() && !turningDay &&
+            slots().some(i => i.key === digit && i.id === place.id && i.held === place.held)) toggleItem(place.id)
+      }, () => openStack(place.slot))
       return
+    }
+    if (!e.repeat && ['q', 'r', 'escape', 'x', 'e', 'b', 'p'].includes(k)) shortcut.cancel()
+    if (s.mode === 'walk' && !route && !menuOpen() && !s.tapes && !e.ctrlKey && !e.isComposing &&
+        !e.target.isContentEditable && !/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) &&
+        (e.code === 'BracketLeft' || e.code === 'BracketRight')) {
+      const group = slots().find(i => i.held)?.items
+      if (group?.length > 1) {
+        e.preventDefault()
+        shortcut.cancel()
+        if (!e.repeat) toggleItem(stepAlong(group, e.code === 'BracketLeft' ? -1 : 1).id)
+        return
+      }
     }
     if (s.mode === 'walk' && !e.ctrlKey && !e.isComposing && !e.target.isContentEditable &&
       !/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) && ['x', 'q', 'k', 'r', 'y'].includes(k)) {
@@ -5151,9 +5177,8 @@ function navigate(groundStep, preview) {
     page?.scrollBy(0, by * 1100)
   }
   function nextItem(by, things) {
-    const list = things.filter(i => i.count !== 0 || i.held), places = list.length + 1
-    // Between the last thing and the first one the hand is empty.
-    const next = list[((list.findIndex(i => i.held) + 1 + by) % places + places) % places - 1]
+    const list = things.filter(i => i.count !== 0 || i.held)
+    const next = stepAlong(list, by, true)
     if (!list.length || next?.held) return belt.show()
     next ? toggleItem(next.id) : take(null)
   }
@@ -5161,7 +5186,8 @@ function navigate(groundStep, preview) {
     if (lids.dozing) return lids.wake()
     const way = directions[b]
     if (inspector.press(b, way)) return
-    const box = inspector.focusScope ?? (modal.open ? modal : menuOpen() && el(menus[menuOpen()]))
+    if (picker.active() && (way || b === 'lb' || b === 'rb')) return picker.move(b)
+    const box = inspector.focusScope ?? (modal.open ? modal.querySelector('.itemMenu') ?? modal : menuOpen() && el(menus[menuOpen()]))
     if (b === 'menu') {
       if (modal.open) return modal.close()
       openMenu(menuOpen() ? null : 'settings')
@@ -5198,14 +5224,26 @@ function navigate(groundStep, preview) {
     else if (b === 'x') interact()
     else if (b === 'ls') keys.has('padRun') ? keys.delete('padRun') : keys.add('padRun')
     else if (b === 'rs') s.gear.neck || s.binoculars ? useNeck() : useLens()
-    // Without number keys every kind has its turn. Only the cassettes share one place.
-    else if (b === 'lb' || b === 'rb') nextItem(b === 'rb' ? 1 : -1, quickItems(s, bag).flatMap(i => i.slot === 'tapes' ? i : i.items))
+    // Tap to step one slot like the wheel. Hold either shoulder on a
+    // mixed slot to choose directly with the D-pad.
+    else if (b === 'lb' || b === 'rb') {
+      const list = slots(), current = list.find(i => i.held), by = b === 'rb' ? 1 : -1
+      if (current?.items.length > 1) {
+        shortcut.start(b, () => {
+          if (canThrow() && !route && !menuOpen() && !turningDay) nextItem(by, slots())
+        }, () => openStack(current.slot), performance.now())
+      } else {
+        shortcut.cancel()
+        nextItem(by, list)
+      }
+    }
     else if (b === 'lt') windUp()
     else if (b === 'rt') primaryAction()
     else if (b === 'up') toggleFlashlight()
     else if (b === 'down') friends.wave()
   }
   function lift(b) {
+    if (b === 'lb' || b === 'rb') shortcut.release(b)
     if (b === 'rt' || b === 'lt') sketch.lift()
     if (b === 'a') keys.delete('swimFast')
     else if (b === 'b') keys.delete('padDuck')
@@ -5215,6 +5253,7 @@ function navigate(groundStep, preview) {
   // Every frame, in menus too.
   function readPad(dt) {
     pad = poll()
+    if (pad.switched || !pad.on && padded) shortcut.cancel()
     if (!pad.on && padded) playWith(false)
     if (pad.switched) keys.delete('padRun')
     if (pad.on && (pad.pressed.length || Math.hypot(...pad.move, ...pad.look) > .3)) {
@@ -5224,6 +5263,7 @@ function navigate(groundStep, preview) {
     // Let go of the old tool before starting another one in the same frame.
     pad.released.forEach(lift)
     pad.pressed.forEach(press)
+    if (pad.on) shortcut.frame(performance.now())
     if (padded) syncBare()
     // A run lasts until the stick comes back.
     if (Math.hypot(...pad.move) < .3) keys.delete('padRun')
@@ -6385,7 +6425,7 @@ async function start(resumeView) {
         computer: { state: pc?.state ?? 'off', using: usingComputer(), nearby: canUseComputer(), programs: pc?.programs ?? [], game: pc?.playing?.status },
         outing: outing.status(),
         phone: { page: phone.page, ...bag.state(), ...(bag.claimStage && { claim: bag.claim }), hat: wornHat(s), resistance: resistance(s), parcel: bag.parcel, parcels: bag.parcels, roubles: bag.roubles, binoculars: !!s.binoculars,
-          held: heldItem(s) ?? null, shortcuts: (list => Array.from(slotKeys, key => list.find(i => i.key === key)?.slot))(quickItems(s, bag)),
+          held: heldItem(s) ?? null, heldId: s.food || heldItem(s) || null, shortcuts: (list => Array.from(slotKeys, key => list.find(i => i.key === key)?.slot))(quickItems(s, bag)),
           nearbySecret: world?.ship.action(s, walkEye) ? 'granite' : null },
         rockShip: world?.ship.status(),
         season: seasons[s.season],

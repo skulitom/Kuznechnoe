@@ -1631,6 +1631,10 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
   }
   return {
     open,
+    openStack(slot) {
+      open('inventory')
+      openActions(cell(slot))
+    },
     close,
     back,
     won: id => fresh.add(id),

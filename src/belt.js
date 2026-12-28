@@ -1,7 +1,8 @@
 import './belt.css'
-import { Backpack, X } from 'lucide'
+import { Backpack, Hand, Layers, X } from 'lucide'
 import { itemPicture } from './craftMaterials.js'
 import { pockets, quickItems } from './items.js'
+import { frontItem, itemLabel, layers, portionLabel, portions, stackLabel } from './stackView.js'
 import { heldItem } from './pocket.js'
 import { garmentArt } from './equipmentPortrait.js'
 import { tr } from './language.js'
@@ -10,7 +11,7 @@ import { tr } from './language.js'
 // changes and goes away by itself, so nothing covers the view for long. It has
 // all that has a number, plus anything in hand or just picked up. On touch,
 // keep the last unnumbered item within reach even after putting it away.
-export function makeBelt({ root, s, bag, icon, touch, pick, reduced = () => false, uses = () => [], openBag }) {
+export function makeBelt({ root, s, bag, icon, touch, pick, chooseStack, device = () => touch() ? 'touch' : 'keys', reduced = () => false, uses = () => [], openBag }) {
   let lastHeld, timer, drawn, trigger, recent, finger, over, opened = false, gains = {}
   const visible = () => root.classList.contains('show')
   const clothing = item => item?.wear && garmentArt(item.id, bag.jacketSlot, bag.hasLayer(item.id))
@@ -33,6 +34,16 @@ export function makeBelt({ root, s, bag, icon, touch, pick, reduced = () => fals
     gains = {}
     drawn = ''
   }
+  function caption(place) {
+    if (!place) return ''
+    const item = frontItem(place), group = place.items
+    const amount = item.count == null ? '' : ' ×' + item.count
+    const position = group.length > 1 ? `<small>${icon(Layers, 14)} ${group.indexOf(item) + 1} / ${group.length}</small>` : ''
+    const key = device() === 'pad' ? 'LB / RB' : device() === 'keys' && place.key
+    const hint = position && key ? `<small>${tr('Зажмите', 'Hold')} <kbd>${key}</kbd></small>` : ''
+    const arrows = position && device() === 'keys' ? '<kbd>[</kbd><kbd>]</kbd>' : ''
+    return `<div class="beltLead">${icon(Hand, 15)}<strong>${itemLabel(item)}${amount}</strong>${position}${arrows}${hint}</div>`
+  }
   function draw(manual = opened) {
     const all = quickItems(s, bag).filter(i => i.count !== 0 || i.held)
     const gained = item => item.items.reduce((n, i) => n + (gains[i.id] ?? 0), 0)
@@ -43,21 +54,25 @@ export function makeBelt({ root, s, bag, icon, touch, pick, reduced = () => fals
       root.innerHTML = ''
       return false
     }
-    const look = JSON.stringify([items.map(i => [i.id, i.key, i.count, i.held, i.name, gained(i)]), more, ways.map(u => [u.key, u.name])])
+    const look = JSON.stringify([items.map(i => [i.id, i.key, i.count, i.held, i.name, i.rest, gained(i),
+      i.items.map(member => [member.id, member.count])]), more, device(), ways.map(u => [u.key, u.name])])
     if (look === drawn) return
-    const next = items.find(item => item.held)?.id
+    const active = items.find(item => item.held), next = active?.id
     const swapped = next && next !== lastHeld && !reduced()
     lastHeld = next
     root.classList.toggle('still', reduced())
     drawn = look
     root.setAttribute('aria-label', tr('Предметы', 'Items'))
-    root.innerHTML = (ways.length ? `<div class="uses">${ways.map(({ key, shape, name }, n) =>
+    root.innerHTML = caption(active) + (ways.length ? `<div class="uses">${ways.map(({ key, shape, name }, n) =>
       `<button data-use="${n}" aria-label="${name}">${touch() ? '' : `<kbd>${key}</kbd>`}${icon(shape, 16)}${name}</button>`).join('')}</div>` : '') +
       '<div class="things">' + items.map(item => {
-        const { id, slot, key, shape, name, colour, count, held } = item, more = gained(item)
-        return `<button ${held && swapped ? 'class="swapped"' : ''} data-item="${id}" data-slot="${slot}" aria-pressed="${held}" title="${name}" aria-label="${name}${count === null ? '' : ', ' + count}"
-        ${touch() || !key ? '' : `aria-keyshortcuts="${key}"`} ${colour ? `style="--paint:${colour}"` : ''}>
-        ${key ? `<kbd>${key}</kbd>` : ''}${clothing(item) || itemPicture(id) || icon(shape, 22)}${held ? `<b>${name}</b>` : ''}
+        const { id, slot, key, shape, colour, held } = item, more = gained(item)
+        const front = frontItem(item), mixed = item.items.length > 1
+        const count = mixed ? front.count : item.count
+        const label = (mixed ? stackLabel(item) : itemLabel(item)) + (count == null ? '' : ', ' + count) + portionLabel(front)
+        return `<button ${held && swapped ? 'class="swapped"' : ''} data-item="${id}" data-slot="${slot}" aria-pressed="${held}" title="${label}" aria-label="${label}"
+        ${mixed ? 'data-stack aria-haspopup="dialog"' : ''} ${touch() || !key ? '' : `aria-keyshortcuts="${key}"`} ${colour ? `style="--paint:${colour}"` : ''}>
+        ${key ? `<kbd>${key}</kbd>` : ''}${clothing(item) || itemPicture(id) || icon(shape, 22)}${layers(item, icon)}${portions(front)}
         ${count === null ? '' : `<span>${count}</span>`}${more ? `<em>+${more}</em>` : ''}</button>`
       }).join('') +
       (touch() || more ? `<button data-bag aria-haspopup="dialog" aria-label="${tr('Открыть инвентарь', 'Open inventory')}">${icon(Backpack, 20)}${more ? '+' + more : ''}</button>` : '') + '</div>'
@@ -76,7 +91,8 @@ export function makeBelt({ root, s, bag, icon, touch, pick, reduced = () => fals
     // Space should jump again, not press this button.
     b.blur()
     if (b.dataset.use) uses(opened)[b.dataset.use]?.run()
-    else if (b.dataset.item) pick(b.dataset.slot)
+    else if (b.dataset.stack != null && chooseStack) chooseStack(b.dataset.slot)
+    else if (b.dataset.item) pick(b.dataset.item)
     else {
       hide()
       openBag()

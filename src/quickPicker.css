@@ -1,0 +1,126 @@
+/* A short interruption to a walk. Every choice is a single activation,
+   including the hand-marked item, which puts it away. */
+dialog.glass.quickPicker {
+  --highlight: #82e8d4;
+  width: min(94vw, 434px);
+  max-height: 96dvh;
+  padding: 12px;
+  background: linear-gradient(145deg, #21454bfa, #0c222cfb);
+  border: 1px solid #a5f1db57;
+  box-shadow: 0 12px 60px #061d25a0;
+  user-select: none;
+}
+.quickPicker::backdrop { background: #061e265c; backdrop-filter: blur(2px) }
+.quickSheet, .quickGrid {
+  display: grid;
+  gap: 7px;
+}
+.quickSheet { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; max-height: calc(96dvh - 28px) }
+.quickSheet :is(.quickHead, .quickFoot, .quickPrompt, .quickPages) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.quickSheet .quickHead {
+  min-height: 34px;
+  padding: 0 42px 0 5px;
+  color: var(--highlight);
+}
+.quickSheet h2 { color: white; font-size: 18px; letter-spacing: -.4px }
+.quickSheet .quickHead small { font-size: 14px; font-weight: 700 }
+.quickSheet kbd {
+  font: 700 12px/1 'Onest Variable', sans-serif;
+  padding: 4px 6px;
+  border-radius: 6px;
+  color: var(--highlight);
+  background: #142b34;
+  border: 1px solid #97d8ce4d;
+}
+.quickGrid {
+  grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 3px;
+}
+.quickGrid button {
+  min-width: 0;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 5px;
+  padding: 12px 4px 8px;
+  min-height: 86px;
+  background: #dcfff40e;
+  border-radius: 14px;
+  color: #f1f7f5;
+  border: 1px solid #dcfff41c;
+  font: 600 13px/1.18 'Onest Variable', sans-serif;
+  white-space: normal;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.quickGrid button span { max-width: 100% }
+.quickGrid button > svg {
+  color: var(--paint);
+  width: clamp(36px, 9vh, 58px);
+  height: clamp(36px, 9vh, 58px);
+  filter: drop-shadow(0 4px 3px #051c2480);
+  flex: none;
+}
+.quickGrid kbd, .quickGrid b, .quickGrid i { position: absolute }
+.quickGrid kbd {
+  left: 5px;
+  top: 5px;
+  font-size: 10px;
+  padding: 3px 5px;
+}
+.quickSheet:not([data-device=keys]) .quickGrid kbd { display: none }
+.quickGrid b, .quickGrid i {
+  display: flex;
+  right: 4px;
+  top: 4px;
+  padding: 3px;
+  border-radius: 6px;
+  font-size: 11px;
+  color: var(--sun);
+  background: #142b34eb;
+}
+.quickGrid i { color: #12232c; background: var(--sun) }
+.quickGrid b + i { top: 25px }
+.quickGrid button[aria-pressed=true] { border-color: var(--sun); background: #ffc57417 }
+.quickGrid button:focus {
+  outline: 2px solid var(--highlight);
+  outline-offset: 0;
+  background-color: #6fe6cf24;
+}
+@media (hover: hover) {
+  .quickGrid button:hover { background-color: #6fe6cf35 }
+}
+.quickSheet .quickFoot {
+  min-height: 32px;
+  justify-content: space-between;
+  padding: 5px 3px 0;
+  border-top: 1px solid #b2e4d932;
+  font-size: 13px;
+  color: var(--highlight);
+}
+.quickSheet .quickPrompt { min-width: 0 }
+.quickPrompt strong { white-space: nowrap }
+.quickPrompt span { min-width: 0; color: #d3e1e2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.quickPages { white-space: nowrap; font-size: 12px; flex: none }
+.quickPages button { width: 42px; height: 42px; border-radius: 12px; background: #ebffff12 }
+@media (max-width: 420px) {
+  .quickGrid button { font-size: 12px }
+  .quickGrid button > svg { width: 42px; height: 42px }
+  .quickSheet:has([data-turn]) .quickPrompt span { display: none }
+}
+@media (max-height: 480px) {
+  dialog.glass.quickPicker { width: min(94vw, 564px); padding-block: 6px }
+  .quickSheet { max-height: calc(96dvh - 16px); gap: 3px }
+  .quickGrid { gap: 4px }
+  .quickGrid button { padding: 3px 4px; gap: 2px; min-height: 56px; font-size: 12px }
+  .quickGrid button > svg { width: 32px; height: 32px }
+  .quickSheet .quickFoot { padding-top: 1px }
+}

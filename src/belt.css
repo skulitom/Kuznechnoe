@@ -1,4 +1,5 @@
 #belt {
+  --highlight: #82e8d4;
   position: absolute;
   z-index: 4;
   left: 50%;
@@ -24,13 +25,19 @@
 #app.locked #belt {
   bottom: 10px;
 }
-/* With a second row it is taller, and what E does stays above it. */
+/* Keep the E prompt above the name, shortcuts and contextual actions. */
 @media (pointer: fine) {
-  #app:has(#belt.show .uses) #shopDoor {
+  #app:has(#belt.show) #shopDoor {
     bottom: 128px;
   }
-  #app.locked:has(#belt.show .uses) #shopDoor {
+  #app.locked:has(#belt.show) #shopDoor {
     bottom: 110px;
+  }
+  #app:has(#belt.show .uses) #shopDoor {
+    bottom: 166px;
+  }
+  #app.locked:has(#belt.show .uses) #shopDoor {
+    bottom: 148px;
   }
 }
 /* The street name and the bar take turns in the same place. */
@@ -95,11 +102,6 @@
   width: 26px;
   height: 26px;
 }
-#belt b {
-  font-size: 13px;
-  font-weight: 660;
-  white-space: nowrap;
-}
 #belt button[style] > svg,
 #bagButton[data-look] > svg {
   color: color-mix(in srgb, var(--paint, currentColor) 78%, white);
@@ -127,10 +129,6 @@
   font-weight: 750;
   line-height: 1;
   font-variant-numeric: tabular-nums;
-}
-#belt button[aria-pressed='true']:has(b) span {
-  position: static;
-  font-size: 13px;
 }
 #belt em {
   position: absolute;
@@ -201,13 +199,6 @@
   }
 }
 @media (pointer: coarse) and (max-width: 520px) {
-  #belt b {
-    display: none;
-  }
-  #belt button[aria-pressed='true'] span {
-    position: absolute !important;
-    font-size: 11px !important;
-  }
   #belt button {
     min-width: 44px;
     padding: 0 9px;
@@ -217,9 +208,6 @@
   #belt {
     bottom: 22px;
     max-width: calc(100vw - 250px);
-  }
-  #belt b {
-    display: none;
   }
   #belt > div {
     gap: 3px;
@@ -256,4 +244,67 @@
 #belt.still em { animation: none }
 @media (prefers-reduced-motion: reduce) {
   #belt em { animation: none }
+}
+
+/* Item names live on their own line. Selecting something never moves
+   another shortcut, even for the longest labels. */
+#belt .beltLead {
+  display: flex;
+  flex-wrap: nowrap;
+  justify-content: center;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 5px 1px;
+  line-height: 1.2;
+  font-size: 13px;
+  color: var(--sun);
+}
+#belt .beltLead strong {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 680;
+}
+#belt .beltLead small {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+  margin-left: 5px;
+  color: var(--highlight);
+  font-size: 12px;
+  font-weight: 620;
+}
+#belt .beltLead kbd {
+  position: static;
+  padding: 3px 5px;
+  background: #132933;
+  border: 1px solid #def9ff52;
+  color: white;
+  opacity: 1;
+  border-radius: 5px;
+  font-size: 11px;
+}
+#belt .things button[data-item] { width: 54px; height: 50px; padding: 0 }
+#belt .things .slotLayers {
+  top: 1px;
+  right: 1px;
+  font-size: 10px;
+  padding: 2px 3px;
+  gap: 1px;
+  border-radius: 6px;
+}
+#belt .slotLayers svg { width: 11px; height: 11px }
+#belt .slotPortions { bottom: 3px; height: 3px; left: 26%; right: 26% }
+#belt .things [data-stack] > svg { margin-top: 5px }
+#belt .things em { top: auto; right: auto; left: -2px; bottom: -3px; z-index: 2 }
+@media (pointer: coarse), (max-width: 720px) {
+  #belt .things button[data-item] { width: 46px; height: 46px }
+  #belt .beltLead { font-size: 12px }
+  #belt .things .slotLayers { font-size: 9px; padding: 1px 2px }
+  #belt .things .slotLayers svg { width: 10px; height: 10px }
+}
+@media (pointer: coarse) and (min-width: 521px) {
+  #app:has(#belt.show) #shopDoor { bottom: 122px }
+  #app:has(#belt.show .uses) #shopDoor { bottom: 160px }
 }
