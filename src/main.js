@@ -570,6 +570,7 @@ const s = { ...pose(home()), ...loadPreferences(), get shoes() { return story() 
   get receiver() { return bag.receiver },
   get claimStage() { return bag.claimStage },
   get hasFax() { return bag.hasPaper('fax') },
+  get hasEnvelope() { return bag.hasPaper('envelope') },
   get hasReply() { return bag.hasPaper('reply') },
   get replyFrom() {
     if (this.claimStage === 'posted') return bag.hasPaper('duplicate') ? undefined : bag.replyFrom

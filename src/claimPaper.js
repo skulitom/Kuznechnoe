@@ -20,8 +20,8 @@ const row = [0, 1, 2, 3].map(i => `<g transform="translate(${112 + 41 * i} ${57 
 </g>`).join('')
 
 export function duplicateSketch() {
-  const scene = tr('Телевизор и коробка у четырёх баков. Печать «Солнышко».',
-    'TV and box beside four bins. A Solnishko stamp.')
+  const scene = tr('Пятнистый кот на телевизоре и коробка у четырёх баков. Печать «Солнышко».',
+    'A patchy cat on a TV and a box beside four bins. A Solnishko stamp.')
   return `<svg viewBox="0 0 280 124" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="1.7" role="img" aria-label="${scene}">
       <g opacity=".6" stroke-width="1.3">
         <path d="M94 84l2-46 87-3m-87 9 111-4 66 2v38M7 103l115-5m13-2 138-3M19 110l32-2m141-7 39-2"/>
@@ -48,6 +48,14 @@ export function duplicateSketch() {
           <path fill="#95b4a0" d="M29-1l3-12 21 1 3 12z"/><path d="M35-5h15"/><circle cx="48" cy="-9" r="2" fill="#eeaf39"/>
         </g>
         <path d="M66 4l2 32m3-34 1 22"/>
+        <g transform="translate(45 -1) rotate(4)" fill="#f9ebcf" stroke-width="1.4">
+          <path fill="none" stroke-width="4" d="M10-6q9-6 12 3c2 7-4 15 3 17"/>
+          <path d="M-7-10q-4-11 6-15 11-4 14 11Q21-2 13 0H-8q-5-1 1-4z"/>
+          <path fill="#6f6559" d="M6-24q6 3 6 12Q2-6 3-15Z"/>
+          <path d="M-12-22l-1-9 6 4q4-1 7 0l6-4-1 10q0 6-8 6t-9-7Z"/>
+          <path fill="#be7746" d="M0-27l6-4-2 10-5-3z"/>
+          <path d="M-9-22h2m6 0h2m-6 3h1M-2 0v-5"/>
+        </g>
         <path stroke="#a4442d" d="M71 25q14 4 1 19t-6 19q13-3 3-7t14 1"/>
         <path d="M71 29q16-2 11 13t8 14m-1-3-2 6"/>
       </g>
@@ -107,7 +115,12 @@ export function claimPaper(id, s, bag) {
     front: face(mark, 238, blue, `${heading}${imprint}
       <path d="M16 209H324" stroke="#537489" stroke-dasharray="2 3"/>
       <path d="M321 193L288 236H336Z" fill="#879fa2" opacity=".45"/>
-      <path d="M340 194L291 238L293 201Z" fill="#f7edd3"/>`),
+      <path d="M340 194L291 238L293 201Z" fill="#f7edd3"/>
+      <g transform="translate(305 212) rotate(-29)" fill="#885f4e" opacity=".77">
+        <path d="M-5 3q5-10 10 0t-5 3q-10 3-5-3Z"/>
+        <ellipse cx="-7" cy="-2" rx="1.7" ry="2.5"/><ellipse cx="7" cy="-2" rx="1.7" ry="2.5"/>
+        <ellipse cx="-2.6" cy="-6" rx="1.9" ry="2.8"/><ellipse cx="2.6" cy="-6" rx="1.9" ry="2.8"/>
+      </g>`),
     back: face(tr('Рисунок на обороте', 'Sketch on the back'), 238, blue, `
       <path fill="#526c83" opacity=".1" d="M167 0L174 238H167Z"/>
       <svg x="14" y="30" width="312" height="168">${duplicateSketch()}</svg>

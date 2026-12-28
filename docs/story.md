@@ -215,11 +215,15 @@ The four squared sheets elsewhere offer a tracing. Only the dated sketch counts 
 
 **Playable. The bin service is the tutorial.** The player supplies the evidence.
 
-1. **Under a lid.** Take the envelope. With it in hand, use **Mark and send** at a lid
+1. **Under a lid.** Come down the front steps with the fax fresh in mind. The nearest bin
+   faces away. A seal peeks up over its far rim. The same trick works at other lids, and
+   someone who never read the fax can still take the envelope. With it in hand, use **Mark and send** at a lid
    or inspect it there and choose the same action. Choose a
    moon, a pine or a fish. Draw something crooked beside it if you like. The knock comes from
    somewhere else. Take the duplicate from a different lid. Inspect it to see every wobble. On the
-   reverse is a sketch of a television, the row of bins, and the Solnishko stamp.
+   folded corner is a paw print. Turn it over. There's Vintik on top of a television, the row
+   of bins, and the Solnishko stamp. Only seeing this side puts the sketch in Objectives.
+   Anyone who already recognised the spot can try the set as soon as they see their own mark.
 2. **The unplugged set.** Find it opposite the flat. Turn the knob until its symbol matches the paper.
    The picture resolves into the computer room. The bottom of the picture reads **Tue, 14 Jun 05:59**.
    Someone who has yet to confirm the date gets a reason to check it tomorrow. Someone who already

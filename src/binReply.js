@@ -49,7 +49,7 @@ function approach(scene, s, source, only) {
 
 function coverView(scene, reduced) {
   const frame = { raised: undefined, angle: 0, changed: false }
-  return (s, source, ride, sample) => {
+  return (s, source, ride, near) => {
     const response = s && !source && !ride ? s.lidResponse : null
     const tap = response?.taps.find(({ beat }) => response.age >= beat - .52 && response.age < beat)
     let mount, angle = 0
@@ -70,12 +70,9 @@ function coverView(scene, reduced) {
           const first = age < one, t = first ? age / one : (age - one) / (two - one)
           angle = (first ? .35 : .61) * 4 * t * (1 - t)
         }
-      } else if (!ride && !response?.scheduled && (sample || s.claimStage === 'slip' || s.claimStage === 'posted')) {
-        const near = approach(scene, s, source, s.claimStage ? undefined : sample)
-        if (near) {
-          mount = near.mount
-          angle = near.angle * (s.knock ? T.MathUtils.smoothstep(s.knock.age, two, .82) : 1)
-        }
+      } else if (near) {
+        mount = near.mount
+        angle = near.angle * (s.knock ? T.MathUtils.smoothstep(s.knock.age, two, .82) : 1)
       }
     }
     if (!angle) mount = undefined
@@ -159,7 +156,21 @@ function lidsAndCollection(scene, reduced) {
         }
       }
     }
-    const frame = cover(s, source, ride, mount)
+    const slip = s && s.claimStage === 'slip'
+    const near = s && !ride && !response?.scheduled && (mount || slip || s.claimStage === 'posted') &&
+      approach(scene, s, source, s.claimStage ? undefined : mount)
+    const frame = cover(s, source, ride, near)
+    // The first bin faces away from the front steps. On the blind side the
+    // folded flap peeks over the rim, with the seal facing up the stairs.
+    let folded = false
+    if (!mount && near && slip && !s.hasEnvelope && !s.hasToken && !s.neural && !source && !response && !s.knock) {
+      const { pose, x, z } = near.mount
+      if ((s.x - x) * pose.elements[8] + (s.z - z) * pose.elements[10] < 0) {
+        mount = near.mount
+        folded = true
+        lift = reduced ? 1 : T.MathUtils.smoothstep(near.angle, 0, .085)
+      }
+    }
     if (sheet) sheet.visible = !!mount
     if (!mount) return frame
     if (!sheet) {
@@ -171,7 +182,8 @@ function lidsAndCollection(scene, reduced) {
     const raised = mount === frame.raised
     if (raised) mount.mesh.getMatrixAt(mount.index, sheet.matrix)
     else sheet.matrix.copy(mount.pose)
-    sheet.matrix.multiply(tilt.makeRotationX(-1.49 + 1.14 * lift + (raised ? frame.angle * .55 : 0)))
+    const roll = folded ? 1.4 - 1.15 * lift + frame.angle : -1.49 + 1.14 * lift + (raised ? frame.angle * .55 : 0)
+    sheet.matrix.multiply(tilt.makeRotationX(roll))
     sheet.matrixWorldNeedsUpdate = true
     return frame
   }

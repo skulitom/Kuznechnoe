@@ -70,10 +70,16 @@ export function claimLabel(kind, stage, what, bag, held) {
   return tr('Настроить телевизор', 'Tune the TV')
 }
 
+// A legacy save can contain only the claim. Its old copy showed both faces.
+const foldedCopy = bag => bag.hasPaper?.('duplicate') && !bag.paperSeen?.('duplicate', true)
+
 export function firstLead(bag, day) {
   const { stage } = bag.claim
   if (stage === 'posted' && bag.hasPaper?.('duplicate'))
     return { text: ['Осмотреть копию', 'Inspect the duplicate'], detail: ['Под другой крышкой.', 'From another lid.'] }
+  if (stage === 'copy' && foldedCopy(bag))
+    return { text: ['Заглянуть на оборот копии', 'Check the back of the duplicate'],
+      detail: ['Знак мой. А след лапы на загнутом уголке чей?', 'My mark. Whose paw print is on the folded corner?'] }
   if ((stage === 'return' || stage === 'pending') && bag.hasPaper?.('reply'))
     return { text: ['Проверить сгиб у принтера', 'Check the fold at the printer'], detail: ['На ответе мой знак.', 'My mark is on the reply.'] }
   const lead = {
@@ -97,8 +103,8 @@ export function firstLead(bag, day) {
 export function claimNote(bag, icon) {
   if (bag.hasToken || bag.linked) return ''
   const { stage, mark } = bag.claim
-  const art = stage === 'slip' ? bin() : stage === 'posted' && mark ? impression(icon, mark)
-    : stage === 'copy' ? duplicate(impression(icon, mark))
+  const art = stage === 'slip' ? bin() : stage === 'copy' && !foldedCopy(bag) ? duplicate(impression(icon, mark))
+    : (stage === 'posted' || stage === 'copy') && mark ? impression(icon, mark)
     : ['pending', 'return', 'sent'].includes(stage) ? `<div class="claimPrint">${room}<small>05:59</small></div>` : ''
   return art ? `<section class="daySaves"><div class="claimKey">${art}${carbonLabel(bag.pencil)}</div></section>` : ''
 }

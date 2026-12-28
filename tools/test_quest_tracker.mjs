@@ -8,6 +8,7 @@ import { sockets } from '../src/dialPlan.js'
 import { play } from '../src/gameMode.js'
 import { english, toggleLanguage } from '../src/language.js'
 import { mapperId } from '../src/mapperPlan.js'
+import { readPaper } from '../src/paperReading.js'
 import { pocket } from '../src/pocket.js'
 import { clues, dayPlan, knowsWorkshop, morningCups, mountQuest, questBits, questMask, questRows } from '../src/questTracker.js'
 import { hookId, wireId } from '../src/strandTools.js'
@@ -70,7 +71,10 @@ test('both lists turn personal observations into objectives, even with the whole
   assert.doesNotMatch([...fax.text, ...fax.detail].join(' '), /TV|token|chip|bin|repeat|телевизор|жетон|чип|бак|повтор/i)
   assert.ok(bag.fileClaim('pine', '118541,11423'))
   check('Find the source of the knock', 'Выяснить, откуда стучали')
-  assert.ok(bag.fileClaim('copy', '118830,11534'))
+  assert.ok(bag.takePaper('duplicate', '118830,11534'))
+  assert.ok(readPaper('duplicate', bag, 1))
+  check('Check the back of the duplicate', 'Заглянуть на оборот копии')
+  assert.ok(readPaper('duplicate', bag, 1, true))
   check('Find the TV in the sketch', 'Найти телевизор с рисунка')
   bag.observeDate(1)
   assert.ok(bag.fileClaim('tune', 5))

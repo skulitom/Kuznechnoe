@@ -14,6 +14,7 @@ import { sampler } from '../src/paving.js'
 import { pocket } from '../src/pocket.js'
 import { binSpots, openBins, shopPoint } from '../src/shopPlan.js'
 import { shiftAt } from '../src/shiftReader.js'
+import { stairEntry, stairPoint } from '../src/stairPlan.js'
 import { railPoint, stationBins } from '../src/stationPlan.js'
 
 const read = name => readFileSync(new URL(`../public/geo/${name}`, import.meta.url))
@@ -188,6 +189,35 @@ test('only the envelope in view stirs on approach after the slip, then the sende
   const still = yard(true)
   still.update({ ...slip, ...approach(still.a, 1.25) })
   assert.deepEqual(cover(still.a), closed[0])
+})
+
+test('the seal rises above the blind side of the real courtyard bin after reading the fax', () => {
+  for (const reduced of [false, true]) {
+    const { mounts, update } = yard(reduced)
+    const [x, z] = stairPoint(stairEntry.x, .21)
+    const [aheadX, aheadZ] = stairPoint(stairEntry.x, 1)
+    const yaw = Math.atan2(x - aheadX, z - aheadZ)
+    const mount = mounts.find(m => Math.hypot(m.x - x, m.z - z) < 5)
+    const closed = cover(mount)
+    const state = { x, z, yaw, claimStage: 'slip', replyFrom: undefined }
+    const [paper] = update(state)
+    assert.ok(paper, 'visible when leaving the building')
+    const seal = new T.Vector3(-.009, .069, -.013).applyMatrix4(paper.matrixWorld)
+    assert.ok(seal.y > mount.pose.elements[13] + .045)
+    const eye = new T.Vector3(x, H(x, z) + 1.6, z)
+    const ray = new T.Raycaster(eye, seal.clone().sub(eye).normalize())
+    assert.ok(ray.intersectObject(paper).length > 0)
+    assert.ok(ray.intersectObject(mount.mesh).every(hit => hit.distance > seal.distanceTo(eye)))
+    assert.equal(cover(mount).equals(closed), reduced)
+    for (const patch of [{ hasEnvelope: true }, { sheltered: true }, { claimStage: '' }, { hasToken: true },
+      { yaw: yaw + Math.PI }, { mode: 'map' }, { claimStage: 'copy' }]) {
+      assert.equal(update({ ...state, ...patch }).length, 0)
+      assert.deepEqual(update(state), [paper])
+    }
+    play('explore')
+    assert.equal(update(state).length, 0)
+    assert.deepEqual(cover(mount), closed)
+  }
 })
 
 test('only the sounding cover kicks, with a stronger second impact, for the pencil copy and for a parcel', () => {
