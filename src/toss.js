@@ -676,7 +676,8 @@ export function tossPlay({ s, player, bag, rooms, hold, recycled = () => {}, sto
   function changed() {
     s.fling = Infinity
     s.pull = 0
-    held = undefined
+    // Neither a held button nor a tap queued mid-bite belongs to the new item.
+    cancel()
     after = undefined
   }
 

@@ -188,6 +188,28 @@ test('a bite is swallowed before the rest is thrown', () => {
   assert.equal(lying.get(1).r, food('pirozhok').portions - 1)
 })
 
+test('switching hands cancels both a charged throw and a tap queued while chewing', () => {
+  for (const chewing of [false, true]) {
+    const { bag, hold, meals, toss, run, lying } = thrower()
+    bag.buyFood('pirozhok')
+    hold('pirozhok')
+    if (chewing) meals.press()
+    run(.1)
+    toss.press()
+    if (chewing) toss.release()
+    else run(.5)
+    hold('lens')
+    run(.2)
+    if (!chewing) toss.release()
+    run(2)
+    assert.equal(lying.size, 0)
+    assert.equal(bag.lenses, 1)
+    assert.equal(toss.inHand()?.k, 'lens')
+    toss.press()
+    assert.equal(toss.release(), 'lens')
+  }
+})
+
 // Flat tops as `[x, z, half as wide, height, how level]`, with the ground under them.
 const tops = list => ({ rooms: { touch(item, x, y, z, dx, dy, dz, long) {
   let best
