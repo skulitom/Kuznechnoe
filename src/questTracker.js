@@ -322,7 +322,9 @@ export function dayPlan(bits, s, bag, limit = 2) {
     const next = [hour, weather, season][n], last = [dial, hour, weather][n]
     const ready = own(sockets[n]) && bag?.dial === n
     const raining = !ready && s?.partForecast?.id === sockets[n]
-    if ((ready || raining) && area !== 'bridge') order.unshift(next)
+    // At the garages the rocket has its own local lead. Carrying a
+    // spare for the dial needn't turn that lead into a repair hint.
+    if (area !== 'bridge' && (raining || ready && (area !== 'yard' || s?.food === dialId))) order.unshift(next)
     if (raining) add(next, last,
       ['На оттиске капли летят вверх. Судя по прогнозу, дождь идёт над одной деталью.',
         'The drops on the print are going up. The whole shower fits over one part.'],
@@ -703,9 +705,7 @@ export function dayPlan(bits, s, bag, limit = 2) {
 // The phone keeps every lead. A second line on the walk is useful when
 // it follows from the same observation or belongs to the same errand.
 function sameErrand(a, b) {
-  if (a.task === 'dispatch' && b.task === tea) return true
   if (a.after === clues.receipt && ['post', 'post-line'].includes(b.task)) return true
-  if ([dial, hour, weather, season].includes(a.task) && b.task === wire) return true
   if (a.after && a.after === b.after) return true
   if ([power, wire, latch, room, feeder, 'reel'].includes(a.task))
     return [power, wire, latch, room, feeder, 'reel'].includes(b.task)
@@ -758,7 +758,7 @@ export function dayContext(s, bag) {
     bag.knows('wire-stamp'), bag.knows('sample'), bag.knows('spill'), bag.knows('granite-run'), bag.knows('blank-press'), bag.knows('day-press') && bag.revision, s.roomProof?.cue, s.roomProof?.stamps, s.roomProof?.filed,
     s.watch?.day, bag.fitted('lens'), bag.fitted('felt'), bag.signed.size, bag.stampCount, bag.weighbill, bag.benchTicket, bag.knows('roll-back'), bag.tracingCount, bag.counterfoil, bag.paperSeen?.('counterfoil'), bag.roubles >= stampPrice,
     bag.hasPaper?.('waybill'), bag.hasPaper?.('workOrder'), bag.hasPaper?.('duplicate'), bag.hasPaper?.('reply'),
-    s.paper, bag.hasPaper?.('summitCopy'), bag.paperSeen?.('rubbing'), bag.paperSeen?.('meterStrip'),
+    s.paper, s.food === dialId, bag.hasPaper?.('summitCopy'), bag.paperSeen?.('rubbing'), bag.paperSeen?.('meterStrip'),
     bag.paperSeen?.('receipt'), bag.paperSeen?.('summitCopy'), bag.paperSeen?.('workOrder'),
     bag.claimStage === 'copy' && bag.paperSeen?.('duplicate', true), bag.needsFax, bag.hasPaper?.('fax'), bag.hasPaper?.('envelope'),
     bag.claimStage, bag.knows('post-line'), bag.paperSeen?.('postmarks'), bag.tokenOpen, bag.railway, bag.paperSeen?.('railTicket'), bag.matched, bag.bay, s.tea?.breakfast, !!bag.portions('home-tea'), bag.hasToken, bag.neural, bag.issued, bag.delivered, bag.receipt, bag.parcels.map(p => p.id + Number(p.ready)).join(' '), bag.visits?.met, bag.visits?.tea, bag.knows('hook-knot'), bag.visits?.mark, bag.visits?.inside, !!bag.portions(hookId), bag.dial, s.partForecast?.id, !!bag.portions(sockets[bag.dial]), !!bag.lenses, bag.hasPair('felt'),

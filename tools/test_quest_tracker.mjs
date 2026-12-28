@@ -4,13 +4,13 @@ import test from 'node:test'
 import { app, newPage } from './smallPage.mjs'
 import { chipCard, collectionNote } from '../src/collection.js'
 import { daySheet } from '../src/daySheet.js'
-import { sockets } from '../src/dialPlan.js'
+import { dialId, sockets } from '../src/dialPlan.js'
 import { play } from '../src/gameMode.js'
 import { english, toggleLanguage } from '../src/language.js'
 import { mapperId } from '../src/mapperPlan.js'
 import { readPaper } from '../src/paperReading.js'
 import { pocket } from '../src/pocket.js'
-import { clues, dayPlan, knowsWorkshop, morningCups, mountQuest, questBits, questMask, questRows } from '../src/questTracker.js'
+import { clues, dayContext, dayPlan, knowsWorkshop, morningCups, mountQuest, questBits, questMask, questRows } from '../src/questTracker.js'
 import { hookId, wireId } from '../src/strandTools.js'
 
 function walk(t, settings = {}) {
@@ -305,8 +305,11 @@ test('home, roadside and yard give local leads from the same discoveries', t => 
   const home = { x: 1211, z: 94 }, street = { x: 1190, z: 115 }
   const todo = (bits, at) => questRows(bits, at, bag).filter(r => !r.done).map(r => r.text)
   assert.match(todo(bits, home).join(' '), /Share tea/)
-  assert.match(todo(bits, street)[0], /lids that answered/)
-  assert.match(todo(bits, street)[1], /Share tea/)
+  assert.deepEqual(todo(bits, street), ['Check the lids that answered'])
+  const tea = dayPlan(bits, street, bag, Infinity).find(r => r.text[1] === 'Share tea with Grandma')
+  assert.ok(tea && bag.focusOn(String(tea.task)))
+  assert.deepEqual(todo(bits, street), ['Share tea with Grandma'])
+  assert.ok(bag.focusOn(''))
   assert.doesNotMatch(todo(bits, street).join(' '), /blue ring/)
   bag.buyFood(hookId)
   assert.doesNotMatch(todo(questBits({}, bag), street).join(' '), /blue ring/)
@@ -407,17 +410,23 @@ test('friends unlock storage together but each fits the parts that match their o
   const bits = questBits({}, lead)
   const todo = (x, z) => questRows(bits, { x, z }, bag).filter(r => !r.done).map(r => r.text)
   const desk = () => todo(457, -103)
-  assert.match(desk()[0], /own device/)
+  assert.deepEqual(desk(), ['Find your own device'])
   assert.doesNotMatch(desk().join(' '), /weather|season/)
   bag.takeDial()
   bag.buyFood(sockets[0])
-  assert.match(desk()[0], /capacitor/)
+  assert.deepEqual(desk(), ['Fit the capacitor'])
   bag.fitDial(sockets[0])
-  assert.match(desk()[0], /weather/)
+  assert.deepEqual(desk(), ['Check the weather symbol'])
   bag.fitDial()
   assert.match(desk()[0], /capacitor/)
   const garages = () => todo(435.5, -110)
-  assert.match(garages().join(' '), /own wire rocket/)
+  assert.match(garages()[0], /own wire rocket/)
+  assert.doesNotMatch(garages().join(' '), /capacitor/)
+  const here = { x: 435.5, z: -110 }
+  assert.ok(dayPlan(bits, here, bag, Infinity).some(row => row.text[1] === 'Fit the capacitor'))
+  assert.notEqual(dayContext(here, bag), dayContext({ ...here, food: dialId }, bag))
+  const inHand = questRows(bits, { ...here, food: dialId }, bag).filter(r => !r.done)
+  assert.deepEqual(inHand.map(r => r.text), ['Fit the capacitor'])
   assert.doesNotMatch(todo(265, -126).join(' '), /Link the banks/)
   bag.buyFood(wireId)
   assert.doesNotMatch(todo(265, -126).join(' '), /Link the banks|quarry mark/)
