@@ -542,9 +542,9 @@ test('every food opens, shrinks and reaches the lips', () => {
   }
 })
 
-test('the unopened packs, wrappers, cut ice cream and crumbs use the prepared hand programs and labels', () => {
+for (const compact of [false, true]) test(`ice cream wrappers, first bites and crumbs reuse the ${compact ? 'phone' : 'desktop'} programs`, () => {
   const camera = new T.PerspectiveCamera(60, 16 / 9, .02, 50), view = carryView(camera, new T.Mesh())
-  Array.from(view.prepareBites())
+  assert.equal(Array.from(view.prepareBites(compact)).length, compact ? 2 : 8)
   const prepared = new Set(), labels = new Set()
   function key(o) {
     const m = o.material
@@ -568,7 +568,7 @@ test('the unopened packs, wrappers, cut ice cream and crumbs use the prepared ha
       camera.traverseVisible(o => {
         if (!o.material) return
         assert.ok(prepared.has(key(o)), `${id} at ${mealAge} needs ${key(o)}`)
-        if (o.material.map) assert.ok(labels.has(o.material.map), `${id} at ${mealAge} needs a new texture`)
+        if (!compact && o.material.map) assert.ok(labels.has(o.material.map), `${id} at ${mealAge} needs a new texture`)
         crumbs ||= !!o.isInstancedMesh
         seen++
       })

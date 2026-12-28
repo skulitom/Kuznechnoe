@@ -1073,17 +1073,17 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
       showWrist()
       showWave()
       if (warmDesktop) gestures.push(...surfacesOf([camera]).filter(o => o.material.userData?.held))
-      showStrip ??= stripHand(camera)
-      await inTurns(showSnow.prepareBites(), rest, 8)
-      // The cassette player and its transparent lid first come into
-      // range on the stairs. A handheld player shares those materials.
-      const deck = showActivities.prepareDeck()
-      for (const object of surfacesOf([camera, deck])) {
-        const tags = object.material.userData
-        if (tags?.held || tags?.late) {
-          actions.push(object)
-          queue.add(object, () => 0)
-        }
+    }
+    showStrip ??= stripHand(camera)
+    await inTurns(showSnow.prepareBites(coarse), rest, 8)
+    // The cassette player and its transparent lid first come into
+    // range on the stairs. A handheld player shares those materials.
+    const roots = coarse ? [camera] : [camera, showActivities.prepareDeck()]
+    for (const object of surfacesOf(roots)) {
+      const tags = object.material.userData
+      if (tags?.held || tags?.late) {
+        actions.push(object)
+        queue.add(object, () => 0)
       }
     }
     if (software) {
@@ -1171,7 +1171,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     // queued sheets while loading instead of competing with a walk.
     if (software) for (const strokes of unpainted()) await inTurns(strokes, rest, 8)
     firstTurn = firstRoom || warmDesktop && s.mode === 'walk' && !s.target
-    if (!coarse || firstRoom) {
+    if (software || !coarse || firstRoom) {
       const samples = warmDesktop ? firstDraws(renderer, scene, known) : []
       samples.push(...actions)
       // The room groups are still hidden. Give their first actual draw

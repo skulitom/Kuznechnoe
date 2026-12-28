@@ -859,11 +859,15 @@ export function carryView(camera, ball) {
   // Flavours share shaders, but each pack has its own printed texture.
   // Include the cut edge and inside of the wrapper, then restore the
   // fresh packs and keep the real meshes for the first bite.
-  function* prepareBites() {
+  function* prepareBites(compact = false) {
     prepareCrumbs()
     snackHand('', tornStrip)
     helper(null)
-    for (const id of ['fruktovoe', 'leningrad', 'lasunka', 'vafli', 'sovcup', 'stakan', 'lakomka', 'kopeek']) {
+    // The first two cover every shader without keeping the other
+    // packets' geometry and label textures in phone memory.
+    const packs = ['fruktovoe', 'leningrad']
+    if (!compact) packs.push('lasunka', 'vafli', 'sovcup', 'stakan', 'lakomka', 'kopeek')
+    for (const id of packs) {
       make.meal(id)
       const { show, portions } = meals[id].userData
       show(portions - 1, true)
