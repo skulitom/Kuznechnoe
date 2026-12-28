@@ -267,7 +267,58 @@
   }
 }
 @media (min-width: 800px) and (max-height: 520px) and (pointer: coarse) {
-  #app[data-mode='walk']:has(#status:not([hidden])) #heard {
+  #app[data-mode='walk']:not(.readingChat):has(#status:not([hidden])) #heard {
     top: var(--under);
+  }
+}
+/* Short windows have room for one message between the top bar and the interaction prompt. */
+@media (max-height: 360px), (max-width: 370px) and (max-height: 620px) {
+  #app.readingChat #heard p:nth-last-child(n + 2 of :not(.over)) { display: none }
+  #app.readingChat #heard p { font-size: 14px; line-height: 1.25; padding-block: 4px }
+}
+@media (max-height: 360px) and (orientation: landscape) {
+  #app.readingChat #heard {
+    left: var(--gutter);
+    right: auto;
+    top: var(--under);
+    transform: none;
+    max-width: calc(100vw - 80px);
+  }
+}
+/* When the map and company share a row, keep both in reach above
+   the dialogue. Leave the friends' buttons still between lines. */
+@media (max-height: 400px), (max-width: 400px) and (max-height: 540px) {
+  #app[data-mode='walk'] #walkFriend { top: max(4px, env(safe-area-inset-top)) }
+  #app[data-mode='walk']:has(#walkFriend:not([hidden])) #brand { visibility: hidden }
+}
+@media (max-height: 400px) and (max-width: 760px) {
+  #app[data-mode='walk']:has(#walkFriend:not([hidden])) nav span { display: none }
+  #app[data-mode='walk'] :is(#walkFriend, #talkPanel) {
+    left: 50%;
+    transform: translateX(-50%);
+  }
+}
+@media (max-width: 600px) and (max-height: 400px), (max-width: 400px) and (max-height: 540px) {
+  #app[data-mode='walk']:has(#walkFriend:not([hidden])) nav [aria-pressed=true] { display: none }
+}
+@media (max-width: 530px) and (max-height: 400px) {
+  #app[data-mode='walk']:has(nav [data-mode='photo']) #company { display: none }
+}
+@media (max-width: 400px) and (max-height: 540px) {
+  #app[data-mode='walk']:has(nav:not([hidden])) #company { display: none }
+  #app[data-mode='walk']:has(nav:not([hidden])) #walkFriend { left: calc(50% - 56px) }
+  #app[data-mode='walk']:has(nav:not([hidden])) #talkPanel { left: calc(var(--gutter) + 56px - 50vw); top: calc(100% + 16px) }
+  #app.readingChat #heard { top: max(70px, var(--under)) }
+  /* Explore has two more views across the top. */
+  #app[data-mode='walk']:has(nav [data-mode='photo']) #walkFriend {
+    top: calc(var(--safe) + 52px);
+    left: var(--gutter);
+    flex-direction: column;
+  }
+  #app[data-mode='walk']:has(nav [data-mode='photo']) #talkPanel { left: 0; top: calc(100% + 6px) }
+  #app.readingChat:has(nav [data-mode='photo']) #heard {
+    left: calc(var(--gutter) + 60px);
+    max-width: calc(100vw - 145px);
+    top: calc(var(--safe) + 52px);
   }
 }

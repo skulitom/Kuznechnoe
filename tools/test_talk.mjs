@@ -27,7 +27,7 @@ function walkWithSight(sight, ...friends) {
     return Object.assign(tags.get(slot), { at: { x: p.x, y: p.y + 2.2, z: p.z }, face: { x: p.x, y: p.y + 1.7, z: p.z } })
   }
   const talk = talking({ s, modal: { open: false }, hud, icon: () => '', sight, others, nameOf: slot => 'Friend' + slot, number: slot => `<i>${slot + 1}</i>`, tagOf,
-    me: () => 0, send: text => sent.push(text), sound() {}, letGo: () => count.let++, lockMouse: () => count.lock++, invalidate: () => count.drawn++, connected: () => !s.cut, subtitleScale: () => s.scale ?? 1 })
+    me: () => 0, send: text => sent.push(text), sound() {}, letGo: () => count.let++, lockMouse: () => count.lock++, invalidate: () => count.drawn++, connected: () => !s.cut, subtitleScale: () => s.scale ?? 1, chatCovered: () => s.menu })
   talk.mount()
   const heard = app.querySelector('#heard')
   const key = (k, code = 'Key' + k.toUpperCase(), more) => {
@@ -58,6 +58,45 @@ test('the reading preference extends both overhead speech and offscreen messages
   assert.deepEqual(lines(), ['Далеко'])
   go(1.2)
   assert.deepEqual(tagOf(1).said, [])
+  assert.deepEqual(lines(), [])
+})
+
+test('on small screens make room for chat, including the phrase list, until the last visible line expires', t => {
+  const [width, height] = [innerWidth, innerHeight]
+  t.after(() => {
+    globalThis.innerWidth = width
+    globalThis.innerHeight = height
+    app.classList.remove('readingChat')
+  })
+  const { s, say, go, lines, key, heard, under } = walk([1, 30])
+  const reading = () => app.classList.contains('readingChat')
+  globalThis.innerWidth = 360
+  globalThis.innerHeight = 640
+  key('u')
+  assert.ok(reading())
+  key('u')
+  assert.ok(!reading())
+  status.hidden = false
+  status.box = [40, 170, 280, 220]
+  heard.box = [16, 70, 300, 98]
+  say(1, 'Пойдём!')
+  assert.ok(reading())
+  assert.equal(under(), 68, 'the hidden status should leave room below the friends')
+  go(2)
+  s.menu = true
+  go(20)
+  assert.deepEqual(lines(), ['Пойдём!'])
+  s.menu = false
+  globalThis.innerWidth = width
+  globalThis.innerHeight = height
+  window.fire('resize')
+  assert.ok(!reading())
+  globalThis.innerWidth = 844
+  globalThis.innerHeight = 390
+  window.fire('resize')
+  assert.ok(reading())
+  go(4)
+  assert.ok(!reading())
   assert.deepEqual(lines(), [])
 })
 

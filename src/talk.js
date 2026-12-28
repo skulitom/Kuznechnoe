@@ -16,7 +16,7 @@ const writing = place => /^(INPUT|TEXTAREA|SELECT)$/.test(place.tagName)
 // What lies over the view. Nobody can read words behind it.
 const panes = '#walkFriend, #talkPanel, #status, #grandmaCaption, nav, #tools, #controls, #joystick, #jump, #belt, #shopDoor, #bottom'
 
-export function talking({ s, modal, hud, icon, sight, others, nameOf, number, tagOf, me, send, sound, letGo, lockMouse, invalidate, connected = () => true, subtitleScale = () => 1 }) {
+export function talking({ s, modal, hud, icon, sight, others, nameOf, number, tagOf, me, send, sound, letGo, lockMouse, invalidate, connected = () => true, subtitleScale = () => 1, chatCovered = () => false }) {
   const app = hud.parentNode, status = document.getElementById('status')
   // Either '', 'list' or 'field'.
   let open = '', unused = 0, locked = false, deaf = 0
@@ -149,10 +149,16 @@ export function talking({ s, modal, hud, icon, sight, others, nameOf, number, ta
 
   // The lines hang right below whatever the game itself says, and clear of the friends' numbers and the list.
   function place() {
+    // On a phone a friend's call can fill the same space as a subtitle.
+    // Give it priority there. Speech over a head already has a clear spot.
+    const reading = s.mode === 'walk' && (!!open || lines.some(line => !line.over)) &&
+      (innerHeight <= 640 || innerWidth <= 600 && innerHeight <= 820)
+    app.classList.toggle('readingChat', reading)
     if (!lines.length) return
     const { left } = heard.getBoundingClientRect()
-    let y = status.hidden ? parseFloat(getComputedStyle(status).top) || 0 : status.getBoundingClientRect().bottom + 6
-    for (const { right, bottom } of [hud.getBoundingClientRect(), panel.getBoundingClientRect()]) if (right > left && bottom > y) y = bottom + 6
+    const friends = hud.getBoundingClientRect()
+    let y = reading ? friends.bottom + 6 : status.hidden ? parseFloat(getComputedStyle(status).top) || 0 : status.getBoundingClientRect().bottom + 6
+    for (const { right, bottom } of [friends, panel.getBoundingClientRect()]) if (right > left && bottom > y) y = bottom + 6
     heard.style.setProperty('--under', y + 'px')
   }
   const moved = new MutationObserver(place)
@@ -263,7 +269,8 @@ export function talking({ s, modal, hud, icon, sight, others, nameOf, number, ta
     }
     if (open === 'list' && (unused += dt) > patience) close()
     // Nothing is missed while a page covers the view.
-    const age = modal.open || dark() ? 0 : dt / subtitleScale()
+    if (!lines.length && !said.size) return
+    const age = modal.open || dark() || chatCovered() ? 0 : dt / subtitleScale()
     for (const [slot, friend] of said) {
       const p = others.find(o => o.slot === slot)
       for (const word of friend.words) word.left -= age

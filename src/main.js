@@ -459,12 +459,14 @@ const canvas = el('world'),
 const mySlot = () => friends?.slot ?? 0
 const bag = pocket(award, undefined, undefined, found, mySlot, recipesFound)
 // A short screen has room for one line of feedback at a time.
-const shortView = matchMedia('(max-height: 460px), (max-width: 520px) and (max-height: 600px) and (pointer: coarse)')
+const shortView = matchMedia('(max-height: 460px), (max-width: 520px) and (max-height: 700px) and (pointer: coarse)')
 function shareView() {
   el('app').classList.toggle('readingDialogue', shortView.matches && !el('grandmaCaption').hidden)
 }
 shortView.addEventListener('change', shareView)
-const statusCovered = () => document.hidden || modal.open || !!el('loading') || el('app').classList.contains('readingDialogue') ||
+const readingChat = () => el('app').classList.contains('readingChat')
+const statusCovered = () => document.hidden || modal.open || !!el('loading') || menuOpen() ||
+  readingChat() || el('app').classList.contains('readingDialogue') ||
   document.body.classList.contains('clean') && !el('status').classList.contains('alone')
 // One hilltop can earn several things at once. They are told one after another.
 const lines = lineUp({
@@ -5634,7 +5636,7 @@ async function start(resumeView) {
       tell(sign([muted ? VolumeX : Volume2], muted ? tr('Звуки игры выключены', 'Game sounds off') : tr('Звуки игры включены', 'Game sounds on')), 1400)
   }, () => walkEye() + s.jump, underfoot, world?.puddles, onFoot() && {
     pickerPose: world.picker?.pose, reduced, subtitleScale: () => tuning.subtitles,
-    covered: () => document.hidden || modal.open || menuOpen() || !!el('loading') || turningDay || document.body.classList.contains('clean'),
+    covered: () => carePaused() || !!el('loading') || readingChat() || document.body.classList.contains('clean'),
     caption(who, words) {
       const label = el('grandmaCaption')
       label.hidden = !words
@@ -6114,6 +6116,7 @@ async function start(resumeView) {
     // The phone in the pocket: somebody has come, or has found me.
     onNear: () => ambience.forage('buzz', s),
     onWords: at => ambience.forage('psst', at),
+    chatCovered: carePaused,
     letGo: () => keys.clear(),
     lockMouse,
     onBlast: () => { if (!document.hidden) quarry.trigger(true) },

@@ -50,7 +50,7 @@ const same = (a, b) => a === b || typeof a === 'object' && JSON.stringify(a) ===
 // it loads, so that joining takes no longer than the network needs.
 export const networking = () => Promise.all([import('peerjs'), import('./walkPeer.js')])
 
-export function together({ journal, bagSaved, keepSky, watch, world, s, player, ground, indoors = () => false, sketch, sledding = () => {}, ropes, belaying, dialog, modal, icon, tell, startHost, travel, reduced, points, invalidate, onConditions, onThrow, onPaint, nextPaint, onBlast, onLightning, darkness, onDark, onDawn = turn => turn(), onWake, onTown = () => {}, onRocket, onCracker, onSound, onSign, onAid, onHandoff, onShowHandoff, onBur, onStick, onBlow, onFeed, onPickup, onReturn, onThing, onSpark, onTV, onFire, fires, heavy, angels, summits, walked = () => null, onTrail, trailNow, tea, home = () => ({}), doing = () => null, onWords, onNear = () => {}, letGo, lockMouse }) {
+export function together({ journal, bagSaved, keepSky, watch, world, s, player, ground, indoors = () => false, sketch, sledding = () => {}, ropes, belaying, dialog, modal, icon, tell, startHost, travel, reduced, points, invalidate, onConditions, onThrow, onPaint, nextPaint, onBlast, onLightning, darkness, onDark, onDawn = turn => turn(), onWake, onTown = () => {}, onRocket, onCracker, onSound, onSign, onAid, onHandoff, onShowHandoff, onBur, onStick, onBlow, onFeed, onPickup, onReturn, onThing, onSpark, onTV, onFire, fires, heavy, angels, summits, walked = () => null, onTrail, trailNow, tea, home = () => ({}), doing = () => null, onWords, chatCovered, onNear = () => {}, letGo, lockMouse }) {
   let mode = 'idle', pass, guestCode = '', host = false, last
   let waving = 0, reply = 0, alone
   // Friends who come back after a refresh are not announced one by one.
@@ -173,7 +173,7 @@ export function together({ journal, bagSaved, keepSky, watch, world, s, player, 
     invalidate()
   }
   const talk = talking({ s, modal, hud, icon, sight: world?.sight, others, nameOf: playerName, number, tagOf: slot => visitors.get(slot).tag,
-    me: () => party.slot, sound: onWords, subtitleScale: () => tuning.subtitles, letGo, lockMouse, invalidate, connected: () => mode === 'connected',
+    me: () => party.slot, sound: onWords, chatCovered, subtitleScale: () => tuning.subtitles, letGo, lockMouse, invalidate, connected: () => mode === 'connected',
     send(text) {
       party.say(text)
       greetNearby('talk', party.slot)
