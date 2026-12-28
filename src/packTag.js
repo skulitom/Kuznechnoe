@@ -14,7 +14,7 @@ export function packTagControl({ panel, bag, mark, icon, pullLuggage, updateFact
   const tab = stage.lastElementChild
   const dock = panel.querySelector('.traceDock'), status = dock.querySelector('[role=status]')
   const waiting = bag.luggage.length && bag.neural && bag.pack && !bag.luggageUsed
-  let menu, covered, rang = false
+  let menu, covered, seen = false
   function position(rect, paper = false) {
     tab.hidden = !paper && !rect
     if (rect) {
@@ -24,9 +24,10 @@ export function packTagControl({ panel, bag, mark, icon, pullLuggage, updateFact
     dock.hidden = tab.hidden
     if (tab.hidden) return
     status.textContent = (waiting ? tr('Бирка звенит', 'The tag is ringing') : title) + ' · E'
-    if (waiting && !rang) {
-      rang = true
-      clink?.()
+    if (!seen) {
+      seen = true
+      if (waiting) clink?.()
+      if (bag.learn(waiting ? 'tag-ring' : 'bag-tag', true)) updateFacts()
     }
   }
   const active = () => tab.isConnected && !tab.hidden && panel.closest('dialog')?.open
@@ -44,8 +45,11 @@ export function packTagControl({ panel, bag, mark, icon, pullLuggage, updateFact
       : !bag.pack ? tr('Рюкзак должен быть на плечах.', 'Put the backpack on first.')
       : bag.luggageUsed ? tr('Бирка остыла до утра.', 'The tag has gone cold until morning.')
       : !parcels.length ? tr('Ночная почта ничего не доставила.', 'Nothing waiting from the night post.') : ''
-    const offer = tr('Одна посылка в день. Хотите ехать обратно в коробке? Получите посылку у бака.',
-      'One parcel per day. Collect at a bin instead for a ride back in the box.')
+    const offer = bag.knows('freight')
+      ? tr('Одна посылка в день. Обратный рейс в коробке — только при получении у бака.',
+        'One parcel per day. Collect at a bin for a ride back in the box.')
+      : tr('Одна посылка в день. Тару выдаём только у бака.',
+        'One parcel per day. Boxes available only at the bin.')
     const check = (shape, name, ok) => `<span ${ok ? 'data-equipped-tag' : ''}>
       ${icon(shape, 17)}${name}${ok ? icon(Check, 14) : ''}</span>`
     menu = document.createElement('div')

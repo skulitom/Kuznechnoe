@@ -580,8 +580,11 @@ export function dayPlan(bits, s, bag, limit = 2) {
     if (both) {
       if (area === 'bins' || !store && !bag.parcel) order.unshift('post')
       else order.push('post')
-      add('post', 0, ['На двух оттисках под крышкой дырочки на одном расстоянии.',
-        'The two postmarks under the lid have holes the same distance apart.'],
+      add('post', 0, !bag.paperSeen?.('postmarks')
+        ? ['Две посылки, два разных штампа. Под крышкой бака их можно положить рядом.',
+          'Two parcels, two different stamps. There’s room to lay them side by side under a bin lid.']
+        : ['На двух оттисках под крышкой дырочки на одном расстоянии.',
+          'The two postmarks under the lid have holes the same distance apart.'],
         ['Сравнить штампы в баке', 'Compare postmarks at a bin'])
     } else if (!bag.parcel && !store && !leads.has('dispatch')) {
       const live = flash || s?.feederOn && !bag.expressUsed
@@ -589,8 +592,8 @@ export function dayPlan(bits, s, bag, limit = 2) {
       if (folded && (area === 'bins' || area === 'flat')) order.splice(order.findIndex(id => leads.has(id)) + 1, 0, 'post')
       else if (area === 'bins' || station && proofs.night && live) order.unshift('post')
       else order.push('post')
-      if (proofs.express) add('post', 0, ['Возле срочного штампа пустое место для ночного.',
-        'There’s a space for the night stamp beside the express one.'],
+      if (proofs.express) add('post', 0, ['На срочную посылку поставили штамп. А что ставят на ночную?',
+        'The express parcel came with a stamp. What do they put on overnight mail?'],
         ['Получить ночное отправление', 'Collect an overnight parcel'])
       else if (proofs.night && flash) add('post', 0,
         ['На фонаре проявился такой же знак молнии, как на крышке бака.',
@@ -601,8 +604,8 @@ export function dayPlan(bits, s, bag, limit = 2) {
           'The quarry line is live. There’s a space for an express postmark under the lid.'],
         ['Опробовать срочную почту', 'Try express delivery'])
       else if (folded) add('post', 0,
-        ['На сгибе синего штампа красная пыль. На копии в телефоне уголок тоже загнулся.',
-          'Red dust in the crease of the blue postmark. Even the copy on my phone has a folded corner.'],
+        ['К квитанции прилип синий штамп. Один уголок отходит.',
+          'A blue postmark came stuck to the receipt. One corner is coming loose.'],
         ['Рассмотреть ночной штамп', 'Examine the night postmark'])
     }
   }
@@ -743,7 +746,7 @@ export function dayContext(s, bag) {
     bag.hasPaper?.('waybill'), bag.hasPaper?.('workOrder'), bag.hasPaper?.('duplicate'), bag.hasPaper?.('reply'),
     s.paper, bag.hasPaper?.('summitCopy'), bag.paperSeen?.('rubbing'), bag.paperSeen?.('meterStrip'),
     bag.claimStage === 'copy' && bag.paperSeen?.('duplicate', true), bag.needsFax, bag.hasPaper?.('fax'), bag.hasPaper?.('envelope'),
-    bag.claimStage, bag.knows('post-line'), bag.tokenOpen, bag.railway, bag.paperSeen?.('railTicket'), bag.matched, bag.bay, s.tea?.breakfast, !!bag.portions('home-tea'), bag.hasToken, bag.neural, bag.issued, bag.delivered, bag.receipt, bag.parcels.map(p => p.id + Number(p.ready)).join(' '), bag.visits?.met, bag.visits?.tea, bag.knows('hook-knot'), bag.visits?.mark, bag.visits?.inside, !!bag.portions(hookId), bag.dial, s.partForecast?.id, !!bag.portions(sockets[bag.dial]), !!bag.lenses, bag.hasPair('felt'),
+    bag.claimStage, bag.knows('post-line'), bag.paperSeen?.('postmarks'), bag.tokenOpen, bag.railway, bag.paperSeen?.('railTicket'), bag.matched, bag.bay, s.tea?.breakfast, !!bag.portions('home-tea'), bag.hasToken, bag.neural, bag.issued, bag.delivered, bag.receipt, bag.parcels.map(p => p.id + Number(p.ready)).join(' '), bag.visits?.met, bag.visits?.tea, bag.knows('hook-knot'), bag.visits?.mark, bag.visits?.inside, !!bag.portions(hookId), bag.dial, s.partForecast?.id, !!bag.portions(sockets[bag.dial]), !!bag.lenses, bag.hasPair('felt'),
     bag.noted.devices.has(mapperId), bag.noted.devices.has(hookId), bag.noted.devices.has(wireId),
     bag.noted.devices.has(dialId), !!bag.portions(wireId), !!(bag.portions(mapperId) || bag.portions(hookId) || bag.portions(wireId) || bag.portions(dialId))].join()
 }

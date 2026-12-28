@@ -82,16 +82,23 @@ function observed(s, bag, keep) {
     ['Под крышкой ряд окошек. Над первым посылка, над вторым часы.',
       'A row of slots under the lid. A parcel on the first, a clock on the second.'])
   note(bag.paperSeen?.('receipt'), 'bin', 'receipt', ['Ночная квитанция', 'Night receipt'],
-    ['Посылка одна. Пассажир один. Подпись продавлена в четырёх местах.', 'One parcel. One passenger. Four dents where the signature should be.'])
+    ['Одна посылка. Один пассажир. На печати пустой стул. Интересно, кто ехал сидя?',
+      'One parcel. One passenger. An empty chair on the stamp. Who got to sit down?'])
+  note(bag.paperSeen?.('receipt', true), 'bin', 'class-list', ['6 «Б»', 'Class 6B'],
+    ['Над рисунком школы двадцать три тетради. В одном месте вместо тетради четыре вмятины.',
+      'Twenty-three exercise books above a drawing of the school. Four dents where one book should be.'])
 
   const marks = bag.postmarks
-  note(marks?.night, 'bin', 'post-night', ['Ночная почта', 'Night post'],
+  // A second service changes the sheet. Retain the impression we saw,
+  // without describing the new one while it is still folded away.
+  const examined = bag.paperSeen?.('postmarks') || bag.matched
+  note(marks?.night && (examined || bag.archive?.includes('post-night')), 'bin', 'post-night', ['Ночная почта', 'Night post'],
     ['На штампе от ночной посылки пустой стул. Бумага проколота с двух сторон.',
       'An empty chair on the night postmark. A hole at either end.'])
   note(knows('post-line'), 'bin', 'post-line', ['Под уголком', 'Under the corner'],
     ['На обороте ночного штампа красным карандашом нарисованы счётчик и телефон. «Старая подстанция · Срочная почта».',
       'A meter and a telephone in red pencil on the night postmark. “Old substation · Express mail.”'])
-  note(marks?.express, 'bin', 'post-express', ['Срочная почта', 'Express post'],
+  note(marks?.express && (examined || bag.archive?.includes('post-express')), 'bin', 'post-express', ['Срочная почта', 'Express post'],
     ['Посылка обогнала меня. На красном оттиске под крышкой два прокола и пол-электрички.',
       'The parcel beat me here. Two holes and half a train on the red slip under the lid.'])
   note(bag.matched, 'bin', 'post-match', ['Место у окна', 'Window seat'],
@@ -178,9 +185,13 @@ function observed(s, bag, keep) {
   note(knows('dawn-call'), deckId, 'dawn-call', ['Сообщение с утра', 'Morning message'],
     ['Утром приёмник повторил первый ответ. Плёнка даже не шевельнулась.',
       'This morning the receiver repeated the first answer. The tape never moved.'])
-  note(bag.bay, 'backpack', 'bag-tag', ['На подкладке', 'On the lining'],
-    ['Бирка из кассы пришлась впору петельке на рюкзаке. С приходом ночной почты она тихонько звякает.',
-      'The station tag fits the loop on my backpack. It gives a little clink when the night post arrives.'])
+  note(bag.bay && (bag.paperSeen?.('luggageTag') || knows('bag-tag') || knows('tag-ring') || knows('bag-pull')),
+    'backpack', 'bag-tag', ['Над пряжкой', 'Above the buckle'],
+    ['Латунная бирка с моим знаком. Над правой пряжкой рюкзака как раз для неё место.',
+      'A brass tag with my mark. Just enough room for it above the right buckle of my backpack.'])
+  note(knows('tag-ring'), 'backpack', 'tag-ring', ['Звонок', 'Special delivery'],
+    ['Ночная почта пришла. На рюкзаке звякнула бирка. Обычно так делают двери.',
+      'Night post arrived. The tag on my pack rang. Usually the door does that.'])
   note(knows('bag-pull'), 'backpack', 'bag-pull', ['Выдача багажа', 'Baggage claim'],
     ['Посылку выдала подкладка. Коробка осталась в баке. Бирка остыла до утра.',
       'The lining handed me my parcel. The box stayed behind. The tag has gone cold until morning.'])

@@ -21,12 +21,15 @@ def night_first(p):
     p.click('[data-paper-action]')
     corner = p.locator('[data-lift-post]')
     corner.wait_for()
+    until(p, "s.phone.archive.includes('post-night')")
+    assert 'class-list' not in state(p)['phone']['archive']
     assert not p.locator('[data-post-line]').count()
     assert 'post-line' not in state(p)['phone'].get('learned', [])
     if '--copy' in sys.argv:
         return phone_copy(p)
     corner.press('Enter')
     assert 'Old substation' in p.inner_text('[data-post-line] [role=status]')
+    assert state(p)['phone']['paperSeen']['postmarks'] == 3
     assert 'post-line' in state(p)['phone']['learned']
     corner.click()
     assert not p.locator('[data-post-line]').count()
@@ -78,6 +81,7 @@ def phone_copy(p):
     sketch = p.locator('.dayLeads li').filter(has=p.locator('.meterSketch'))
     sketch.locator('.meterSketch:focus').wait_for()
     assert 'Find the meter in the sketch' in sketch.inner_text()
+    assert state(p)['phone']['paperSeen']['postmarks'] == 3
     assert 'Buzzer gate' in sketch.inner_text() and '°' in sketch.inner_text()
     assert not copy.count()
     assert not state(p)['feeder']['engaged']
@@ -126,9 +130,11 @@ def exercise(p):
     assert not p.locator('[data-reclaim=alenka]').count()
     p.click('[data-reclaim=buratino]')
     until(p, 's.phone.parcels.length===1 && s.phone.postmarks?.express')
+    assert 'post-express' not in state(p)['phone']['archive']
     take(p, 'collection')
     p.click('[data-check-post]')
     assert not p.locator('[data-postmarks] input, [data-lift-post]').count()
+    until(p, "s.phone.archive.includes('post-express')")
     p.click('[data-fold]')
     p.click('#settings')
     p.click('#putBack')
@@ -143,6 +149,9 @@ def exercise(p):
     p.click('[data-paper-action]')
     slider = p.locator('[data-postmarks] input')
     slider.wait_for()
+    until(p, "s.phone.archive.includes('post-night')")
+    assert 'post-express' in state(p)['phone']['archive']
+    assert 'post-match' not in state(p)['phone']['archive']
     assert not p.locator('[data-lift-post]').count()
     for _ in range(8):
         slider.press('ArrowLeft')
@@ -159,6 +168,10 @@ def exercise(p):
     until(p, "s.phone.bay && s.phone.held==='luggageTag'")
     p.keyboard.press('r')
     assert '+1 bin slot' in p.locator('.looseSheet > svg').text_content()
+    assert p.locator('.looseSheet [aria-label*="right buckle"]').count() == 1
+    assert not p.locator('.looseSheet .boxStamp').count()
+    until(p, "s.phone.archive.includes('bag-tag')")
+    assert 'tag-ring' not in state(p)['phone']['archive']
     p.keyboard.press('r')
     p.wait_for_selector('[data-inspection]', state='detached')
     stow_paper(p)

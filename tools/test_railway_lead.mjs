@@ -313,8 +313,9 @@ test('the owner can pull a tag at either window, once and only while still in re
   open(counter(1))()
   assert.ok(bag.bay)
   assert.equal(view.held, 'luggageTag')
-  assert.match(view.html, /boxStamp/)
-  assert.doesNotMatch(view.html, /data-freight-ride/)
+  assert.match(view.html, /right buckle|правой лямке/)
+  assert.match(view.html, /M2-24A25/) // the same crescent this passenger chose
+  assert.doesNotMatch(view.html, /boxStamp|data-freight-ride/)
   assert.equal(find(counter(), bag), undefined)
   assert.equal(railwayTask(bag), null)
   assert.match(railwayNote(counter(), bag), /\+1/)

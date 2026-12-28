@@ -40,9 +40,12 @@ def exercise(p):
     get_up(p)
     today(p)
     before = saved(p)
+    assert 'tag-ring' not in before.get('learned', [])
     p.click('.daySheet [data-examine=backpack]')
     panel = open_tag(p, rotate=True)
     panel.locator('[data-pull-luggage=buratino]').wait_for()
+    assert 'tag-ring' in saved(p)['learned']
+    assert 'ride back' not in panel.locator('.tagSlip').inner_text()
     assert panel.locator('.tagTimes span').all_text_contents() == ['Tue 14 · 23:59', 'Tue 14 · 06:00']
     panel.locator('[data-pull-luggage=alenka]').click()
     panel.locator('[data-delivered=alenka]').wait_for()

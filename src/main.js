@@ -238,6 +238,7 @@ import { storyClock } from './storyClock.js'
 import { skyClock } from './daylight.js'
 import { canPrint, printerApproach, printerOrigin, printerTarget, printerTray, tokenTarget } from './mineToken.js'
 import { isPaper } from './paperPlan.js'
+import { readPaper } from './paperReading.js'
 import { printerSheet } from './paperStock.js'
 import { hasLight } from './wornTools.js'
 import { scalePoint } from './quarryPath.js'
@@ -4758,7 +4759,8 @@ function navigate(groundStep, preview) {
     },
     turnStamp() {
       if (turningDay || friends.waiting || !story() || !bag.neural || !bag.postmarks.night || bag.postmarks.express) return false
-      if (!bag.learn('post-line')) return false
+      // The phone shows the blue print before the player lifts the corner.
+      if (!bag.markPaperSeen('postmarks', false, () => readPaper('postmarks', bag, s.watch?.day, true))) return false
       ambience.forage('rustle', s)
       syncNotebook()
       dirty = true

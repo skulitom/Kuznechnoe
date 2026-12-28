@@ -5,7 +5,7 @@ import { paperNames } from './paperPlan.js'
 const observations = {
   slip: 'fax', addressed: 'fax', tuned: 'duplicate', duplicate: 'duplicate', fold: 'reply',
   'post-night': 'postmarks', 'post-line': 'postmarks', 'post-express': 'postmarks', 'post-match': 'postmarks',
-  luggage: 'luggageTag', freight: 'freight', receipt: 'receipt', 'class-seat': 'receipt', summit: 'summitPass', 'carbon-copy': 'carbonCopy',
+  luggage: 'luggageTag', 'bag-tag': 'luggageTag', 'tag-ring': 'luggageTag', freight: 'freight', receipt: 'receipt', 'class-list': 'receipt', 'class-seat': 'receipt', summit: 'summitPass', 'carbon-copy': 'carbonCopy',
   dispatch: 'workOrder', rock: 'rubbing', 'zero-load': 'rubbing', pulse: 'meterStrip', circuit: 'meterStrip', print: 'waybill', 'roll-back': 'waybill',
   'wagon-leaf': 'calendarLeaf', 'wagon-stamp': 'rubbing', 'granite-proof': 'calendarLeaf',
   counterfoil: 'counterfoil', outbound: 'railTicket', return: 'railTicket', rail: 'railTicket',

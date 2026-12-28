@@ -151,12 +151,52 @@ function ticket(bag) {
     mark(bag) + text(420, footer, outward ? 16 : 19, red), '#f1dbb8', red)
 }
 
+// The box has a seat. The station tag, riveted above the right buckle,
+// has the same mark as the brass check on this walker's pack.
+function strapCheck(bag) {
+  const label = tr('На правой лямке рюкзака над пряжкой латунная бирка. Рядом посылка под месяцем.',
+    'A brass tag above the right buckle of a backpack. A parcel under a crescent moon.')
+  const stamp = claimStamp(bag.claim?.mark, 0, 0, .76) || text(6, '№', 24, blue, 0)
+  return `<g stroke="${blue}" stroke-width="3" fill="none" stroke-linejoin="round" stroke-linecap="round"
+      role="img" aria-label="${label}">
+    <path d="M93 349h116m-86 10h55" opacity=".5"/>
+    <g transform="rotate(-4 123 240)">
+      <rect x="45" y="151" width="156" height="189" rx="25" fill="#45665f"/>
+      <path fill="#6d9485" d="M50 246H34v64q0 11 16 10M199 246h16v64q0 11-16 10"/>
+      <path d="M29 248q0-12 21-8m164 0 5 9" stroke-width="7"/>
+      <rect x="47" y="146" width="152" height="75" rx="16" fill="#638578"/>
+      <rect x="54" y="152" width="138" height="62" rx="12" stroke="#f1c689" stroke-width="1.8" stroke-dasharray="2 4"/>
+      <path d="M123 160l21 22-21 22-21-22Z" fill="#b75832"/>
+      <path d="M113 187l6-10 6 8 3-5 5 7" stroke="#ffe5a6"/>
+      <rect x="67" y="266" width="113" height="55" rx="10" fill="#527367"/>
+      <path d="M75 280h96m-11 1v9" stroke="#f1c689"/>
+      ${[80, 166].map(x => `<g transform="translate(${x} 0)">
+        <path d="M-6 145H6v111H-6Z" fill="#d8aa66"/>
+        <rect x="-9" y="232" width="18" height="15" rx="1" fill="#f8ce73"/>
+        <path d="M0 232v8"/><circle cy="176" r="5" fill="#f5c251"/>
+      </g>`).join('')}
+      <circle cx="166" cy="176" r="17" stroke="${red}" stroke-dasharray="4 5"/>
+    </g>
+    <path d="M181 174q46-17 75 20" stroke="${red}" stroke-dasharray="4 7"/>
+    <g transform="translate(262 246) rotate(6)">
+      <rect x="-37" y="-51" width="74" height="102" rx="9" fill="#efbd60"/>
+      <circle cy="-39" r="5" fill="#f5daa4"/>
+      <g stroke="none">${stamp}${text(42, '7–20', 15, blue, 0)}</g>
+    </g>
+    <g transform="translate(251 135)">
+      <path fill="#f6c963" d="M-12-21a19 19 0 1 0 16 26q-21 2-16-26Z"/>
+      <path d="M10-18v8m-4-4h8"/>
+      <path d="M22-4l17-6 17 6v21l-17 7-17-7Z" fill="#e3ac65"/>
+      <path d="M22-4l17 7 17-7M39 3v21M31-7l17 7"/>
+    </g></g>`
+}
+
 function tags(bag, bins, freight) {
   const title = freight ? tr('Обратная тара', 'Returnable packaging') : tr('Багажная бирка', 'Luggage tag')
   const label = freight ? tr('Бак № ', 'Bin № ') + binNumber(bins, bag.freight.source) : tr('Кузнечное · Вт 05:59', 'Kuznechnoe · Tue 05:59')
-  const detail = freight ? text(350, titleOf(bag.freight.id), Math.min(17, 470 / titleOf(bag.freight.id).length)) : mark(bag)
+  const detail = freight ? text(350, titleOf(bag.freight.id), Math.min(17, 470 / titleOf(bag.freight.id).length)) : ''
   const foot = freight ? tr('1 пассажир · 1 рейс', '1 passenger · 1 ride') : tr('7–20 · +1 место в баке', '7–20 · +1 bin slot')
-  return sheet(title, text(100, label) + place(boxStamp(), 116, 196, 166) + detail + text(420, foot, 18, red), '#f5daa4', red)
+  return sheet(title, text(100, label) + (freight ? place(boxStamp(), 116, 196, 166) : strapCheck(bag)) + detail + text(420, foot, 18, red), '#f5daa4', red)
 }
 
 function post(bag, bins) {

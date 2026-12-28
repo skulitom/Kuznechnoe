@@ -506,8 +506,8 @@ the insert. Leave all three comparisons optional, including for **One passenger*
 ### Number 24
 
 **Playable, optional.** The night receipt names the item you posted and the two bins
-you used. Check the passenger count. One. Where they should have signed, the clerk
-has drawn a chair. Turn the sheet over. Twenty-three exercise books,
+you used. Check the passenger count. One. An empty chair on the stamp. Turn the
+sheet over for a separate observation in the phone. Twenty-three exercise books,
 four dents in an empty place and a picture of the school. Hold it to the light.
 
 The map picks up two broken lines in the same ink. On the back of the receipt,
@@ -789,10 +789,19 @@ each reading before copying its sketch or impression. A passenger who recognises
 try the ticket straight away and skip either reading.
 
 The pass gives permanent travel between home and the station from Objectives, even without the map.
-For the luggage service, collect both kinds of delivery and align the two postmarks at a bin. The
-pass and the matched postmarks together make the tag at the tray worth pulling. The player gains
-another mailing slot, a daily opportunity to retrieve overnight mail from the backpack, and a way to
-ride back to the sending bin after collecting an overnight parcel in person.
+For the luggage service, collect both kinds of delivery. A stamp travels with each
+parcel. Open the stamps under the lid or in the folder to record what is on them.
+Receiving the second leaves the first observation intact. The corner of the blue copy
+curls up, even in the folder. Align the holes under a bin lid. The
+pass and the matched postmarks together make the tag at the tray worth pulling.
+
+The ticket office counts the passenger as luggage. One more slot opens at each lid.
+Inspect the check. The player’s own stamp hangs above the right buckle of a green
+backpack, in the drawing and on the pack itself. When the night post is waiting,
+inspect the worn pack. The tag rings. Press it to retrieve one parcel each morning.
+The post keeps the box. Collect in person instead and look inside the box. A seat.
+Take it for a ride to the sending bin. Only somebody who has taken that ride gets
+a reminder of it at the backpack.
 
 [Trays and boards](../src/railwayLead.js) · [Ticket](../src/ticketSlide.js) ·
 [Postmarks](../src/postmarkDesk.js) · [Freight](../src/freightRide.js) ·

@@ -2,6 +2,7 @@ import { Fish, Moon, Package, Ticket, TreePine, Zap } from 'lucide'
 import { binKey } from './claimPlan.js'
 import { titleOf } from './items.js'
 import { tr } from './language.js'
+import { readPaper } from './paperReading.js'
 
 const marks = {
   moon: [Moon, 'Месяц', 'Moon'],
@@ -92,6 +93,7 @@ function turnPostmark(root, bag, modal, valid, sound) {
       ? pencilLabel()
       : tr('Ночной штамп с загнутым красным уголком.', 'Night postmark with a folded red corner.'))
     sheet.innerHTML = back ? pencil : nightPlate
+    readPaper('postmarks', bag, undefined, back)
     status.textContent = back ? tr('Старая подстанция · Срочная почта', 'Old substation · Express mail')
       : tr('На сгибе красная пыль.', 'Red dust in the crease.')
   }
@@ -100,7 +102,6 @@ function turnPostmark(root, bag, modal, valid, sound) {
     if (!modal.open || !modal.contains(root)) return
     if (!valid()) return modal.close()
     const back = !root.hasAttribute('data-post-line')
-    if (back && !bag.knows('post-line')) bag.learn('post-line')
     turn(back)
     sound('rustle')
   }
@@ -136,7 +137,11 @@ function impression(symbol) {
 // Only the registered result can show the third layer, including the owner's mark.
 export function postmarkPrint(kind, symbol) {
   if (kind === 'matched') return nightPlate + carbon() + impression(symbol)
-  if (kind === 'night') return nightPlate
+  // The small copy in the folder has the same turned corner as the one
+  // under the lid. Flatten it to compare the two impressions.
+  if (kind === 'night') return nightPlate + `<path fill="#e1ece7" stroke="none" d="M298 227l70-70v70Z"/>
+    <path stroke="#923b2e" fill="#edcbb0" d="M300 225v-65h66Z"/>
+    <path stroke="#b24c39" stroke-width="4" d="M308 202v-34h34"/>`
   if (kind === 'express') return carbon()
   return pencil
 }
@@ -185,6 +190,7 @@ export function openPostmarks({ bag, icon, modal, dialog, sound, valid, bins, on
   fold.onclick = () => modal.close()
   sound('rustle')
   if (!express) return turnPostmark(root, bag, modal, valid, sound)
+  readPaper('postmarks', bag)
   if (!pair) return fold.focus({ preventScroll: true })
   function reveal() {
     root.setAttribute('data-aligned', '')

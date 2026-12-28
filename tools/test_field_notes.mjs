@@ -7,6 +7,8 @@ import { toggleLanguage } from '../src/language.js'
 import { archiveIds, knownActions } from '../src/noteIds.js'
 import { notebook } from '../src/notebook.js'
 import { pocket } from '../src/pocket.js'
+import { readPaper } from '../src/paperReading.js'
+import { observationSheet } from '../src/paperLinks.js'
 import { clues } from '../src/questTracker.js'
 import { deckId } from '../src/tapeList.js'
 import { breakfastDishes, glass } from '../src/teaPlan.js'
@@ -241,10 +243,22 @@ test('the phone records impressions separately and archives the match only on us
   const entries = () => ids(discoveryList({}, bag)).filter(key => key.startsWith('post-') || key === 'luggage')
   assert.deepEqual(entries(), [])
   assert.ok(bag.deposit('alenka', 'a') && bag.expedite() && bag.collect('b'))
+  assert.deepEqual(entries(), [])
+  assert.ok(readPaper('postmarks', bag, 1))
   assert.deepEqual(entries(), ['post-express'])
+  bag.syncNotes(entries())
   assert.ok(bag.deposit('alenka', 'a'))
   bag.nextDay()
   assert.ok(bag.collect('b'))
+  assert.deepEqual(entries(), ['post-express'])
+  assert.ok(readPaper('receipt', bag, 2))
+  const receipt = () => ids(discoveryList({}, bag)).filter(id => observationSheet(id) === 'receipt')
+  assert.deepEqual(receipt(), ['receipt'])
+  assert.ok(readPaper('receipt', bag, 2, true))
+  assert.deepEqual(receipt(), ['receipt', 'class-list'])
+  assert.deepEqual(ids(savedDiscoveries(receipt())), receipt())
+  assert.deepEqual(entries(), ['post-express'])
+  assert.ok(readPaper('postmarks', bag, 2))
   assert.deepEqual(entries(), ['post-night', 'post-express'])
   assert.ok(bag.matchPostmarks() && bag.claimBay())
   assert.deepEqual(entries(), ['post-night', 'post-express', 'post-match', 'luggage'])
@@ -274,7 +288,12 @@ test('the watch and night print keep personal observations after the loose parts
 test('the brass loop precedes the first hand delivery in the inspector and phone archive', () => {
   play('tuesday')
   const bag = { linked: true, bay: true, knows: () => false }
+  assert.deepEqual(keys(fieldNotes({}, bag, 'backpack')), [])
+  bag.paperSeen = id => id === 'luggageTag'
   assert.deepEqual(keys(fieldNotes({}, bag, 'backpack')), ['bag-tag'])
+  bag.paperSeen = () => false
+  bag.knows = id => id === 'tag-ring'
+  assert.deepEqual(keys(fieldNotes({}, bag, 'backpack')), ['bag-tag', 'tag-ring'])
   bag.knows = id => id === 'bag-pull'
   const pages = discoveryList({}, bag)
   assert.deepEqual(keys(pages.find(row => row.id === 'backpack').notes), ['bag-tag', 'bag-pull'])
