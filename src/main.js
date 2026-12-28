@@ -1074,7 +1074,6 @@ function openMenu(id) {
   if (id === 'season') world?.prepareSeasons()
   if (id === 'settings' && el('menuDialogue')) el('menuDialogue').hidden = !ambience?.recentDialogue?.length
   // On a walk with friends it is the game of whoever invited them.
-  el('goMainMenu').disabled = friends.active
   for (const b of el('settingsMenu').querySelectorAll('[data-game]')) b.disabled = friends.active && b.dataset.game !== game
 }
 const menuOpen = () => Object.keys(menus).find((id) => el(menus[id]) && !el(menus[id]).hidden)
@@ -1133,6 +1132,7 @@ function header(keepSearch = false) {
         ${choices('game', games, [Trees, AlarmClock], [tr('Просто гулять', 'Explore'), tr('Снова вторник', 'Tuesday Again')])}
       </div>
       ${row('goMainMenu', House, tr('Главное меню', 'Main menu'), icon(ChevronRight, 17))}
+      ${row('currentGroup', UsersRound, tr('Моя группа', 'Current group'), '<b id="groupCount"></b>' + icon(ChevronRight, 17), 'hidden aria-haspopup="dialog"')}
       ${story() ? row('storySaves', NotebookTabs, tr('Сохранения', 'Story saves'), '', 'aria-haspopup="dialog"') : ''}
       ${row('menuPhone', Smartphone, tr('Телефон', 'Phone'), key('Z'), 'class="onWalk" aria-keyshortcuts="Z"')}
       ${story() ? row('menuDialogue', MessagesSquare, dialogueTitle(), key('F2'), 'hidden aria-keyshortcuts="F2" aria-haspopup="dialog"') : ''}

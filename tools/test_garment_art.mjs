@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { equipmentPortrait, garmentArt } from '../src/equipmentPortrait.js'
+import { equipmentPortrait, garmentArt, seatPortrait } from '../src/equipmentPortrait.js'
 import { garments, summerTee, trainers } from '../src/garments.js'
 
 test('starter tiles match the blue gloves and laced boots in the portrait', () => {
@@ -30,7 +30,16 @@ test('each shop garment has the same dye on the wardrobe button and fallback por
     const dye = '#' + color.toString(16).padStart(6, '0')
     assert.ok(garmentArt(id).includes(dye), id)
     assert.ok(equipmentPortrait({ s: { [slot]: id }, bag: {} }).includes(dye), id)
+    if (slot === 'top') assert.ok(seatPortrait(0, { top: id }).includes(dye), id)
   }
+})
+
+test('the lobby face keeps its seat, but the group can put on a friend’s hat, go bareheaded or wear a hard hat', () => {
+  assert.equal(seatPortrait(1), seatPortrait(1, { hat: 'ushanka' }))
+  const bare = seatPortrait(1, { hat: null })
+  assert.notEqual(bare, seatPortrait(1))
+  assert.notEqual(bare, seatPortrait(1, { hat: 'brim' }))
+  assert.match(seatPortrait(1, { helmet: 1 }, { color: 0xf06d3e }), /#f06d3e/)
 })
 
 test('canvas covers the shirt while the chosen trousers remain visible', () => {

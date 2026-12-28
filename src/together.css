@@ -218,7 +218,7 @@
 #together svg {
   color: var(--sun);
 }
-#together:is([data-session='waiting'], [data-session='connecting'], [data-session='returning'], [data-session='connected'])::after {
+#together:is([data-session='waiting'], [data-session='connecting'], [data-session='returning'])::after {
   content: '';
   position: absolute;
   width: 10px;
@@ -243,12 +243,32 @@
 #sharedConditions svg {
   color: inherit;
 }
-#together[data-session='connected']::after {
-  background: #73e4ab;
+#together b {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  border-radius: 50%;
+  border: 2px solid #142a2b;
+  width: 20px;
+  line-height: 16px;
+  font-size: 12px;
+  background: #8de5be;
+  color: #09262c;
+}
+#settingsMenu #currentGroup {
+  background: #7bdeb516;
+  color: #beffda;
+}
+#currentGroup #groupCount {
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+#settingsMenu #currentGroup:is(:hover,:focus-visible) {
+  background: #86efc629;
 }
 dialog.together {
-  width: min(94vw, 440px);
-  padding: 28px;
+  width: min(94vw, 462px);
+  padding: 25px;
 }
 .together h2 {
   display: flex;
@@ -274,31 +294,54 @@ dialog.together {
   gap: 4px;
 }
 .together .companion {
-  padding: 7px 10px;
-  min-height: 36px;
+  padding: 8px 12px 8px 9px;
+  min-height: 58px;
   border-radius: 14px;
-  background: #ffffff0d;
+  background: #27454b;
   display: flex;
-  gap: 10px;
+  gap: 12px;
   align-items: center;
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 600;
 }
+.companion > div { min-width: 0; overflow-wrap: anywhere }
 .together .companion small {
-  margin: 0;
+  margin: 2px 0 0;
   line-height: 1.25;
+  color: #bfd4d4;
 }
-.companion .playerNumber {
+.partyHead {
+  position: relative;
+  width: 42px;
+  height: 42px;
   flex: none;
+}
+.partyFace {
+  display: block;
+  overflow: hidden;
+  border-radius: 50%;
+  background: #0e2830;
+  border: 1.5px solid var(--dye);
+}
+.partyFace svg { display: block; width: 100% }
+.companion .playerNumber {
+  position: absolute;
+  right: -4px;
+  bottom: -1px;
+  width: 18px;
+  height: 18px;
+  font-size: 11px;
+  border: 1px solid #10292f;
 }
 .together .own div {
   flex: 1;
 }
 .together .own input {
-  height: 34px;
+  height: 30px;
+  background: #102d32;
   padding: 0 8px 0 6px;
-  margin: 0 0 3px -7px;
-  border-radius: 10px;
+  margin: 0 0 1px -5px;
+  border-radius: 8px;
   /* The ring keeps clear of the number and of the line below. */
   outline-offset: -2px;
 }
@@ -315,6 +358,8 @@ dialog.together {
   font-size: 12px;
   font-weight: 500;
   white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  color: #d1eeee;
 }
 .together form {
   border-top: 1px solid #ffffff28;
@@ -366,6 +411,18 @@ dialog.together {
 .together .pairActions button {
   flex: auto;
 }
+.together .groupInvite { margin-top: 16px }
+.together .groupInvite small, .together #heir { margin: 8px 0; line-height: 1.38 }
+.together .hideAway { white-space: normal; margin-top: 13px; background: #ffffff0c }
+.together .hideAway[aria-checked=true] { background: #7de5b819 }
+.together .hideAway:hover { background: #ffffff18 }
+.hideAway small { margin: 2px 0 0; line-height: 1.35; font-weight: 440 }
+.hideAway .switch { flex: none }
+.leaveGroup { border-top: 1px solid #ffffff26; margin-top: 16px; padding-top: 5px }
+.leaveGroup #heir { overflow-wrap: anywhere }
+.leaveGroup .pairActions { margin-top: 8px }
+.leaveGroup #endWalk { color: #ffc4ad; background: #da603117; box-shadow: inset 0 0 0 1px #ffb59742 }
+.leaveGroup #endWalk:hover { background: #da603139 }
 .together #hostWalk.quiet {
   width: 100%;
   margin-top: 10px;
@@ -392,9 +449,54 @@ dialog.together {
   }
 }
 @media (max-width: 500px) {
-  dialog.together {
-    padding: 22px;
+  dialog.together:not(.saves) {
+    max-width: calc(100vw - 18px);
+    max-height: calc(100dvh - 24px);
+    padding: 18px 15px;
   }
+  .together .companion { gap: 10px; padding: 7px 9px }
+  .partyHead { width: 38px; height: 38px }
+  .together .pairActions { gap: 6px }
+  .together .pairActions button { padding-inline: 10px; gap: 6px; font-size: 13px }
+}
+@media (max-height: 650px) {
+  .together:has(.liveGroup) h2 { margin-bottom: 12px }
+  .liveGroup .groupInvite, .liveGroup .hideAway, .leaveGroup { margin-top: 10px }
+  .liveGroup .hideAway { padding: 8px 10px }
+  .liveGroup .partyCount { font-size: 14px }
+  .liveGroup .companion { padding-block: 4px; min-height: 48px }
+  .liveGroup .own input { height: 25px }
+  .liveGroup .partyHead { width: 36px; height: 36px }
+}
+@media (max-height: 510px) and (min-width: 550px) {
+  dialog.together:has(.liveGroup) {
+    width: min(96vw, 820px);
+    max-width: calc(100vw - 16px);
+    max-height: calc(100dvh - 12px);
+    padding: 14px;
+  }
+  .liveGroup {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+  }
+  .liveGroup .groupControls > :first-child { margin-top: 0 }
+  .liveGroup .pairActions { gap: 6px }
+  .liveGroup .pairActions button { padding-inline: 9px; gap: 6px; font-size: 13px }
+  .liveGroup .groupInvite small, .liveGroup #heir { margin: 6px 0; line-height: 1.3 }
+  .liveGroup .leaveGroup { padding-top: 0 }
+  .liveGroup .partyCount { margin-bottom: 6px }
+}
+@media (max-width: 650px) and (max-height: 510px) {
+  .liveGroup .pairActions:has(#endWalk) svg { display: none }
+}
+@media (min-width: 550px) and (max-height: 360px) {
+  dialog.together:has(.liveGroup) { padding-block: 9px }
+  .together:has(.liveGroup) h2 { margin-bottom: 9px }
+  .liveGroup .hideAway { padding: 6px 8px; gap: 8px; margin-top: 6px }
+  .liveGroup .hideAway small { line-height: 1.25 }
+  .liveGroup .leaveGroup, .liveGroup .pairActions { margin-top: 5px }
+  .liveGroup .groupInvite small, .liveGroup #heir { margin-block: 4px }
 }
 
 /* A group can wait here without time passing in the town. */

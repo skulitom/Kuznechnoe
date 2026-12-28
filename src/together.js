@@ -16,6 +16,8 @@ import { trailWalker } from './trailWalker.js'
 import { heldItem } from './pocket.js'
 import { finderWalk } from './pocketFinder.js'
 import { markerColor, partySize } from './partyPlayers.js'
+import { seatPortrait } from './equipmentPortrait.js'
+import { helmets } from './powerHousePlan.js'
 import { localWave, waveDuration, wavePose } from './wave.js'
 import { greetings, strikeTime } from './pals.js'
 import { palAim } from './palMotion.js'
@@ -199,6 +201,7 @@ export function together({ lobby, journal, bagSaved, keepSky, watch, world, s, p
     hud.hidden = !row.length
     // Nobody is left to wave or speak to.
     hud.classList.toggle('deserted', !others.length)
+    updateButton()
     if (mode === 'connected') redraw()
     invalidate()
   }
@@ -681,7 +684,10 @@ export function together({ lobby, journal, bagSaved, keepSky, watch, world, s, p
           entry.incoming = 0
           if (!reduced) entry.pickup = .3
         }
-        if (old) others[index] = current
+        if (old) {
+          others[index] = current
+          if (inParty() && !gate?.waiting) updateCompanion(old, current)
+        }
         else {
           entry.visit = {}
           welcome(slot)
@@ -948,8 +954,19 @@ export function together({ lobby, journal, bagSaved, keepSky, watch, world, s, p
     b.hidden = !world
     b.dataset.session = mode
     el('sharedConditions').hidden = mode !== 'connected'
-    b.title = b.ariaLabel = label()
-    b.innerHTML = icon(UsersRound, 19) + '<span>' + tr('Вместе', 'Together') + '</span>'
+    const count = others.length + 1
+    const detail = mode === 'returning' ? tr('Восстанавливаем связь…', 'Reconnecting…')
+      : mode === 'connecting' ? tr('Подключаемся…', 'Connecting…') : count + ' / ' + partySize
+    b.title = b.ariaLabel = label() + (party.active ? ' · ' + detail : '')
+    b.innerHTML = icon(UsersRound, 19) + '<span>' + tr('Вместе', 'Together') + '</span>' +
+      (mode === 'connected' ? '<b>' + count + '</b>' : '')
+    const group = el('currentGroup')
+    if (group) {
+      group.hidden = !party.active
+      group.ariaLabel = tr('Моя группа', 'Current group') + ' · ' + detail
+      el('groupCount').textContent = mode === 'connecting' || mode === 'returning' ? '…' : detail
+      el('goMainMenu').hidden = el('goMainMenu').disabled = party.active
+    }
   }
   function mount() {
     const b = document.createElement('button')
@@ -957,6 +974,7 @@ export function together({ lobby, journal, bagSaved, keepSky, watch, world, s, p
     b.id = 'together'
     b.setAttribute('aria-haspopup', 'dialog')
     b.onclick = open
+    if (el('currentGroup')) el('currentGroup').onclick = open
     el('tools').prepend(b)
     const shared = document.createElement('div')
     shared.id = 'sharedConditions'
@@ -1020,14 +1038,34 @@ export function together({ lobby, journal, bagSaved, keepSky, watch, world, s, p
       setTimeout(() => showing() && before !== drawn() && open(), 400)
     }
   }
+  function proximity(person) {
+    if ((person ?? s).hid) return tr('прячется', 'hiding')
+    if (!person || s.hid || !last || mode !== 'connected') return ''
+    return Math.round(Math.hypot(person.x - last.x, person.z - last.z, person.y - last.y)) + tr(' м', ' m')
+  }
+  const portrait = (slot, person) => seatPortrait(slot, person, helmets[person.helmet - 1])
+  // A moving friend should never displace the active input or leave a
+  // distance on screen after they start hiding.
+  function updateCompanion(old, person) {
+    const row = modal.querySelector(`.companion[data-slot="${person.slot}"]`)
+    if (!row) return
+    const status = row.querySelector('b'), text = proximity(person)
+    if (status.textContent !== text) status.textContent = text
+    if (old.hat !== person.hat || old.helmet !== person.helmet || old.top !== person.top || old.canvas !== person.canvas) {
+      row.querySelector('.partyFace').innerHTML = portrait(person.slot, person)
+    }
+  }
   function roster() {
     return [party.slot, ...others.map(p => p.slot)].sort().map(slot => {
       const me = slot === party.slot
       const role = [me && tr('Вы', 'You'), slot === party.lead && tr('Ведущий', 'Host'), !me && connection(slot)].filter(Boolean).join(' · ').replace(/^./, letter => letter.toUpperCase())
       const person = others.find(p => p.slot === slot)
-      const near = person?.hid || s.hid && (me || person) ? me || person.hid ? tr('прячется', 'hiding') : '' : person && last ? Math.round(Math.hypot(person.x - last.x, person.z - last.z, person.y - last.y)) + tr(' м', ' m') : ''
-      const status = gate?.waiting ? gate.voted(slot) ? tr('Готово', 'Ready') : tr('Ждём', 'Waiting') : near
-      return `<div class="companion${me ? ' own' : ''}">${number(slot)}<div>${me ? nameField() : playerName(slot)}<small>${role}</small></div><b class="${gate?.voted(slot) ? 'voted' : ''}">${status}</b></div>`
+      const status = gate?.waiting ? gate.voted(slot) ? tr('Готово', 'Ready') : tr('Ждём', 'Waiting') : proximity(person)
+      return `<div class="companion${me ? ' own' : ''}" data-slot="${slot}">
+        <span class="partyHead" style="--dye:${markerColor(slot)}"><span class="partyFace">${portrait(slot, person ?? s)}</span>${number(slot)}</span>
+        <div>${me ? nameField() : playerName(slot)}<small>${role}</small></div>
+        <b class="${gate?.voted(slot) ? 'voted' : ''}">${status}</b>
+      </div>`
     }).join('')
   }
   const gathered = () => {
@@ -1066,7 +1104,9 @@ export function together({ lobby, journal, bagSaved, keepSky, watch, world, s, p
   }
   function open() {
     if (lobby?.open) return
-    const heading = gate?.waiting ? tr('Начать вместе', 'Start together') : label()
+    const previous = inParty() && { focus: document.activeElement?.id, scroll: modal.scrollTop }
+    const heading = gate?.waiting ? tr('Начать вместе', 'Start together')
+      : party.active ? tr('Моя группа', 'Current group') : label()
     const title = '<h2>' + icon(UsersRound, 24) + heading + '</h2>'
     const action = (id, shape, text, style = 'accent') =>
       '<button id="' + id + '" class="pill ' + style + '">' + icon(shape, 17) + text + '</button>'
@@ -1107,10 +1147,10 @@ export function together({ lobby, journal, bagSaved, keepSky, watch, world, s, p
         ? tr('Передайте друзьям файл Kuznechnoe-Friends.html и этот код. Откройте «Вместе» и вставьте код.',
             'Send your friends Kuznechnoe-Friends.html and this code. Each friend can paste it into Together.')
         : localAddress()
-          ? tr('Локальная ссылка. На другом устройстве вставьте её в меню «Вместе» в версии для друзей.',
-              'This link opens here only. On another device, paste it into Together in the Friends edition.')
-          : tr('Отправьте одну ссылку трём друзьям. Не закрывайте эту вкладку.',
-              'Send the same link to up to three friends. Keep this tab open.')
+          ? tr('Локальная ссылка. На другом устройстве выберите «Войти» и вставьте её туда.',
+              'Local link. On another device, choose Join and paste the link there.')
+          : tr('По ссылке можно войти до конца игры. Делитесь только с друзьями.',
+              'This invite works until the walk ends. Only share it with friends.')
       const invite = host && others.length + 1 < partySize
       if (gate?.waiting === 1) {
         content = '<p role="status">' + tr('Сверяем записи…', 'Checking in with the host…') + '</p>' + end
@@ -1125,18 +1165,19 @@ export function together({ lobby, journal, bagSaved, keepSky, watch, world, s, p
           ${action('readyWalk', Check, yes ? tr('Подождите', 'Undo ready') : tr('Можно начинать', 'I’m ready'), yes ? 'quiet' : 'accent')}
           ${invite ? inviteBar(icon) : ''}
           <div class="pairActions">${end}</div>`
-      } else content = `<div class="partyCount">${gathered()}</div>
+      } else content = `<div class="liveGroup"><div class="groupMembers">
+        <div class="partyCount" role="status">${gathered()}</div>
         <div class="partyRoster">${roster()}</div>
         ${newest && newest !== page ? '<p class="newerPage">' + tr('Вышла новая версия игры. Обновите страницу, прогулка продолжится.', 'A newer version is out. Reload the page and the walk carries on.') + '</p>' : ''}
-        ${mode === 'connected' ? `<button id="hide" class="hideAway" role="switch" aria-checked="${!!s.hid}">${icon(EyeOff)}<span>${tr('Я прячусь', 'I’m hiding')}</span><i class="switch"></i></button>` : ''}
-        ${invite ? '<p>' + hint + '</p>' + inviteBar(icon) : ''}
-        <div class="pairActions">${end}</div>
-        ${heir === undefined ? '' : '<small id="heir"></small>'}
-        <small>${mode === 'waiting'
-          ? tr('Можно гулять, пока ждёте друзей. Приглашение действует до конца прогулки.',
-            'Keep exploring while you wait. The invite works until you end the walk.')
-          : tr('Кто прячется, того нет на карте, пока его не найдут.',
-            'Whoever hides is not on the map until somebody finds them.')}</small>`
+        </div><div class="groupControls">
+        ${invite ? `<div class="groupInvite">${inviteBar(icon)}<small>${hint}</small></div>` : ''}
+        ${mode === 'connected' ? `<button id="hide" class="hideAway" role="switch" aria-checked="${!!s.hid}">${icon(EyeOff)}
+          <span>${tr('Я прячусь', 'I’m hiding')}<small>${tr('Пока вас не найдут, друзья не видят вашу метку и расстояние до вас.',
+            'Hide your marker and distance until a friend finds you.')}</small></span><i class="switch"></i></button>`
+          : `<small>${tr('Пока ждёте друзей, можно гулять.', 'Keep exploring while you wait for friends.')}</small>`}
+        <div class="leaveGroup">${heir === undefined ? '' : '<small id="heir"></small>'}
+          <div class="pairActions">${end}</div>
+        </div></div></div>`
     } else if (mode === 'connecting' || mode === 'returning') {
       content =
         '<p role="status">' +
@@ -1220,6 +1261,11 @@ export function together({ lobby, journal, bagSaved, keepSky, watch, world, s, p
     }
     if (el('inviteLink')) wireInvite(icon, ticket(pass))
     else closeInviteQR()
+    if (previous) {
+      const focus = previous.focus && el(previous.focus)
+      if (focus && modal.contains(focus)) focus.focus({ preventScroll: true })
+      modal.scrollTop = previous.scroll
+    }
     if (el('heir')) el('heir').textContent = tr('Если уйдёте, дальше поведёт ', 'If you leave, ') + playerName(heir) + tr('.', ' leads on.')
     if (el('leaveWalk'))
       el('leaveWalk').onclick = () => {

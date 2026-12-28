@@ -2,7 +2,7 @@ import { lookOf } from './bodyShape.js'
 import { bagArt } from './bagArt.js'
 import { allGarments, baseColors, baseLayers, garments, summerTee, trainers } from './garments.js'
 import { trimColor, woolColor } from './handWool.js'
-import { hatColor, hatForSlot, isHat, wornHat } from './hats.js'
+import { hatColor, isHat, wornHat } from './hats.js'
 import { jacketColor } from './partyPlayers.js'
 import { previewLayers } from './previewOutfit.js'
 
@@ -76,12 +76,13 @@ function face(slot, hat, helmet, hurt, resting) {
   </g>`
 }
 
-// The lobby knows the seat before it knows what a friend has in their bag.
-export function seatPortrait(slot) {
+// The lobby knows only the seat. On the walk the same face wears the
+// player's actual hat, helmet and coat.
+export function seatPortrait(slot, outfit = {}, helmet) {
   return `<svg viewBox="47 -3 126 126" aria-hidden="true" stroke="#142535" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
-    <path fill="${paint(jacketColor(slot))}" d="M59 130Q61 99 107 99Q156 97 162 130Z"/>
+    <path fill="${paint(jacketColor(slot, outfit))}" d="M59 130Q61 99 107 99Q156 97 162 130Z"/>
     <path fill="#fff3d4" d="M86 98L111 119L134 98Z"/>
-    ${face(slot, hatForSlot(slot))}
+    ${face(slot, wornHat(outfit, slot), helmet)}
   </svg>`
 }
 
