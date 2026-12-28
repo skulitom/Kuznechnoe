@@ -65,13 +65,16 @@ class TestHitches(unittest.TestCase):
         rows = {name: sample((start if 'return' in name else turn).copy())
                 for name in ('first', 'first-return', 'repeat', 'repeat-return')}
         data = {'start': start, 'results': rows}
-        profile.validate('resume', data)
-        for phase, invalid in [('first', start), ('repeat', dict(heading=0)), ('first-return', turn),
-                               ('repeat-return', dict(weather='clear')), ('repeat', dict(pitch=18))]:
-            with patch.dict(rows[phase]['end'], invalid), self.assertRaises(ValueError):
-                profile.validate('resume', data)
-        with patch.dict(start, fov=73), self.assertRaises(ValueError):
-            profile.validate('resume', data)
+        for case in ('resume', 'pause-resume'):
+            with self.subTest(case=case):
+                self.assertEqual(profile.starts[case], profile.street)
+                profile.validate(case, data)
+                for phase, invalid in [('first', start), ('repeat', dict(heading=0)), ('first-return', turn),
+                                       ('repeat-return', dict(weather='clear')), ('repeat', dict(pitch=18))]:
+                    with patch.dict(rows[phase]['end'], invalid), self.assertRaises(ValueError):
+                        profile.validate(case, data)
+                with patch.dict(start, fov=73), self.assertRaises(ValueError):
+                    profile.validate(case, data)
 
     def test_inventory_needs_real_items_both_visits_and_the_phone(self):
         start = dict(walk(profile.street), timeOfDay='night', season='Summer', weather='overcast',

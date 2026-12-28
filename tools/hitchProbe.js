@@ -4,17 +4,19 @@ async ({scenario, entrance, finger, courtyard, upstairs}) => {
   const frame = () => new Promise(requestAnimationFrame)
   const gestures = scenario === 'stadium' || scenario === 'church'
   const snacks = scenario === 'actions' || scenario === 'tuesday-actions'
+  const paused = scenario === 'pause-resume'
+  const returning = paused || scenario === 'resume'
   const state = () => {
     const game = JSON.parse(render_game_to_text())
     const {mode, heading, x, z, timeOfDay, shop, apartment, flashlight, weather, elevation} = game
     const view = {mode, heading, x, z, timeOfDay, shop}
-    if (snacks || ['resume', 'stairs', 'inventory'].includes(scenario)) Object.assign(view, {weather, season: game.season})
+    if (snacks || returning || ['stairs', 'inventory'].includes(scenario)) Object.assign(view, {weather, season: game.season})
     if (scenario === 'inventory') {
       const dialog = document.querySelector('dialog[open]')
       view.page = dialog ? dialog.querySelector('.screen')?.dataset.page ?? 'other' : null
       view.packed = dialog?.querySelectorAll('.inventoryBag .slot[data-item]').length ?? 0
     }
-    if (scenario === 'resume') Object.assign(view, {fov: game.verticalFov, pitch: game.pitchDown})
+    if (returning) Object.assign(view, {fov: game.verticalFov, pitch: game.pitchDown})
     if (scenario === 'stairs') Object.assign(view, {
       pitch: game.pitchDown, room: apartment.room, door: apartment.door,
       step: game.stairwell.step, front: game.stairwell.door,
@@ -40,7 +42,7 @@ async ({scenario, entrance, finger, courtyard, upstairs}) => {
     key(name, false)
   }
   const start = state(), results = {}, profile = window.walkProfiler
-  const action = profile && (gestures || snacks || ['resume', 'stairs', 'night', 'storm-shop', 'swim', 'quarry'].includes(scenario))
+  const action = profile && (gestures || snacks || returning || ['stairs', 'night', 'storm-shop', 'swim', 'quarry'].includes(scenario))
   const completions = []
   async function measure(name, play, delay = 0, response = action && firstDraw(name)) {
     const gaps = [], origin = state(), frames = profile && []
@@ -277,7 +279,7 @@ async ({scenario, entrance, finger, courtyard, upstairs}) => {
       await act('bite-' + food, bite, 1900)
       await act('stow-' + food, () => tap(slot), 1100)
     }
-  } else if (scenario === 'resume') {
+  } else if (returning) {
     const locked = !!document.pointerLockElement
     if (locked) {
       document.exitPointerLock()
@@ -286,23 +288,32 @@ async ({scenario, entrance, finger, courtyard, upstairs}) => {
     }
     if (document.querySelector('#settingsMenu').hidden) document.querySelector('#settings').click()
     await frame()
-    document.querySelector('#tuning').click()
+    if (paused) {
+      document.querySelector('#goMainMenu').click()
+      await frame()
+    }
+    document.querySelector(paused ? '#menuSettings' : '#tuning').click()
     document.querySelector('#tab-display').click()
     const record = document.querySelector('#recordFreezes')
     record.click()
     if (record.getAttribute('aria-checked') !== 'true') throw Error('Freeze recording did not start')
     for (let i = 0; i < 10; i++) await frame()
-    // Include the first frame after closing Settings, before taking a step.
+    // The pause menu stops the game loop, even after closing Settings.
+    // Start at the click that gives control back, before taking a step.
+    if (paused) {
+      document.querySelector('#dismiss').click()
+      await frame()
+    }
     for (const pass of ['first', 'repeat']) {
       for (const go of ['w', 's']) {
         const name = pass + (go === 's' ? '-return' : '')
         await measure(name, async (step, hold) => {
           if (name === 'first') {
-            document.querySelector('#dismiss').click()
+            document.querySelector(paused ? '.resumeWalk #menuExplore' : '#dismiss').click()
             await step()
             if (locked) {
               const world = document.querySelector('#world')
-              world.dispatchEvent(new PointerEvent('pointerdown', {bubbles: true, pointerType: 'mouse', button: 0}))
+              if (!paused) world.dispatchEvent(new PointerEvent('pointerdown', {bubbles: true, pointerType: 'mouse', button: 0}))
               for (let i = 0; i < 30 && document.pointerLockElement !== world; i++) await step()
               if (document.pointerLockElement !== world) throw Error('Did not resume the walk')
             }

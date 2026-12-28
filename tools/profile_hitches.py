@@ -15,7 +15,8 @@ from profile_walk import serve, views
 default_cases = ('turn', 'sprint', 'shop', 'night')
 looking = ('turn', 'spins', 'power', 'weave', 'market', 'stairs')
 snacks = ('actions', 'tuesday-actions')
-summer_nights = ('actions', 'resume', 'stairs', 'inventory')
+returns = ('resume', 'pause-resume')
+summer_nights = ('actions', 'stairs', 'inventory') + returns
 porch = '61.12222657,29.88245054,111.801,15.255,65'  # the missing-cat poster at the front door
 street = '61.120568,29.881136,238,4,56'  # southwest walk after Settings
 entrance = '61.12283027,29.88452301,311.6177,1.2,68'  # Pyaterochka
@@ -23,7 +24,7 @@ upstairs = '61.12212793,29.88260168,211.8,12,73,25'  # Nyusha’s room
 starts = {
     **dict.fromkeys(snacks, porch),
     'stairs': porch,
-    'resume': street,
+    **dict.fromkeys(returns, street),
     'inventory': street,
     'swim': '61.13662290,29.84476526,180,9,67',  # Okunovka Beach
     'quarry': '61.12962299,29.83262015,295,8,72',  # upper rim
@@ -109,7 +110,7 @@ def visit(browser, base, scenario, device, cpu, timeout, diagnostics=False, requ
             }''')
             check_gpu(renderer)
         finger = None
-        if scenario in looking + snacks or (scenario == 'resume' and not mobile):
+        if scenario in looking + snacks or (scenario in returns and not mobile):
             if mobile:
                 page.evaluate("""() => document.querySelector('#world').addEventListener('pointerdown',
                   e => window.finger = {id:e.pointerId, x:e.clientX, y:e.clientY}, {once:true})""")
@@ -216,7 +217,7 @@ def validate(scenario, data):
                     f'Changed test conditions: {point}')
     for name, row in rows.items():
         require(row['end']['mode'] == 'walk' and len(row['gaps']) >= 10, f'Incomplete {name} sample')
-        if scenario in ('swim', 'quarry', 'stadium', 'church', 'night', 'storm-shop', 'resume', 'stairs') + snacks and 'frames' in row:
+        if scenario in ('swim', 'quarry', 'stadium', 'church', 'night', 'storm-shop', 'stairs') + snacks + returns and 'frames' in row:
             # A slow first draw may finish after the next input.
             # Only submission must be inside the first interval with a draw.
             first = next((i for i, frame in enumerate(row['frames']) if frame['calls']), None)
@@ -400,7 +401,7 @@ def validate(scenario, data):
                     f'{visit} missed the flat or flashlight')
             require(not outside['end']['room'] and not outside['end']['flashlight'],
                     f'{visit} did not return to the courtyard with the light off')
-    elif scenario == 'resume':
+    elif scenario in returns:
         require(set(rows) == {'first', 'first-return', 'repeat', 'repeat-return'}, 'Incomplete walk after Settings')
         pitch, fov = map(float, starts[scenario].split(',')[-2:])
         # A walk link sets the starting lens. The first steps ease back
