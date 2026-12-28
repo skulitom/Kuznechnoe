@@ -1,3 +1,4 @@
+import { durations } from './ailments.js'
 import { freshExposure, sip } from './exposure.js'
 import { injuries } from './injury.js'
 import { fullLoop, registeredSplit } from './loopIds.js'
@@ -79,14 +80,16 @@ export function firstAid({ s, bag, sound }) {
     impact(speed, kind, sink) {
       if (patient.impact(speed, kind, sink)) save()
     },
-    taste(id) {
+    taste(id, lumps = 0) {
       if (!story() || s.mode !== 'walk') return
       const points = foodRecovery(id)
       if (!points) return
       sip(s.thermal, id)
+      const sweet = id === 'home-tea' && (lumps === 1 || lumps === 2) &&
+        patient.applyEffect('haste', durations.haste * lumps / 2)
       const quenched = hydrates(id) && patient.clearEffect('dehydrated')
       const helped = patient.nourish(instantRecovery(id), foodBonuses(id))
-      if (!helped && !quenched && points <= energy) return
+      if (!sweet && !helped && !quenched && points <= energy) return
       energy = Math.max(energy, points)
       save()
     },

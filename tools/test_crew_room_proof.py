@@ -4,7 +4,8 @@ import subprocess
 import sys
 
 from story_crew import saved, story_crew
-from test_crew_breakfast import at
+from test_breakfast import finish
+from test_crew_breakfast import at, table_plan
 from test_crew_press_siding import use
 from test_crew_samovar import aim
 from test_crew_wake import morning
@@ -27,7 +28,7 @@ def plan():
     """], text=True))
 
 
-def turn(p, site, slot, tuck, torch=None, signature=None):
+def turn(p, site, slot, tuck, torch=None, signature=None, sugar=None):
     def look(key):
         aim(p, site['stops'][slot], site['controls'][key])
 
@@ -61,7 +62,10 @@ def turn(p, site, slot, tuck, torch=None, signature=None):
     press('lever', 'send-' + place)
     until(p, 's.pressSiding.proof?.seal===1')
     expected = signature or (other if slot else line)
-    assert saved(p)['roomOrder'] == dict(place=place, line=expected, seen=False)
+    order = dict(place=place, line=expected, seen=False)
+    if sugar is not None and not tuck:
+        order['sugar'] = sugar
+    assert saved(p)['roomOrder'] == order
     print('Filed', place, 'in slot', slot, flush=True)
 
 
@@ -71,7 +75,7 @@ def come_home(p, site, slot):
     until(p, "s.apartment?.room==='computer' && !s.seated && !s.pressSiding.proof")
 
 
-def read(p, site, slot, tuck, signature):
+def read(p, site, slot, tuck, signature, words='Tea?'):
     at(p, site['home'][slot], site['reply'])
     take(p, 'read the slip on the chair')
     p.wait_for_selector('dialog.roomCard[open] [data-turn-reply]')
@@ -86,7 +90,7 @@ def read(p, site, slot, tuck, signature):
     else:
         p.keyboard.press('f')
     p.wait_for_selector('[data-fold-reply]')
-    assert ('Go back to sleep.' if tuck else 'Still two sugars?') in button.text_content()
+    assert ('Go back to sleep.' if tuck else words) in button.text_content()
     assert set(button.locator('.carbonLabel path').evaluate_all("paths=>paths.map(p=>p.getAttribute('d'))")) == {mark}
     assert saved(p)['roomPrint']['seen'] and saved(p)['roomPrint']['line'] == signature
     assert ('quiet-room' if tuck else 'spare-place') in saved(p)['learned']
@@ -108,10 +112,19 @@ def play(pages):
     site = plan()
     host = pages[0]
     guest = pages[1] if len(pages) > 1 else None
+    if guest:
+        # Only the guest drinks. The host can lend a beam without gaining a
+        # memory of how the other walker takes their tea.
+        place = table_plan()[state(guest)['together']['slot']]
+        at(guest, place['approach'], place['cup'])
+        take(guest, 'take your tea')
+        finish(guest, 'home-tea', 4)
+        until(guest, 's.phone.lastTea===0')
+        assert 'lastTea' not in saved(host)
     turn(host, site, 0, True, guest)
     if guest:
         assert not saved(guest).get('roomOrder')
-        turn(guest, site, 1, False)
+        turn(guest, site, 1, False, sugar=0)
         assert state(host)['pressSiding']['proof']['sealed']
         host.click('#settings')
         host.click('#putBack')
@@ -122,13 +135,15 @@ def play(pages):
         sleep(host, 2)
     for i, p in enumerate(pages):
         assert not saved(p).get('roomOrder')
-        assert saved(p)['roomPrint'] == dict(place='out' if i else 'in', line=other if i else line, seen=False)
+        expected = dict(place='out', line=other, seen=False, sugar=0) if i else dict(place='in', line=line, seen=False)
+        assert saved(p)['roomPrint'] == expected
+        assert saved(p).get('lastTea') == (0 if i else None)
     print('The originals survived the night in their own handwriting.', flush=True)
     read(host, site, 0, True, line)
     if guest:
         assert not saved(guest)['roomPrint']['seen']
         assert 'quiet-room' not in saved(guest)['learned']
-        read(guest, site, 1, False, other)
+        read(guest, site, 1, False, other, 'Still no sugar?')
         assert 'spare-place' not in saved(host)['learned']
 
 

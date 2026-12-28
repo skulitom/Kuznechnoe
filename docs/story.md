@@ -68,6 +68,17 @@ room at night. Nobody owes her a conversation. Unclaimed plates follow the curre
 | --- | --- | --- | --- |
 | Borscht | Pancakes | Stuffed peppers | Olivier salad |
 
+**How do you take it?** A full glass is just the right size to hold under the china sugar bowl.
+Take a lump or two with the free hand. Watch it drop, listen for the clink. The first sweet sip
+quickens the walk for ten seconds per lump. You can pack a full glass for a hill. It belongs
+to whoever is holding it, even at a table laid for four.
+
+Nobody comments. Only a worn insert can remember the first sip of a fresh glass. Plain tea at
+the table counts too. Sweetened tea still counts if you took it for a walk. A glass left untouched
+says nothing. See [the last delivery](#where-you-leave-it).
+
+[At the table](../src/teaPlay.js) · [First sip](../src/firstAid.js) · [Sharing](../tools/test_tea.mjs)
+
 **On the way out.** There is writing on another landing, a corner of cream paper caught in a bin
 lid and an old television opposite the flat. Nobody tells the player which one to look at.
 The lid is the first chance to send something of your own through town. See [the first delivery](#the-first-delivery).
@@ -776,12 +787,17 @@ The front shows the wagon number, the address, the position of the chair, the sc
 
 | You left it | The back of the paper |
 | --- | --- |
-| Out | A tea ring. *Тебе по-прежнему два?* / *Still two sugars?* |
+| Out, no remembered glass | A tea ring. *Тебе налить?* / *Tea?* |
+| Out, plain | Just the ring. *Всё так же без сахара?* / *Still no sugar?* |
+| Out, one lump | One square by the ring. *Тебе один, да?* / *Just the one sugar?* |
+| Out, two lumps | Two squares. *Тебе по-прежнему два?* / *Still two sugars?* |
 | In | Bare toes in the ink. *Я на цыпочках. Спи.* / *Just me. Go back to sleep.* |
 
-Under the words is the player's mark from the stone. Leave the last two minutes unaccounted for.
-Let the ordinary sound of breakfast carry on. Who knew how you took your tea? Who signed for
-the room? Who was it important not to wake?
+The press takes the last sip the insert remembers when the player sends the print. A second cup
+after posting cannot change what comes back. Under the words is the player's mark from the stone.
+
+Let the ordinary sound of breakfast carry on. Leave the last two minutes unaccounted for.
+Who signed for the room? How did they know how you take your tea? Who were they trying not to wake?
 
 **Afterwards.** Fold the slip to return to the press. Print a fresh room and the quilt still
 works. The town is open for another walk. The boundary stays. Each passenger can file their own

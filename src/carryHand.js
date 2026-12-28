@@ -34,7 +34,8 @@ import { burrUp, leavesAt, smooth, swingTime, throwPose, throwWay, thumbOut } fr
 import { blowTime, breathAt, breathFor, fluffLeft, puffBelow, puffReach } from './dandelion.js'
 import { steamer } from './kitchenSpace.js'
 import { flow } from './liquid.js'
-import { foodModel } from './foodModel.js'
+import { foodModel, morsel } from './foodModel.js'
+import { lumpDrop, lumpTime } from './teaPlan.js'
 import { paperCut, paperModel, printSheet } from './paperHand.js'
 import { food, isFood, mealPose, mealTime, openTime, plated, remainder, remains, sealed, swallow } from './foodPlan.js'
 import { lasts, lineOut, rodId, rodPose } from './fishPlan.js'
@@ -1095,7 +1096,33 @@ export function carryView(camera, ball) {
       group.scale.setScalar(size)
       group.position.set(h * camera.aspect * ((side ? .64 : .6) - .05 * narrow), h * ((flat ? -.52 : side ? -.46 : -.6) + .17 * narrow), -.43)
       group.quaternion.setFromEuler(euler.set(level ? even : flat ? .62 : .1, side ? -.12 : -.3, level ? .2 : side ? .05 : .1))
-      if (s.strewing < strewTime && !reduced) {
+      if (meal === 'home-tea' && s.tea?.spoon < lumpTime && !eating && !reduced) {
+        // Keep the cube between finger and thumb until it is over the rim.
+        // Drop in the glass's frame so the sugar follows a turn of the wrist.
+        const t = s.tea.spoon, release = lumpDrop - .115
+        const take = smooth(t, 0, .18), carry = smooth(t, .21, release), back = smooth(t, lumpDrop, lumpTime)
+        const centre = smooth(t, .08, release) * (1 - back), drop = Math.max(0, (t - release) / (lumpDrop - release))
+        const cube = snackHand('tea sugar', () => morsel('rafinad'))
+        group.position.x -= h * .31 * wide * centre
+        group.position.y += h * .10 * centre
+        group.quaternion.slerp(mealTurn.setFromEuler(euler.set(.27, .05, .04)), centre)
+        other.visible = true
+        other.scale.setScalar(size)
+        other.rotation.set(-.35, -.8, -1.2 + .32 * (1 - carry))
+        letOpen(inLeft.children[0], .53 * (1 - smooth(t, .14, .22) + smooth(t, release - .02, release + .04)))
+        spot.copy(lips).multiplyScalar(size).applyQuaternion(group.quaternion).add(group.position)
+        spot.y += .063 * size
+        mouth.set(-h * wide * .55, -h * 1.55, -.48)
+        other.position.set(0, 0, -.64).lerp(spot, carry)
+        other.position.y += h * .28 * 4 * carry * (1 - carry)
+        other.position.lerp(mouth, 1 - take * (1 - back))
+        cube.visible = t >= .19 && t < lumpDrop + .014
+        cube.position.set(0, .006, 0)
+        if (t >= release) {
+          spot.y -= .075 * size * drop * drop
+          cube.position.copy(spot).sub(other.position).multiplyScalar(1 / size).applyQuaternion(handTurn.copy(other.quaternion).invert())
+        }
+      } else if (s.strewing < strewTime && !reduced) {
         // A handful out of the packet, and away in a low swing.
         const age = s.strewing, scoop = smooth(age, 0, .17), tilt = scoop * (1 - smooth(age, .3, .62))
         const swing = smooth(age, .19, strewAt + .07), back = smooth(age, .52, strewTime)

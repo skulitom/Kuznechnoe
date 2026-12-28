@@ -256,3 +256,30 @@ test('a removal, an unfamiliar impression or a broken order cannot forge a deliv
     roomPrint: { place: 'in', line: ink } }) }), null)
   assert.ok(!plain.roomPrint && !plain.sendRoom('in', ink))
 })
+
+test('a sealed proof keeps the order at the lever even if the next glass is different', () => {
+  const ready = { ...seed, learned: ['direct-line', 'day-press'] }
+  const { bag, load } = atPress(ready)
+  assert.ok(bag.rememberTea(1))
+  assert.ok(bag.sendRoom('out', bag.loadInk))
+  assert.equal(bag.roomOrder.sugar, 1)
+  assert.ok(bag.rememberTea(0))
+  assert.equal(load().roomOrder.sugar, 1)
+  bag.nextDay()
+  assert.ok(bag.rememberTea(2))
+  assert.equal(load().roomPrint.sugar, 1)
+  assert.ok(bag.sendRoom('out', bag.loadInk))
+  assert.equal(load().roomOrder.sugar, 2)
+  assert.equal(load().roomPrint.sugar, 1)
+  assert.ok(bag.sendRoom('in', bag.loadInk))
+  assert.equal(load().roomOrder.sugar, undefined)
+  for (const v of ['1', -1, 3, .9, {}, null]) {
+    const damaged = atPress({ ...ready, lastTea: v, roomPrint: { line: ink, sugar: v, place: 'out' } }).bag
+    assert.equal(damaged.roomPrint.sugar, undefined)
+    assert.equal(damaged.state().lastTea, undefined)
+    assert.equal(damaged.rememberTea(v), false)
+  }
+  const off = atPress({ ...ready, neural: false, linked: true, lastTea: 0 }).bag
+  assert.equal(off.rememberTea(2), false)
+  assert.equal(off.state().lastTea, 0)
+})

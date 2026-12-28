@@ -6,7 +6,7 @@ import { canAnswerTishka, validTrail } from './tishkaCase.js'
 import { beaconAt } from './beacon.js'
 import { watchParts } from './watchPlan.js'
 import { toolOf } from './fitPlan.js'
-import { breakfastDishes, glass } from './teaPlan.js'
+import { breakfastDishes, full as teaFull, glass, teaOrder } from './teaPlan.js'
 import { archiveIds, knownActions } from './noteIds.js'
 import { comparisonId, fullLoop, loopBits, loopSites } from './loopIds.js'
 import { readChalk, readSighting, setSignal, traceStrip } from './observerPlan.js'
@@ -522,6 +522,11 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   let linked = neural || story() && data.linked === true
   let tokenOpen = linked || story() && data.tokenOpen === true
   let issued = linked && data.issued === true
+  // The top glass stays sweet if it is put away or another item is held.
+  // It can only be sweetened before the first mouthful.
+  const fullGlass = () => story() && meals.has(glass) && meals.get(glass) % teaFull === 0
+  let teaLumps = fullGlass() && teaOrder(data.teaLumps) ? data.teaLumps : 0
+  let lastTea = linked && teaOrder(data.lastTea) ? data.lastTea : undefined
   let breakfast = story() && [1, 2, 3].includes(data.breakfast) ? data.breakfast : 0
   const learned = known(story() && data.learned, knownActions)
   const validLead = key => typeof key === 'string' && /^(?:[a-z-]{1,20}|[0-9]{1,10})?$/.test(key)
@@ -773,10 +778,11 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   const proved = () => story() && !!(loadInk || loadPending) && weighbill === 3 &&
     learned.has('direct-line') && learned.has('day-press')
   const placement = place => place === 'out' || place === 'in'
+  const sugars = (place, n) => place === 'out' && teaOrder(n) ? { sugar: n } : {}
   function readRoom(value, delivered) {
     if (!proved() || !placement(value?.place)) return
     const line = engraving(value.line)
-    if (line) return Object.freeze({ place: value.place, line, seen: delivered && value.seen === true })
+    if (line) return Object.freeze({ place: value.place, line, seen: delivered && value.seen === true, ...sugars(value.place, value.sugar) })
   }
   let roomOrder = readRoom(data.roomOrder, false)
   let roomPrint = readRoom(data.roomPrint, true)
@@ -1246,6 +1252,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     earningsBonus = pendingBonus
     pendingBonus = 0
     breakfast = 0
+    teaLumps = 0
     recycled = 0
     swept.clear()
     issuedHats.clear()
@@ -1393,6 +1400,8 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       ...(calendar && { calendar }),
       ...(loadPending && { loadPending }),
       ...(loadInk && { loadInk }),
+      ...(teaLumps && fullGlass() && { teaLumps }),
+      ...(lastTea !== undefined && { lastTea }),
       ...(roomOrder && { roomOrder }),
       ...(roomPrint && { roomPrint }),
       ...(watchGrade && { watchGrade }),
@@ -1460,6 +1469,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
         // The main save is still available if the tab copy cannot be written.
       }
     }
+    if (teaLumps && !fullGlass()) teaLumps = 0
     if (found.length) onRecipes(found)
     return true
   }
@@ -1800,12 +1810,28 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     get checkedDate() { return checkedDate },
     get loadPending() { return loadPending },
     get loadInk() { return loadInk },
+    get teaLumps() { return teaLumps },
+    sweetenTea() {
+      if (teaLumps >= 2 || !fullGlass()) return false
+      teaLumps++
+      if (save(true)) return true
+      teaLumps--
+      return false
+    },
+    rememberTea(n) {
+      if (!neural || !teaOrder(n) || n === lastTea) return false
+      const before = lastTea
+      lastTea = n
+      if (save(true)) return true
+      lastTea = before
+      return false
+    },
     get roomOrder() { return roomOrder },
     get roomPrint() { return roomPrint },
     sendRoom(place, line) {
       if (!neural || !proved() || !placement(place) || !line || line !== (loadPending || loadInk)) return false
       const before = roomOrder
-      roomOrder = Object.freeze({ place, line, seen: false })
+      roomOrder = Object.freeze({ place, line, seen: false, ...sugars(place, lastTea) })
       if (save(true)) return true
       roomOrder = before
       return false

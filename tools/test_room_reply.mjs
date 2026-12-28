@@ -175,7 +175,7 @@ test('one signed address makes an earlier blank at the press worth revisiting, n
 
 test('the crease, the two possible replies and the tiny wagon number are legible on either language setting', () => {
   for (const place of ['in', 'out']) {
-    const reply = { place, line }
+    const reply = { place, line, sugar: 2 }
     for (const en of [false, true]) {
       if (en !== english) toggleLanguage()
       const face = replyCard(reply, false), back = replyCard(reply, true)
@@ -188,4 +188,19 @@ test('the crease, the two possible replies and the tiny wagon number are legible
     }
   }
   assert.ok(!replyCard({ place: 'out', line: ['<h1>'] }, true).includes('<h1>'))
+})
+
+test('the paper can ask how you take tea, but can only recall a preference it heard', () => {
+  for (const [sugar, ru, en] of [
+    [undefined, 'Тебе налить?', 'Tea?'], [0, 'Всё так же без сахара?', 'Still no sugar?'],
+    [1, 'Тебе один, да?', 'Just the one sugar?'], [2, 'Тебе по-прежнему два?', 'Still two sugars?'],
+  ]) for (const useEnglish of [false, true]) {
+    if (english !== useEnglish) toggleLanguage()
+    const reply = { place: 'out', line, sugar }, message = english ? en : ru
+    const back = replyCard(reply, true)
+    assert.ok(back.includes(message))
+    assert.ok(!replyCard(reply, false).includes(message))
+    assert.ok(!replyCard({ ...reply, place: 'in' }, true).includes(message))
+    assert.equal(back.match(/<rect /g)?.length ?? 0, sugar ?? 0)
+  }
 })

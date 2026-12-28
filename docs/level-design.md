@@ -49,6 +49,11 @@ pushing their partner through the mystery. Watch a pair play through the same mo
 different amount of information. If the faster player can use the slower one as a second pair
 of eyes, the two are still playing together.
 
+Try a breakfast with different habits. Leave one glass untouched. Give the other player time
+to notice the sugar bowl on their own. Sweet tea is handy for a climb even if they never give
+it another thought. If both players later send the same print, only one has given the machine
+any reason to ask *Just the one sugar?* Let them compare the two pieces of paper.
+
 ## Five references, in order of influence
 
 1. **Abiotic Factor.** [Geoff Keene's account of the base](https://www.pcgamer.com/games/survival-crafting/abiotic-factor-interview-survival-immersive-sim/)
@@ -87,15 +92,15 @@ within five days. An early flight of curiosity should always leave a way back in
 | Morning | What I did | What I can now predict |
 | --- | --- | --- |
 | 1 | Drew a crooked line at a bin, found it under a second lid, tuned the discarded TV, fed the copy to my printer. | A reply should carry my drawing. |
-| 2 | Opened the reply, fitted the mine check and switched on collection. Recycled five empties on the walk across the square. Posted my untouched pancakes. | I sent paper through a night. Can I collect yesterday’s breakfast? |
+| 2 | Opened the reply, fitted the mine check, drank tea with one sugar and switched on collection. Recycled five empties on the walk across the square. Posted my untouched pancakes. | I sent paper through a night. Can I collect yesterday’s breakfast? |
 | 3 | Collected five pancakes, kept the receipt, stamped a summit and took a chip out of a weighed stone. | The scales should still be short by exactly that much tomorrow. |
 | 4 | Came back on a ticket, compared the two weights, checked the bills, answered a phone, scratched a different mark on a stone and rode with the freight. Sent a print. | I have two drawings on two different routes. Which one comes back? |
-| 5 | Turned the slip over. Folded to the press. Stepped onto the quilt. | If I change one thing and send it again, who will notice? |
+| 5 | Turned the slip over. One square by the tea ring. Folded to the press. Stepped onto the quilt. | If I change one thing at breakfast and send it again, who will notice? |
 
 The [browser journey](../tools/test_tuesday_journey.py) starts at the new game menu and uses
 walk links for long distances. It leaves the banknotes where they fall. Two stops cover the stamp
 through recycling alone. The test moves the actual items, uses the train, turns the wheel and
-sleeps through the game. The [paired version](../tools/test_crew_room_proof.py)
+sleeps on the sofa bed between walks. The [paired version](../tools/test_crew_room_proof.py)
 starts with the evidence to let two players leave the same chair in different positions.
 [Leave one at home](../tools/test_first_outing.py) to check that the flat remains ordinary for them.
 

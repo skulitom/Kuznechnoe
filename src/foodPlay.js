@@ -15,7 +15,7 @@ const crunchy = id => crisp.has(id) || /^(chips|snack|hanging)-/.test(id) || /^s
 // press is one go, and holding on carries on to the last bite in the bag.
 export function foodPlay({ s, player, bag, inside, hold, sound = () => {}, tasted = () => {}, after = () => null, aim = aimedWare, fits = () => true, blow = () => {}, pop = () => {} }) {
   let bought = 0, spent = 0, goes = 0
-  let finishing = false, ready = 0
+  let finishing = false, ready = 0, afterSugar = false
   s.food ??= null
   s.foodLeft = 0
   s.mealAge = Infinity
@@ -56,6 +56,7 @@ export function foodPlay({ s, player, bag, inside, hold, sound = () => {}, taste
   }
   // Call after something else has been taken in hand.
   function held() {
+    afterSugar = false
     if (!finishing) s.mealMore = false
     ready = 0
     s.mealAge = Infinity
@@ -64,6 +65,10 @@ export function foodPlay({ s, player, bag, inside, hold, sound = () => {}, taste
   }
   function use() {
     if (!s.food || !edible(s.food) || eating() || busy() || !(s.foodLeft > keeps(s.food)) || s.fling < Infinity || s.strewing < strewTime) return
+    // Keep a quick tap while the other hand still has the sugar. Lifting
+    // the glass too early would hide the cube before it fell in.
+    afterSugar = s.food === 'home-tea' && !!s.tea?.addingSugar
+    if (afterSugar) return true
     s.mealRound = 0
     s.mealAge = sealed(s.food, s.foodLeft) ? -openTime : 0
     return true
@@ -102,6 +107,11 @@ export function foodPlay({ s, player, bag, inside, hold, sound = () => {}, taste
     restock(s)
     if (!s.food) return false
     if (!eating()) {
+      if (afterSugar) {
+        if (s.tea?.addingSugar) return true
+        afterSugar = false
+        return !!use()
+      }
       ready += dt
       // The next pack comes up first.
       return s.mealMore && ready > .4 && !!use()
@@ -160,11 +170,12 @@ export function foodPlay({ s, player, bag, inside, hold, sound = () => {}, taste
     if (way === 'drink' && passed(.5)) sound('sip', s)
     if (way === 'bag' && plated(id) && passed(.27)) sound('clink', s, .4)
     if (way !== 'drink' && passed(way === 'bag' ? .72 : swallow.bite)) sound(crunchy(id) ? 'crunch' : 'munch', s)
+    const lumps = id === 'home-tea' ? bag.teaLumps : undefined
     if (passed(swallow[way]) && bag.eatFood(id)) {
       s.foodLeft--
       s.foodStays = !s.foodLeft && staysInHand(id) && !bag.portions(id) && !after(id)
       goes++
-      tasted(id)
+      tasted(id, lumps)
     }
     if (s.mealMore && s.foodLeft > keeps(id) && passed(loop.at)) {
       s.mealAge -= loop.at - loop.to

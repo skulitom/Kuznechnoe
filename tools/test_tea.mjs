@@ -9,9 +9,10 @@ import { food, roomFor } from '../src/foodPlan.js'
 import { foodPlay } from '../src/foodPlay.js'
 import { forageSounds } from '../src/forageSound.js'
 import { play } from '../src/gameMode.js'
+import { firstAid } from '../src/firstAid.js'
 import { pocket } from '../src/pocket.js'
 import { flatRoom } from '../src/stairPlan.js'
-import { apply, boilTime, breakfastAt, breakfastDishes, breakfastPlaces, mealAt, mealPrompt, chairs, fresh, full, glass, hot, kettleAt, matAt, places, potful, readDeed, readTea, spans, spot, tableTop, teapotAt, writeDeed, writeTea } from '../src/teaPlan.js'
+import { apply, boilTime, breakfastAt, breakfastDishes, breakfastPlaces, mealAt, mealPrompt, chairs, fresh, full, glass, hot, kettleAt, matAt, places, potful, readDeed, readTea, spans, spot, sugarAt, tableTop, teapotAt, writeDeed, writeTea } from '../src/teaPlan.js'
 import { teaPlay } from '../src/teaPlay.js'
 
 const paint = new Proxy({}, { get: (_, k) => /Gradient$/.test(k) ? () => ({ addColorStop() {} }) : /ImageData$/.test(k) ? (w, h) => ({ data: new Uint8ClampedArray(4 * w * h || 4) }) : k === 'measureText' ? () => ({ width: 40 }) : () => {}, set: () => true })
@@ -33,7 +34,11 @@ function maker({ slot = 0, store = memory(), ...links } = {}) {
   const player = { surface: () => floor, climbing: false, onRoof: false, velocity: () => ({ x: 0, z: 0 }) }
   const hold = id => { s.food = id; meals.held() }
   const sound = kind => heard.push(kind)
-  const meals = foodPlay({ s, player, bag, inside: () => false, hold, sound, tasted: bag.taste })
+  const aid = firstAid({ s, bag, sound })
+  const meals = foodPlay({ s, player, bag, inside: () => false, hold, sound, tasted(id, lumps) {
+    bag.taste(id)
+    aid.taste(id, id === glass ? tea.sip(lumps) : 0)
+  } })
   const kitchen = cookPlay({ s, bag, hold, sound })
   let now = 0
   const tea = teaPlay({ s, bag, hold, offBy, sound, slot: () => slot, treated: by => told.push(by), clock: () => now, ...links })
@@ -47,7 +52,7 @@ function maker({ slot = 0, store = memory(), ...links } = {}) {
     Object.assign(s, { x: c.x, z: c.z, seat: {}, eye: 1.2, yaw: Math.atan2(c.x - b.x, c.z - b.z), pitch: .28 })
   }
   const run = time => { for (let t = 0; t < time; t += .05) { now += 50; tea.step(.05); kitchen.step(.05); meals.step(.05) } }
-  return { s, bag, tea, kitchen, meals, hold, heard, told, stand, sit, run, skip: ms => { now += ms },
+  return { s, bag, tea, kitchen, meals, hold, heard, told, stand, aid, sit, run, skip: ms => { now += ms },
     kettle: () => stand([1.05, -4.0], kettleAt, 1), table: to => stand([1.95, -4.4], to ?? teapotAt, tableTop + .06) }
 }
 const brewed = who => {
@@ -615,4 +620,114 @@ test('the right dishes appear as the group changes, and the last hot glass still
   assert.deepEqual(table(), [0, 0, 0, 0])
   assert.ok(!visible(breakfastAt) && visible(mealAt))
   assert.equal(root.children.length, made)
+})
+
+test('only the wearer’s first sip sets the order and the next glass can be different', t => {
+  play('tuesday')
+  t.after(() => play('explore'))
+  for (const neural of [false, true]) for (const lumps of [0, 1, 2]) {
+    const store = memory(JSON.stringify({ neural }))
+    const me = maker({ store })
+    me.s.watch = { day: 1 }
+    me.table(breakfastAt)
+    me.run(.05)
+    assert.equal(me.tea.use(), 'take')
+    me.table(sugarAt)
+    for (let i = 0; i < lumps; i++) {
+      assert.equal(me.tea.use(), 'sugar')
+      assert.notEqual(me.tea.target()?.act, 'sugar')
+      me.run(.25)
+      assert.equal(me.bag.teaLumps, i)
+      me.run(.65)
+      assert.equal(me.bag.teaLumps, i + 1)
+    }
+    if (lumps === 2) assert.notEqual(me.tea.target()?.act, 'sugar')
+    assert.equal(me.heard.filter(k => k === 'clink').length, lumps)
+    assert.equal(me.bag.state().lastTea, undefined)
+    const back = maker({ store })
+    back.s.watch = { day: 1 }
+    back.table(sugarAt)
+    assert.equal(back.bag.teaLumps, lumps)
+    assert.notEqual(back.tea.target()?.act, 'sugar')
+    back.hold(glass)
+    assert.ok(back.meals.use())
+    back.run(2)
+    assert.equal(back.bag.teaLumps, 0)
+    assert.equal(back.bag.state().lastTea, neural ? lumps : undefined)
+    assert.equal(back.aid.status().effects?.haste ?? 0, 10 * lumps)
+    assert.notEqual(back.tea.target()?.act, 'sugar')
+    back.aid.step(3)
+    assert.ok(back.meals.press())
+    back.run(8)
+    assert.equal(back.aid.status().effects?.haste ?? 0, Math.max(0, 10 * lumps - 3))
+    assert.equal(back.bag.state().lastTea, neural ? lumps : undefined)
+    back.bag.nextDay()
+    const later = maker({ store })
+    later.s.watch = { day: 2 }
+    later.table(breakfastAt)
+    assert.equal(later.bag.state().lastTea, neural ? lumps : undefined)
+    assert.equal(later.tea.use(), 'take')
+    assert.ok(later.meals.use())
+    later.run(2)
+    assert.equal(later.bag.state().lastTea, neural ? 0 : undefined)
+  }
+})
+
+test('the sugar bowl serves the glass in hand, leaving the shared pot and other settings alone', t => {
+  play('tuesday')
+  t.after(() => play('explore'))
+  const me = maker({ guest: () => true, slot: 1, friends: () => [{ slot: 0, breakfast: 3, breakfastDay: 1 }] })
+  me.s.watch = { day: 1 }
+  me.run(.05)
+  me.table(breakfastPlaces[1].cup)
+  assert.equal(me.tea.use(), 'take')
+  const shared = me.tea.row(), settings = me.s.tea.settings
+  me.table(sugarAt)
+  assert.equal(me.tea.use(), 'sugar')
+  me.run(.1)
+  me.hold(null)
+  me.run(.9)
+  assert.equal(me.bag.teaLumps, 0)
+  me.hold(glass)
+  assert.equal(me.tea.use(), 'sugar')
+  me.run(.8)
+  me.hold(null)
+  me.run(.1)
+  assert.equal(me.bag.teaLumps, 1)
+  me.hold(glass)
+  assert.equal(me.tea.row(), shared)
+  assert.deepEqual(me.s.tea.settings, settings)
+  assert.ok(me.bag.eatFood(glass, full))
+  assert.equal(me.bag.teaLumps, 0)
+  assert.equal(me.bag.state().lastTea, undefined)
+  play('explore')
+  me.bag.buyFood(glass)
+  assert.equal(me.bag.sweetenTea(), false)
+  assert.notEqual(me.tea.target()?.act, 'sugar')
+})
+
+test('a quick sip waits for the lump to land, and putting the glass away cancels it', t => {
+  play('tuesday')
+  t.after(() => play('explore'))
+  for (const stow of [false, true]) {
+    const me = maker()
+    me.s.watch = { day: 1 }
+    me.run(.05)
+    me.table(breakfastAt)
+    assert.equal(me.tea.use(), 'take')
+    me.table(sugarAt)
+    assert.equal(me.tea.use(), 'sugar')
+    assert.ok(me.meals.press())
+    me.meals.release()
+    me.run(.4)
+    assert.equal(me.s.mealAge, Infinity)
+    assert.equal(me.bag.teaLumps, 0)
+    if (stow) me.hold(null)
+    me.run(.3)
+    assert.equal(me.bag.teaLumps, stow ? 0 : 1)
+    if (stow) me.hold(glass)
+    me.run(3)
+    assert.equal(me.s.foodLeft, full - (stow ? 0 : 1))
+    assert.equal(me.heard.filter(s => s === 'sip').length, stow ? 0 : 1)
+  }
 })

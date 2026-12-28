@@ -3858,6 +3858,7 @@ function syncDoor() {
     const own = cuppa.breakfast && s.tea.settings
     const name = act === 'boil' ? tr('Поставить чайник', 'Put the kettle on')
       : act === 'brew' ? tr('Заварить чай', 'Brew the tea')
+        : act === 'sugar' ? s.tea.lumps ? tr('Ещё кусочек', 'Add one more lump') : tr('Положить сахар', 'Add a sugar lump')
         : act === 'meal' ? tr(...mealPrompt(cuppa.breakfast.id, own))
         : act === 'take' ? own ? tr('Взять свой чай', 'Take your tea') : tr('Взять чай', 'Take the tea')
           : act === 'wait' ? ''
@@ -5559,13 +5560,13 @@ async function start(resumeView) {
     ambience.forage(kind, at, loud)
     if (at === s && handCue(kind)) friends?.sound?.(kind)
   }
-  function tasted(id) {
+  function tasted(id, lumps) {
     grandma?.tasted(id)
     if (id === 'home-tea' || id === 'vatrushka' || breakfastDishes.includes(id)) bag.learn(id)
     bag.taste(id)
     if (isPart(id)) {
       if (aid?.salvage(id)) tell(tr('Антенна шепчет. Кто-то называет завтрашнюю дату.', 'The aerial whispers tomorrow’s date.'), 4200)
-    } else aid?.taste(id)
+    } else aid?.taste(id, id === 'home-tea' ? tea.sip(lumps) : 0)
     if (fromFire(id)) bag.unlock('campfire')
   }
   wild = foragePlay({ s, player, rooms, fits: room, blow: fluff.blow, plants: world?.forage ?? [], more: world?.litter, basket: (id, key) => meals.stow(id, key), swept: bag.swept, behind: world?.woods.between, clothes: staffClothes(),

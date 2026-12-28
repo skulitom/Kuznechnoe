@@ -3,6 +3,7 @@ import test from 'node:test'
 import * as T from 'three'
 import { carryView } from '../src/carryHand.js'
 import { again, food, mealTime, swallow } from '../src/foodPlan.js'
+import { lumpDrop, lumpTime } from '../src/teaPlan.js'
 import { installCanvas } from './pageParts.mjs'
 
 installCanvas()
@@ -12,10 +13,10 @@ installCanvas()
 function eating(aspect = 16 / 9) {
   const camera = new T.PerspectiveCamera(60, aspect, .02, 50)
   const draw = carryView(camera, new T.Mesh(new T.BufferGeometry()))
-  return (id, age, round = 0, reduced = false, alreadyEaten = round) => {
+  return (id, age, round = 0, reduced = false, alreadyEaten = round, tea) => {
     const { portions, way } = food(id)
     const left = portions - alreadyEaten - Number(age >= swallow[way] && age < mealTime[way])
-    draw({ mode: 'walk', food: id, foodLeft: left, mealAge: age, mealRound: round, fling: Infinity, pitch: 0 },
+    draw({ mode: 'walk', food: id, foodLeft: left, mealAge: age, mealRound: round, tea, fling: Infinity, pitch: 0 },
       { lift: 1, release: 9 }, true, 1, reduced)
     camera.updateMatrixWorld(true)
     const [right, other] = camera.children
@@ -99,5 +100,24 @@ test('reduced motion keeps the carrying pose and hides the helping hand througho
       same(idle.right, pose.right, id)
       assert.equal(pose.other, false, id)
     }
+  }
+})
+
+test('the pinch releases the lump above the glass and the cube passes inside the rim', () => {
+  for (const aspect of [16 / 9, 1, .54]) {
+    const draw = eating(aspect)
+    const held = (spoon, reduced = false) => draw('home-tea', Infinity, 0, reduced, 0, { spoon })
+    assert.equal(held(.12).bit.visible, false)
+    assert.equal(held(.26).bit.visible, true)
+    let last = Infinity
+    for (let i = 0; i <= 8; i++) {
+      const { bit, lips } = held(lumpDrop - .10 + .10 * i / 8)
+      const v = bit.getWorldPosition(new T.Vector3()).sub(lips)
+      assert.ok(bit.visible && v.y < last && Math.hypot(v.x, v.z) < .01, v.toArray())
+      last = v.y
+    }
+    assert.ok(last < 0)
+    assert.equal(held(lumpDrop + .03).bit.visible, false)
+    assert.ok(!held(lumpTime).other && !held(.25, true).other)
   }
 })

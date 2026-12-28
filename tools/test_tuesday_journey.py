@@ -6,9 +6,9 @@ Actions, inventory, discoveries, fares, the train and dawn all run through the g
 from playwright.sync_api import sync_playwright
 
 from story_crew import saved, story_crew
-from test_bin_route import (at_printer, collect_stack, install_chip, lay_reply,
+from test_bin_route import (at_printer, collect_stack, get_up, install_chip, lay_reply,
                             open_bin, send_stack, take_token, tune_tv)
-from test_breakfast import table
+from test_breakfast import finish, table
 from test_crew_direct_line import exercise as answer_call
 from test_crew_load_hatch import wagon_plan
 from test_crew_press_siding import journey, plan as train_plan
@@ -18,7 +18,17 @@ from test_feeder import meter
 from test_quarry_shift import close_sheet, read_sheet, works
 from test_ridge_route import inspect_paper
 from test_strand import go, state, stow_paper, take, until
-from test_thread_line import sleep
+
+
+def sleep(p, day):
+    # With the mouse captured after drinking, take the ordinary way to bed.
+    p.evaluate("location.hash='walk=61.12215401,29.88247935,350.84,52,65,25'")
+    until(p, "s.apartment?.room==='computer' && !s.seated && Math.abs(s.pitchDown-52)<1")
+    take(p, 'lie down')
+    until(p, 's.lying')
+    take(p, 'sleep until morning')
+    until(p, f's.watch.day==={day} && s.seated')
+    get_up(p)
 
 
 def bring_empties(p):
@@ -57,6 +67,15 @@ def first_delivery(p):
     take_token(p)
     install_chip(p)
     assert not state(p)['apartment']['calendar']
+    table(p, 187.77, 52.36, 'take')
+    take(p, 'take the tea')
+    table(p, 214.71, 46.26, 'sugar')
+    take(p, 'add a sugar lump')
+    until(p, 's.tea.lumps===1')
+    assert 'lastTea' not in saved(p)
+    finish(p, 'home-tea', 4)
+    until(p, 's.phone.lastTea===1')
+    print('Drank a glass with one sugar. Only the first sip registered.', flush=True)
     # Pack breakfast. No purchase, no extra pocket and no pre-owned stock.
     table(p, 201.8, 50.57, 'meal')
     take(p, 'take the pancakes')
@@ -102,10 +121,14 @@ def weigh(p, line):
     take(p, 'take shift order')
     inspect_paper(p, 'workOrder', 'Yellow posts')
     go(p, 573, -1481.5, 573, -1483, 21)
+    # Keep mouse-look on through the walk. The scales must let go of the
+    # cursor to take the click, then hand it back when the panel closes.
+    until(p, 's.mouseLocked')
     works(p, 'use the scales', 'scale')
     p.click('[data-chip=right]')
     assert '19.960 kg' in p.text_content('[data-works=scale] output')
     p.click('[data-leave]')
+    until(p, 's.mouseLocked')
     sleep(p, 4)
     at_printer(p)
     take(p, 'take return ticket')
@@ -163,14 +186,14 @@ def play(p):
     signature = freight(p)
     print('One fresh save reached the press with all three observations.', flush=True)
     site = press_plan()
-    turn(p, site, 0, False, signature=signature)
+    turn(p, site, 0, False, signature=signature, sugar=1)
     assert state(p)['phone']['held'] == 'nitka'
     come_home(p, site, 0)
     assert not state(p)['phone']['held']
     assert not saved(p).get('roomPrint')
     sleep(p, 5)
     assert not saved(p).get('roomOrder')
-    read(p, site, 0, False, signature)
+    read(p, site, 0, False, signature, 'Just the one sugar?')
     print('The fifth morning. The signature on the slip is the one from the wagon.', flush=True)
 
 

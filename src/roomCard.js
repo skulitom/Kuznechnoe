@@ -47,6 +47,8 @@ function back(sheet, words) {
     <circle r="66" cx="-1" stroke-width="1.5"/>
     <circle r="5" cx="12" cy="74" stroke-width="2.5"/><circle r="3" cx="4" cy="83"/>
     <path d="M-89 20q12 8 14 28m-1-20 12-25 8 76" stroke-width="2" opacity=".6"/>
+    ${[1, 2].filter(n => n <= sheet.sugar).map(n =>
+      `<rect x="${2 - n * 27}" y="-${n * 7}" width="20" height="20" rx="2" stroke-width="3" stroke-dasharray="9 2 3 2" transform="rotate(${n === 1 ? 8 : -19})"/>`).join('')}
     </g>` : `<g fill="#605f7c" opacity=".27">
       ${[0,1,2].map(i => `<g transform="translate(${346 + i * 45} ${241 - i * 47}) rotate(16) scale(${i%2?-1:1} 1)">
         <ellipse rx="21" ry="12"/><circle cx="-16" cy="-20" r="6"/>
@@ -68,8 +70,11 @@ function back(sheet, words) {
 
 export function replyCard(sheet, turned) {
   const tea = sheet.place === 'out'
-  const words = tea ? [tr('Тебе по-прежнему два?', 'Still two sugars?')]
-    : [tr('Я на цыпочках.', 'Just me.'), tr('Спи.', 'Go back to sleep.')]
+  const words = !tea ? [tr('Я на цыпочках.', 'Just me.'), tr('Спи.', 'Go back to sleep.')]
+    : sheet.sugar === 2 ? [tr('Тебе по-прежнему два?', 'Still two sugars?')]
+      : sheet.sugar === 1 ? [tr('Тебе один, да?', 'Just the one sugar?')]
+        : sheet.sugar === 0 ? [tr('Всё так же без сахара?', 'Still no sugar?')]
+          : [tr('Тебе налить?', 'Tea?')]
   const desc = turned ? words.join(' ') + tr(' Моя подпись.', ' My signature.')
     : tr('Вагон 61543963. Новостроек, 4. Моя пометка. ', 'Wagon 61543963. 4 Novostroyek. My mark. ') +
       (tea ? tr('Кресло отодвинуто.', 'The chair is out.') : tr('Колесо на проводе.', 'A castor on the wire.')) + ' 14.VI · 05:58 · 7–20'

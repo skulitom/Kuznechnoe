@@ -9,6 +9,10 @@ import { halfWidth, rise, stairBay, stairPoint } from './stairPlan.js'
 // Measured across the room and along it, like the furniture.
 export const kettleAt = [.4, -3.95], teapotAt = [2.56, -4.725]
 export const worktop = .91, tableTop = .758
+// The china bowl already on the table, just behind the striped mug.
+export const sugarAt = [2.67, -4.565]
+export const lumpDrop = .56, lumpTime = .82
+export const teaOrder = n => n === 0 || n === 1 || n === 2
 export const places = [[2.475, -4.56], [2.82, -4.9], [2.46, -4.9], [2.577, -4.535], [2.34, -4.18]]
 export const glass = 'home-tea', full = food(glass).portions
 // Room on the near side for a personal place setting. Leave the shared

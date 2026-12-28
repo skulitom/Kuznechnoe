@@ -1,13 +1,14 @@
 import { dishOf, recipes } from './cookPlan.js'
 import { heatingBeat, stove } from './cooking.js'
-import { food, foodCount, roomFor } from './foodPlan.js'
+import { food, foodCount, mealTime, roomFor } from './foodPlan.js'
 import { flatStep } from './flatPlan.js'
 import { flatRoom } from './stairPlan.js'
 import { story } from './gameMode.js'
-import { apply, boilTime, breakfastAt, breakfastDishes, breakfastPlaces, mealAt, chairs, fresh, full, glass, hot, kettleAt, places, readDeed, readTea, spans, spot, steaming, tableTop, teapotAt, worktop, writeDeed, writeTea } from './teaPlan.js'
+import { apply, boilTime, breakfastAt, breakfastDishes, breakfastPlaces, mealAt, chairs, fresh, full, glass, hot, kettleAt, places, readDeed, readTea, spans, spot, steaming, sugarAt, lumpDrop, lumpTime, tableTop, teapotAt, worktop, writeDeed, writeTea } from './teaPlan.js'
 
 const { hypot, min, sin, cos } = Math
 const kettle = spot(kettleAt, worktop + .12), teapot = spot(teapotAt, tableTop + .07), hob = spot(stove)
+const sugar = spot(sugarAt, tableTop + .09)
 const cups = places.map(at => spot(at, tableTop + .06))
 const servings = (cup, plate) => [
   { bit: 1, act: 'take', id: glass, at: spot(cup, tableTop + .06) },
@@ -23,10 +24,12 @@ const flat = (a, b) => hypot(a.x - b.x, a.z - b.z)
 export function teaPlay({ s, bag, hold, offBy, fits = () => true, sound = () => {}, friends = () => [], slot = () => 0, guest = () => false,
   send = () => {}, ask = () => false, treated = () => {}, clock = () => performance.now() }) {
   const tea = s.tea = {
-    ...fresh(), act: null, since: places.map(() => Infinity), brewed: Infinity, poured: 0,
+    ...fresh(), spoon: Infinity, act: null, since: places.map(() => Infinity), brewed: Infinity, poured: 0,
     // Each walker has a place of their own. A host's kettle updates and
     // changes of seat cannot refill anyone's plate.
     get placemat() { return story() && s.watch?.day > 0 },
+    get lumps() { return bag.teaLumps },
+    get addingSugar() { return this.spoon < lumpTime },
     get day() { return this.placemat ? s.watch.day : 0 },
     get jolt() { return s.routine?.jolt ?? 0 },
     get dish() { return this.placemat ? breakfastDishes[s.season] ?? breakfastDishes[1] : undefined },
@@ -75,6 +78,11 @@ export function teaPlay({ s, bag, hold, offBy, fits = () => true, sound = () => 
     if (flat(teapot, s) > 1.55) return
     // Your own glass is right under your nose, wherever you look at the table.
     const list = guests(), offers = [], mine = s.pitch > .1 ? .08 : 1
+    if (tea.placemat && s.food === glass && s.foodLeft === full && s.mealAge >= mealTime.drink &&
+        tea.lumps < 2 && !tea.addingSugar && !s.hold && !(s.fling < Infinity)) {
+      const off = offBy(sugar)
+      if (off < .09) offers.push({ act: 'sugar', off })
+    }
     const settings = tea.settings
     const own = settings ? laid[tea.mySlot] : breakfast
     for (const item of own) {
@@ -141,6 +149,11 @@ export function teaPlay({ s, bag, hold, offBy, fits = () => true, sound = () => 
     const found = target()
     if (!found || found.act === 'wait') return
     const { act, place } = found
+    if (act === 'sugar') {
+      tea.spoon = 0
+      sound('dish', sugar, .35)
+      return act
+    }
     if (found.breakfast) {
       const { id, at } = found.breakfast
       if (foodCount(bag) >= roomFor || !fits(id)) return 'full'
@@ -175,7 +188,16 @@ export function teaPlay({ s, bag, hold, offBy, fits = () => true, sound = () => 
     }
     return true
   }
+  // Only an actual first mouthful counts. The folded print can remember
+  // the wearer's own cup, never a friend's kettle or a glass given away.
+  function sip(n = 0) {
+    if (!tea.placemat || s.food !== glass || s.foodLeft !== full - 1) return 0
+    tea.spoon = Infinity
+    if (here() || n) bag.rememberTea(n)
+    return n
+  }
   function reset(count = 0, walkers = 0) {
+    tea.spoon = Infinity
     const table = fresh()
     if (count && !guest()) {
       table.cups.fill(full, 0, min(count, walkers, chairs.length))
@@ -186,6 +208,12 @@ export function teaPlay({ s, bag, hold, offBy, fits = () => true, sound = () => 
   function step(dt) {
     last = clock()
     waiting -= dt
+    if (day !== s.watch?.day || s.food !== glass || s.foodLeft !== full || !tea.placemat) tea.spoon = Infinity
+    else if (tea.addingSugar) {
+      const before = tea.spoon
+      tea.spoon += dt
+      if (before < lumpDrop && tea.spoon >= lumpDrop && bag.sweetenTea()) sound('clink', s, .42)
+    }
     if (tea.boil !== null) {
       const before = tea.boil
       tea.boil += dt
@@ -217,7 +245,7 @@ export function teaPlay({ s, bag, hold, offBy, fits = () => true, sound = () => 
     previous = settings
     const lively = tea.boil !== null || tea.act || tea.pot && tea.brewed < steaming || tea.cups.some((n, i) => n && tea.since[i] < steaming) ||
       tea.poured < steaming && (settings ? settings.some(left => left & 1) : tea.breakfast & 1)
-    return changed || !!lively
+    return changed || !!lively || tea.addingSugar
   }
   // A page in the background stands still, but its guests go on.
   function catchUp() {
@@ -225,10 +253,10 @@ export function teaPlay({ s, bag, hold, offBy, fits = () => true, sound = () => 
     if (gap > .5) step(gap)
   }
   return {
-    target, use, requested, match, step, row: () => writeTea(tea), fresh: reset,
+    target, use, sip, requested, match, step, row: () => writeTea(tea), fresh: reset,
     status: () => {
       const found = target(), settings = tea.settings
-      return { boil: tea.boil, hot: hot(tea), pot: tea.pot, cups: [...tea.cups], ...(tea.dish && { dish: tea.dish }), ...(tea.breakfast && { breakfast: tea.breakfast }), ...(settings && { settings }), busy: tea.act?.act ?? null, offer: found ? { act: found.act, ...(found.place !== undefined && { place: found.place }), ...(found.who && { who: found.who.me ? 'me' : found.who.slot }) } : null }
+      return { ...(tea.lumps && { lumps: tea.lumps }), boil: tea.boil, hot: hot(tea), pot: tea.pot, cups: [...tea.cups], ...(tea.dish && { dish: tea.dish }), ...(tea.breakfast && { breakfast: tea.breakfast }), ...(settings && { settings }), busy: tea.act?.act ?? null, offer: found ? { act: found.act, ...(found.place !== undefined && { place: found.place }), ...(found.who && { who: found.who.me ? 'me' : found.who.slot }) } : null }
     },
   }
 }
