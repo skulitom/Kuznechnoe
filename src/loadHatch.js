@@ -6,6 +6,7 @@ import { granitePlate } from './granitePlate.js'
 import { tr } from './language.js'
 import { loadHatch, loadHatchTarget, nearHatch } from './loadHatchPlan.js'
 import { carbonLabel, drawPencil, pencilStrip } from './pencil.js'
+import { pointerDrag } from './pointerDrag.js'
 import { benchLanding } from './returnVisit.js'
 
 export const hatchLabel = act => act === 'open' ? tr('Открыть люк для проб', 'Open sample hatch')
@@ -102,7 +103,7 @@ export function openLoad({ s, bag, icon, modal, dialog, valid, sound }) {
   const tabs = [...tray.querySelectorAll('[data-layer]')]
   const status = tray.querySelector('[data-load-status]'), send = tray.querySelector('[data-load-send]')
   const active = () => modal.open && modal.contains(tray) && valid() && pending === bag.loadPending
-  let cut, origin
+  let cut
   const line = pending || drawPencil(strip, refresh)
   function refresh() {
     if (send) send.hidden = cut !== 2 || line.length === 0
@@ -128,17 +129,15 @@ export function openLoad({ s, bag, icon, modal, dialog, valid, sound }) {
     show((cut + (e.key === 'ArrowRight' ? 1 : 2)) % 3)
     tabs[cut].focus({ preventScroll: true })
   }
-  image.onpointerdown = e => {
-    if (e.button !== 0 || origin) return
-    image.setPointerCapture(e.pointerId)
-    origin = { id: e.pointerId, x: e.clientX, cut }
-  }
-  image.onpointermove = e => {
-    if (origin?.id !== e.pointerId) return
-    const delta = (e.clientX - origin.x) / image.clientWidth
-    show(Math.min(2, Math.max(0, origin.cut + Math.round(delta * 4))))
-  }
-  image.onlostpointercapture = e => { if (origin?.id === e.pointerId) origin = undefined }
+  pointerDrag(image, e => {
+    const first = cut, width = image.clientWidth
+    if (!width) return
+    function turn(step) {
+      const delta = (step.clientX - e.clientX) / width
+      show(Math.min(2, Math.max(0, first + Math.round(delta * 4))))
+    }
+    return { move: turn, up: turn }
+  })
   if (send) {
     send.onclick = () => {
       if (!active() || cut !== 2 || !line.length) return

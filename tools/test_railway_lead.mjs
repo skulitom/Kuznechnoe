@@ -89,7 +89,8 @@ function desk() {
     modal.open = true
     feed = {}
     const nodes = { h2: {}, '[data-feed]': feed, '[role=status]': {}, '[data-file]': { focus() {} }, '[data-tag]': { focus() {} } }
-    nodes['[data-slide]'] = { setAttribute() {}, focus() {} }
+    nodes['[data-slide]'] = { setAttribute(name, value) { this[name] = value }, focus() {},
+      addEventListener(type, handle) { this['on' + type] = handle } }
     nodes['[data-stencil]'] = { setAttribute() {} }
     nodes['[data-left]'] = {}
     nodes['[data-right]'] = {}
@@ -363,9 +364,17 @@ test('an interrupted drag leaves the outbound ticket intact and a release can al
   const bag = { ...registered, railway: 1, railwayStep(next) { this.railway = next; return true } }
   view.visit({ s, bag, what: find(s, bag).what })
   const slider = view.modal.querySelector('.railPage').querySelector('[data-slide]')
-  Object.assign(slider, { clientWidth: 432, setPointerCapture(id) { assert.equal(id, 11) } })
+  Object.assign(slider, { clientWidth: 432, setPointerCapture(id) { this.captured = id },
+    hasPointerCapture(id) { return this.captured === id } })
   const start = { pointerId: 11, button: 0, clientX: 18 }
   const aligned = { ...start, clientX: 82 }
+  slider.onpointerdown(start)
+  slider.captured = undefined
+  slider.onpointermove(aligned)
+  assert.equal(slider['aria-valuenow'], -2)
+  slider.onkeydown({ key: 'End', preventDefault() {} })
+  assert.equal(slider['aria-valuenow'], 2, 'losing a touch frees the keyboard')
+  slider.onkeydown({ key: 'Home', preventDefault() {} })
   slider.onpointerdown(start)
   slider.onpointermove(aligned)
   assert.equal(bag.railway, 1)

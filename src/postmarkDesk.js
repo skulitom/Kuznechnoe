@@ -3,6 +3,7 @@ import { binKey } from './claimPlan.js'
 import { titleOf } from './items.js'
 import { tr } from './language.js'
 import { readPaper } from './paperReading.js'
+import { pointerDrag } from './pointerDrag.js'
 
 const marks = {
   moon: [Moon, 'Месяц', 'Moon'],
@@ -223,26 +224,23 @@ export function openPostmarks({ bag, icon, modal, dialog, sound, valid, bins, on
   slide(range.value)
   range.oninput = () => slide(range.value)
   range.focus({ preventScroll: true })
-  let drag
-  art.onpointerdown = e => {
-    if (locked || e.button !== 0 || drag) return
-    art.setPointerCapture(e.pointerId)
-    const box = art.getBoundingClientRect()
-    drag = { id: e.pointerId, first: e.clientX, step: box.width * 11 / 600, start: range.valueAsNumber }
+  pointerDrag(art, e => {
+    if (locked) return
+    const step = art.getBoundingClientRect().width * 11 / 600, start = range.valueAsNumber
+    if (!step) return
     sound('rustle')
-  }
-  art.onpointermove = e => {
-    if (drag?.id !== e.pointerId) return
-    const delta = (e.clientX - drag.first) / drag.step
-    if (Math.abs(delta) >= .5) drag.moved = true
-    const value = Math.round(drag.start + delta)
-    // Catch a registration hole even when a fast swipe skips a frame.
-    slide(value * drag.start < 0 ? 0 : value)
-  }
-  art.onpointerup = e => {
-    if (drag?.id !== e.pointerId || drag.moved) return
-    const offset = range.valueAsNumber
-    slide(offset - Math.sign(offset) * Math.min(3, Math.abs(offset)))
-  }
-  art.onlostpointercapture = () => { drag = null }
+    let moved = false
+    function move(at) {
+      const delta = (at.clientX - e.clientX) / step
+      moved ||= Math.abs(delta) >= .5
+      const value = Math.round(start + delta)
+      // Catch a registration hole even when a fast swipe skips a frame.
+      slide(value * start < 0 ? 0 : value)
+    }
+    return { move, up(at) {
+      if (moved || Math.abs(at.clientX - e.clientX) >= step / 2) return move(at)
+      const offset = range.valueAsNumber
+      slide(offset - Math.sign(offset) * Math.min(3, Math.abs(offset)))
+    } }
+  })
 }

@@ -151,9 +151,11 @@ function strip() {
   Object.assign(tip, attrs)
   const paper = {
     ...attrs,
+    addEventListener(type, handle) { this['on' + type] = handle },
     createSVGPoint: () => ({ matrixTransform(fn) { return fn(this) } }),
     getScreenCTM: () => ({ inverse: () => p => ({ x: (p.x - 10) / 2, y: (p.y - 20) / 2 }) }),
     setPointerCapture(id) { this.captured = id },
+    hasPointerCapture(id) { return this.captured === id },
     querySelector: key => ({ path, circle: tip })[key],
   }
   const line = drawPencil({ querySelector: key => ({ '[data-pencil]': paper, '[data-undo-pencil]': undo })[key] })
@@ -188,6 +190,21 @@ test('dragging uses the paper bounds, ignores a second finger and undoes one str
   assert.deepEqual(line, sample.slice(0, 3))
   undo.click()
   assert.ok(!line.length && !path.d && undo.disabled)
+})
+
+test('losing the pencil does not leave marks on hover or lock out keyboard drawing', () => {
+  const { paper, pointer, line, key, undo } = strip()
+  pointer('pointerdown', 2, 4)
+  paper.captured = undefined
+  pointer('pointermove', 14, 12)
+  assert.deepEqual(line, [point(2, 4)])
+  assert.ok(key('ArrowRight') && key(' '))
+  assert.deepEqual(line, [point(2, 4), -1, point(6, 4)])
+  pointer('pointerdown', 22, 15)
+  pointer('pointermove', 32, 14)
+  undo.click()
+  pointer('pointerup', 40, 10)
+  assert.deepEqual(line, [point(2, 4), -1, point(6, 4)], 'lifting after Undo cannot put a stroke back')
 })
 
 test('keyboard drawing, single dots and undo remain usable at the stroke limit', () => {

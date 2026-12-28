@@ -1,4 +1,5 @@
 import { tr } from './language.js'
+import { pointerDrag } from './pointerDrag.js'
 
 const pitch = 32, x = i => 88 + pitch * i, start = -2
 const row = (list, draw) => list.map(draw).join('')
@@ -43,7 +44,7 @@ export function ticketSlide(sign, holes) {
 export function slideTicket(page, holes, valid, stamp) {
   const strip = page.querySelector('[data-slide]'), paper = page.querySelector('[data-stencil]')
   const left = page.querySelector('[data-left]'), right = page.querySelector('[data-right]')
-  let offset, drag
+  let offset
   function move(value) {
     offset = Math.max(-2, Math.min(2, value))
     paper.setAttribute('transform', `translate(${offset * pitch} 0)`)
@@ -61,31 +62,18 @@ export function slideTicket(page, holes, valid, stamp) {
   left.onclick = () => release(offset - 1)
   right.onclick = () => release(offset + 1)
   strip.onkeydown = e => {
-    if (drag || e.altKey || e.metaKey || e.ctrlKey) return
+    if (drag.active || e.altKey || e.metaKey || e.ctrlKey) return
     const step = { ArrowLeft: -1, ArrowRight: 1, Home: -4, End: 4 }[e.key]
     if (!step) return
     e.preventDefault()
     release(offset + step)
   }
-  strip.onpointerdown = e => {
-    if (drag || e.button !== 0 || !valid(strip)) return
-    strip.setPointerCapture(e.pointerId)
-    drag = { id: e.pointerId, x: e.clientX, offset, unit: strip.clientWidth * pitch / 432 }
-  }
-  strip.onpointermove = e => {
-    if (drag?.id === e.pointerId) move(drag.offset + Math.round((e.clientX - drag.x) / drag.unit))
-  }
-  strip.onpointerup = e => {
-    if (drag?.id !== e.pointerId) return
-    strip.onpointermove(e)
-    drag = null
-    release(offset)
-  }
-  strip.onlostpointercapture = e => {
-    if (drag?.id !== e.pointerId) return
-    move(drag.offset)
-    drag = null
-  }
+  const drag = pointerDrag(strip, e => {
+    if (!valid(strip) || !strip.clientWidth) return
+    const from = offset, unit = strip.clientWidth * pitch / 432
+    const at = step => from + Math.round((step.clientX - e.clientX) / unit)
+    return { move: step => move(at(step)), up: step => release(at(step)), cancel: () => move(from) }
+  })
   move(start)
   strip.focus({ preventScroll: true })
 }

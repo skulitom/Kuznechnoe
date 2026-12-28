@@ -1,5 +1,6 @@
 import { pencilLimit, readPencil } from './claimPlan.js'
 import { tr } from './language.js'
+import { pointerDrag } from './pointerDrag.js'
 import { Pencil, Undo2 } from 'lucide'
 
 function strokes(line) {
@@ -42,7 +43,7 @@ export function drawPencil(root, onChange) {
   const paper = root.querySelector('[data-pencil]'), undo = root.querySelector('[data-undo-pencil]')
   const path = paper.querySelector('path'), tip = paper.querySelector('circle')
   const line = []
-  let pointer, fresh = true, x = 128, y = 32
+  let fresh = true, x = 128, y = 32
   function redraw() {
     path.setAttribute('d', strokes(line))
     paper.toggleAttribute('data-full', line.length >= pencilLimit - 1)
@@ -64,33 +65,26 @@ export function drawPencil(root, onChange) {
     tip.setAttribute('cy', y)
   }
   function trace(e) {
-    if (pointer !== e.pointerId) return
     // The sheet is tilted, so the bounding rectangle misses the pencil tip at either end.
     const point = paper.createSVGPoint()
     point.x = e.clientX
     point.y = e.clientY
-    const { x: a, y: b } = point.matrixTransform(paper.getScreenCTM().inverse())
+    const matrix = paper.getScreenCTM()
+    if (!matrix) return
+    const { x: a, y: b } = point.matrixTransform(matrix.inverse())
+    if (!Number.isFinite(a) || !Number.isFinite(b)) return
     if (!fresh && e.type === 'pointermove' && Math.hypot(a - x, b - y) < 2) return
     move(a, b)
     dot()
   }
-  paper.onpointerdown = e => {
-    if (pointer !== undefined || e.button !== 0) return
-    pointer = e.pointerId
+  const stroke = pointerDrag(paper, e => {
     tip.toggleAttribute('data-down', false)
-    paper.setPointerCapture(pointer)
     fresh = true
     trace(e)
-  }
-  paper.onpointermove = trace
-  paper.onpointerup = e => { trace(e); finish(e) }
-  paper.onlostpointercapture = paper.onpointercancel = finish
-  function finish(e) {
-    if (pointer !== e.pointerId) return
-    pointer = undefined
-    fresh = true
-  }
+    return { move: trace, up(e) { trace(e); fresh = true }, cancel() { fresh = true } }
+  })
   undo.onclick = () => {
+    stroke.cancel()
     line.splice(Math.max(0, line.lastIndexOf(-1)))
     fresh = true
     tip.toggleAttribute('data-down', false)
@@ -98,7 +92,7 @@ export function drawPencil(root, onChange) {
   }
   const steps = { ArrowLeft: [-4, 0], ArrowRight: [4, 0], ArrowUp: [0, -4], ArrowDown: [0, 4] }
   paper.onkeydown = e => {
-    if (pointer !== undefined) return
+    if (stroke.active) return
     if (Object.hasOwn(steps, e.key)) {
       const [dx, dy] = steps[e.key]
       move(x + dx, y + dy)

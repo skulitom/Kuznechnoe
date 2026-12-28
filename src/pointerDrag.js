@@ -1,25 +1,39 @@
 // One finger or the left mouse button owns a drag. If another element
 // takes capture before the first move, we may never get lostpointercapture.
+// Return the move handler from begin, or { move, up, cancel } when releasing
+// and abandoning the drag have different effects.
 export function pointerDrag(surface, begin) {
   let active
-  surface.addEventListener('pointerdown', e => {
-    if (e.button || active && surface.hasPointerCapture(active.id)) return
+  function cancel() {
+    const previous = active
     active = null
-    const move = begin(e)
-    if (!move) return
+    previous?.cancel?.()
+  }
+  function current() {
+    if (active && !surface.hasPointerCapture(active.id)) cancel()
+    return active
+  }
+  surface.addEventListener('pointerdown', e => {
+    if (e.button) return
+    if (active?.id === e.pointerId) cancel()
+    if (current()) return
+    const handlers = begin(e)
+    if (!handlers) return
     surface.setPointerCapture(e.pointerId)
-    active = { id: e.pointerId, move }
+    active = typeof handlers === 'function' ? { id: e.pointerId, move: handlers } : { id: e.pointerId, ...handlers }
   })
   surface.addEventListener('pointermove', e => {
-    if (active?.id !== e.pointerId) return
-    if (!surface.hasPointerCapture(active.id) || e.pointerType === 'mouse' && !(e.buttons & 1)) {
-      active = null
-      return
-    }
+    if (current()?.id !== e.pointerId) return
+    if (e.pointerType === 'mouse' && !(e.buttons & 1)) return cancel()
     active.move(e)
   })
-  function stop(e) {
-    if (active?.id === e.pointerId) active = null
-  }
-  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) surface.addEventListener(type, stop)
+  surface.addEventListener('pointerup', e => {
+    if (current()?.id !== e.pointerId) return
+    const finished = active
+    active = null
+    finished.up?.(e)
+  })
+  for (const type of ['pointercancel', 'lostpointercapture'])
+    surface.addEventListener(type, e => { if (active?.id === e.pointerId) cancel() })
+  return { cancel, get active() { return !!current() } }
 }
