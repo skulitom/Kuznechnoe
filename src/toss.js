@@ -610,14 +610,17 @@ export function tossPlay({ s, player, bag, rooms, hold, recycled = () => {}, sto
   }
   // Reaching for an ordinary bin with one thing in hand must never spend
   // the rest of the stack or a part set aside for a project.
-  const looseEmpty = () => s.fling === Infinity && isRest(s.food) && bag.partsRoll().spare.has(s.food) ? s.food : undefined
-  function binOne(k) {
+  const spareEmpty = k => s.fling === Infinity && isRest(k) && bag.partsRoll().spare.has(k)
+  const looseEmpty = () => spareEmpty(s.food) ? s.food : undefined
+  function binOne(k, pocket = false) {
     const to = opening()
-    if (!to || !k || k !== looseEmpty() || bag.binCapacity(0, s.overnight?.gear)) return
+    if (!to || !spareEmpty(k) || (pocket ? isRest(s.food) : k !== s.food) || bag.binCapacity(0, s.overnight?.gear)) return
     if (!intoBin(to, k, filled(to.i), .4)) return 'full'
     bag.eatFood(k)
-    s.fling = s.flung = 0
-    after = null
+    if (!pocket) {
+      s.fling = s.flung = 0
+      after = null
+    }
     return true
   }
   function tidy() {
@@ -631,19 +634,29 @@ export function tossPlay({ s, player, bag, rooms, hold, recycled = () => {}, sto
       for (let i = 0; i < count; i++) bag.bin()
       return true
     }
-    let n = 0, lies = filled(to.i)
+    let n = 0
+    const lies = filled(to.i)
     const { spare } = bag.partsRoll()
     const keys = [...spare.keys()].reverse()
     if (spare.has(s.food)) keys.unshift(...keys.splice(keys.indexOf(s.food), 1))
-    for (const k of keys) for (let left = spare.get(k); left && bag.eatFood(k); left--) {
-      if (n >= 5) continue
-      intoBin(to, k, lies++, .4 + .13 * n++)
+    // Show up to five throws but save each stack just once. If a shared
+    // walk can't accept a throw, keep that pack and the rest of the bag.
+    for (const k of keys) {
+      const count = spare.get(k)
+      let accepted = 0
+      while (accepted < count && n < 5 && intoBin(to, k, lies + n, .4 + .13 * n)) {
+        n++
+        accepted++
+      }
+      if (n === 5) accepted = count
+      if (accepted) bag.eatFood(k, accepted)
+      if (accepted < count) break
     }
     if (isRest(s.food) && !bag.portions(s.food)) {
       s.fling = s.flung = 0
       after = null
     }
-    return true
+    return n > 0
   }
   // A visitor may have a working reader even if the host does not.
   // Clear shared empties on landing so a refund cannot be claimed twice.

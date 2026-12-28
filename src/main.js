@@ -298,6 +298,7 @@ import './postmarkDesk.css'
 import { openPostmarks } from './postmarkDesk.js'
 import { copyCall, mailCall } from './mailNotice.js'
 import { openClaim, claimLabel, claimOffer, claimUseLabel, lidOffer, sheetLabel } from './claimDesk.js'
+import { binLabel, binOffer } from './binActions.js'
 import { lidPaper } from './claimPaper.js'
 import './claimDesk.css'
 import { railwayTarget, railwayLabel, openRailway } from './railwayLead.js'
@@ -2718,9 +2719,12 @@ const providers = [
   () => s.finds === 'leaves' && leafOffer(),
   // Next to a bin a bottle on the ground goes first while you look at the bottle, but no seat does.
   () => {
-    if (story() && (!canReachBin() || isRest(s.food) || !s.hasToken && s.claimStage !== 'sent')) return
+    if (!canReachBin() || story() && (isRest(s.food) || !s.hasToken && s.claimStage !== 'sent')) return
     const b = !s.seat && !collectionAvailable() && tosses?.bin()
-    return b && { kind: 'bin', what: true, at: b, off: Math.min(.2, Math.max(0, offBy(b) - .12)) }
+    if (!b) return
+    const target = { kind: 'bin', what: true, at: b, off: Math.min(.2, Math.max(0, offBy(b) - .12)) }
+    if (bag.binCapacity(0, s.overnight?.gear)) return { ...target, count: tosses.empties() }
+    return binOffer(target, bag, isRest(s.food) && s.food)
   },
   () => {
     const what = !s.seat && wild?.target()
@@ -3251,7 +3255,7 @@ function interact(expected, picked) {
   // Choosing a row closes the dialog between two multiplayer samples.
   // Refresh our hands now or the offer still sees a busy player.
   if (picked && friends.others.length) friends.remember()
-  const { kind, what, id, stock, at, intent, sheet } = prompt.action(expected, picked) ?? {}
+  const { kind, what, id, stock, at, intent, sheet, pocket: fromBag } = prompt.action(expected, picked) ?? {}
   dirty = true
   if (!kind) return
   if (what === 'busy') return
@@ -3636,7 +3640,11 @@ function interact(expected, picked) {
     }
   } else if (kind === 'parcel') openCollection(what)
   else if (kind === 'discard') {
-    if (!turningDay && !friends.waiting && tosses.binOne(what) === 'full') refuse()
+    if (turningDay || friends.waiting) return
+    const done = tosses.binOne(what, fromBag)
+    if (done === 'full') return refuse()
+    if (done && fromBag) reachOut()
+    prompt.clear()
   }
   else if (kind === 'bin') {
     if (!turningDay && !friends.waiting) tosses.tidy()
@@ -3877,12 +3885,7 @@ function actionLabel(here, menu = false) {
   if (here.kind === 'cleats' || here.kind === 'footwear' || here.kind === 'bandage') return fieldLabel(here)
   if (here.sheet) return [sheetLabel(here), here.intent === 'inspect' ? ScanSearch : NotebookPen, { item: here.sheet }]
   if (here.kind === 'claim') return [claimLabel('claim', s.claimStage, here.what, bag), NotebookPen]
-  if (here.kind === 'discard') return [tr('Выбросить ', 'Bin the ') + tr(...food(here.what).ask), Trash2, { item: here.what }]
-  if (here.kind === 'bin') {
-    const count = here.count ?? tosses.empties()
-    return [menu ? tr('Выбросить свободную тару · ', 'Bin spare empties · ') + count
-      : count > 1 ? tr('Выбросить пустое · ', 'Bin the empties · ') + count : tr('Выбросить', 'Put in the bin'), Trash2]
-  }
+  if (here.kind === 'discard' || here.kind === 'bin') return binLabel(here, menu)
   if (here.kind === 'pal') return palLabel(here, friends.nameOf)
   if (here.kind === 'cat' || here.kind === 'animal') return animalLabel(here)
   if (here.kind === 'hearth') return fireLabel(here, menu)

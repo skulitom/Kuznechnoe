@@ -37,6 +37,10 @@ test('the pack, letter, inspection and spare empties are separate choices at one
   const all = aim().more[0]
   assert.equal(all.kind, 'bin')
   assert.equal(all.count, 3)
+  const single = aim().more.find(o => o.what === bottle)
+  assert.ok(single.pocket)
+  assert.equal(resolveChoice(aim(bottle), single), undefined)
+  assert.equal(resolveChoice(aim(null, b), single), undefined)
   assert.equal(resolveChoice(one, all), undefined)
   assert.deepEqual(bag.state(), before)
   assert.ok(bag.takePaper('envelope'))
@@ -45,9 +49,11 @@ test('the pack, letter, inspection and spare empties are separate choices at one
   assert.equal(resolveChoice(aim(), all).count, 3)
   bag.lent.add(item)
   assert.equal(aim(item).kind, 'claim')
-  assert.equal(aim().more.at(-1).count, 2)
+  assert.equal(aim().more.find(o => o.kind === 'bin').count, 2)
+  assert.equal(resolveChoice(aim(), single).what, bottle)
   assert.equal(resolveChoice(aim(), all), undefined)
   bag.lent.add(bottle)
+  assert.equal(resolveChoice(aim(), single), undefined)
   assert.deepEqual(aim().more.map(o => o.intent), ['inspect'])
 })
 

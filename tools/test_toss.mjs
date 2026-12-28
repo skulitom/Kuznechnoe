@@ -1,4 +1,5 @@
 import { collectToken } from './tokenFixture.mjs'
+import { binLabel, binOffer } from '../src/binActions.js'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import * as T from 'three'
@@ -764,6 +765,32 @@ test('what is in a bin is checked, and nobody picks it up again', () => {
   assert.equal(binAhead([], { x: 0, y: 1.6, z: 0 }, 0, 0), undefined)
 })
 
+test('bulk disposal saves each stack once and retains any packs a shared walk cannot take', () => {
+  const bins = [{ i: 2, x: 0, y: .6, z: -1.1, r: .34, deep: .25, wide: .1 }]
+  for (const limit of [0, 2, 5]) {
+    let accepted = 0
+    const { bag, toss } = thrower({ pitch: .6 }, open, () => .37, bins, {
+      send() {
+        if (accepted === limit) return false
+        accepted++
+        return true
+      },
+    })
+    const k = remainder('pepsi')
+    bag.buyFood(k, 9)
+    const spend = bag.eatFood, saved = []
+    bag.eatFood = (pack, count) => {
+      saved.push(count)
+      return spend(pack, count)
+    }
+    assert.equal(toss.tidy(), limit > 0)
+    const used = limit === 5 ? 9 : limit
+    assert.equal(bag.portions(k), 9 - used)
+    assert.equal(accepted, limit)
+    assert.deepEqual(saved, used ? [used] : [])
+  }
+})
+
 test('the cassette player is never thrown', () => {
   const t = thrower()
   t.bag.buyFood(deckId)
@@ -851,6 +878,51 @@ test('bulk disposal skips pinned empties, including one held bottle from a stack
   assert.ok(!toss.binOne(bottle))
   assert.ok(bag.pinProject('wraps', false))
   assert.equal(toss.empties(), 2)
+})
+
+test('every spare has a picture and a label identifying its source in the bin menu', () => {
+  for (const what of foodIds.filter(isRest)) {
+    const option = { kind: 'discard', what, pocket: true }
+    const [name, , { item }] = binLabel(option, true)
+    assert.equal(item, what)
+    assert.ok(name.length > binLabel(option, false)[0].length)
+    assert.doesNotMatch(name, /undefined/)
+  }
+})
+
+test('an ordinary bin accepts a specific spare directly from a pocket without a throw or a change of hand', () => {
+  const bins = [{ i: 2, x: 0, y: .6, z: -1.1, r: .34, deep: .25, wide: .1 }]
+  const { bag, hold, toss, lying, run, s, fill } = thrower({ pitch: .6 }, open, () => .37, bins)
+  const bottle = remainder('buratino'), carton = remainder('prosto')
+  bag.buyFood('alenka')
+  bag.buyFood('tetrad')
+  bag.buyFood(carton, 2)
+  bag.buyFood(bottle, 3)
+  assert.ok(bag.craft('roll', 1, carton, 'tetrad'))
+  assert.ok(bag.pinProject('wraps', true))
+  hold('alenka')
+  const offer = () => binOffer({ kind: 'bin', at: toss.opening(), what: true }, bag, isRest(s.food) && s.food)
+  const bulk = offer()
+  assert.equal(bulk.count, 2)
+  assert.deepEqual(bulk.more.map(o => o.what), [bottle])
+  assert.ok(!toss.binOne(carton, true), 'the carton is pinned')
+  assert.equal(toss.binOne(bottle, true), true)
+  assert.equal(s.fling, Infinity)
+  run(.7)
+  assert.equal(s.food, 'alenka')
+  assert.equal(bag.portions(bottle), 2)
+  assert.deepEqual([...lying.values()].map(v => [v.k, v.b]), [[bottle, 2]])
+  assert.equal(offer().more, undefined, 'no duplicate action for a single spare')
+  assert.equal(offer().id, bottle)
+  hold(bottle)
+  assert.equal(offer().kind, 'discard')
+  assert.equal(offer().more, undefined)
+  assert.ok(!toss.binOne(bottle, true), 'a held pack must use the in-hand action')
+  hold('alenka')
+  fill()
+  assert.equal(toss.binOne(bottle, true), 'full')
+  assert.equal(bag.portions(bottle), 2)
+  assert.equal(s.food, 'alenka')
 })
 
 test('an ordinary lid takes only the held carton and leaves the rest in the bag', t => {
