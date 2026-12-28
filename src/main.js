@@ -96,7 +96,9 @@ import { trailBit, wholeTrail, canAnswerTishka, canMarkPoster } from './tishkaCa
 import { nextTrailLead, trailAction, trailDetail } from './tishkaNotes.js'
 import { badgeIcons, makePhone } from './phone.js'
 import { previewWalker } from './previewWalker.js'
-import { networking, together } from './together.js'
+import { together } from './together.js'
+import { crewLobby } from './crewLobby.js'
+import { networking } from './partyInvite.js'
 import { holdScripts } from './pageVersion.js'
 import { asset, binary, download, photoURL, previewURL } from './assets.js'
 import {
@@ -234,7 +236,7 @@ import { eyelids } from './eyelids.js'
 import { readDeck } from './tapePlan.js'
 import { deckId, isTape, tapeNumber } from './tapeList.js'
 import { toolOf } from './fitPlan.js'
-import { advanceSample, discoveryLog } from './crewSave.js'
+import { advanceSample, discoveryLog, takeStart } from './crewSave.js'
 import { storyClock } from './storyClock.js'
 import { skyClock } from './daylight.js'
 import { canPrint, printerApproach, printerOrigin, printerTarget, printerTray, tokenTarget } from './mineToken.js'
@@ -5612,7 +5614,12 @@ function makeMap(town, sample) {
     dirty = true
   })
 }
-async function start(resumeView) {
+async function start(resumeView, intent, lobby) {
+  // Paint the invitation before even the first WebGL context can stall input.
+  if (lobby) await new Promise(resolve => {
+    const late = setTimeout(resolve, 100)
+    requestAnimationFrame(() => setTimeout(() => { clearTimeout(late); resolve() }))
+  })
   if (resumeView?.mode === 'aerial') Object.assign(s, resumeView)
   // Build the miniature while the town loads. This never blocks startup.
   const preview = previewWalker({ s, bag, slot: mySlot, reduced })
@@ -5634,7 +5641,9 @@ async function start(resumeView) {
   })
   if (location.hash.startsWith('#together=') || hadGroup()) networking().catch(() => {})
   if (worldContext(canvas)) {
-    world = await createWorld(canvas, townData, loadingBar(el('loading')), mistiness(s) > 0, beginning(), reduced)
+    const progress = loadingBar(el('loading'), undefined, undefined, lobby?.report)
+    world = await createWorld(canvas, townData, progress, mistiness(s) > 0, beginning(), reduced)
+    lobby?.loading(.87, tr('Готовим квартиру…', 'Preparing the flat…'))
     if (tuning.resolution !== 1) world.resize(tuning.resolution)
     if (world.software) el('app').classList.add('software')
     // A lost graphics card comes back with an empty picture, even when nobody moves.
@@ -5644,6 +5653,8 @@ async function start(resumeView) {
     data = world.data
     H = world.H
   } else {
+    if (lobby) return lobby.failed(tr('Для совместной игры нужен WebGL 2. Включите аппаратное ускорение или попробуйте другой браузер.',
+      'Playing together requires WebGL 2. Enable hardware acceleration or try another browser.'))
     const [town, height] = await Promise.all([townData, binary('height')])
     data = town
     const grid = new Int16Array(height)
@@ -6045,7 +6056,7 @@ async function start(resumeView) {
   }
   if (journal) progress(questBits(s, bag))
   friends = together({
-    journal, watch: s.watch,
+    lobby, journal, watch: s.watch,
     trailNow: () => bag.tishkaTrail,
     onTrail(bits) {
       if (!bag.followTishka(bits)) return false
@@ -6267,17 +6278,20 @@ async function start(resumeView) {
   }, preview)
   dock()
   sync()
-  const place = world && lastPlace()
+  const place = !lobby && world && lastPlace()
   if (place) {
     travel(place)
     resumed = finePointer()
+  } else if (lobby) {
+    // The shared wake-up waits for the host's release, even on a fast PC.
+    inOwnBed(true)
   } else if (!resumeView) {
     // An invitation is answered in bed, too.
     if (onFoot() && !location.hash.startsWith('#walk=')) inOwnBed(!location.hash && !hadGroup())
     openLocation()
     if (keepMap && world && guide.selected && !guide.selected.lines) visit(guide.selected)
   }
-  friends.resume()
+  friends.resume(intent)
   // An invitation or returning group needs the live loop to synchronise.
   let waking = s.seat?.woken && !location.hash && !friends.active && !friends.waiting && !modal.open
   const track = journal && mountQuest({ app: el('app'), icon, s, bag })
@@ -6288,7 +6302,7 @@ async function start(resumeView) {
     if (closing || !friends.active) keepForLater(s, window, closing)
   }
   remember = (closing = false) => {
-    if (discarded) return
+    if (discarded || lobby?.open) return
     const place = views.checkpoint(player)
     rememberPlace(place, closing)
     if (s.watch && friends.schedulesBlasts && !friends.visiting) {
@@ -6624,7 +6638,7 @@ async function start(resumeView) {
   }
   const restScene = behindDialog()
   const loop = gameLoop({
-    s, friends, draw, diagnostics: freezes, paused: () => !!pauseMenu || discarded,
+    s, friends, draw, diagnostics: freezes, paused: () => !!pauseMenu || discarded || !!lobby?.open,
     update: world ? world.surfaces.limitPreparation(update) : update,
     skipDraw: stamp => restScene(stamp, s.mode, modal.open && (!finePointer() || inspector?.active || phone?.isOpen())) || world?.frames?.busy(s.mode, s.weather) || picture.uncover(s),
   })
@@ -6791,21 +6805,24 @@ async function start(resumeView) {
       (_, v) => (typeof v === 'number' ? +v.toFixed(3) : v),
     )
   }
-  if (!early) await world?.ready(s, waking)
-  if (waking) loop.prime()
+  if (!early) await world?.ready(s, waking || !!lobby)
+  lobby?.loading(.94, tr('Готовим первый кадр…', 'Preparing the first view…'))
+  if (waking || lobby) loop.prime()
   else loop.start()
   if (await world?.complete()) {
     dirty = true
     loop.draw()
   }
+  lobby?.loading(.98, tr('Последние штрихи…', 'Finishing touches…'))
   await world?.shown()
   // A browser may close a busy tab before the final pagehide reaches us.
   // Have a starting point ready even if the player leaves immediately.
-  if (!discarded && !friends.active) rememberPlace(views.checkpoint(player))
+  if (!discarded && !friends.active && !lobby) rememberPlace(views.checkpoint(player))
   closeTips()
+  friends.loaded()
   el('loading').remove()
   freezes.ready(world?.software)
-  if (waking) {
+  if (waking || lobby) {
     waking = false
     loop.start()
   }
@@ -6820,16 +6837,20 @@ function begin(interrupted) {
   if (interrupted?.sky) Object.assign(s, interrupted.sky)
   reduced = quietUI()
   el('app').classList.toggle('quietCues', tuning.calm)
-  closeTips = tipReader(el('tip'))
-  start(interrupted?.view).catch(failed)
+  const intent = crew && takeStart()
+  const lobby = crewLobby({ app: el('app'), icon, start: intent })
+  closeTips = lobby ? () => {} : tipReader(el('tip'))
+  start(interrupted?.view, intent, lobby).catch(e => failed(e, lobby))
 }
-function failed(e) {
+function failed(e, lobby) {
   // The separate town download can still be pending. Leave Retry visible.
   startupFailed = true
   opening?.stop()
   el('loading').classList.remove('overMap')
   console.error(e)
   closeTips()
+  if (lobby?.open) return lobby.failed(tr('Не удалось загрузить посёлок. Проверьте подключение и повторите попытку.',
+    'The town couldn’t load. Check your connection and try again.'))
   el('loading').innerHTML = tr(
     '<b>Не удалось загрузить посёлок</b><span>Проверьте подключение к сети и повторите попытку.</span><button class="accent pill">Повторить</button>',
     '<b>Couldn’t load the landscape</b><span>Check your connection and try again.</span><button class="accent pill">Retry</button>',

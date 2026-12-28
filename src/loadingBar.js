@@ -11,7 +11,7 @@ const stages = {
 }
 const order = Object.keys(stages)
 
-export function loadingBar(root, wait = painted, pass = turn) {
+export function loadingBar(root, wait = painted, pass = turn, report) {
   const bar = root.querySelector('[role=progressbar]'), fill = bar.firstElementChild
   let files = 0, arrived = 0, built = 0, shown = 0
   // The browser moves the bar by itself while the page is busy building, so
@@ -22,6 +22,7 @@ export function loadingBar(root, wait = painted, pass = turn) {
     bar.setAttribute('aria-valuenow', String(Math.round(shown * 100)))
     fill.style.transitionDuration = busy ? '8s' : ''
     fill.style.transform = `scaleX(${shown.toFixed(4)})`
+    report?.(shown, root.querySelector('span').textContent)
   }
   return {
     get value() { return shown },

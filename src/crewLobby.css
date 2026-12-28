@@ -1,0 +1,268 @@
+#crewLobby {
+  position: fixed;
+  inset: 0;
+  isolation: isolate;
+  z-index: 14;
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: #0b222b;
+  color: #fff6df;
+  --paper: #ffcf78;
+  --faint: #bdd0cf;
+  --line: #e5f1e333;
+  --edge-gap: clamp(28px, 8vw, 160px);
+}
+#crewLobby .lakeScene,
+#crewLobby::before {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -2;
+  pointer-events: none;
+}
+#crewLobby::before {
+  content: '';
+  z-index: -1;
+  background: linear-gradient(90deg, #061d26f5, #102c35cb 31%, #102c351f 62%, transparent 85%);
+}
+#crewLobby .lobbyPage {
+  width: min(460px, 100% - 2 * var(--edge-gap));
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  margin-left: max(var(--edge-gap), env(safe-area-inset-left));
+  padding: max(22px, env(safe-area-inset-top)) 0 max(24px, env(safe-area-inset-bottom));
+}
+#crewLobby button,
+#crewLobby input {
+  border-radius: 10px;
+  min-height: 42px;
+  background: #35545b;
+  padding-inline: 14px;
+}
+#crewLobby button:is(:hover,:focus-visible) { background: #46666d }
+#crewLobby :focus-visible { outline-offset: 1px }
+#crewLobby #leaveWalk {
+  align-self: start;
+  font-size: 14px;
+  margin-bottom: clamp(16px, 3.6vh, 40px);
+  background: #0b222b7d;
+  box-shadow: inset 0 0 0 1px var(--line);
+  border-radius: 28px;
+}
+#crewLobby #leaveWalk:is(:hover,:focus-visible) { background: #37565c }
+.lobbyHeading div {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--paper);
+  font-size: 14px;
+  letter-spacing: .15em;
+  font-weight: 730;
+  text-transform: uppercase;
+  text-shadow: 0 1px 6px #05171e9c;
+}
+#lobbyTitle {
+  font-size: clamp(50px, min(6.7vw, 10vh), 100px);
+  line-height: 1.02;
+  font-weight: 810;
+  letter-spacing: -.06em;
+  margin: 6px 0 clamp(14px, 2.6vh, 30px) -.045em;
+}
+.lobbyGroup {
+  border-radius: 20px;
+  background: #0c2730eb;
+  border: 1px solid var(--line);
+  padding: 18px 20px 14px;
+  box-shadow: 0 14px 28px #031b2338;
+}
+.lobbyPlan, .lobbyLoading > div:first-child {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.lobbyPlan { margin-bottom: 12px; font-size: 16px }
+.lobbyPlan div { display: flex; gap: 3px; background: #071c23; border-radius: 12px; padding: 3px }
+#crewLobby [data-size] {
+  min-height: 34px;
+  min-width: 42px;
+  background: transparent;
+  font-size: 15px;
+  padding: 0;
+}
+#crewLobby [data-size][aria-pressed=true] { background: var(--paper); color: #102a34; font-weight: 750 }
+.lobbyRoster { display: flex; flex-direction: column; gap: 6px }
+.lobbySeat {
+  min-height: 62px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: #1d3c46;
+  padding: 6px 14px 6px 9px;
+  border-radius: 12px;
+}
+.lobbySeat i {
+  border-radius: 50%;
+  display: grid;
+  width: 46px;
+  height: 46px;
+  place-items: center;
+  overflow: hidden;
+  flex: none;
+  background: #0c2730;
+  border: 1.5px solid var(--dye);
+}
+.lobbySeat i svg { max-width: 100% }
+.lobbySeat > div { min-width: 0; flex: 1 }
+.lobbySeat strong {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.lobbySeat small { font-size: 12px; display: block; color: var(--faint); margin-top: 1px }
+.lobbySeat label { cursor: text; display: flex; align-items: center; gap: 4px; color: var(--faint) }
+#crewLobby #ownName {
+  width: 100%;
+  padding: 0;
+  font-size: 16px;
+  font-weight: 700;
+  min-height: 23px;
+  background: none;
+  border-radius: 2px;
+  border: none;
+  color: #fff6df;
+}
+#crewLobby #ownName::placeholder { color: #fff6df; opacity: .85; font-weight: 560 }
+.lobbySeat b {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 13px;
+  margin-left: auto;
+  color: var(--faint);
+  font-weight: 540;
+}
+.lobbySeat b.confirmed { color: #95ebbc; font-weight: 720 }
+.lobbySeat.vacant {
+  border: 1px dashed #e5f1e345;
+  min-height: 56px;
+  order: 5;
+  color: var(--faint);
+  font-size: 14px;
+  background: transparent;
+}
+.lobbySeat.vacant i { height: 40px; margin-inline: -1px; background: none; border: 0 }
+.lobbyInvite { display: flex; gap: 6px; margin-top: 14px }
+#crewLobby #inviteLink {
+  min-width: 0;
+  flex: 1;
+  background: #081f26;
+  font-size: 13px;
+  border: 1px solid var(--line);
+  color: #d6e7e4;
+  text-overflow: ellipsis;
+  padding: 0 12px;
+}
+#lobbyStatus { color: #d6e7e4; font-size: 14px; line-height: 1.43; margin: 14px 0 }
+#lobbyStatus.problem { color: #ffb79d }
+#crewLobby .lobbyAction {
+  width: 100%;
+  min-height: 54px;
+  font-weight: 740;
+  font-size: 17px;
+  color: #112e36;
+  background: var(--paper);
+  border-radius: 12px;
+}
+#crewLobby .lobbyAction:is(:hover,:focus-visible) { background: #ffe1ab }
+#crewLobby #readyWalk[aria-pressed=true] { background: #234b4c; color: #adf9d2; box-shadow: inset 0 0 0 1px #7fdaa978 }
+#crewLobby #readyWalk[aria-pressed=true]:hover { background: #2d605b }
+#crewLobby details { font-size: 12px; color: var(--faint); line-height: 1.45 }
+#crewLobby summary { cursor: pointer; padding: 12px 0 0; width: fit-content }
+#crewLobby details[open] summary { padding-bottom: 6px }
+.lobbyLoading {
+  margin-top: clamp(16px, 3vh, 34px);
+  font-size: 14px;
+  font-weight: 560;
+  text-shadow: 0 1px 8px #071c23;
+}
+.lobbyLoading b { font-variant-numeric: tabular-nums; color: var(--paper) }
+.lobbyLoading [role=progressbar] { height: 5px; border-radius: 5px; overflow: hidden; margin-top: 9px; background: #e5f1e336 }
+.lobbyLoading i {
+  display: block;
+  height: 100%;
+  background: var(--paper);
+  transform-origin: left;
+  transition: transform .55s ease-out;
+}
+@media (max-aspect-ratio: 5/3) {
+  #crewLobby .lakeScene { width: 166.667dvh; left: 69%; transform: translateX(-69%) }
+}
+@media (max-width: 740px) {
+  #crewLobby { --edge-gap: clamp(12px, 4vw, 26px) }
+  #crewLobby::before { background: linear-gradient(0deg, #061c25f5, #0b232cd4 40%, #091f29a1 72%, #0a212a61) }
+  #crewLobby .lobbyPage { margin-inline: auto }
+  .lobbyGroup { padding: 14px; border-radius: 16px }
+  #crewLobby #copyInvite { padding: 0 10px; font-size: 13px }
+  #crewLobby .lobbyHeading div { color: #ffdda0 }
+}
+@media (max-height: 730px), (max-width: 480px) {
+  #crewLobby .lobbyPage { padding-block: max(12px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-bottom)) }
+  #crewLobby #leaveWalk { margin-bottom: 10px; min-height: 38px }
+  .lobbyHeading { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px }
+  #lobbyTitle { font-size: 40px; margin: 0; order: -1 }
+  .lobbyHeading div { font-size: 12px; letter-spacing: .08em }
+  .lobbyLoading { margin-top: 14px }
+  .lobbySeat { min-height: 56px; gap: 9px; padding-right: 10px }
+  .lobbySeat i { width: 40px; height: 40px }
+  .lobbySeat.vacant { min-height: 46px }
+  #lobbyStatus { margin: 11px 0; font-size: 13px }
+  #crewLobby .lobbyAction { min-height: 48px }
+}
+@media (max-height: 610px) and (min-width: 610px) {
+  #crewLobby .lobbyPage {
+    width: min(90%, 860px);
+    margin-inline: auto;
+    display: grid;
+    grid-template-columns: minmax(160px, 1fr) minmax(340px, 1.5fr);
+    grid-template-rows: auto 1fr auto;
+    gap: 12px 4vw;
+  }
+  .lobbyGroup { grid-column: 2; grid-row: 1 / 4; align-self: center; padding: 10px 12px }
+  .lobbyHeading { display: block; align-self: center }
+  #lobbyTitle { margin-top: 6px }
+  #crewLobby #leaveWalk { justify-self: start }
+  .lobbyPlan, #lobbyStatus { margin-block: 0 7px }
+  .lobbyInvite { margin-block: 8px }
+  .lobbySeat { min-height: 46px; padding-block: 2px }
+  .lobbySeat.vacant { min-height: 38px }
+  .lobbySeat.vacant i { height: 32px }
+}
+@media (max-height: 490px) and (min-width: 610px) {
+  #crewLobby .lobbyPage { width: min(95%, 880px); gap: 8px 3vw }
+  .lobbyRoster:has(.lobbySeat:nth-child(3)) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)) }
+  .lobbyRoster:has(.lobbySeat:nth-child(3)) .lobbySeat { gap: 5px; padding: 3px 6px; min-height: 48px }
+  .lobbySeat i { width: 34px; height: 34px }
+  .lobbySeat small { font-size: 10px }
+  .lobbySeat b, .lobbySeat.vacant { font-size: 12px }
+  .lobbySeat strong, #crewLobby #ownName { font-size: 14px }
+  .lobbyRoster:has(.lobbySeat:nth-child(3)) .lobbySeat b:not(.confirmed) { display: none }
+  .lobbyRoster:has(.lobbySeat:nth-child(3)) .lobbySeat b.confirmed { font-size: 0 }
+  .lobbyRoster:has(.lobbySeat:nth-child(3)) .lobbySeat label svg { display: none }
+  #crewLobby summary { padding-top: 6px }
+}
+@media (max-height: 680px) and (max-width: 609px) {
+  .lobbyGroup { padding: 9px 11px }
+  .lobbySeat, .lobbySeat.vacant { min-height: 44px; padding-block: 3px }
+  .lobbySeat i, .lobbySeat.vacant i { width: 36px; height: 36px }
+  .lobbyInvite { margin-top: 8px }
+  .lobbyPlan { margin-bottom: 8px }
+  .lobbyLoading { margin-top: 10px }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lobbyLoading i { transition: none }
+}

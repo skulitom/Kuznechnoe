@@ -163,6 +163,15 @@ function validGroup(group) {
 }
 const savedGroup = browser => validGroup(read(groupKey, browser))
 export const hadGroup = (browser = window) => returned(browser) && !!savedGroup(browser)
+
+// Only a refresh or a deliberate Resume can reclaim a waiting seat.
+// An ongoing walk still restores its town and pose through lastGroup.
+export function lastLobby(browser = window) {
+  if (!returned(browser) || !crew) return
+  const group = savedGroup(browser)
+  if (group?.lobby === true && [2, 3, 4].includes(group.waiting) && gameOfCode(group.code) === game) return lastGroup(browser)
+}
+
 // Read it once. A copy of the tab must not turn up as the same walker.
 export function lastGroup(browser = window, back = returned(browser)) {
   const group = savedGroup(browser)

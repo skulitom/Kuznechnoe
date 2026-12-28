@@ -70,7 +70,7 @@ export function mainMenu({ app, icon, begin, language, settings, multiplayer, pa
           ${paused && inStory ? button('menuSave', Save, tr('Сохранить игру', 'Save game'), '', 'aria-haspopup="dialog"') : ''}
           ${button('menuNewGame', current || active ? Plus : Play, tr('Новая игра', 'New game'), current || inStory ? '' : tr('В одиночку', 'Solo story'))}
           ${button('menuLoad', FolderOpen, tr('Загрузить игру', 'Load game'), '', saves.length ? '' : 'disabled')}
-          ${multiplayer ? button('menuTogether', UsersRound, tr('Начать вместе', 'Start together')) : ''}
+          ${multiplayer ? button('menuTogether', UsersRound, tr('Начать вместе', 'Start together'), tr('Лобби на 2–4 игроков', 'Lobby for 2–4 players')) : ''}
         </div>
         ${active === 'explore' ? '' : '<div class="menuActions freeWalk">' + button('menuExplore', Trees, tr('Просто гулять', 'Explore'), tr('Свободная прогулка', 'Free roam')) + '</div>'}`}
       <div class="menuTools">

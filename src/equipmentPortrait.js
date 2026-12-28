@@ -2,7 +2,7 @@ import { lookOf } from './bodyShape.js'
 import { bagArt } from './bagArt.js'
 import { allGarments, baseColors, baseLayers, garments, summerTee, trainers } from './garments.js'
 import { trimColor, woolColor } from './handWool.js'
-import { hatColor, isHat, wornHat } from './hats.js'
+import { hatColor, hatForSlot, isHat, wornHat } from './hats.js'
 import { jacketColor } from './partyPlayers.js'
 import { previewLayers } from './previewOutfit.js'
 
@@ -74,6 +74,15 @@ function face(slot, hat, helmet, hurt, resting) {
     <path stroke="#753928" fill="none" d="${hurt ? 'M110 93q5-6 13-3' : 'M108 90q8 7 17-2'}"/>
     ${helmet ? hardHat(helmet) : hat ? `<g color="${paint(hatColor(hat))}">${hats[hat]}</g>` : ''}
   </g>`
+}
+
+// The lobby knows the seat before it knows what a friend has in their bag.
+export function seatPortrait(slot) {
+  return `<svg viewBox="47 -3 126 126" aria-hidden="true" stroke="#142535" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
+    <path fill="${paint(jacketColor(slot))}" d="M59 130Q61 99 107 99Q156 97 162 130Z"/>
+    <path fill="#fff3d4" d="M86 98L111 119L134 98Z"/>
+    ${face(slot, hatForSlot(slot))}
+  </svg>`
 }
 
 // Both feet point a little outwards. The toe is at the right in these local coordinates.

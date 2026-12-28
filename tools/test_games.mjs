@@ -10,7 +10,7 @@ import { bedside, restingPlaces } from '../src/flatSeats.js'
 import { findBed } from '../src/seating.js'
 import { flatRoom } from '../src/stairPlan.js'
 import { pocket } from '../src/pocket.js'
-import { exploreView, hadGroup, keepForLater, keepGroup, keepPlace, lastGroup, lastPlace, resumeGame, takeResume, townBook } from '../src/resume.js'
+import { exploreView, hadGroup, keepForLater, keepGroup, keepPlace, lastGroup, lastLobby, lastPlace, resumeGame, takeResume, townBook } from '../src/resume.js'
 import { deckId, fresh, readDeck, writeDeck } from '../src/tapePlan.js'
 import { invitation, inviteText } from '../src/walkParty.js'
 
@@ -208,6 +208,26 @@ test('Resume keeps both host and guest identities until the live walk takes them
     for (const key of Object.keys(group)) assert.equal(restored[key], group[key])
     assert.equal(lastGroup(browser), null)
     assert.equal(resumeGame(browser), null)
+  }
+})
+
+test('only the returning lobby takes the waiting seats before a world exists', () => {
+  const id = '001122aabbcc', url = site + '?game=tuesday&crew=' + id
+  play('tuesday', id)
+  for (const host of [false, true]) {
+    const group = { code: 'K2-' + secret, host, slot: host ? 0 : 2, me: 'c'.repeat(32), waiting: 4 }
+    const browser = visitor('reload', url)
+    keepGroup(group, browser)
+    assert.equal(lastLobby(browser), undefined, 'a regular walk uses its own resume path')
+    assert.equal(lastGroup(browser).slot, group.slot)
+    keepGroup({ ...group, lobby: true }, browser)
+    assert.ok(resumeGame(browser).together)
+    const restored = lastLobby(browser)
+    for (const key of Object.keys(group)) assert.equal(restored[key], group[key])
+    assert.equal(lastGroup(browser), null)
+    const copy = visitor('navigate', url)
+    keepGroup({ ...group, lobby: true }, copy)
+    assert.equal(lastLobby(copy), undefined, 'an address cannot start a lobby')
   }
 })
 

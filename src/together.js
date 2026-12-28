@@ -7,7 +7,8 @@ import { studySleeper } from './flatSeats.js'
 import { crewStart } from './crewStart.js'
 import { storySaves } from './storySaves.js'
 import { morningCups, questMask } from './questTracker.js'
-import { dressPosition, inviteText, poseActions, position, walkParty } from './walkParty.js'
+import { loadWalkPeer, networkNotice, partyErrors, wireInvite } from './partyInvite.js'
+import { dressPosition, poseActions, position, walkParty } from './walkParty.js'
 import { eyeHeight } from './walk.js'
 import { friendsWalk } from './walkLink.js'
 import { maxEarshot } from './nearbySound.js'
@@ -45,12 +46,7 @@ const inHand = p => p.food || heldItem(p)
 // Hanging, climbing and cooking come as lists and objects, new ones with every pose.
 const same = (a, b) => a === b || typeof a === 'object' && JSON.stringify(a) === JSON.stringify(b)
 
-// The first use of WebRTC holds a page up for seconds in some browsers, and
-// loading PeerJS already counts. A page opened from an invite does that while
-// it loads, so that joining takes no longer than the network needs.
-export const networking = () => Promise.all([import('peerjs'), import('./walkPeer.js')])
-
-export function together({ journal, bagSaved, keepSky, watch, world, s, player, ground, indoors = () => false, sketch, sledding = () => {}, ropes, belaying, dialog, modal, icon, tell, startHost, travel, reduced, points, invalidate, onConditions, onThrow, onPaint, nextPaint, onBlast, onLightning, darkness, onDark, onDawn = turn => turn(), onWake, onTown = () => {}, onRocket, onCracker, onSound, onSign, onAid, onHandoff, onShowHandoff, onBur, onStick, onBlow, onFeed, onPickup, onReturn, onThing, onSpark, onTV, onFire, fires, heavy, angels, summits, walked = () => null, onTrail, trailNow, tea, home = () => ({}), doing = () => null, onWords, chatCovered, onNear = () => {}, letGo, lockMouse }) {
+export function together({ lobby, journal, bagSaved, keepSky, watch, world, s, player, ground, indoors = () => false, sketch, sledding = () => {}, ropes, belaying, dialog, modal, icon, tell, startHost, travel, reduced, points, invalidate, onConditions, onThrow, onPaint, nextPaint, onBlast, onLightning, darkness, onDark, onDawn = turn => turn(), onWake, onTown = () => {}, onRocket, onCracker, onSound, onSign, onAid, onHandoff, onShowHandoff, onBur, onStick, onBlow, onFeed, onPickup, onReturn, onThing, onSpark, onTV, onFire, fires, heavy, angels, summits, walked = () => null, onTrail, trailNow, tea, home = () => ({}), doing = () => null, onWords, chatCovered, onNear = () => {}, letGo, lockMouse }) {
   let mode = 'idle', pass, guestCode = '', host = false, last
   let waving = 0, reply = 0, alone
   // Friends who come back after a refresh are not announced one by one.
@@ -113,7 +109,7 @@ export function together({ journal, bagSaved, keepSky, watch, world, s, player, 
   const note = waitingNote(el('app'), icon)
   const clock = story() && typeof watch?.row === 'function' ? watch : null
   const calendar = crew && journal && clock && crewCalendar()
-  const waiting = () => !!gate?.waiting || !!(gate && guestCode && mode === 'idle' && inParty())
+  const waiting = () => !!lobby?.open || !!gate?.waiting || !!(gate && guestCode && mode === 'idle' && inParty())
   // Only the night in progress may put this town back. A visitor may have
   // gone home, or someone else taken the lead, while the screen was dark.
   let turning, joinedDay
@@ -348,26 +344,7 @@ export function together({ journal, bagSaved, keepSky, watch, world, s, player, 
   const showing = () => inParty() && !naming()
   const label = () => tr('Гулять вместе', 'Walk together')
 
-  const errors = () => ({
-    // Each says what is wrong and one thing to do about it.
-    invalid: tr('Такого приглашения нет. Проверьте ссылку или код.', 'That isn’t a valid invite. Check the link or code.'),
-    offline: navigator.onLine === false
-      ? tr('Нет интернета. Подключитесь к сети и попробуйте снова.', 'You’re offline. Connect to the internet and try again.')
-      : tr('Ваша сеть не пускает к серверам, через которые находят друзей. Попробуйте мобильный интернет.',
-          'Your network blocks the servers that friends meet through. Try mobile data.'),
-    old: tr('У друга открыта старая версия игры. Попросите друга обновить страницу.', 'Your friend has an older version open. Ask them to reload the page.'),
-    full: tr('В группе уже четверо. Попробуйте снова, когда освободится место.', 'All four spots are taken. Try again when someone leaves.'),
-    expired: tr(
-      'По этой ссылке сейчас никто не гуляет. Попросите друга открыть игру и прислать новую.',
-      'Nobody is walking with this invite now. Ask your friend to open the game and send a new one.',
-    ),
-    direct: tr(
-      'Друг найден, но ваши сети не соединяются ни напрямую, ни через сервер. Попробуйте мобильный интернет.',
-      'Found your friend, but your networks can’t connect directly or through a server. Try mobile data.',
-    ),
-    lost: tr('Связь потеряна. Попробуйте подключиться снова.', 'Connection lost. Try joining again.'),
-    ended: expired ? tr('Ведущий не вернулся. Прогулка закончилась.', 'The host didn’t come back. The walk is over.') : tr('Ведущий завершил прогулку.', 'The host ended the walk.'),
-  })
+  const errors = () => partyErrors(expired)
   // A guest starts out beside the friend who invited them. After that, finding
   // each other again is part of the walk.
   function meet(p) {
@@ -406,14 +383,14 @@ export function together({ journal, bagSaved, keepSky, watch, world, s, player, 
   // When the last picture was begun. In some browsers the timeline runs on between two of them.
   const timeline = () => document.timeline?.currentTime ?? performance.now()
   let framed = timeline()
-  const party = walkParty({
+  const hooks = {
     // PeerJS probes WebRTC on import. Keep that work out of solo walks.
     loadPeer: async () => {
-      const [{ Peer }, { walkPeer }] = await networking()
+      const makePeer = await loadWalkPeer()
       // The figure of the first friend takes a moment that would stop the walk when they arrive.
       // So make it while the servers answer.
       requestAnimationFrame(() => setTimeout(() => visitor(host ? +!party.slot : party.lead)))
-      return (id, pass, lead) => walkPeer(Peer, id, pass, { page, ...lead })
+      return makePeer
     },
     onWays(now) {
       ways = now
@@ -786,6 +763,19 @@ export function together({ journal, bagSaved, keepSky, watch, world, s, player, 
       if (mode === 'waiting') alone = setTimeout(() => { s.hid = false }, 90000)
       gone = why
       if (party.active) ({ host } = party.session)
+      // This may be the first update after the world was built, or a
+      // retry. Keep the lobby's invite, seat and connection in both cases.
+      if (lobby?.open && party.active && !gate.waiting) {
+        guestCode = host ? '' : ticket(party.session.code)
+        names.clear()
+        sketch?.begin(host)
+        if (host) {
+          startHost()
+          gate.host(lobby.size)
+          if (s.seat?.woken) onWake(party.slot, false)
+        } else gate.join()
+        remember()
+      }
       if (next === 'returning' || next === 'waiting' && was === 'returning') others.forEach(standStill)
       else if (mode !== 'connected') {
         waving = reply = 0
@@ -811,7 +801,7 @@ export function together({ journal, bagSaved, keepSky, watch, world, s, player, 
       }
       if (gate?.waiting && next === 'waiting' && host) gate.host(gate.waiting)
       if (!party.active) {
-        if (!closed) keepGroup(null)
+        if (!closed && !lobby?.open) keepGroup(null)
         gate?.reset()
         joinedDay = undefined
         last = null
@@ -852,17 +842,30 @@ export function together({ journal, bagSaved, keepSky, watch, world, s, player, 
       } else if (next !== 'idle') {
         if (next !== 'waiting' || farewell && was === 'returning' && !others.length) away = s.hid = false
         if (showing()) open()
-        else if (message) tell(message, 5000)
+        else if (message && !lobby?.open) tell(message, 5000)
       }
+      if (lobby?.open) lobby.status(next, code)
       // A phone may drop this tab without a word, and then it has to know who leads.
       if (document.hidden && party.active) keepSession()
     },
-  })
+  }
+  const party = lobby?.party ?? walkParty(hooks)
   const gate = crew && journal ? crewStart({
     log: journal, mask: questMask, self: () => party.slot, leads: () => party.schedulesBlasts,
     present: () => party.guests, ask: text => party.askHome('group ' + text),
-    tell: text => party.tellHome('group ' + text), changed: () => { if (party.active) redraw() },
+    tell: text => party.tellHome('group ' + text),
+    changed() {
+      if (lobby?.open) lobby.sync()
+      else if (party.active) redraw()
+    },
     begin() {
+      if (lobby?.open) {
+        if (host) {
+          keepsSave = sharedSave = true
+          recordCrew(journal.bits, true)
+        }
+        lobby.finish()
+      }
       if (inParty()) modal.close()
       if (s.seat?.woken) onWake(party.slot, true)
       invalidate()
@@ -1063,6 +1066,7 @@ export function together({ journal, bagSaved, keepSky, watch, world, s, player, 
     onPage = drawn()
   }
   function open() {
+    if (lobby?.open) return
     const heading = gate?.waiting ? tr('Начать вместе', 'Start together') : label()
     const title = '<h2>' + icon(UsersRound, 24) + heading + '</h2>'
     const action = (id, shape, text, style = 'accent') =>
@@ -1071,10 +1075,6 @@ export function together({ journal, bagSaved, keepSky, watch, world, s, player, 
       'Everyone keeps their own bag. Start a new story with shared objectives or invite friends into this one.') : tr(
       'До четырёх человек в одной прогулке. У каждого своя карта и камера. Любой может менять время года, погоду и время суток для всей группы.',
       'Walk together with up to four people. Everyone has their own map and camera. Anyone can change the season, weather and time of day for the group.',
-    )
-    const notice = tr(
-      'Друзья находят друг друга через PeerJS, HiveMQ и EMQX и играют напрямую, поэтому могут видеть IP-адреса друг друга. Если сети не дают соединиться напрямую, игра идёт через HiveMQ или EMQX в зашифрованном виде. Приглашайте только тех, кому доверяете.',
-      'Friends find each other through PeerJS, HiveMQ and EMQX and play over a direct link, so they may see each other’s IP addresses. If your networks allow no direct link, play goes through HiveMQ or EMQX, encrypted. Invite only people you trust.',
     )
     // Whoever leads can also leave the walk to a friend.
     const heir = gate?.waiting ? undefined : party.heir
@@ -1180,7 +1180,7 @@ export function together({ journal, bagSaved, keepSky, watch, world, s, player, 
           ? action('hostWalk', UserRoundPlus, tr('Начать свою прогулку', 'Start a different walk'), 'quiet')
           : '') +
         '<small>' +
-        notice +
+        networkNotice() +
         '</small>'
     }
     dialog(title + content, 'together')
@@ -1223,18 +1223,7 @@ export function together({ journal, bagSaved, keepSky, watch, world, s, player, 
     if (el('inviteLink')) {
       const field = el('inviteLink'),
         copy = el('copyInvite')
-      field.value = inviteText(location.href, ticket(pass))
-      field.onclick = () => field.select()
-      copy.onclick = async () => {
-        try {
-          await navigator.clipboard.writeText(field.value)
-          copy.innerHTML = icon(Check, 17) + tr('Скопировано', 'Copied')
-        } catch {
-          field.focus()
-          field.select()
-          copy.textContent = tr('Выделено · Ctrl+C', 'Selected · Copy manually')
-        }
-      }
+      wireInvite(field, copy, icon, ticket(pass))
     }
     if (el('heir')) el('heir').textContent = tr('Если уйдёте, дальше поведёт ', 'If you leave, ') + playerName(heir) + tr('.', ' leads on.')
     if (el('leaveWalk'))
@@ -1373,7 +1362,7 @@ export function together({ journal, bagSaved, keepSky, watch, world, s, player, 
   // in my hand there.
   function keepWorld(force = false) {
     keeping = often
-    if (!world || !settled || closed || discarded) return
+    if (!world || !settled || closed || discarded || lobby?.open) return
     const own = ownTown(), drawn = { sketch: sketch?.keep() }
     const kept = book.keep(party.active && mine ? { ...town(), ...drawn, own: mine, watch: clock?.row() } : { ...own, ...drawn }, own, force)
     if (keepsSave && !mine) return recordCrew(journal.bits, sharedSave) && kept
@@ -1389,20 +1378,21 @@ export function together({ journal, bagSaved, keepSky, watch, world, s, player, 
     settled = true
   }
   function keepSession() {
-    if (discarded) return
+    if (discarded || lobby?.open) return
     keepWorld()
     if (!party.active) return
     const { season, weather, timeOfDay, event } = s
     keepGroup({ ...party.session, waiting: gate?.waiting, at: remember(), sky: { season, weather, timeOfDay, event } })
   }
   window.addEventListener('pagehide', () => {
+    if (lobby?.open) return
     keepSession()
     // Some browsers say that the page is hidden only after this, when the walk is over already.
     closed = true
     party.pause()
   })
   window.addEventListener('pageshow', e => {
-    if (!e.persisted) return
+    if (!e.persisted || lobby?.open) return
     closed = false
     const group = lastGroup(window, true)
     if (group && world) returnWorld(true)
@@ -1411,6 +1401,7 @@ export function together({ journal, bagSaved, keepSky, watch, world, s, player, 
   })
   // A phone can drop a hidden tab without saying so.
   document.addEventListener('visibilitychange', () => {
+    if (lobby?.open) return
     if (document.hidden) keepSession()
     else if (party.active) keepGroup(null)
     // Friends see at once that nobody is looking.
@@ -1511,16 +1502,19 @@ export function together({ journal, bagSaved, keepSky, watch, world, s, player, 
       if (gate) gate.discover(bits)
       else journal?.add(bits)
     },
-    resume() {
+    loaded() {
+      if (lobby?.open) lobby.loaded(hooks, gate)
+    },
+    resume(start = gate && takeStart()) {
       if (world) returnWorld()
+      if (lobby?.open) return goHome()
       const group = world && lastGroup()
       if (group) {
         onTown(ownTown(), true)
         resume(group)
       } else if (world) {
         goHome()
-        const start = gate && takeStart()
-        if (start) {
+        if (gate && start) {
           keepsSave = true
           sharedSave = start === 'host'
           recordCrew(journal.bits, sharedSave)
@@ -1554,7 +1548,7 @@ export function together({ journal, bagSaved, keepSky, watch, world, s, player, 
       return party.active && last
     },
     update(dt, now = performance.now()) {
-      if (gate?.waiting && !inParty()) open()
+      if (gate?.waiting && !lobby?.open && !inParty()) open()
       gate?.flush(dt)
       // A watch comes before the shared discoveries on a new connection.
       // Wait for the group and its storage unlocks before checking the bag.

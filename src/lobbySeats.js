@@ -61,10 +61,9 @@ export function lobbySeats({ party, name, changed }) {
       ready = !ready
       changed()
     },
-    progress(value) {
-      percent = Math.max(percent, Math.round(value * 100))
-      changed()
-    },
+    // The local bar already shows this. Only other players need to
+    // redraw a seat when it changes.
+    progress(value) { percent = Math.max(percent, Math.round(value * 100)) },
     close() {
       open = false
       others.clear()
