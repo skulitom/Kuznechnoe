@@ -4,10 +4,10 @@ import { freezeLog } from '../src/freezeLog.js'
 import { gameLoop } from '../src/gameLoop.js'
 import { quickSheets, sendSheet } from '../src/sheetUpload.js'
 
-function setup() {
+function setup(inSettings) {
   let time = 0
   const state = { mode: 'walk', x: 10, z: 6, yaw: 0, season: 2, weather: 'clear', name: 'private' }
-  const log = freezeLog(state, () => time)
+  const log = freezeLog(state, () => time, undefined, inSettings)
   const advance = ms => { time += ms }
   function paint(done) {
     const p = log.active
@@ -50,6 +50,45 @@ test('the opt-in recorder attributes a long interval to the preceding frame and 
   assert.equal(e.renderMs, 20)
   assert.equal(e.pixels, 30000)
   assert.equal(JSON.stringify(events).includes('private'), false)
+})
+
+test('a pause is dated from the first frame back from Settings, including a late completion', async () => {
+  let open = true
+  const { log, paint, advance } = setup(() => open)
+  log.set(true)
+  log.ready(false)
+  paint()
+  advance(300)
+  open = false
+  const done = Promise.resolve()
+  paint(done)
+  advance(400)
+  paint()
+  advance(500)
+  paint()
+  await done
+  const [menu, first, walking, finished] = log.report().events
+  assert.ok(menu.settingsOpen)
+  assert.equal(menu.sinceSettingsMs, undefined)
+  assert.equal(first.settingsOpen, undefined)
+  assert.equal(first.sinceSettingsMs, 0)
+  assert.equal(walking.sinceSettingsMs, 435)
+  assert.equal(finished.kind, 'draw completion')
+  assert.equal(finished.sinceSettingsMs, 0)
+  advance(10000)
+  paint()
+  advance(300)
+  paint()
+  assert.equal(log.report().events.at(-1).sinceSettingsMs, undefined)
+  open = true
+  paint()
+  open = false
+  paint()
+  log.reset()
+  paint()
+  advance(300)
+  paint()
+  assert.equal(log.report().events.at(-1).sinceSettingsMs, undefined)
 })
 
 test('completion includes queue time even on a responsive loop, and stale fences expire', async () => {

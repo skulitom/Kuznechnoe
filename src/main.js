@@ -830,7 +830,7 @@ document.addEventListener('fullscreenchange', () => {
 const freezes = freezeLog(s, undefined, count => {
   const output = el('freezeCount')
   if (output) output.textContent = String(count)
-})
+}, () => modal.open && modal.classList.contains('preferences'))
 document.addEventListener('visibilitychange', freezes.reset)
 
 // The title and the in-game menu share the same preferences. Neither

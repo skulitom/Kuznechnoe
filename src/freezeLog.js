@@ -82,13 +82,14 @@ function traceDraws(renderer, frame, now, mirror) {
   }
 }
 
-export function freezeLog(state, now = () => performance.now(), notify) {
+export function freezeLog(state, now = () => performance.now(), notify, inSettings) {
   const entries = []
-  let enabled = false, renderer, start, current, previous, stopTracing, serial = 0, total = 0
+  let enabled = false, renderer, start, current, previous, returnedAt, stopTracing, serial = 0, total = 0
   function reset() {
     stopTracing?.()
     stopTracing = undefined
     current = previous = null
+    returnedAt = undefined
     serial++
   }
   function transfer(call, elapsed, bytes) {
@@ -119,6 +120,14 @@ export function freezeLog(state, now = () => performance.now(), notify) {
       if (previous) record(previous, 'callback', at - start)
       start = mark = at
       current = { frame: ++frameId, sinceStartMs: Math.round(at), calls: 0 }
+      // Sample the dialog itself. Its close event can arrive after the
+      // first frame back. Keep the time on that frame even if a draw
+      // completes much later, without recording any settings values.
+      if (inSettings?.()) current.settingsOpen = true
+      else {
+        if (previous?.settingsOpen) returnedAt = at
+        if (returnedAt !== undefined && at - returnedAt < 10000) current.sinceSettingsMs = Math.round(at - returnedAt)
+      }
     },
     updated() { phase('updateMs') },
     submit(features) {

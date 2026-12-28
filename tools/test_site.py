@@ -1395,7 +1395,8 @@ with sync_playwright() as pw:
         with p.expect_download() as saved:
             click('#saveFreezes')
         report = json.loads(saved.value.path().read_text(encoding='utf-8'))
-        assert any(e['kind'] == 'callback' and e['durationMs'] >= 250 for e in report['events'])
+        assert any(e['kind'] == 'callback' and e['durationMs'] >= 250
+                   and e.get('settingsOpen') for e in report['events'])
         click('#dismiss')
         click('#settings')
         assert p.locator('#language').inner_text() == 'English'
