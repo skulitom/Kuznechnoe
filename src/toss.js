@@ -2,7 +2,7 @@ import { eyeHeight, inBody } from './walk.js'
 import { binAhead, holds, restIn, roomy } from './bins.js'
 import { blow, isGlass } from './glassPlan.js'
 import { isPart } from './partPlan.js'
-import { food, foodCount, isDevice, isFood, isRest, left, remainder, roomFor, single } from './foodPlan.js'
+import { food, foodCount, isDevice, isFood, isRest, left, remainder, roomFor, single, softPacket } from './foodPlan.js'
 import { dialId } from './dialPlan.js'
 import { deckId } from './tapeList.js'
 import { handful, isFind, mouthful } from './foragePlan.js'
@@ -909,6 +909,19 @@ export function tossPlay({ s, player, bag, rooms, hold, recycled = () => {}, sto
 }
 const metal = new Set(['lens', 'sparklers'])
 const hardItems = new Set(['clunk', 'glassTap', 'plasticTap', 'tinTap'])
+// The glove damps a container much more than a landing does. A full
+// bottle gives a short muted knock, an empty one rings through the wool.
+export function gripSound(k, portions) {
+  if (!isCan(k) && !isFood(k)) return
+  const item = food(k), shell = item?.kind ?? food(remainder(k))?.kind
+  if (softPacket(item?.of ?? k) || shell === 'pack' || shell === 'carton' || shell === 'wrapper')
+    return { kind: 'rustle', gain: .29, dull: 4400 }
+  const kind = landing(k)
+  if (kind !== 'glassTap' && kind !== 'plasticTap' && kind !== 'tinTap') return
+  const fill = item?.of ? 0 : item?.portions ? min(1, (portions ?? item.portions) / item.portions) : 1
+  return { kind, gain: .34 - .11 * fill, dull: 4200 - 2300 * fill }
+}
+
 function landing(k) {
   if (k === 'myach') return 'bounce'
   if (isRare(k) || k === 'sticks') return 'stick'

@@ -288,7 +288,7 @@ import { laserRange } from './catLaser.js'
 import { pointPlay } from './pointing.js'
 import { canRest, cans, canTall, isCan, nozzles } from './sprayPlan.js'
 import { fireworks, grip as rocketGrip, nearbyThing } from './fireworks.js'
-import { thick, tossPlay } from './toss.js'
+import { gripSound, thick, tossPlay } from './toss.js'
 import { openings } from './bins.js'
 import { binKey, collectionPanel, collectionStop, nightNotice } from './collection.js'
 import { notebookInsert } from './routeSlip.js'
@@ -2109,6 +2109,13 @@ function putInHand(item, pickup, origin, temporary = false) {
   if (!temporary && (s.paper || s.food && (pickup === 'pocket' || pickup === 'swap')))
     bag.rememberItem(s.paper || s.food)
   meals?.held()
+  if (pickup === 'reach' && origin && !origin.caught) {
+    const touch = gripSound(item, s.foodLeft)
+    if (touch) {
+      const { x, z } = origin
+      snow.onGrip(() => ambience.forage(touch.kind, { x, z }, 1, touch))
+    }
+  }
   tosses?.changed()
   nibbling = false
   syncNozzle()
@@ -2381,7 +2388,9 @@ function pickedUp(thing, returned = false) {
   }
   // Handed over or caught while there is something else in the hand.
   if (heldItem(s) && !burning && (thing.to !== undefined || thing.asked !== undefined)) return belt.show(2400, gained)
-  const origin = returned || !item || thing.x == null ? undefined : world?.pickupOrigin?.(thing) ?? dropOrigin(thing)
+  const spot = returned || !item || thing.x == null ? undefined : world?.pickupOrigin?.(thing) ?? dropOrigin(thing)
+  // A catch or handover has its own contact sound.
+  const origin = spot && (thing.to !== undefined || thing.asked !== undefined) ? { ...spot, caught: true } : spot
   if (isCan(item)) holdCan(item, 'reach', origin)
   else take(item, gained, origin)
   if (burning) s.sparkTime = burning

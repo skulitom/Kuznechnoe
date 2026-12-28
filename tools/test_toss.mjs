@@ -14,7 +14,7 @@ import { nearbyThing } from '../src/fireworks.js'
 import { cleanupBonus, pocket, recyclingRate } from '../src/pocket.js'
 import { snowPlay } from '../src/snowPlay.js'
 import { binAhead, bins, openings, urns } from '../src/bins.js'
-import { flight, thick, tossPlay } from '../src/toss.js'
+import { flight, gripSound, thick, tossPlay } from '../src/toss.js'
 import { along, askFor, flingTime, fullTime, isThing, knocks, power, readThing, speedOf, tapTime, things, writeThing } from '../src/tossPlan.js'
 import { deckId } from '../src/tapeList.js'
 import { installCanvas } from './pageParts.mjs'
@@ -288,6 +288,19 @@ test('intact containers keep their material when emptied and only a real pickup 
   toss.collect({ k: 'pepsi', to: 0 })
   toss.collect({ k: 'snowball' })
   assert.deepEqual(heard, [])
+})
+
+test('a touch through the glove keeps the shell sound but damps it according to the contents', () => {
+  for (const [id, kind] of [['pepsi', 'glassTap'], ['baikal', 'plasticTap'], ['goroshek', 'tinTap']]) {
+    const full = gripSound(id), empty = gripSound(remainder(id))
+    assert.equal(full.kind, kind)
+    assert.equal(empty.kind, kind)
+    assert.ok(full.dull < empty.dull && full.gain < empty.gain && empty.gain < .5)
+  }
+  assert.ok(gripSound('pepsi', 1).dull > gripSound('pepsi').dull)
+  assert.equal(gripSound('sprayRed').kind, 'tinTap')
+  for (const id of ['chips-crab', 'rest-alenka', 'juice-apple']) assert.equal(gripSound(id).kind, 'rustle')
+  for (const id of ['myach', 'snowball', null]) assert.equal(gripSound(id), undefined)
 })
 
 test('passing a wrapper teaches the recipient without costing the sender a recipe', () => {

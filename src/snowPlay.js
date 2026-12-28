@@ -10,7 +10,7 @@ import { isApparel } from './apparel.js'
 import { story } from './gameMode.js'
 import { fall } from './rooms.js'
 import { leavesAt, swingTime } from './throwPose.js'
-import { paperGlance, pickupTime } from './carryMotion.js'
+import { contactTime, paperGlance, pickupTime } from './carryMotion.js'
 import { pawPrints } from './pawPrints.js'
 import { packedDepth } from './snowDepth.js'
 
@@ -111,10 +111,11 @@ export function snowPlay(s, player, sound = () => {}, reduced = false, rooms, im
     return true
   }
   let time = 0, picked = -1, thrown = -1, refused = -1, revision = 0
-  let pickup = 'pocket', pickupOrigin
+  let pickup = 'pocket', pickupOrigin, contact
   function liftFrom(source, at) {
     picked = time
     pickup = source
+    contact = undefined
     // The world model can be recycled immediately after a successful pickup.
     pickupOrigin = undefined
     if (!reduced && at && source !== 'pocket' && [at.x, at.y, at.z].every(Number.isFinite)) {
@@ -169,7 +170,7 @@ export function snowPlay(s, player, sound = () => {}, reduced = false, rooms, im
     struck = null
     markRevision++
     if (s.snowball) picked = -1
-    pickupOrigin = undefined
+    pickupOrigin = contact = undefined
     thrown = -1
     s.hasSnowball = s.snowball = false
     localTrail(null)
@@ -345,6 +346,11 @@ export function snowPlay(s, player, sound = () => {}, reduced = false, rooms, im
     const liftTime = !reduced && s.paper && pickup === 'reach' ? paperGlance : pickupTime
     const lifting = time - picked < liftTime || time - refused < refusal + .05
     time += dt
+    if (contact && time - picked >= contactTime) {
+      const grip = contact
+      contact = undefined
+      if (s.mode === 'walk') grip()
+    }
     if (s.season !== 3) {
       if (s.hasSnowball || s.snowball || balls.length || prints.length || bursts.length || marks.length) clear()
       return burning || lifting || pawed
@@ -419,6 +425,12 @@ export function snowPlay(s, player, sound = () => {}, reduced = false, rooms, im
     get speed() {
       const v = player.velocity?.()
       return v ? Math.hypot(v.x, v.z) : 0
+    },
+    // Use the reach clock, so a switch or leaving the walk cancels
+    // a pending contact. With reduced motion the grip is immediate.
+    onGrip(fn) {
+      if (reduced || time - picked >= contactTime) fn()
+      else contact = fn
     },
     get pickup() { return pickup },
     get pickupOrigin() { return time - picked < pickupTime ? pickupOrigin : undefined },

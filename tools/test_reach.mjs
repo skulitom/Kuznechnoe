@@ -104,6 +104,31 @@ test('a repeated gather reaches toward the next bunch with a closed hand and res
   close(draw(.12, behind, item).item.distanceTo(draw(.12, undefined, item).item), 0)
 })
 
+test('material contact follows the fingers once, or sounds immediately with reduced motion', () => {
+  const state = { mode: 'walk', season: 1 }
+  const heard = []
+  const lift = (play, id) => {
+    play.takeInHand(id, 'reach', { x: 0, y: 1, z: -1 })
+    play.onGrip(() => heard.push(id))
+  }
+  const play = snowPlay(state, {})
+  lift(play, 'pepsi')
+  play.step(contactTime - .001)
+  assert.deepEqual(heard, [])
+  play.step(.01)
+  play.step(1)
+  assert.deepEqual(heard, ['pepsi'])
+  lift(play, 'baikal')
+  play.takeInHand('pistolet')
+  play.step(.4)
+  assert.deepEqual(heard, ['pepsi'])
+  lift(play, 'goroshek')
+  play.step(.6)
+  assert.deepEqual(heard, ['pepsi', 'goroshek'])
+  lift(snowPlay(state, {}, undefined, true), 'chips-crab')
+  assert.deepEqual(heard, ['pepsi', 'goroshek', 'chips-crab'])
+})
+
 test('origins are a snapshot of one successful pickup, including the surface under a scoop', () => {
   const s = { mode: 'walk', season: 3, x: 0, z: 0, yaw: 0, pitch: .94 }
   const snowDepth = Object.assign(() => .14, { surface: () => 10.14 })
