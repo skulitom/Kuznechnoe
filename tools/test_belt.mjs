@@ -40,6 +40,32 @@ test('a tap keeps the bar open, including after a pickup, and another closes it'
   assert.deepEqual(picked, [])
 })
 
+test('opening the shortcut bar gives time to choose, while automatic glimpses still expire', t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const { belt, pointer, root, button } = walk(t)
+  const visible = () => root.classList.contains('show')
+  belt.show()
+  assert.ok(visible())
+  t.mock.timers.tick(2500)
+  assert.ok(!visible())
+
+  belt.show()
+  pointer('down')
+  pointer('up')
+  t.mock.timers.tick(30000)
+  assert.ok(belt.opened && visible() && button['aria-expanded'])
+  pointer('down')
+  pointer('up')
+  assert.ok(!visible())
+  button.fire('click', { detail: 0 })
+  t.mock.timers.tick(30000)
+  assert.ok(belt.opened && visible())
+  belt.show(1500)
+  assert.ok(!belt.opened && visible())
+  t.mock.timers.tick(1500)
+  assert.ok(!visible())
+})
+
 test('slide from the backpack and release to choose, even while another finger is moving', t => {
   const { button, root, s, belt, pointer, picked, bag } = walk(t)
   bag.takeRockets(1)

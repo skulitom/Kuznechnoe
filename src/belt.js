@@ -113,7 +113,9 @@ export function makeBelt({ root, s, bag, icon, touch, pick, chooseStack, device 
     root.classList.add('show')
     expanded(manual)
     clearTimeout(timer)
-    if (finger == null) timer = setTimeout(hide, ms)
+    // Only automatic glimpses time out. A player who opened the bar
+    // may still be looking through the items or scrolling the row.
+    if (finger == null && !manual) timer = setTimeout(hide, ms)
   }
   function choose(b) {
     if (!b) return
@@ -161,7 +163,7 @@ export function makeBelt({ root, s, bag, icon, touch, pick, chooseStack, device 
       if (finger !== e.pointerId) return
       const target = under(e)
       release()
-      if (target === b && !opened) show(6000, {}, true)
+      if (target === b && !opened) show(0, {}, true)
       else if (item(target)) {
         hide()
         choose(target)
@@ -175,7 +177,7 @@ export function makeBelt({ root, s, bag, icon, touch, pick, chooseStack, device 
       if (e.detail) return
       if (opened) return hide()
       beforeOpen()
-      show(6000, {}, true)
+      show(0, {}, true)
     }
   }
   // The button on a touchscreen shows what is in your hand. This runs on
