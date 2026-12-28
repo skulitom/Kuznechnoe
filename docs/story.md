@@ -634,7 +634,9 @@ themselves. Give them time to notice what the morning repaired.
    the scales. The same bitten seal is on the half left behind when the ticket tears.
    Compare with a friend. Identical bites, different signatures. The granite is whole. The strip of paper still has yesterday's lower reading.
    Everyone can take a rubbing. A personal stamp and a rubbing put the scales on the map.
-5. Read the old substation's stamp on the scale strip. Align the strips at its duty meter. The same pulse leaves the quarry at
+5. Read the old substation's stamp on the scale strip. The player has one strip. The stamp names
+   a meter, so the question is what that meter measured. Let the second trace first appear when
+   the player puts the strip in the machine. Align the traces. The same pulse leaves the quarry at
    **23:59:59** and arrives in town at **06:00**. The new strip bears the home printer stamp
    and the first envelope mark. The phone only suggests the meter and printer after the respective
    readings. Someone who recognises either machine can go straight there. At home take the waybill and inspect it. The quantity shipped is **−18 hours**. The quantity

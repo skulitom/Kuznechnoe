@@ -577,7 +577,11 @@ test('the scale, the meter and the phones follow the side of the strip I saw', t
   s.paper = 'rubbing'
   assert.deepEqual(active(), ['Examine the scale strip'])
   assert.ok(readPaper('rubbing', bag, 4))
-  assert.deepEqual(active(), ['Match the two strips'])
+  assert.deepEqual(active(), ['Check the duty room meter'])
+  const stamp = dayPlan(bits, s, bag)[0]
+  assert.match(stamp.detail[1], /stamp.*old substation/i)
+  assert.doesNotMatch(stamp.detail.join(' '), /align|second strip|same paper|совмест|вторую лент/i)
+  assert.equal(bag.hasPaper('meterStrip'), false)
   Object.assign(s, { x: 458, z: -104, paper: 'meterStrip' })
   assert.ok(bag.fileWeighing(2))
   assert.deepEqual(active(), ['Examine the meter strip'])

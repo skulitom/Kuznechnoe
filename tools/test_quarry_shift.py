@@ -98,12 +98,12 @@ def exercise(p, midnight=False):
     until(p, 's.phone.weighbill===1')
     objective(p, 'Examine the scale strip')
     roll = read_sheet(p, 'rubbing')
-    assert weight in roll and '20.000 kg' in roll and 'Old substation' in roll
+    assert all(word in roll for word in (weight, '20.000 kg', 'Old substation', 'Duty room meter'))
     p.keyboard.press('f')
     p.locator('.looseSheet > svg').filter(has_text='61543963').wait_for()
     assert state(p)['phone']['weighbill'] == 1
     close_sheet(p)
-    objective(p, 'Match the two strips')
+    objective(p, 'Check the duty room meter')
     today(p)
     p.wait_for_selector('[data-stage=meter]')
     p.wait_for_selector('[data-return=bench]')

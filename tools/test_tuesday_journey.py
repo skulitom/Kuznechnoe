@@ -16,7 +16,7 @@ from test_crew_room_proof import come_home, plan as press_plan, read, turn
 from test_crew_samovar import aim
 from test_feeder import meter
 from test_home_carton import carton_route, collect, discard
-from test_quarry_shift import close_sheet, read_sheet, works
+from test_quarry_shift import close_sheet, objective, read_sheet, works
 from test_ridge_route import inspect_paper
 from test_roll_call import school_ride
 from test_strand import go, state, stow_paper, take, until
@@ -179,7 +179,8 @@ def weigh(p, line, prior_load=None):
     works(p, 'take a rubbing', 'scale')
     p.click('[data-rubbing]')
     until(p, 's.phone.weighbill===1')
-    inspect_paper(p, 'rubbing', '19.960 kg', '20.000 kg')
+    inspect_paper(p, 'rubbing', '19.960 kg', '20.000 kg', 'Duty room meter')
+    objective(p, 'Check the duty room meter')
     ride_scales([p])
     if prior_load is None:
         scratch(p, look_at_train=True)
