@@ -52,7 +52,7 @@ export function software(os) {
       ]],
       [tr('Правка', 'Edit'), () => [
         [tr('Время и дата', 'Time and date'), () => {
-          paper.setRangeText(new Date().toLocaleString(tr('ru-RU', 'en-GB'), { dateStyle: 'short', timeStyle: 'short' }), paper.selectionStart, paper.selectionEnd, 'end')
+          paper.setRangeText(os.dateStamp(), paper.selectionStart, paper.selectionEnd, 'end')
           paper.focus()
         }],
         [tr('Выделить всё', 'Select all'), () => {

@@ -5,6 +5,7 @@ import { image, make, picture } from './desktopIcons.js'
 import { cover, meadow, within } from './desktopView.js'
 import { english, tr } from './language.js'
 import { oldNames, screens } from './screenPlan.js'
+import { storyDate } from './storyClock.js'
 
 // The computer in the study. A small system of its own in the manner of the
 // early 2000s: windows, a start menu, a few programs. It lives in one element
@@ -12,7 +13,7 @@ import { oldNames, screens } from './screenPlan.js'
 const { max, min, round } = Math
 const bar = 30
 
-export function desktop({ sound, hearing, toggleSound, leave, changed, reduced, powered = () => true }) {
+export function desktop({ sound, hearing, toggleSound, leave, changed, reduced, powered = () => true, watch: townClock }) {
   const root = make('div', 'pc'), desk = make('div', 'pcDesk'), sky = make('canvas', 'pcSky'), icons = make('div', 'pcIcons')
   const taskbar = make('div', 'pcBar'), start = make('button', 'pcStart'), tasks = make('div', 'pcTasks'), tray = make('div', 'pcTray')
   const clock = make('time'), speaker = make('button', 'pcSpeaker'), curtain = make('div', 'pcCurtain')
@@ -297,6 +298,10 @@ export function desktop({ sound, hearing, toggleSound, leave, changed, reduced, 
   }
   const system = {
     open, ask, menu, menubar, tile, files, sound,
+    dateStamp() {
+      if (townClock) return storyDate() + ' ' + townClock.time
+      return new Date().toLocaleString(tr('ru-RU', 'en-GB'), { dateStyle: 'short', timeStyle: 'short' })
+    },
     run: (name, ...more) => apps[name].start(...more),
     // Files changed: redraw the folders that show them.
     refresh() {
@@ -433,6 +438,12 @@ export function desktop({ sound, hearing, toggleSound, leave, changed, reduced, 
     })
   }
   function tick() {
+    if (townClock) {
+      const time = townClock.time, date = storyDate()
+      if (clock.textContent !== time) clock.textContent = time
+      if (clock.title !== date) clock.title = date
+      return
+    }
     const now = new Date()
     clock.textContent = now.toLocaleTimeString(english ? 'en-GB' : 'ru-RU', { hour: '2-digit', minute: '2-digit' })
     clock.title = now.toLocaleDateString(english ? 'en-GB' : 'ru-RU', { day: 'numeric', month: 'long', year: 'numeric' })
@@ -548,7 +559,8 @@ export function desktop({ sound, hearing, toggleSound, leave, changed, reduced, 
       holder.append(root)
       heard()
       tick()
-      this.minute = setInterval(tick, 5000)
+      // A minute in a shared story can pass in under a second.
+      this.minute = setInterval(tick, townClock ? 200 : 5000)
       watch.observe(holder)
       fit()
       if (state === 'off') boot()

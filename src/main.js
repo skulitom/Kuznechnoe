@@ -4609,6 +4609,7 @@ function navigate(groundStep, preview) {
   showComputer = () => {
     freeCursor()
     pc ??= desktop({
+      watch: s.watch,
       reduced, powered: () => powered(s), sound: kind => ambience.forage(kind, s), hearing: () => ambience.enabled, toggleSound: () => ambience.toggle(),
       leave: () => usingComputer() && modal.close(),
       changed() {

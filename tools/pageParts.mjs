@@ -27,6 +27,7 @@ export function element() {
   const names = new Set(), parts = new Map(), own = {
     style: { setProperty() {} }, dataset: {}, hidden: false, open: false, textContent: '', value: '', innerHTML: '', getContext: () => paint,
     classList: { add: n => names.add(n), remove: n => names.delete(n), contains: n => names.has(n), toggle: (n, on = !names.has(n)) => on ? names.add(n) : names.delete(n) },
+    querySelectorAll: name => parts.has(name) ? [parts.get(name)] : [],
     querySelector: name => parts.get(name) ?? (parts.set(name, element()), parts.get(name)),
   }
   const it = new Proxy(own, {
