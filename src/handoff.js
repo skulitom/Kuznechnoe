@@ -44,11 +44,14 @@ export function handoffPlay({ s, player, bag, friends, tosses, pickedUp, changed
   // gift can arrive after a subsequent one on a different route.
   const receipts = new Map()
   const key = (slot, id) => slot + ' ' + id
-  function reply(offer, reason) {
+  function remember(offer, reason) {
     const outcome = { slot: offer.slot, id: offer.id, reason }
     receipts.set(key(offer.slot, offer.id), outcome)
     if (receipts.size > 512) receipts.delete(receipts.keys().next().value)
-    return answer(outcome)
+    return outcome
+  }
+  function reply(offer, reason) {
+    return answer(remember(offer, reason))
   }
   function answer(outcome) {
     return send(outcome.reason ? 'no' : 'done', outcome, outcome.reason)
@@ -155,6 +158,9 @@ export function handoffPlay({ s, player, bag, friends, tosses, pickedUp, changed
       incoming = ask
       if (!send('ready', ask)) incoming = null
     } else if (what === 'cancel') {
+      // A faster route can deliver the cancellation before the first
+      // offer or a duplicate. Neither should tie up the next exchange.
+      if (!receipt) remember({ slot, id }, 'expired')
       if (same(incoming)) incoming = null
     } else if (what === 'send') {
       if (!same(incoming)) return reply({ slot, id }, 'expired')
@@ -196,7 +202,10 @@ export function handoffPlay({ s, player, bag, friends, tosses, pickedUp, changed
       incoming = null
     }
     if (!outgoing) return
-    if (time >= outgoing.until) return settle(outgoing.paid ? 'unknown' : 'offline')
+    if (time >= outgoing.until) {
+      if (!outgoing.paid && outgoing.visit === visit(outgoing.slot)) send('cancel', outgoing)
+      return settle(outgoing.paid ? 'unknown' : 'offline')
+    }
     if (!outgoing.paid) {
       if (outgoing.visit !== visit(outgoing.slot)) return settle('offline')
       return

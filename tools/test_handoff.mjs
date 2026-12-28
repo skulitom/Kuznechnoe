@@ -289,6 +289,27 @@ test('a duplicate offer cannot turn a refusal in flight into a second payment or
   }
 })
 
+test('a cancelled offer cannot reserve the next handoff, even if it arrives after its cancellation', () => {
+  for (const when of ['bite', 'late confirmation', 'late offer']) {
+    const { a, b, deliver, finish, messages } = pair()
+    a.bag.buyFood('alenka')
+    assert.ok(a.exchange.give(1, 'alenka'))
+    const ask = when === 'late offer' ? messages.shift()[1] : deliver()
+    if (when === 'bite') a.bag.eatFood('alenka')
+    else {
+      a.now = performance.now() + 9000
+      a.exchange.step()
+    }
+    finish()
+    b.exchange.receive(ask, 0)
+    finish()
+    assert.equal(b.bag.portions('alenka'), 0)
+    assert.ok(a.exchange.give(1, 'roubles', 100))
+    finish()
+    assert.deepEqual([a.load().roubles, b.load().roubles], [1150, 1350], when)
+  }
+})
+
 test('payment rolls back on explicit rejection after walking away, losing the connection before send or failing to save', () => {
   for (const why of ['far', 'offline', 'wallet', 'expired']) {
     const { a, b, deliver, finish } = pair()
