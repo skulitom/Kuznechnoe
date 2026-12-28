@@ -187,7 +187,7 @@ export default `
 11 64 100 tape-guitar tape-waltz tape-dance tape-kantele tape-train tape-cat tape-moon tape-eight tape-rain
 59 217 203 karta
 60 150 200 pogoda
-82 350 97 kryuk
+97 350 97 kryuk
 107 372 107 nitka
 28 60 25 home-pie
 `
