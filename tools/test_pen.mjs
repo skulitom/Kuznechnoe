@@ -238,6 +238,77 @@ test('undo still reaches the original stroke after many erasures and a cancelled
   assert.equal(p.lines, 0)
 })
 
+test('two map windows keep independent strokes without bringing erased lines back', t => {
+  for (const blank of [true, false]) {
+    const kept = {}, first = page(t, { kept })
+    if (!blank) first.stroke(across, right)
+    const second = page(t, { kept })
+    first.stroke([[100, 100], [200, 200]], right)
+    second.stroke([[600, 600], [700, 600]], right)
+    const start = blank ? 0 : 1
+    assert.equal(page(t, { kept }).lines, start + 2)
+    first.sketch.undo()
+    assert.equal(page(t, { kept }).lines, start + 1)
+    second.stroke([[700, 300], [800, 400]], right)
+    assert.equal(page(t, { kept }).lines, start + 2)
+    second.sketch.undo()
+    second.sketch.undo()
+    assert.equal(page(t, { kept }).lines, start)
+  }
+})
+
+test('a line erased elsewhere stays gone when a stale window adds a new one', t => {
+  const first = page(t)
+  first.stroke(across, right)
+  const second = page(t, { kept: first.kept })
+  first.sketch.undo()
+  second.stroke([[100, 100], [200, 200]], right)
+  assert.equal(page(t, { kept: first.kept }).lines, 1)
+})
+
+test('an unavailable map can be saved again without wiping earlier drawings', t => {
+  const first = page(t)
+  first.stroke(across, right)
+  let missed = false
+  const brief = new Proxy(first.kept, {
+    get(target, key) {
+      if (missed) return target[key]
+      missed = true
+      throw Error('busy')
+    },
+  })
+  assert.equal(page(t, { kept: brief }).lines, 1)
+  let blocked = true
+  const kept = new Proxy(first.kept, {
+    get(target, key) {
+      if (blocked) throw Error('storage unavailable')
+      return target[key]
+    },
+  })
+  const second = page(t, { kept })
+  second.stroke([[100, 100], [200, 200]], right)
+  assert.equal(second.sketch.save(), false)
+  blocked = false
+  assert.equal(second.sketch.save(), true)
+  assert.equal(page(t, { kept }).lines, 2)
+})
+
+test('old strokes cannot recreate a cleared map or leak into a replacement game', t => {
+  const first = page(t)
+  first.stroke(across, right)
+  const file = 'kuznechnoe.sketch.v1'
+  delete first.kept[file]
+  first.stroke([[100, 100], [200, 200]], right)
+  assert.equal(first.sketch.save(), false)
+  assert.equal(first.kept[file], undefined)
+  const replacement = page(t, { kept: first.kept })
+  replacement.stroke([[600, 600], [700, 600]], right)
+  const saved = first.kept[file]
+  assert.equal(first.sketch.save(), false)
+  assert.equal(first.kept[file], saved)
+  assert.equal(page(t, { kept: first.kept }).lines, 1)
+})
+
 test('what I have drawn is there on my next visit', t => {
   const first = page(t)
   first.stroke(across, right)

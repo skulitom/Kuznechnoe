@@ -1,6 +1,38 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { apart, bends, grain, long, longest, most, newMark, readRun, sketchBook, tracer, writeRun } from '../src/sketchPlan.js'
+import { apart, bends, grain, long, longest, mergeSketch, most, newMark, readRun, sketchBook, tracer, writeRun } from '../src/sketchPlan.js'
+
+test('the same line name in two saved windows stays separate even through erase and undo', () => {
+  const a = writeRun([10, 12]), b = writeRun([6, 7])
+  const blank = { mark: 'here', lines: [], rubbed: [] }
+  const first = { ...blank, lines: [['here123', a]] }
+  const second = { ...blank, lines: [['here123', b]] }
+  const aliases = new Map()
+  const both = mergeSketch(blank, second, first, aliases)
+  assert.deepEqual(both.lines.map(([, run]) => run), [a, b])
+  const id = both.lines[1][0]
+  assert.notEqual(id, 'here123')
+  const erased = { ...blank, rubbed: ['here1231'] }
+  const one = mergeSketch(second, erased, both, aliases)
+  assert.deepEqual(one.lines, first.lines)
+  assert.deepEqual(one.rubbed, [id + '1'])
+  const restored = { ...blank, lines: [['here123', b, 2]] }
+  const again = mergeSketch(erased, restored, one, aliases)
+  assert.deepEqual(again.lines, [['here123', a], [id, b, 2]])
+  assert.deepEqual(mergeSketch(second, erased, again, aliases), again)
+})
+
+test('a merged map refuses overflow and respects erasures beyond the last 300', () => {
+  const a = writeRun([10, 12]), blank = { mark: 'here', lines: [], rubbed: [] }
+  const full = { ...blank, lines: Array.from({ length: most.lines }, (_, i) => ['here' + String(i).padStart(3, '0'), a]) }
+  const extra = { ...blank, lines: [['hereabc', a]] }
+  const aliases = new Map()
+  assert.equal(mergeSketch(blank, extra, full, aliases), null)
+  const wiped = { ...blank, rubbed: full.lines.slice(-300).map(([id]) => id + '1') }
+  const edited = { ...full, lines: [...full.lines.slice(0, -1), ...extra.lines] }
+  assert.deepEqual(mergeSketch(full, wiped, edited, aliases).lines, extra.lines)
+  assert.deepEqual(mergeSketch(full, edited, wiped, aliases).lines, extra.lines)
+})
 
 // The same numbers in every run.
 function dice(seed) {

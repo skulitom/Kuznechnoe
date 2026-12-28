@@ -2,7 +2,7 @@ import { Check, Eraser, PencilLine, Undo2 } from 'lucide'
 import { tr, english } from './language.js'
 import { discarded, ownKey, story } from './gameMode.js'
 import { markerColor } from './partyPlayers.js'
-import { bends, grain, long, sketchBook, tracer } from './sketchPlan.js'
+import { bends, grain, long, mergeSketch, sketchBook, tracer } from './sketchPlan.js'
 import { mapContext } from './mapLayout.js'
 import { nudge } from './nudge.js'
 import './sketch.css'
@@ -15,7 +15,9 @@ const dark = '#152d30'
 export function sketchMap({ s, chart, icon, bar, reduced, mouse, padded, friends, walker, drew, refresh, browser = window }) {
   const file = ownKey('sketch.v1')
   const el = id => document.getElementById(id), app = el('app'), root = el('sketch'), c = mapContext(root)
-  const book = sketchBook(stored()), paths = new WeakMap(), history = []
+  let opened, mark
+  const book = sketchBook(stored()), paths = new WeakMap(), history = [], aliases = new Map()
+  let previous = book.mineToKeep
   let tool = null, unsaved = false
   // The finger, mouse or stick that draws or rubs just now.
   let hand = null
@@ -29,14 +31,36 @@ export function sketchMap({ s, chart, icon, bar, reduced, mouse, padded, friends
 
   function stored() {
     try {
-      return JSON.parse(browser.localStorage[file])
+      try { opened = browser.localStorage[file] } catch { opened = browser.localStorage[file] }
+      const kept = opened == null ? null : JSON.parse(opened)
+      mark = kept?.mark
+      return kept
     } catch { /* Nothing has been drawn yet, or the browser keeps nothing. */ }
   }
   function save() {
     if (!unsaved || discarded) return true
     try {
       const mine = book.mineToKeep
-      if (mine) browser.localStorage[file] = JSON.stringify(mine)
+      if (mine) {
+        const current = browser.localStorage[file]
+        let next = mine
+        if (current !== opened) {
+          if (current == null) return false
+          const other = JSON.parse(current)
+          if (mark && mark !== other?.mark) return false
+          next = mergeSketch(previous, mine, other, aliases)
+          if (!next) {
+            full()
+            return false
+          }
+        }
+        const written = JSON.stringify(next)
+        browser.localStorage[file] = written
+        mark = next.mark
+        // A combined file still contains strokes this window never saw.
+        previous = mine
+        opened = next === mine ? written : JSON.stringify(mine)
+      }
       unsaved = false
       return true
     } catch { return false }

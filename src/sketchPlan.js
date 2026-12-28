@@ -493,6 +493,52 @@ export function sketchBook(kept) {
   book.bringBack({ lines: kept?.lines, rubbed: kept?.rubbed })
   return book
 }
+
+// Two windows can draw independently, even before either has saved its
+// mark. Apply just the edits since this window's last successful save.
+// An unchanged line may have been erased in the meantime.
+export function mergeSketch(before, mine, other, aliases) {
+  const kept = sketchBook(other).mineToKeep
+  function rows({ lines, rubbed }) {
+    const out = new Map()
+    for (const [id, run, turn = 0] of lines) out.set(id, { run, turn })
+    for (const item of rubbed) out.set(item.slice(0, -1), { turn: worth.get(item.at(-1)) })
+    return out
+  }
+  const was = rows(before), local = rows(mine), saved = rows(kept)
+  const same = (a, b) => a?.turn === b?.turn && a?.run === b?.run
+  const name = id => aliases.get(id) ?? kept.mark + id.slice(markLong)
+  // Wiping a full map can erase more than the 300 remembered erasures.
+  for (const [id, old] of was) {
+    if (!local.has(id) && same(saved.get(name(id)), old)) saved.delete(name(id))
+  }
+  for (const [id, row] of local) {
+    const old = was.get(id)
+    if (same(row, old)) continue
+    let key = name(id)
+    const there = saved.get(key)
+    if (!old && there && !same(there, row)) {
+      // The three random letters after the mark can coincide. Remember
+      // the replacement so an undo still addresses the right stroke.
+      do key = kept.mark + any(3)
+      while (saved.has(key) || local.has(mine.mark + key.slice(markLong)))
+      aliases.set(id, key)
+    } else if (there && (there.turn > row.turn || there.turn === row.turn &&
+      (there.run?.length ?? 0) >= (row.run?.length ?? 0))) continue
+    saved.delete(key)
+    saved.set(key, row)
+  }
+  const lines = [], rubbed = []
+  let points = 0
+  for (const [id, { run, turn }] of saved) {
+    if (run) {
+      points += (run.length - 2) / 4
+      lines.push([id, run, ...turn ? [turn] : []])
+    } else rubbed.push(id + signs[turn])
+  }
+  if (lines.length > most.lines || points > most.points) return null
+  return { mark: kept.mark, lines, rubbed: rubbed.slice(-300) }
+}
 // Metres along a line.
 export function long({ points }) {
   let sum = 0
