@@ -46,6 +46,34 @@ test('drawing consumes motion but remembers the last position, and a shift drag 
   assert.equal(g.drag(finger(1), true, () => assert.fail()), undefined)
 })
 
+test('a stolen press never pans or draws on hover or joins a later pinch', t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const held = new Set(), lost = [], calls = []
+  const layer = { hasPointerCapture: id => held.has(id) }
+  const g = viewGestures(undefined, e => lost.push(e.pointerId))
+  const down = (id, options) => {
+    held.add(id)
+    return g.down(finger(id), { capture: layer, ...options })
+  }
+  down(1)
+  held.delete(1) // No lostpointercapture before the first movement.
+  assert.equal(g.drag(finger(1, 80), true, () => calls.push('draw')), undefined)
+  assert.equal(g.up(finger(1)), undefined)
+  down(2, { hold: () => calls.push('eat') })
+  held.delete(2)
+  t.mock.timers.tick(400)
+  down(3)
+  held.delete(3)
+  assert.equal(down(4), false)
+  assert.equal(g.drag(finger(4, 15), true).dx, 15)
+  g.up(finger(4, 15))
+  down(5)
+  held.delete(5)
+  assert.equal(g.up(finger(5)), undefined)
+  assert.deepEqual(lost, [1, 2, 3, 5])
+  assert.deepEqual(calls, [])
+})
+
 test('a pinch follows the previous midpoint, including when the fingers meet and part', () => {
   const g = viewGestures()
   assert.equal(g.down(finger(1, 10, 5)), false)

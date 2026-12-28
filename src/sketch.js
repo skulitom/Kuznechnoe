@@ -336,6 +336,8 @@ export function sketchMap({ s, chart, icon, bar, reduced, mouse, padded, friends
     },
     // A finger, the mouse or a pen comes down on the map. `many` if it is not the first.
     down(e, many) {
+      // A held trigger draws at the centre while a finger moves the map.
+      if (hand?.pad) return
       if (many) return drop()
       if (s.picking) return
       const pen = e.pointerType === 'pen', rubs = pen && (e.button === 5 || e.buttons & 32)
@@ -359,7 +361,10 @@ export function sketchMap({ s, chart, icon, bar, reduced, mouse, padded, friends
       start(kind, innerWidth / 2, innerHeight * .48)
       hand.pad = true
     },
-    lift: () => hand?.pad && end(),
+    lift(kind, interrupted = false) {
+      if (!hand?.pad || hand.kind !== kind) return
+      return interrupted ? drop() : end()
+    },
     key(e, k) {
       const control = e.ctrlKey || e.metaKey
       if (control && k === 'z' && !e.shiftKey) undo()

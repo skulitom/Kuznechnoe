@@ -4682,6 +4682,9 @@ function syncAim(cat) {
 function navigate(groundStep, preview) {
   const gestures = viewGestures((finger, e) => {
     if (touchLook(finger, e, s, tuning, innerWidth, innerHeight)) dirty = true
+  }, e => {
+    if (sparkPointer === e.pointerId) cancelSpark()
+    sketch?.cancel(e)
   })
   const touch = touchWalk({ el, modal, keys, s, paddling, grasp, interact, jumpOrStand,
     windUp, throwIt, cancelThrow: () => tosses?.cancel() })
@@ -4700,6 +4703,7 @@ function navigate(groundStep, preview) {
     else keys.clear()
     touch.release(keepWalk)
     player.stop()
+    sketch?.drop()
     gestures.reset()
     dirty = true
   }
@@ -4990,6 +4994,7 @@ function navigate(groundStep, preview) {
     cancelPress()
   }
   window.addEventListener('pointerup', e => {
+    gestures.checkCapture()
     if (sparkPointer !== e.pointerId) return
     sparkPointer = undefined
     endPress()
@@ -5056,7 +5061,7 @@ function navigate(groundStep, preview) {
         e.preventDefault()
         if (paused()) return lockMouse()
         if (document.pointerLockElement !== canvas) canvas.setPointerCapture(e.pointerId)
-        gestures.down(e, { middle: true })
+        gestures.down(e, { middle: true, capture: canvas })
         return
       }
       const viewTouch = walking && !mouse
@@ -5079,7 +5084,7 @@ function navigate(groundStep, preview) {
       // dab of paint. A short hold starts drawing, a longer one keeps eating.
       const chews = viewTouch && !spark && (draw || s.food || mouthful[s.finds] || (s.seat?.snow && !heldItem(s)))
       const many = gestures.down(e, {
-        viewTouch, spark, points, searching, draw, pin: layer === map && e.target.closest('.pin'),
+        capture: layer, viewTouch, spark, points, searching, draw, pin: layer === map && e.target.closest('.pin'),
         focus: viewTouch && !spark && !gestures.active && touchFocus(e),
         hold: chews && (id => {
           sparkPointer = id
@@ -5116,7 +5121,6 @@ function navigate(groundStep, preview) {
     layer.onlostpointercapture = layer.onpointercancel = (e) => {
       if (sparkPointer === e.pointerId) cancelSpark()
       gestures.cancel(e)
-      if (layer === map) sketch.cancel(e)
     }
     layer.onpointerup = (e) => {
       const f = gestures.up(e)
@@ -5519,7 +5523,7 @@ function navigate(groundStep, preview) {
   }
   function lift(b) {
     if (b === 'lb' || b === 'rb' || b === 'x') shortcut.release(b)
-    if (b === 'rt' || b === 'lt') sketch.lift()
+    if (b === 'rt' || b === 'lt') sketch.lift(b === 'rt' ? 'pen' : 'rubber', !pad.on || pad.switched)
     if (b === 'a') keys.delete('swimFast')
     else if (b === 'b') keys.delete('padDuck')
     // A disconnected or replaced pad releases its buttons for cleanup.
@@ -5584,6 +5588,7 @@ function navigate(groundStep, preview) {
     },
   })
   return (dt) => {
+    if (gestures.active) gestures.checkCapture()
     readPad(dt)
     if (route || modal.open) return
     const { x: across, z: along, turn } = keys.sample(dt)

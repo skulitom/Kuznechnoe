@@ -221,6 +221,23 @@ test('the rubber takes whole lines, and each step can be undone', t => {
   assert.equal(p.lines, 0)
 })
 
+test('undo still reaches the original stroke after many erasures and a cancelled one', t => {
+  const p = page(t)
+  p.stroke(across, right)
+  p.sketch.take('rubber')
+  for (let i = 0; i < 31; i++) {
+    p.stroke([[350, 500]])
+    assert.equal(p.lines, 0)
+    p.sketch.undo()
+    assert.equal(p.lines, 1)
+  }
+  p.down(350, 500, finger)
+  p.cancel(finger)
+  assert.equal(p.lines, 1)
+  p.sketch.undo()
+  assert.equal(p.lines, 0)
+})
+
 test('what I have drawn is there on my next visit', t => {
   const first = page(t)
   first.stroke(across, right)
@@ -261,7 +278,10 @@ test('a gamepad draws through the middle while the map moves below it', t => {
     p.chart.view.x += 10
     p.frames(1)
   }
-  p.sketch.lift()
+  p.sketch.press('rubber')
+  p.sketch.lift('rubber')
+  assert.equal(p.sketch.status().drawing, true, 'the other trigger cannot lift the pen')
+  p.sketch.lift('pen')
   p.chart.view.x += 500
   p.frames(5)
   assert.equal(p.lines, 1)
@@ -273,8 +293,40 @@ test('a gamepad draws through the middle while the map moves below it', t => {
     p.chart.view.z += 10
     p.frames(1)
   }
-  p.sketch.lift()
+  p.sketch.lift('rubber')
   assert.equal(p.lines, 0)
+})
+
+test('moving the map with a finger cannot take the pen from a held trigger', t => {
+  const p = page(t, { padded: true })
+  p.sketch.press('pen')
+  p.chart.view.x += 50
+  p.frames(2)
+  p.down(200, 100, finger)
+  assert.equal(p.move(300, 100, finger), false)
+  assert.equal(p.up(finger), false)
+  assert.ok(p.sketch.status().drawing)
+  p.down(100, 100, right)
+  p.up(right)
+  assert.ok(p.sketch.status().drawing)
+  p.sketch.lift('pen')
+  assert.equal(p.lines, 1)
+  p.sketch.undo()
+  assert.equal(p.lines, 0)
+})
+
+test('disconnecting a controller cannot make a dot or erase a line with a cancelled tap', t => {
+  const p = page(t, { padded: true })
+  p.sketch.press('pen')
+  p.sketch.lift('pen', true)
+  assert.equal(p.lines, 0)
+  p.sketch.press('pen')
+  p.sketch.lift('pen')
+  assert.equal(p.lines, 1)
+  p.sketch.press('rubber')
+  assert.equal(p.lines, 0)
+  p.sketch.lift('rubber', true)
+  assert.equal(p.lines, 1)
 })
 
 test('whatever else needs the bar below the map takes the pen away', t => {
