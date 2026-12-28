@@ -1,12 +1,15 @@
 """From the bed to the old TV and back without walk links or a prepared save.
 The game supplies the pose. Only ordinary keys, mouse turns and clicks move the player.
+Pass --recycling to pick up the empty carton on the way out.
 """
 import json
 import math
 import subprocess
+import sys
 
 from story_crew import story_crew
 from test_bin_route import draw_mark, examine
+from test_home_carton import carton_route, collect, discard
 from test_strand import state, sync_playwright, take, until
 
 
@@ -92,11 +95,25 @@ def look(p, x, z, pitch):
     walk(p, [], math.degrees(math.atan2(x - s['x'], s['z'] - z)) % 360, pitch)
 
 
-def exercise(p):
+def kitchen_walk(p, hall):
+    plan = carton_route()
+    walk(p, [*hall[:2], *plan['path']])
+    x, z = plan['carton']['x'], plan['carton']['z']
+    s = state(p)
+    pitch = math.degrees(math.atan2(s['eyeHeight'] - .1, math.hypot(s['x'] - x, s['z'] - z)))
+    look(p, x, z, pitch)
+    collect(p)
+    walk(p, [*plan['path'][-2::-1], *hall[1:]])
+    print('Out of bed and into the kitchen. Leaving with the carton.', flush=True)
+
+
+def exercise(p, recycling=False):
     plan = route()
     hall, stairs, lane = plan['bed'], plan['stairs'], plan['lane']
     assert state(p)['apartment']['room'] == 'computer'
-    walk(p, hall, plan['angle'] - 90, 19)
+    if recycling:
+        kitchen_walk(p, hall)
+    walk(p, [] if recycling else hall, plan['angle'] - 90, 19)
     take(p, 'open door')
     until(p, 's.apartment.door > .96')
     walk(p, stairs, plan['angle'] + 180, 16)
@@ -105,6 +122,8 @@ def exercise(p):
     walk(p, lane[:1])
     look(p, 1206.342, 87.437, 44)
     assert p.locator('#questTracker').is_hidden()
+    if recycling:
+        discard(p)
     examine(p, 'envelope')
     p.click('[data-paper-action]')
     line = draw_mark(p)
@@ -146,4 +165,4 @@ def exercise(p):
 
 if __name__ == '__main__':
     with sync_playwright() as pw, story_crew(pw) as pages:
-        exercise(pages[0])
+        exercise(pages[0], '--recycling' in sys.argv)

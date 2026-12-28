@@ -7,7 +7,7 @@ import { canAnswerTishka, markedRoute, validTrail } from './tishkaCase.js'
 import { beaconAt } from './beacon.js'
 import { watchParts } from './watchPlan.js'
 import { toolOf } from './fitPlan.js'
-import { breakfastDishes, full as teaFull, glass, teaOrder } from './teaPlan.js'
+import { breakfastDishes, full as teaFull, glass, kitchenCarton, teaOrder } from './teaPlan.js'
 import { archiveIds, knownActions } from './noteIds.js'
 import { comparisonId, fullLoop, loopBits, loopSites } from './loopIds.js'
 import { readChalk, readSighting, setSignal, traceStrip } from './observerPlan.js'
@@ -742,7 +742,8 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   // Convert pre-banknote wallets once at the clothing exchange rate.
   const balance = story() && Number.isSafeInteger(data.roubles) && data.roubles > 0 ? data.roubles : 0
   let roubles = data.currency === 2 ? balance : Math.min(Number.MAX_SAFE_INTEGER, balance * 250)
-  const swept = new Set(story() && Array.isArray(data.swept) ? data.swept.slice(0, 256).filter(validBin) : [])
+  const swept = new Set(story() && Array.isArray(data.swept)
+    ? data.swept.slice(0, 257).filter(key => validBin(key) || key === kitchenCarton.packKey) : [])
   let recycled = story() && Number.isInteger(data.recycled) && data.recycled > 0 ? Math.min(cleanupGoal, data.recycled) : 0
   let pendingEarnings = readEarnings(data.pendingEarnings), earnings = readEarnings(data.earnings)
   let pendingBonus = readBonus(pendingEarnings, data.pendingBonus), earningsBonus = readBonus(earnings, data.earningsBonus)
@@ -2570,7 +2571,8 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     // or changing the weather cannot put another copy on the pavement.
     swept: key => swept.has(key),
     takeEmpty(id, key) {
-      if (!story() || !validBin(key) || swept.has(key) || food(id)?.way !== 'rest') return false
+      if (!story() || swept.has(key) || food(id)?.way !== 'rest') return false
+      if (key === kitchenCarton.packKey ? id !== kitchenCarton.food : !validBin(key)) return false
       const before = portions(id), undo = clips.beforePickup(id)
       swept.add(key)
       meals.set(id, before + 1)

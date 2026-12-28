@@ -22,12 +22,32 @@ test('the cherry fronts follow the moving drawer and hinge, and the contents can
     visible.length = 0
     flat.traverseVisible(mesh => { if (mesh.isMesh) visible.push(mesh) })
   }
-  function aim(from, to) {
-    const origin = new T.Vector3(...from), ray = new T.Raycaster(origin, new T.Vector3(...to).sub(origin).normalize(), 0, 2)
+  function aim(from, to, reach = 2) {
+    const origin = new T.Vector3(...from), ray = new T.Raycaster(origin, new T.Vector3(...to).sub(origin).normalize(), 0, reach)
     const hit = ray.intersectObjects(visible, false)[0]
     assert.ok(hit, `no surface from ${from} to ${to}`)
     return hit
   }
+
+  // A ray through the carton hits the same top at the same height as before.
+  // Taking it reveals the floor while the tied recycling bag stays put.
+  const down = x => aim([x, 1.7, 3.39], [x, 0, 3.39]).point.y
+  draw()
+  near(down(1.23), .2)
+  for (const y of [1.62, 1.1]) for (const [x, d] of [[1.48, 4.18], [1.7, 4.55]]) {
+    const hit = aim([x, y, d], [1.23, .1, 3.39])
+    assert.ok(hit.point.y >= .1 && hit.point.y <= .201)
+  }
+  assert.ok(aim([1.85, 1.62, 4.05], [1.23, .1, 3.39]).point.y > .5)
+  const bag = down(1.1)
+  assert.ok(bag > .24)
+  state.cartonTaken = true
+  draw()
+  assert.ok(down(1.23) < .025)
+  near(down(1.1), bag)
+  state.cartonTaken = false
+  draw()
+  near(down(1.23), .2)
 
   for (const store of kitchenStores) {
     const { at, open, taken, d, hinge } = store

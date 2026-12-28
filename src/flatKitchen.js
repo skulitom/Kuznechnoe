@@ -1,5 +1,5 @@
 import { dining } from './flatDining.js'
-import { flatHeight as H, furniture, loft, openings, ovenPull, panHandle, rooms } from './flatPlan.js'
+import { cartonAt, flatHeight as H, furniture, loft, openings, ovenPull, panHandle, rooms } from './flatPlan.js'
 
 const enamel = 0xfff7df, cream = 0xf1e9d2, brass = 0xcf9a52, iron = 0x2c2829, cherry = 0x8d4220, dark = 0x542411,
   steel = 0xa9afaf, white = 0xfffcf4
@@ -254,7 +254,7 @@ function counter(kit) {
 }
 
 // A dark blue bag of recycling, tied at the neck, with a carton beside it.
-function recycling({ sheet, glaze, box, rod }) {
+function recycling({ sheet, glaze, rod }) {
   const [l, a, r, b] = furniture.binBag, x = (l + r) / 2 - 0.02, d = (a + b) / 2
   const profile = [[0.055, 0.4], [0.03, 0.365], [0.016, 0.34], [0.04, 0.325], [0.092, 0.28], [0.118, 0.19], [0.122, 0.09], [0.1, 0.012], [0, 0.004]]
   const crease = (i, k) => 1 + (i < 3 ? 0.3 : 0.085) * Math.sin(k * 1.9 + i * 0.7) * Math.cos(k * 0.8 - i * 1.3)
@@ -263,8 +263,13 @@ function recycling({ sheet, glaze, box, rod }) {
     return [x + q * crease(i, k) * Math.sin(t), y, d - 0.94 * q * crease(i, k) * Math.cos(t)]
   })), { color: 0x2c3350, closed: true, shade: (i, k) => 0.86 + 0.5 * Math.max(0, crease(i + 1, k % 24) - 1) * (i < 3 ? 1 : 5) })
   rod(x - 0.018, 0.342, d - 0.012, 0.036, 0.004, 0, 0.006, 0xb9c0cc)
-  box(r - 0.03, 0.1, d - 0.03, 0.07, 0.2, 0.095, 0xdfe7ee, 0.2)
-  box(r - 0.031, 0.115, d - 0.031, 0.072, 0.07, 0.097, 0x5b92c4, 0.2)
+}
+
+// The original two boxes can now leave the room together.
+export function emptyCarton({ box }) {
+  const [x, d] = cartonAt
+  box(x, 0.1, d, 0.07, 0.2, 0.095, 0xdfe7ee, 0.2)
+  box(x - 0.001, 0.115, d - 0.001, 0.072, 0.07, 0.097, 0x5b92c4, 0.2)
 }
 
 function cooker(kit) {

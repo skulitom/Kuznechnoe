@@ -66,7 +66,7 @@ optional and puts them in pockets. On older saves the rack holds the two summer 
 The player chooses what to wear, even when the season changes.
 
 **Kitchen.** Grandma has made enough tea and food for the people here. The study door is clear.
-She stands by the kettle, stirring her own glass. Two little taps on the rim. Let her get on with her day.
+By the kettle, she stirs her own glass and looks out at the yard. Two little taps on the rim.
 She spends time with the cat, tends a farm on her phone, sometimes goes foraging and sleeps in Nyusha's
 room at night. Nobody owes her a conversation. Unclaimed plates follow the current season, even if someone changes it during breakfast.
 
@@ -97,9 +97,20 @@ checklist.
 
 [The tin](../src/berryPie.js) · [The shopping trip](../tools/test_berry_pie.py)
 
-**On the way out.** There is writing on another landing, a corner of cream paper caught in a bin
-lid and an old television opposite the flat. Nobody tells the player which one to look at.
-The lid is the first chance to send something of your own through town. See [the first delivery](#the-first-delivery).
+**The last of the milk.** It went into the pancakes. Round the corner of the stove, a
+blue-and-white carton stands beside the tied bag. It was there in the original flat.
+Take it on your way out. You can cut it up for a belt pouch. The idea waits in the
+crafting book for anyone who opens it.
+
+**Downstairs.** A hand goes out over the bin. Cardboard hits metal. The hand comes back
+empty. There's a corner of cream paper caught under the lid. Do you reach in again?
+
+Leave the carton at home and the same envelope is there. Grandma never asks about it.
+A friend can take their own turn. After the service starts paying, an empty is worth
+five roubles. Across the square there's a television by a row of bins. On another landing
+somebody's been writing on the wall. Nobody tells the player which way to go.
+
+[The walk with the carton](../tools/test_home_carton.py) · [The first delivery](#the-first-delivery)
 
 **Paper controls.** Press **R** to inspect a find and **F** to turn it over. The signed fax keeps
 its own shortcut. Other sheets share the **Papers** slot. The folder in Inspect has an **Unread**

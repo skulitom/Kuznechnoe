@@ -7,6 +7,7 @@ import { halfWidth, rise, stairBay, stairPoint } from './stairPlan.js'
 // the seats, with one to spare by the door. Whoever sits down leans over most
 // of this small table. The places are where a glass can still be seen.
 // Measured across the room and along it, like the furniture.
+export const kitchenCarton = { food: 'rest-petmol', packKey: 'milk-carton' }
 export const kettleAt = [.4, -3.95], teapotAt = [2.56, -4.725]
 export const worktop = .91, tableTop = .758
 // The china bowl already on the table, just behind the striped mug.

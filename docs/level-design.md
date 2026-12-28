@@ -26,6 +26,12 @@ the flat for three days. Eat, sit at the computer, flip the desk light, check th
 The date will trouble an observant player. A visitor who overlooks the date should be able to
 tell a perfectly ordinary story about breakfast. Both players can share the same room.
 
+Look down on the way out of the kitchen. A tied bag with one last carton beside it gives the
+player a reason to stop at the bin on the way to the shop. Keep the carton its original size
+and colour. It has no quest marker. A player who pockets it can use it in a project. A player
+who drops it in the bin has a free hand and a good view of the envelope. Keep those two
+reaches separate. Try the [same walk](../tools/test_doorstep.py) with `--recycling`.
+
 Use the computer in the study to print the blueberry pie recipe. Listen to the rollers.
 Take the sheet and look at the margin. It establishes a sound and a small imperfection that
 can be recognised much later. Someone who never uses the computer can still finish the story.
@@ -95,15 +101,15 @@ within five days. An early flight of curiosity should always leave a way back in
 
 | Morning | What I did | What I can now predict |
 | --- | --- | --- |
-| 1 | Drew a crooked line at a bin, found it under a second lid, tuned the discarded TV, fed the copy to my printer. | A reply should carry my drawing. |
-| 2 | Opened the reply, fitted the mine check, drank tea with one sugar and switched on collection. Recycled five empties on the walk across the square. Posted my untouched pancakes. | I sent paper through a night. Can I collect yesterday’s breakfast? |
-| 3 | Collected five pancakes, found a seat above the school, walked down to the recorder, stamped a summit and took a chip out of a weighed stone. | The scales should still be short by exactly that much tomorrow. |
+| 1 | Took out the milk carton. Reached back into the bin. Drew a crooked line, found it under a second lid, tuned the discarded TV and fed the copy to my printer. | A reply should carry my drawing. |
+| 2 | Fitted the mine check, drank tea with one sugar and switched on collection. Recycled the same carton and four other empties. Posted my untouched pancakes. | I sent paper through a night. Can I collect yesterday’s breakfast? |
+| 3 | Found my milk on the statement. Five roubles. Collected five pancakes, took a seat above the school, walked to the recorder, stamped a summit and chipped a weighed stone. | The scales should still be short by exactly that much tomorrow. |
 | 4 | Came back on a ticket, compared the weights and rode the scales. Scratched a second mark in the granite, checked the bills, answered a phone and rode with the freight. Sent a print. | I have two drawings on two different routes. Which one comes back? |
 | 5 | My second drawing on the front. My first on the back, next to a tea ring and one square. Folded to the press. Stepped onto the quilt. | If I change one thing at breakfast and send it again, who will notice? |
 
 The [browser journey](../tools/test_tuesday_journey.py) starts at the new game menu and uses
-walk links for long distances. It leaves the banknotes where they fall. Two stops cover the stamp
-through recycling alone. The test moves the actual items, uses the train, turns the wheel and
+walk links for long distances. It leaves the banknotes where they fall. The walk from the kitchen
+to the shop covers the stamp through recycling alone. The test moves the actual items, uses the train, turns the wheel and
 sleeps on the sofa bed between walks. The [paired version](../tools/test_crew_room_proof.py)
 starts with the evidence to let two players leave the same chair in different positions.
 The [freight-first walk](../tools/test_freight_first.py) takes the train before breakfast.

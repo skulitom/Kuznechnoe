@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { flatDepth, flatStep } from '../src/flatPlan.js'
 import { halfWidth, rise, stairBay, stairBlocked, stairPoint } from '../src/stairPlan.js'
-import { advanceKitchen, kitchenAccessible, kitchenClear, kitchenPoint, kitchenReach, kitchenStores, kitchenTarget } from '../src/kitchenStore.js'
+import { advanceKitchen, cartonPoint, kitchenAccessible, kitchenClear, kitchenPoint, kitchenReach, kitchenStores, kitchenTarget } from '../src/kitchenStore.js'
 import { food } from '../src/foodPlan.js'
 import { actionPrompt, tappedOffer } from '../src/offers.js'
 
@@ -93,4 +93,20 @@ test('no taking through a wall, floor, closed door or the open drawer above the 
   assert.ok(!kitchenAccessible(s, 2))
   // Looking through the pulled-out drawer can only select its own object.
   assert.deepEqual(aim(s, 2, 'take'), { index: 0, act: 'take' })
+})
+
+test('the empty by the bag is visible from the aisle and out of reach from the bathroom or landing', () => {
+  const s = stand(1.48, -4.18)
+  assert.equal(stairBlocked(s.x, s.z, s), false)
+  const look = (changes = {}, off = 0) => kitchenTarget({ ...s, ...changes }, base + 1.62, point =>
+    Math.abs(point.y - (base + .1)) < .0001 ? off : 2)
+  assert.equal(look(), undefined, 'the original flat in Explore')
+  s.cartonTaken = false
+  assert.deepEqual(look(), { kind: 'carton', what: true, at: cartonPoint(), off: 0 })
+  assert.equal(look({}, .15), undefined)
+  assert.equal(look(stand(1.85, -4.05)), undefined, 'behind the cooker')
+  assert.equal(look(stand(1.7, -4.55))?.kind, 'carton')
+  for (const p of [{ cartonTaken: true }, { seat: true }, { mode: 'map' }, { jump: .1 }, { wave: true },
+    { stairStep: flatStep - 1 }, stand(1.3, -2.86), stand(2.93, -4.1)])
+    assert.equal(look(p), undefined)
 })

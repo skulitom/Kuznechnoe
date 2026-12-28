@@ -173,6 +173,7 @@ export const furniture = {
   trestle: [2.19, -4.84, 2.49, -4.26],
   climber: [2.9, -3.77, 3.18, -3.47],
 }
+export const cartonAt = [furniture.binBag[2] - .03, (furniture.binBag[1] + furniture.binBag[3]) / 2 - .03]
 // A chair always returns to its photographed position. The short travel by
 // the cassette table leaves space for the cat tree just behind the backrest.
 export const chairs = [

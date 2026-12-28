@@ -294,3 +294,20 @@ test('high fives and toasts keep the named partner and a second tap must show a 
     assert.equal(prompt.action(), target, 'the two can raise their hands at once')
   }
 })
+
+test('a second tap on a discarded pack cannot take a letter or empty the whole bag', () => {
+  const at = { x: 1, y: 1, z: 1 }, drop = { kind: 'discard', at, what: 'rest-petmol' }
+  let here = drop
+  const s = { mode: 'walk', x: 1, z: 1, yaw: 0, pitch: .4, jump: 0, crouch: 0, bob: 0 }
+  const prompt = actionPrompt(s, () => here)
+  prompt.update(0)
+  assert.equal(prompt.action(), drop)
+  for (here of [{ kind: 'claim', what: at }, { kind: 'bin', what: true }, { ...drop, what: 'rest-alenka' },
+    { ...drop, at: { x: 2, y: 1, z: 1 } }, null])
+    assert.equal(prompt.action(), undefined)
+  here = { kind: 'carton', what: true, at }
+  prompt.update(100)
+  assert.ok(sameOffer(here, { ...here }))
+  here = drop
+  assert.equal(prompt.action(), undefined)
+})

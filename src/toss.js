@@ -596,6 +596,30 @@ export function tossPlay({ s, player, bag, rooms, hold, recycled = () => {}, sto
   }
   const bin = () => empties() ? opening() : undefined
   const opening = () => quiet() && held === undefined && !eating() ? binAhead(bins, { x: s.x, y: player.surface(s.x, s.z) + s.jump + eyeHeight(s), z: s.z }, s.yaw, s.pitch) : undefined
+  // A deliberate reach to the rim. A full basket still bounces the pack out.
+  function intoBin(to, k, lies, t) {
+    const from = launch(0)
+    if (lies >= holds(to)) {
+      const over = { ...from, vx: (to.x - from.x) / t, vy: (to.y - from.y) / t + gravity / 2 * t, vz: (to.z - from.z) / t }
+      const a = anyWay()
+      return send(landed({ k, r: 1 }, course(over, k, [{ ...to, full: true }], undefined, a), a))
+    }
+    const { x, y, z } = restIn(to, lies)
+    return send({ k, r: 1, x, y, z, b: to.i, a: leaning(to, { x, z }), s: floor(random() * 1e6),
+      legs: [[from.x - x, from.y - y, from.z - z, (x - from.x) / t, (y - from.y) / t + gravity / 2 * t, (z - from.z) / t, t]] })
+  }
+  // Reaching for an ordinary bin with one thing in hand must never spend
+  // the rest of the stack or a part set aside for a project.
+  const looseEmpty = () => s.fling === Infinity && isRest(s.food) && bag.partsRoll().spare.has(s.food) ? s.food : undefined
+  function binOne(k) {
+    const to = opening()
+    if (!to || !k || k !== looseEmpty() || bag.binCapacity(0, s.overnight?.gear)) return
+    if (!intoBin(to, k, filled(to.i), .4)) return 'full'
+    bag.eatFood(k)
+    s.fling = s.flung = 0
+    after = null
+    return true
+  }
   function tidy() {
     const to = bin()
     if (!to) return
@@ -613,17 +637,7 @@ export function tossPlay({ s, player, bag, rooms, hold, recycled = () => {}, sto
     if (spare.has(s.food)) keys.unshift(...keys.splice(keys.indexOf(s.food), 1))
     for (const k of keys) for (let left = spare.get(k); left && bag.eatFood(k); left--) {
       if (n >= 5) continue
-      const from = launch(0), t = .4 + .13 * n++
-      if (lies >= holds(to)) {
-        // Off the heap again, like anything thrown at it.
-        const over = { ...from, vx: (to.x - from.x) / t, vy: (to.y - from.y) / t + gravity / 2 * t, vz: (to.z - from.z) / t }
-        const a = anyWay()
-        send(landed({ k, r: 1 }, course(over, k, [{ ...to, full: true }], undefined, a), a))
-        continue
-      }
-      const { x, y, z } = restIn(to, lies++)
-      send({ k, r: 1, x, y, z, b: to.i, a: leaning(to, { x, z }), s: floor(random() * 1e6),
-        legs: [[from.x - x, from.y - y, from.z - z, (x - from.x) / t, (y - from.y) / t + gravity / 2 * t, (z - from.z) / t, t]] })
+      intoBin(to, k, lies++, .4 + .13 * n++)
     }
     if (isRest(s.food) && !bag.portions(s.food)) {
       s.fling = s.flung = 0
@@ -866,7 +880,7 @@ export function tossPlay({ s, player, bag, rooms, hold, recycled = () => {}, sto
     return { item: k === 'rockets' ? 'rocket' : k === 'sparklers' ? 'sparkler' : k, gained: { [k]: n } }
   }
   return {
-    press, release, cancel, step, changed, refuses, give, gift, handOver, put, collect, inHand, bin, opening, tidy, empties, top, aimed, solid,
+    press, release, cancel, step, changed, refuses, give, gift, handOver, put, collect, inHand, bin, opening, looseEmpty, binOne, tidy, empties, top, aimed, solid,
     get charging() { return held !== undefined },
     get usingItem() { return eating() },
     // Whatever is drawn is measured a little at a time, ahead of a throw and

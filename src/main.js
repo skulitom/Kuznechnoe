@@ -323,7 +323,7 @@ import { popperId, popperPack } from './popperPlan.js'
 import { tuesday } from './partField.js'
 import { isRare, rareIds, rareSpots } from './rarePlan.js'
 import { cookPlay } from './cooking.js'
-import { breakfastDishes, mealPrompt } from './teaPlan.js'
+import { breakfastDishes, kitchenCarton, mealPrompt } from './teaPlan.js'
 import { teaPlay } from './teaPlay.js'
 import { recipes } from './cookPlan.js'
 import { food, foodCount, fromFire, isFood, isRest, keeps, roomFor, single } from './foodPlan.js'
@@ -464,6 +464,9 @@ const lines = lineUp({
 })
 function recipesFound(ids) {
   phone?.learnedRecipes(ids)
+  // Picking up packaging at breakfast can suggest several things at once.
+  // Leave those cards in the book until someone opens it.
+  if (story() && !bag.linked && s.stairStep === flatStep && flatRoom(s.x, s.z) === 'kitchen') return
   lines.news(() => {
     const where = lastHand() === 'keys' ? 'Tab' : tr('Инвентарь', 'Inventory')
     const label = ids.length === 1 ? tr('Новый рецепт · ', 'New recipe · ') + tr(...craftStep(ids[0], 1).name) :
@@ -642,6 +645,7 @@ const s = { ...pose(home()), ...loadPreferences(), get shoes() { return story() 
   get bareHands() { return bag.bareHands },
   get socks() { return bag.socks },
   get gaiters() { return story() && bag.layer('legs') },
+  get cartonTaken() { return story() ? bag.swept(kitchenCarton.packKey) : undefined },
   get tishkaReported() { return story() ? bag.knowsRecipe('signal') : undefined },
   get dial() { return story() ? bag.dial : undefined }, mode: 'aerial', flashlight: false, petted: bag.petted, ...openAllDay, ...standingOpen }
 // Keep a new phone's view clear until Places is opened. Honour either saved choice.
@@ -2606,9 +2610,15 @@ const providers = [
   // A cat on the set can be very close to the same sightline.
   () => world && shiftTarget(s, world.H, offBy),
   () => {
-    const looking = story() && !s.hasToken && s.claimStage !== 'sent' && canReachBin()
-    const b = !s.seat && (looking || collectionAvailable()) && tosses?.opening()
-    return b && located(looking ? 'claim' : 'parcel', b, b, .1)
+    if (!story() || s.seat || !canReachBin()) return
+    const looking = !s.hasToken && s.claimStage !== 'sent'
+    if (!looking && !collectionAvailable() && !isRest(s.food)) return
+    const b = tosses?.opening()
+    if (!b) return
+    if (collectionAvailable()) return located('parcel', b, b, .1)
+    const pack = tosses.looseEmpty()
+    if (pack) return located('discard', pack, b, .12)
+    if (looking) return located('claim', b, b, .1)
   },
   () => {
     const what = world?.cats.action(s, player.surface)
@@ -2661,6 +2671,7 @@ const providers = [
   () => remedy?.ready() && { kind: 'leaf', what: true, off: near },
   // Next to a bin a bottle on the ground goes first while you look at the bottle, but no seat does.
   () => {
+    if (story() && (!canReachBin() || isRest(s.food) || !s.hasToken && s.claimStage !== 'sent')) return
     const b = !s.seat && !collectionAvailable() && tosses?.bin()
     return b && { kind: 'bin', what: true, at: b, off: Math.min(.2, Math.max(0, offBy(b) - .12)) }
   },
@@ -2758,7 +2769,7 @@ function offer() {
   return choose(providers)
 }
 // Friends see a hand go out to whatever is opened, taken, lit or stroked.
-const handled = new Set(['anomaly', 'hatch', 'calendar', 'thread', 'banknote', 'token', 'slip', 'claim', 'tune', 'railway', 'sketch', 'writerRadio', 'quarry', 'feeder', 'shift', 'parcel', 'rope', 'pal', 'duty', 'bin', 'plant', 'hearth', 'dish', 'tea', 'tape', 'fort', 'fixture', 'lamp', 'water', 'burs', 'animal', 'secret', 'find', 'tin', 'seeds', 'lump', 'strip', 'paw'])
+const handled = new Set(['anomaly', 'hatch', 'calendar', 'thread', 'banknote', 'token', 'slip', 'claim', 'tune', 'railway', 'sketch', 'writerRadio', 'quarry', 'feeder', 'shift', 'parcel', 'rope', 'pal', 'duty', 'bin', 'discard', 'plant', 'hearth', 'dish', 'tea', 'tape', 'fort', 'carton', 'fixture', 'lamp', 'water', 'burs', 'animal', 'secret', 'find', 'tin', 'seeds', 'lump', 'strip', 'paw'])
 function reachOut(left = useTime, door) {
   if (!friends?.others.length || !world?.sight) return
   const { from, way, distance } = world.sight()
@@ -3549,6 +3560,9 @@ function interact(expected) {
       friends.discover(questBits(s, bag))
     }
   } else if (kind === 'parcel') openCollection(what)
+  else if (kind === 'discard') {
+    if (!turningDay && !friends.waiting && tosses.binOne(what) === 'full') refuse()
+  }
   else if (kind === 'bin') tosses.tidy()
   else if (kind === 'plant') gather(what, at)
   else if (kind === 'leaf') layLeaf()
@@ -3558,6 +3572,13 @@ function interact(expected) {
   else if (kind === 'tea') serveTea()
   else if (kind === 'tape') tapes(music.use(what))
   else if (kind === 'fort') dirty = !!fort.use(what) || dirty
+  else if (kind === 'carton') {
+    if (!story() || turningDay || friends.waiting) return
+    const { food, packKey } = kitchenCarton
+    if (!meals.stow(food, packKey)) return refuse()
+    ambience.forage('rustle', at)
+    take(food, { [food]: 1 }, at)
+  }
   else if (kind === 'fixture') {
     const piece = ['pull', 'tuck', 'draw', 'part'].includes(what.act) ? furniture : fixtures
     if (!piece.use(what)) refuse()
@@ -3890,6 +3911,8 @@ function syncDoor() {
     const name = !shift ? tr('Пункт сбора', 'Collection point')
       : tr('Подключить баки', 'Activate bins')
     showOffer(name, Trash2)
+  } else if (is('discard')) {
+    showOffer(tr('Выбросить ', 'Bin the ') + tr(...food(here.what).ask), Trash2, { item: here.what })
   } else if (bin) {
     const count = tosses.empties(), name = count > 1 ? tr('Выбросить пустое · ', 'Bin the empties · ') + count : tr('Выбросить', 'Put in the bin')
     showOffer(name, Trash2)
@@ -3954,6 +3977,8 @@ function syncDoor() {
       : act === 'take' ? tr('Взять ', 'Take the ') + tr(...(toolOf(deckId, s.deck.fit) ?? food(deckId)).ask) : act === 'choose' ? tr('Выбрать кассету', 'Choose a cassette')
         : act === 'stop' ? tr('Остановить кассету', 'Stop the tape') : tr('Включить кассету', 'Play the tape')
     showOffer(name, act === 'stop' ? Square : act === 'play' ? Play : act === 'take' ? BoomBox : act === 'fit' || act === 'unfit' ? CircuitBoard : CassetteTape, { item: tape.piece })
+  } else if (is('carton')) {
+    showOffer(tr('Взять пустой пакет из-под молока', 'Take the empty milk carton'), Hand, { item: kitchenCarton.food })
   } else if (fixture) {
     const { act, index, open } = fixture, store = kitchenStores[index]
     const name = act === 'gate' ? open ? tr('Закрыть калитку', 'Close gate') : tr('Открыть калитку', 'Open gate')

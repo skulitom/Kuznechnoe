@@ -9,11 +9,13 @@ from story_crew import saved, story_crew
 from test_bin_route import (at_printer, collect_stack, get_up, install_chip, lay_reply,
                             open_bin, send_stack, take_token, tune_tv)
 from test_breakfast import finish, table
+from test_crew_breakfast import at
 from test_crew_direct_line import exercise as answer_call
 from test_crew_press_siding import journey, plan as train_plan
 from test_crew_room_proof import come_home, plan as press_plan, read, turn
 from test_crew_samovar import aim
 from test_feeder import meter
+from test_home_carton import carton_route, collect, discard
 from test_quarry_shift import close_sheet, read_sheet, works
 from test_ridge_route import inspect_paper
 from test_roll_call import school_ride
@@ -32,7 +34,7 @@ def sleep(p, day):
     get_up(p)
 
 
-def bring_empties(p):
+def bring_empties(p, from_home):
     # The first two are beside the front steps. Across the square, a tin
     # lies just behind the second carton. Leave a sixth empty for later.
     finds = [
@@ -43,6 +45,8 @@ def bring_empties(p):
         (1187.077, 113.612, 'goroshek', 'tin'),
     ]
     for x, z, item, kind in finds:
+        if from_home and item == 'petmol':
+            continue
         start = dict(x=1204.94, z=86.38, y=1.77) if x > 1200 else dict(x=1186.62, z=111.7, y=1.77)
         aim(p, start, dict(x=x, z=z, y=.035))
         until(p, f"s.forage.aimed==='rest-{item}'")
@@ -54,10 +58,16 @@ def bring_empties(p):
     p.click('[data-tidy]')
     until(p, 's.phone.roubles===2525')
     assert len(saved(p)['swept']) == 5
-    print('Five discarded packs from two stops. The fifth paid the daily bonus.', flush=True)
+    print('Five discarded packs. The fifth paid the daily bonus.', flush=True)
 
 
-def first_delivery(p):
+def first_delivery(p, from_home=False):
+    if from_home:
+        kitchen = carton_route()
+        at(p, kitchen['aisle'][0], kitchen['carton'])
+        collect(p)
+        go(p, 1207.183, 86.869, 1206.342, 87.437, 44)
+        discard(p)
     line = tune_tv(p, draw=True, porch=True)
     sleep(p, 2)
     at_printer(p)
@@ -81,18 +91,30 @@ def first_delivery(p):
     table(p, 201.8, 50.57, 'meal')
     take(p, 'take the pancakes')
     until(p, "s.food.bag['home-pancakes']===5")
+    if from_home:
+        at(p, kitchen['aisle'][0], kitchen['carton'])
+        collect(p, first=False)
     go(p, 1190.3, 113.4, 1189.944, 114.790, 46)
     take(p, 'device')
     until(p, 's.mapper.mine')
     go(p, 1190.0, 113.816, 1189.498, 114.930, 40)
     take(p, 'activate bins')
     until(p, 's.phone.issued')
-    bring_empties(p)
+    bring_empties(p, from_home)
     send_stack(p, 'home-pancakes')
     sleep(p, 3)
     account = saved(p)
     assert account['earningsBonus'] == 2500 and not account.get('swept')
     assert sum(r['amount'] for r in account['earnings']) == 25
+    if from_home:
+        at_printer(p)
+        take(p, 'take earnings fax')
+        front = read_sheet(p, 'earnings')
+        p.keyboard.press('f')
+        back = p.locator('.looseSheet > svg').filter(has_text='Paid').text_content()
+        assert 'Petmol milk1 × 5 ₽5 ₽' in front + back and '2,525 ₽' in back
+        close_sheet(p)
+        print('The carton paid nothing on day one and five roubles on day two.', flush=True)
     collect_stack(p)
     assert 'Passengers 1' in read_sheet(p, 'receipt')
     p.keyboard.press('f')
@@ -193,7 +215,7 @@ def scratch(p):
 
 
 def play(p):
-    line = first_delivery(p)
+    line = first_delivery(p, from_home=True)
     sign_summit(p)
     weigh(p, line)
     answer_call([p])

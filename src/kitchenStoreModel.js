@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { fronts } from './flatKitchen.js'
+import { emptyCarton, fronts } from './flatKitchen.js'
 import { foodModel } from './foodModel.js'
 import { kitchenPickup, kitchenStores, slide, swing } from './kitchenStore.js'
 import { flatPieces } from './teaView.js'
@@ -78,6 +78,10 @@ function packageModel(store, draw, light) {
 }
 
 export function kitchenStoreModel(root, draw, light) {
+  const carton = new T.Group(), paper = draw(carton)
+  emptyCarton(paper)
+  paper.finish()
+  root.add(carton)
   const stores = kitchenStores.map((store, index) => {
     const { x, y, d, height, width, hinge } = store
     const moving = new T.Group(), front = new T.Group(), inside = new T.Group()
@@ -125,6 +129,7 @@ export function kitchenStoreModel(root, draw, light) {
     }
   })
   return state => {
+    carton.visible = !state.cartonTaken
     for (const show of stores) show(state)
   }
 }

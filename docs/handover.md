@@ -22,11 +22,14 @@ faithful to their sources. New ways of getting somewhere belong to what the walk
   [Walk the first outing](../tools/test_first_walk.mjs) with `npm test -- first_walk mail_notice bin_lids`
   for all four places, both doors and the approaches to the shop. The [doorstep test](../tools/test_doorstep.py)
   walks from a new game to the old TV and back to the study by keyboard and mouse, without walk links.
+  Add `--recycling` to take the [original carton](../tools/test_home_carton.py) along. Use
+  `test_home_carton.py --friends` for two independent pickups. Both can come back to an idle printer.
 - [Bake the pie](../tools/test_berry_pie.py) checks a trip out for flour and berries. Use
   `--hand` for the stove instead of Inspect or `--friends` to pass a piece to another
   player who can share it with Grandma. Neither opens a story thread.
 - [The five-morning journey](../tools/test_tuesday_journey.py) starts from an empty save.
   It uses walk links for long approaches and plays the discoveries, inventory and sleep in the game.
+  [Freight first](../tools/test_freight_first.py) reverses the branch order on a second fresh save.
   [Two personal choices](../tools/test_crew_room_proof.py) uses `--friends` to check both players.
 - Test walk interactions with the mouse captured. Use `walkDialog` for a panel opened from the
   world so the player can use its buttons and look around again after closing it.

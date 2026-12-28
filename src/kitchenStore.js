@@ -1,4 +1,4 @@
-import { flatDepth, flatStep, roomAt } from './flatPlan.js'
+import { cartonAt, flatDepth, flatStep, furniture, roomAt } from './flatPlan.js'
 import { halfWidth, rise, stairBay, stairLocal, stairPoint } from './stairPlan.js'
 import { kitchenStores, slide, swing, hits } from './kitchenDoors.js'
 export { kitchenStores, slide, swing, kitchenBlocked } from './kitchenDoors.js'
@@ -11,6 +11,20 @@ function local(pose) {
   if (!p) return
   const x = p[0] - halfWidth, d = -p[1] - flatDepth
   if (roomAt(x, d) === 'kitchen') return { x, d }
+}
+
+export function cartonPoint() {
+  const [u, v] = cartonAt, [x, z] = stairPoint(halfWidth + u, -flatDepth - v)
+  return { x, y: floor() + .1, z }
+}
+
+function cartonVisible({ x, d }, eye) {
+  const [u, v] = cartonAt, [left, front] = furniture.oven
+  // The stove hides the empty from the doorway. Come round its near corner.
+  if (x < u - .13 || Math.hypot(x - u, d - v) > 1.28) return false
+  if (x <= left) return true
+  const t = (left - u) / (x - u)
+  return v + t * (d - v) < front || .1 + t * (eye - floor() - .1) > .92
 }
 
 function handle(store, at) {
@@ -45,7 +59,13 @@ export function kitchenAccessible(s, index) {
 export function kitchenTarget(s, eye, offBy) {
   if (s.mode !== 'walk' || s.stairStep !== flatStep || s.seat || s.wave || s.jump || s.onShoulders || s.binoculars || s.target) return
   const p = local(s)
-  if (!p || p.x > 2.35) return
+  if (!p) return
+  // Beside the tied bag. Only a story morning supplies a personal empty.
+  if (s.cartonTaken === false && cartonVisible(p, eye)) {
+    const at = cartonPoint(), off = offBy(at)
+    if (off <= .1) return { kind: 'carton', what: true, at, off }
+  }
+  if (p.x > 2.35) return
   let best
   function offer(index, act) {
     if (!kitchenReach(s, index, act)) return

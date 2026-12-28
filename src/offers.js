@@ -70,7 +70,12 @@ export function actionPrompt(s, find, shelf, missing) {
     if ((shown?.kind === 'strand' || current?.kind === 'strand') && !sameOffer(shown, current)) return
     // A pulled drawer can reveal a second action at the same screen point.
     // Never take the contents on a press that was still showing the handle.
-    if (shown?.kind === 'fixture' && !sameOffer(shown, current)) return
+    if ((shown?.kind === 'fixture' || shown?.kind === 'carton') && !sameOffer(shown, current)) return
+    // A hand can finish a throw before the label changes. Never spend
+    // other empties or take a letter on a second press meant for one pack.
+    if (shown?.kind === 'discard' || current?.kind === 'discard') {
+      if (shown?.kind !== current?.kind || shown.what !== current.what || shown.at !== current.at) return
+    }
     if (shown?.kind === 'seat' && shown.what.chair && shown.at && !sameOffer(shown, current)) return
     // A second friend can cross the reticle between a paint and a tap.
     // Poses change continuously, but the visit belongs to this player.
@@ -96,7 +101,7 @@ export function focusPosition(offer, project, width, height) {
 
 // These providers return the actual object in the world. Buying, throwing
 // things away and spending supplies still require the action button.
-const objects = new Set(['anomaly', 'calendar', 'roomReply', 'thread', 'cat', 'animal', 'banknote', 'token', 'slip', 'claim', 'tune', 'railway', 'sketch', 'writerRadio', 'grandma', 'strand', 'feeder', 'shift', 'parcel', 'tare', 'shoes', 'hallClothes', 'dressings', 'find', 'plant', 'strip', 'tin'])
+const objects = new Set(['carton', 'anomaly', 'calendar', 'roomReply', 'thread', 'cat', 'animal', 'banknote', 'token', 'slip', 'claim', 'tune', 'railway', 'sketch', 'writerRadio', 'grandma', 'strand', 'feeder', 'shift', 'parcel', 'tare', 'shoes', 'hallClothes', 'dressings', 'find', 'plant', 'strip', 'tin'])
 function tappable(offer) {
   if (!offer?.at || !offer.what) return false
   if (offer.kind === 'fixture') return true

@@ -10,6 +10,7 @@ import { litter } from '../src/litterPlan.js'
 import { bottleSpots, emptySpots, partField, partSpots } from '../src/partField.js'
 import { cleanupBonus, cleanupGoal, pocket, recyclingRate, slotOf, stampPrice } from '../src/pocket.js'
 import { streetPack } from '../src/streetPacks.js'
+import { kitchenCarton } from '../src/teaPlan.js'
 import { eyeHeight } from '../src/walk.js'
 import { readTown } from './townData.mjs'
 
@@ -139,4 +140,35 @@ test('a full slot or failed write leaves the original on the ground and nothing 
   assert.ok(!bag.takeEmpty(p.food, 'bad'))
   assert.equal(wild.pick(p), p.food)
   assert.equal(load().portions(p.food), 1)
+})
+
+test('the kitchen empty shares the daily collection rules and cannot set an address', () => {
+  const { food: id, packKey: key } = kitchenCarton
+  const { load, block } = visit(), bag = load()
+  const take = (fits = () => true) => foodPlay({ s: {}, bag, fits }).stow(id, key)
+  assert.equal(take(() => false), false)
+  assert.equal(bag.takeEmpty('rest-alenka', key), false)
+  block(true)
+  assert.equal(take(), false)
+  assert.ok(!bag.swept(key) && !bag.portions(id))
+  block(false)
+  assert.ok(take())
+  assert.equal(take(), false)
+  const back = load()
+  assert.ok(back.swept(key))
+  assert.equal(back.portions(id), 1)
+  assert.equal(back.recycleEmpties(), 0)
+  assert.ok(!back.claimStage && !back.roubles)
+  assert.ok(back.eatFood(id))
+  assert.ok(!load().takeEmpty(id, key))
+  back.nextDay()
+  assert.ok(load().takeEmpty(id, key))
+  const active = visit({ issued: true, neural: true }).load()
+  assert.ok(active.takeEmpty(id, key))
+  assert.equal(active.recycleEmpties(), recyclingRate)
+  active.nextDay()
+  assert.equal(active.earnings[0].id, id)
+  assert.equal(active.earnings[0].amount, recyclingRate)
+  play('explore')
+  assert.ok(!visit().load().takeEmpty(id, key))
 })

@@ -1,7 +1,7 @@
 import { nearComputer } from './computer.js'
 import { pieId } from './berryPie.js'
 import { food, isDevice } from './foodPlan.js'
-import { beds, flatStep } from './flatPlan.js'
+import { beds, flatStep, yardWindows } from './flatPlan.js'
 import { story } from './gameMode.js'
 import { grandmaForage } from './grandmaForage.js'
 import { breakfastCue } from './grandmaLines.js'
@@ -16,6 +16,9 @@ const { abs, atan2, cos, hypot, min, max, sin, PI } = Math
 const arc = a => atan2(sin(a), cos(a))
 const distance = (a, b) => hypot(a.x - b.x, a.z - b.z)
 const bearing = (a, b) => atan2(b.x - a.x, b.z - a.z)
+// She stirs facing the courtyard. Her hands stay out of the aisle even
+// when she glances over at someone passing the cooker.
+const stirYaw = bearing(stops.kettle, spot([yardWindows.kitchen.x, yardWindows.kitchen.outside]))
 const level = stops.bedroom.y
 const floor = p => Math.abs(level - p.y) < .85 && flatRoom(p.x, p.z)
 const tea = p => p.food === glass || p.food === 'flask-tea'
@@ -93,7 +96,7 @@ export function grandmaPlay({ s, bag, aid, eye, sound, speak, changed, nyusha = 
     // at the kettle, leaving the four places and the study doorway free.
     const laid = s.tea?.placemat
     const start = laid ? stops.kettle : stops.bedroom
-    const yaw = laid ? bearing(start, stops.corner) : start.yaw
+    const yaw = laid ? stirYaw : start.yaw
     Object.assign(pose, { x: start.x, y: start.y, z: start.z, yaw, stop: start.name, turn: 0, tilt: 0, walk: 0,
       stride: 0, time: 0, act: laid ? 'spoon' : 'watch', progress: 0, cup: true, basket: false, picked: false })
     resume()
@@ -410,7 +413,7 @@ export function grandmaPlay({ s, bag, aid, eye, sound, speak, changed, nyusha = 
     const walking = by !== undefined
     const still = !walking && distance(pose, stop) < .02
     const at = who != null ? focus : attention?.station ?? focus
-    let yaw = by ?? (stirring ? bearing(pose, stops.corner) : stop.yaw)
+    let yaw = by ?? (stirring ? stirYaw : stop.yaw)
     if (!walking && at && attention && !waveOnMove) yaw = bearing(pose, at)
     const speed = 3.2 * dt
     pose.yaw = arc(pose.yaw + max(-speed, min(speed, arc(yaw - pose.yaw))))

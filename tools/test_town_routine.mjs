@@ -1,9 +1,12 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { Raycaster, Vector3 } from 'three'
 import { flatStep, studySleepers } from '../src/flatPlan.js'
+import { grandmaModel } from '../src/grandmaModel.js'
 import { grandmaPlay } from '../src/grandmaPlay.js'
 import { grandmaStops } from '../src/grandmaPaths.js'
 import { play } from '../src/gameMode.js'
+import { cartonPoint } from '../src/kitchenStore.js'
 import { oldSet } from '../src/litterPlan.js'
 import { powerCut, powered } from '../src/powerCut.js'
 import { storyClock } from '../src/storyClock.js'
@@ -335,6 +338,30 @@ function morning(tier, reduced = false) {
   }
   return { s, grandma, watch, advance, step, ...townState }
 }
+
+test('both sides of the aisle have a clear view past the stirring hands to the last carton', () => {
+  const model = grandmaModel(), carton = new Vector3().copy(cartonPoint())
+  for (const at of [[1.48, -4.18], [1.7, -4.55]]) {
+    const { s, advance } = morning(0)
+    Object.assign(s, spot(at), { seat: null })
+    const g = s.grandma
+    for (const dt of [.2, 1, 3]) {
+      advance(dt)
+      assert.equal(g.act, 'spoon')
+      model.root.position.copy(g)
+      model.root.rotation.y = g.yaw
+      model.pose(g)
+      model.root.updateMatrixWorld(true)
+      const pieces = []
+      model.root.traverseVisible(m => { if (m.isMesh) pieces.push(m) })
+      for (const height of [1.62, 1.1]) {
+        const eye = new Vector3().copy(spot(at, height)), to = carton.clone().sub(eye)
+        const ray = new Raycaster(eye, to.normalize(), 0, eye.distanceTo(carton))
+        assert.equal(ray.intersectObjects(pieces, false).length, 0, at + ' at ' + height)
+      }
+    }
+  }
+})
 
 test('both taps belong to her own spoon, for all three watch speeds and an unpinned wall', () => {
   for (const tier of [0, 1, 2]) {
