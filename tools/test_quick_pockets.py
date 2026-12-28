@@ -68,6 +68,23 @@ def exercise(p):
     tap(0)
     held(choices[1])
     print('D-pad and confirmation passed.', flush=True)
+    # A controller in another window must not open this phone, rotate the
+    # camera, or switch pockets on a shoulder release after focus returns.
+    before = state(p)['heading']
+    p.evaluate("""() => {
+      window.dispatchEvent(new FocusEvent('blur'))
+      window.testPad.axes[2] = 1
+    }""")
+    tap(3)
+    pad(5)
+    p.evaluate("""() => {
+      window.testPad.axes[2] = 0
+      window.dispatchEvent(new FocusEvent('focus'))
+    }""")
+    pad(5, False)
+    assert not p.locator('dialog[open]').count()
+    assert state(p)['heading'] == before
+    held(choices[1])
     tap(5)
     until(p, "s.phone.held==='fish'")
     tap(4)

@@ -25,11 +25,12 @@ function standardPads(read = () => navigator.getGamepads?.() ?? []) {
 export const plugged = read => !!standardPads(read)?.length
 export function gamepad(read) {
   let index = null, previous = new Map(), held = [], denied = false
-  return () => {
-    const all = denied ? [] : standardPads(read)
+  return (listening = true) => {
+    const all = denied || !listening ? [] : standardPads(read)
     if (!all?.length) {
       if (!all) denied = true
-      const released = held
+      // Cancelling input on blur must not throw an item on trigger release.
+      const released = listening ? held : []
       held = []
       previous.clear()
       index = null

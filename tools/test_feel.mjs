@@ -152,6 +152,27 @@ test('a browser blocking gamepads leaves controls available and releases held bu
   assert.equal(plugged(read), false)
 })
 
+test('leaving the window cancels a trigger without firing it or replaying a button from another tab', () => {
+  const p = pad()
+  let reads = 0
+  const poll = gamepad(() => { reads++; return [p] })
+  poll()
+  p.axes[0] = 1
+  p.buttons[6].pressed = true
+  assert.deepEqual(poll().pressed, ['lt'])
+  const away = poll(false)
+  assert.deepEqual(away, { on: false, move: [0, 0], look: [0, 0], pressed: [], released: [] })
+  p.buttons[6].pressed = false
+  p.buttons[3].pressed = true
+  assert.deepEqual(poll(false), away)
+  assert.equal(reads, 2)
+  assert.deepEqual(poll().pressed, [])
+  p.buttons[3].pressed = false
+  poll()
+  p.buttons[3].pressed = true
+  assert.deepEqual(poll().pressed, ['y'])
+})
+
 test('an unknown layout is left alone, and the pad in use counts', () => {
   const odd = pad({ mapping: '' }), a = pad(), b = pad({ index: 1 })
   let list = [odd]

@@ -4847,8 +4847,10 @@ function navigate(groundStep, preview) {
     input.click()
   }
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) world?.tv.unload()
-    else dirty = true
+    if (document.hidden) {
+      suspendControls()
+      world?.tv.unload()
+    } else dirty = true
   })
   showRailMap = () => {
     const title = tr('Схема электрички', 'Commuter rail map')
@@ -5417,7 +5419,11 @@ function navigate(groundStep, preview) {
     }
   })
   const poll = gamepad()
-  let pad = poll()
+  let focused = document.hasFocus(), pad = poll(focused && !document.hidden)
+  function suspendControls() {
+    pad = poll(false)
+    releaseControls()
+  }
   // In a panel the D-pad goes from button to button by where they are on the screen.
   function focusOn(box, dx = 0, dy = 0) {
     const all = [...box.querySelectorAll('button:not(:disabled), a[href], input, summary, .placing [role=button]')].filter(n => n.checkVisibility())
@@ -5521,6 +5527,9 @@ function navigate(groundStep, preview) {
   }
   // Every frame, in menus too.
   function readPad(dt) {
+    // A hidden host still runs the shared simulation. A controller being
+    // used in a different window must not steer it or operate its menus.
+    if (!focused || document.hidden) return
     pad = poll()
     if (pad.switched || !pad.on && padded) shortcut.cancel()
     if (!pad.on && padded) playWith(false)
@@ -5552,7 +5561,11 @@ function navigate(groundStep, preview) {
     else return
     dirty = true
   }
-  window.onblur = () => releaseControls()
+  window.onblur = () => {
+    focused = false
+    suspendControls()
+  }
+  window.onfocus = () => { focused = true }
   for (const type of ['keydown', 'pointerdown']) window.addEventListener(type, () => playWith(false), true)
   // A knock at the table moves the mouse as well. Whoever really takes it finds the buttons again.
   let nudged = 0
