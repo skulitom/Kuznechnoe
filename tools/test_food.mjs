@@ -542,17 +542,20 @@ test('every food opens, shrinks and reaches the lips', () => {
   }
 })
 
-test('the unopened packs, wrappers, cut ice cream and crumbs use the prepared hand programs', () => {
+test('the unopened packs, wrappers, cut ice cream and crumbs use the prepared hand programs and labels', () => {
   const camera = new T.PerspectiveCamera(60, 16 / 9, .02, 50), view = carryView(camera, new T.Mesh())
   Array.from(view.prepareBites())
-  const prepared = new Set()
+  const prepared = new Set(), labels = new Set()
   function key(o) {
     const m = o.material
     return [programKind(o), m.type, m.customProgramCacheKey(), m.side, m.transparent, !!m.map,
       m.vertexColors, !!m.userData.late, !!m.userData.held].join('/')
   }
   camera.traverse(o => {
-    if (o.material && (o.material.userData.held || o.material.userData.late)) prepared.add(key(o))
+    if (o.material && (o.material.userData.held || o.material.userData.late)) {
+      prepared.add(key(o))
+      if (o.material.map) labels.add(o.material.map)
+    }
   })
   camera.traverseVisible(o => assert.ok(!o.material, 'nothing held before the walk'))
   let crumbs = false
@@ -565,6 +568,7 @@ test('the unopened packs, wrappers, cut ice cream and crumbs use the prepared ha
       camera.traverseVisible(o => {
         if (!o.material) return
         assert.ok(prepared.has(key(o)), `${id} at ${mealAge} needs ${key(o)}`)
+        if (o.material.map) assert.ok(labels.has(o.material.map), `${id} at ${mealAge} needs a new texture`)
         crumbs ||= !!o.isInstancedMesh
         seen++
       })

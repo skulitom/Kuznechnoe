@@ -856,14 +856,14 @@ export function carryView(camera, ball) {
   // How far back the arm was when it let go, and how long a cracker had left.
   let back = 0, burning = 0
   const ahead = new T.Quaternion(0, Math.SQRT1_2, -Math.SQRT1_2, 0)
-  // A closed packet has neither the surface of the food nor the cut
-  // edge and inside of the wrapper. These two cover all the ice creams.
-  // Restore the fresh packs and keep the real meshes for the first bite.
+  // Flavours share shaders, but each pack has its own printed texture.
+  // Include the cut edge and inside of the wrapper, then restore the
+  // fresh packs and keep the real meshes for the first bite.
   function* prepareBites() {
     prepareCrumbs()
     snackHand('', tornStrip)
     helper(null)
-    for (const id of ['fruktovoe', 'leningrad']) {
+    for (const id of ['fruktovoe', 'leningrad', 'lasunka', 'vafli', 'sovcup', 'stakan', 'lakomka', 'kopeek']) {
       make.meal(id)
       const { show, portions } = meals[id].userData
       show(portions - 1, true)
