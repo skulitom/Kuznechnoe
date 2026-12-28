@@ -130,6 +130,18 @@ test('the map has an end, and rubbing out makes room again', () => {
   assert.ok(room >= most.points - 1)
 })
 
+test('a jump across the map spends only the points still free at the end of the page', () => {
+  const book = sketchBook(), id = book.begin(-6000, 0)
+  for (let i = 1; i < most.points - 1; i++) assert.ok(book.extend(id, -6000, i % 2))
+  assert.ok(!book.extend(id, 6000, 0))
+  const line = book.lines.get(id)
+  assert.equal(line.points.length, most.points * 2)
+  assert.ok(book.full)
+  assert.deepEqual(sketchBook(book.mineToKeep).lines.get(id).points, line.points)
+  assert.ok(book.rub(id))
+  assert.ok(book.begin(0, 0))
+})
+
 // A walk in the way walkParty.js runs one: a star with the host in the middle, links that keep the
 // order, and a tick every 40 ms.
 class Walk {
@@ -256,6 +268,33 @@ test('lines of friends stay while they are there, and can be rubbed out once the
   walk.settle(50)
   assert.ok(host.book.lines.has(line))
   walk.same()
+})
+
+test('repeatedly undoing an erasure never makes the line permanent, even across a change of host', () => {
+  const walk = new Walk(dice(17)), host = walk.add(), guest = walk.add()
+  const { book } = guest
+  draw(book, [[4, 8], [12, 16]])
+  walk.settle(30)
+  for (let i = 0; i < 75; i++) {
+    const id = book.lines.keys().next().value
+    const line = book.rub(id)
+    assert.ok(line, 'erasure ' + (i + 1))
+    if (i % 2) walk.settle(20)
+    assert.ok(book.putBack(line))
+    walk.settle(30)
+    if (i === 32) walk.add()
+    if (i === 60) walk.lead(guest)
+    walk.settle(30)
+    walk.same()
+    assert.equal(book.lines.size, 1)
+    assert.equal(book.mineToKeep.lines.length, 1)
+  }
+  const id = book.lines.keys().next().value
+  assert.ok(!host.book.rub(id))
+  assert.ok(book.rub(id))
+  walk.settle(40)
+  walk.same()
+  assert.equal(sketchBook(book.mineToKeep).lines.size, 0)
 })
 
 test('a line rubbed out while the connection was gone does not come back', () => {

@@ -106,6 +106,16 @@ export function sketchMap({ s, chart, icon, bar, reduced, mouse, padded, friends
     if (tool) label()
     return true
   }
+  function restore(line) {
+    const id = book.putBack(line)
+    if (id && id !== line.id) {
+      unsaved = true
+      // A further Undo can still reach the original pen stroke.
+      const stroke = history.find(entry => entry.drew === line.id)
+      if (stroke) stroke.drew = id
+    }
+    return id
+  }
   // A second finger moves the map. What the first one has only just begun was not meant.
   function drop() {
     if (!hand) return
@@ -113,12 +123,13 @@ export function sketchMap({ s, chart, icon, bar, reduced, mouse, padded, friends
     if (done && performance.now() - at > 350) return end()
     hand = null
     if (id) book.rub(id)
-    rubbed.forEach(book.putBack)
+    rubbed.forEach(restore)
+    if (rubbed.length) save()
   }
   function undo() {
     if (hand) return
     for (let last; (last = history.pop());) {
-      if (last.drew ? !book.rub(last.drew) : !last.rubbed.filter(line => book.putBack(line)).length) continue
+      if (last.drew ? !book.rub(last.drew) : !last.rubbed.filter(restore).length) continue
       unsaved = true
       save()
       break

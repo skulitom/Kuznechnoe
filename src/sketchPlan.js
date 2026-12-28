@@ -56,7 +56,10 @@ export const newMark = () => any(markLong)
 export function apart(x, z, ax, az, bx, bz) {
   const dx = bx - ax, dz = bz - az, long = dx * dx + dz * dz
   const t = long && max(0, min(1, ((x - ax) * dx + (z - az) * dz) / long))
-  return hypot(x - ax - t * dx, z - az - t * dz)
+  // The map bounds both coordinates. This distance is measured up to
+  // 64 times for each movement of the pen, even when it barely moves.
+  const side = x - ax - t * dx, rise = z - az - t * dz
+  return Math.sqrt(side * side + rise * rise)
 }
 // A hand gives many more points than its line needs. This keeps those where the line bends by more
 // than `fine`, and with rest() the one where the pen is just now.
@@ -111,11 +114,11 @@ export function sketchBook(kept) {
   }
   // A name for a new line. Counting would give the same one twice when a page ends before it has written
   // down its last line, or in two windows.
-  function newName() {
+  function newName(who = own) {
     let id
-    do id = own + any(3)
+    do id = who + any(3)
     while (turnOf(id) >= 0)
-    begun.add(id)
+    if (who === own) begun.add(id)
     return id
   }
   function append(line, points) {
@@ -382,27 +385,30 @@ export function sketchBook(kept) {
     },
     // On to this point, in metres. Says whether there was room for it.
     extend(id, x, z, now = Date.now()) {
-      const line = lines.get(id)
-      if (!line || used(own).points >= most.points) return false
+      const line = lines.get(id), room = most.points - used(own).points
+      if (!line || room <= 0) return false
       const [a, b] = [x, z].map(v => max(-reach, min(reach, round(v * grain)))), [u, v] = line.points.slice(-2)
       if (a === u && b === v) return true
       const parts = u === undefined ? 1 : Math.ceil(max(abs(a - u), abs(b - v)) / hop), on = []
-      for (let i = 1; i <= parts; i++) on.push(i === parts ? a : round(u + (a - u) * i / parts), i === parts ? b : round(v + (b - v) * i / parts))
+      for (let i = 1; i <= min(parts, room); i++) on.push(i === parts ? a : round(u + (a - u) * i / parts), i === parts ? b : round(v + (b - v) * i / parts))
       append(line, on)
       line.grown = now
-      return true
+      return parts <= room
     },
     rub(id) {
       const line = lines.get(id)
-      if (!line || !free(id) || line.turn >= lastTurn) return
+      if (!line || !free(id)) return
       remove(id, line.turn + 1)
       return line
     },
     putBack({ id, points }) {
+      if (lines.has(id) || !free(id)) return false
+      // The last character on the wire still means erased. Leave that
+      // erasure in place for old copies and restore under a fresh name.
       const turn = turnOf(id) + 1
-      if (lines.has(id) || !free(id) || turn > lastTurn) return false
-      append(put(id, turn), points)
-      return true
+      const line = turn > lastTurn ? put(newName(markOf(id)), 0) : put(id, turn)
+      append(line, points)
+      return line.id
     },
     // Lines within `wide` metres of the way from one point to another, or of a single point.
     near(x, z, wide, X = x, Z = z) {
