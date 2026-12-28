@@ -13,6 +13,7 @@ import { comparisonId, fullLoop, loopBits, loopSites } from './loopIds.js'
 import { readChalk, readSighting, setSignal, traceStrip } from './observerPlan.js'
 import { readClaim, nextClaim, readPencil, validBin } from './claimPlan.js'
 import { pieId, pieTin } from './berryPie.js'
+import { dishOf, takes } from './cookPlan.js'
 import { readPrint } from './homePrint.js'
 import { datedPrint } from './storyClock.js'
 import { dailyPapers, doorPapers, isPaper, looseIds, paperIds, paperSlot, stripId } from './paperPlan.js'
@@ -26,7 +27,7 @@ import { isMushroom, mushroomIds } from './mushroomPlan.js'
 import { secrets } from './secrets.js'
 import { canIds } from './sprayPlan.js'
 import { crackerIds, isCracker } from './crackerPlan.js'
-import { count, dishIds, fireIds, food, foodCount, foodIds, isDevice, isRest, remainder, roomFor, single } from './foodPlan.js'
+import { count, dishIds, fireIds, food, foodCount, foodIds, isDevice, isRest, left, remainder, roomFor, single } from './foodPlan.js'
 import { findOrder, handful, mouthful } from './foragePlan.js'
 import { isPart, partIds } from './partPlan.js'
 import { isRare, rareIds } from './rarePlan.js'
@@ -861,6 +862,9 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     canUse: id => !lent.has(id) && (id !== 'blueberries' || !!forage),
     carry: (id, n) => carry(id, n, received.has(id)),
   })
+  // One cooker per player. A paid pie already occupies it.
+  let pot = !tin.state && dishIds.includes(data.pot?.dish) && data.pot.dish !== pieId && typeof data.pot.ready === 'boolean'
+    ? { dish: data.pot.dish, ready: data.pot.ready } : null
   function learnRecipes() {
     const found = discoverRecipes(available, recipes, meals, lent, stackSize('sticks'))
     for (const id of found) recipes.add(id)
@@ -1296,6 +1300,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     if (!story()) return
     queuedPrint = printout = undefined
     tin.clear()
+    pot = null
     gaveCorner = false
     for (const id of dailyPapers) {
       if (id === 'fax' && learned.has('addressed')) continue
@@ -1437,6 +1442,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       ...(solved.size && { summitSketches: [...solved] }),
       ...(markedDish && { markedDish }),
       ...(tin.state && { pie: tin.state }),
+      ...(pot && { pot: { ...pot } }),
       ...(cleatsOff && { cleatsOff }),
       ...(partPins.length && { partPins: [...partPins] }),
       ...clips.saved(),
@@ -2683,6 +2689,26 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     eatFood(id, portions = 1, required = false) {
       if (!meals.has(id)) return false
       return changeStock(id, -portions, required)
+    },
+    // The ingredient leaves in the same write that puts dinner on the
+    // stove. Serving it moves the dish back to the bag in one write too.
+    get pot() { return pot },
+    startDish(from) {
+      const dish = dishOf(from), n = portions(from)
+      if (pot || tin.state || !dish || dish === pieId || !n || lent.has(from)) return false
+      pot = { dish, ready: false }
+      return changeStock(from, -takes(from, left(from, n)))
+    },
+    finishDish() {
+      if (!pot || pot.ready) return
+      pot.ready = true
+      save()
+    },
+    takeDish(dish) {
+      if (!pot?.ready || pot.dish !== dish) return false
+      pot = null
+      this.buyFood(dish)
+      return true
     },
     // A last bite, sip or folded page can leave a longer save than the
     // original. Never write an intermediate bag with both things missing.

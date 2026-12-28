@@ -168,6 +168,60 @@ test('the cooker is only offered beside it, facing it, with something to cook', 
   assert.ok(!empty.kitchen.target() && !empty.kitchen.use())
 })
 
+test('a reload keeps the groceries in the pot until the serving is in the bag', t => {
+  play('tuesday')
+  t.after(() => play('explore'))
+  const { s } = cook()
+  const store = memory()
+  const open = () => {
+    const bag = pocket(undefined, () => store, null)
+    const kitchen = cookPlay({ s, bag, hold() {} })
+    return { bag, kitchen }
+  }
+  for (const id of ['muka', 'ris', 'slon']) {
+    const dish = dishOf(id), n = food(id).portions
+    const start = open()
+    start.bag.buyFood(id)
+    assert.deepEqual(start.kitchen.use(), { started: dish })
+    const back = open()
+    assert.equal(back.bag.portions(id), n - takes(id, n))
+    assert.deepEqual(s.pot, { dish, age: 0, ready: false })
+    back.kitchen.step(cookTime[recipes.get(dish).on])
+    const ready = open()
+    assert.deepEqual(ready.kitchen.target(), { dish, ready: true })
+    // A blocked save can leave the local serving playable. Reloading
+    // must then find the ready pot, with no serving in the saved bag.
+    const write = store.setItem
+    store.setItem = () => { throw Error('quota') }
+    assert.deepEqual(ready.kitchen.use(), { taken: dish })
+    store.setItem = write
+    const retry = open()
+    assert.equal(retry.bag.portions(dish), 0)
+    assert.deepEqual(retry.kitchen.use(), { taken: dish })
+    const served = open()
+    assert.equal(s.pot, null)
+    assert.equal(served.bag.portions(dish), food(dish).portions)
+  }
+  open().kitchen.use()
+  assert.ok(s.pot)
+  open().bag.nextDay()
+  open()
+  assert.equal(s.pot, null)
+})
+
+test('a damaged stove save never creates a dish or replaces a paid pie', () => {
+  const { s } = cook()
+  for (const pot of [1, {}, { dish: 'missing', ready: true }, { dish: pieId, ready: true }, { dish: 'home-tea', ready: 1 }]) {
+    const store = memory(JSON.stringify({ pot }))
+    cookPlay({ s, bag: pocket(undefined, () => store, null), hold() {} })
+    assert.equal(s.pot, null)
+  }
+  const store = memory(JSON.stringify({ pie: 2, pot: { dish: 'home-tea', ready: true } }))
+  cookPlay({ s, bag: pocket(undefined, () => store, null), hold() {} })
+  assert.equal(s.pot.dish, pieId)
+  assert.equal(s.pot.pieces, 2)
+})
+
 test('catching up after an absence never starts a finished kettle or pour', () => {
   const { kitchen, heard } = cook('slon')
   kitchen.use()

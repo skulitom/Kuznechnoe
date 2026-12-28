@@ -1,7 +1,7 @@
 import { batches, pieId, pieNeeds, squares } from './berryPie.js'
-import { cookTime, dishOf, recipes, takes } from './cookPlan.js'
+import { cookTime, dishOf, recipes } from './cookPlan.js'
 import { needsTea, refillTea } from './flask.js'
-import { foodCount, left, roomFor } from './foodPlan.js'
+import { foodCount, roomFor } from './foodPlan.js'
 import { flatStep, furniture } from './flatPlan.js'
 import { story } from './gameMode.js'
 import { flatRoom } from './stairPlan.js'
@@ -40,8 +40,9 @@ export function cookPlay({ s, bag, hold, sound = () => {}, fits = () => true, of
   function batch(ready) {
     return { dish: pieId, age: ready ? cookTime.pan : 0, ready: !!ready, pieces: ready || squares }
   }
-  const tin = bag.tin?.state
+  const tin = bag.tin?.state, saved = bag.pot
   s.pot = tin ? batch(tin === 'baking' ? 0 : tin) : null
+  if (saved) s.pot = { ...saved, age: saved.ready ? cookTime[recipes.get(saved.dish).on] : 0 }
 
   function near() {
     if (s.mode !== 'walk' || s.seat || s.wave || s.binoculars || s.stairStep !== flatStep || flatRoom(s.x, s.z) !== 'kitchen') return false
@@ -122,9 +123,11 @@ export function cookPlay({ s, bag, hold, sound = () => {}, fits = () => true, of
         sound('dish', portions.pan)
         return { taken: dish }
       }
-      bag.buyFood(dish)
-      if (shared) sound('clink', bowl)
-      else {
+      if (shared) {
+        bag.buyFood(dish)
+        sound('clink', bowl)
+      } else {
+        if (!bag.takeDish(dish)) return
         sound('dish', spots[recipes.get(dish).on])
         s.pot = null
       }
@@ -132,7 +135,7 @@ export function cookPlay({ s, bag, hold, sound = () => {}, fits = () => true, of
       return { taken: dish }
     }
     if (dish === pieId) return bake() ? { started: dish } : undefined
-    bag.eatFood(from, takes(from, left(from, bag.portions(from))))
+    if (!bag.startDish(from)) return
     s.pot = { dish, age: 0, ready: false }
     if (s.food === from) hold(bag.portions(from) ? from : null)
     return { started: dish }
@@ -148,6 +151,7 @@ export function cookPlay({ s, bag, hold, sound = () => {}, fits = () => true, of
       if (on === 'kettle' && before < pourAt && pot.age >= pourAt && pot.age < cookTime.kettle) sound('pour', at)
       if (pot.age >= cookTime[on]) {
         if (pot.dish === pieId) bag.tin.finish()
+        else bag.finishDish()
         pot.ready = true
         cooked++
         if (on !== 'kettle') sound('clink', at)
