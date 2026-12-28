@@ -31,7 +31,8 @@ function setup(t, reduced, initial = { hasToken: true }) {
   const load = () => pocket(undefined, () => ({ getItem: () => data, setItem(_, row) { data = row } }), null)
   const bag = load(), view = inspectionView(), listeners = new Map()
   const surface = {
-    setPointerCapture() {},
+    setPointerCapture(id) { this.captured = id },
+    hasPointerCapture(id) { return this.captured === id },
     addEventListener: (key, callback) => listeners.set(key, callback),
     removeEventListener: key => listeners.delete(key),
   }
@@ -49,9 +50,10 @@ function setup(t, reduced, initial = { hasToken: true }) {
     for (let i = 0; i < 12; i++) view.key('arrowright')
     api.draw(view.state)
   }
-  function drag(x) {
+  function drag(x, interrupted = false) {
     const send = (type, clientX) => listeners.get(type)({ type, pointerId: 1, isPrimary: true, button: 0, clientX, clientY: 45, stopImmediatePropagation() {} })
     send('pointerdown', 90)
+    if (interrupted) surface.captured = undefined
     send('pointermove', x)
     send('pointerup', x)
   }
@@ -115,6 +117,8 @@ test('sliding the catch can be cancelled and opening it never equips on close', 
   rotate()
   drag(99)
   assert.equal(load().tokenOpen, false)
+  drag(124, true)
+  assert.equal(load().tokenOpen, false, 'losing the first press cancels the catch')
   drag(124)
   assert.equal(load().tokenOpen, true)
   api.dispose()

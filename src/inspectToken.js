@@ -217,7 +217,14 @@ export function inspectToken({ panel, bag, equip, reduced }) {
     return Math.abs(e.clientX - (box.left + box.right) / 2) <= box.width / 2 + pad &&
       Math.abs(e.clientY - (box.top + box.bottom) / 2) <= box.height / 2 + pad
   }
+  function release() {
+    sliding = null
+    latch.style.removeProperty('transition')
+    latch.style.removeProperty('transform')
+  }
   function drag(e) {
+    if (sliding && (!surface.hasPointerCapture(sliding.id) ||
+        e.type === 'pointerdown' && e.pointerId === sliding.id)) release()
     if (e.type === 'pointermove' && !sliding && !e.buttons && current === 'latch' && surface.style)
       surface.style.cursor = underPointer(e, latch.getBoundingClientRect()) ? 'pointer' : ''
     if (e.type === 'pointerdown') {
@@ -241,9 +248,7 @@ export function inspectToken({ panel, bag, equip, reduced }) {
     } else if (e.type !== 'pointerdown') {
       const done = e.type === 'pointerup' && (sliding.t >= .65 ||
         sliding.tap && underPointer(e, latch.getBoundingClientRect()))
-      sliding = null
-      latch.style.removeProperty('transition')
-      latch.style.removeProperty('transform')
+      release()
       if (done && current === 'latch') act()
     }
   }

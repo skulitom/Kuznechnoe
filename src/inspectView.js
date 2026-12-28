@@ -68,8 +68,15 @@ export function inspectGestures(surface, view, redraw, paper = false, slide) {
     redraw()
   }
   const magnify = e => zoomAt(e, view.state.zoom > 1 ? 1 / view.state.zoom : 2)
+  // Capture can change hands before the first move, without a loss event.
+  // A missed release must not turn the next drag into a two-finger pinch.
+  function checkCapture() {
+    for (const point of points.values()) if (!surface.hasPointerCapture(point.pointerId)) release(point)
+  }
   surface.oncontextmenu = e => e.preventDefault()
   surface.onpointerdown = e => {
+    release(e)
+    checkCapture()
     if (![0, 2].includes(e.button) || points.size >= 2) return
     touch = paper && e.pointerType === 'touch'
     start = touch && !points.size ? e : null
@@ -86,6 +93,7 @@ export function inspectGestures(surface, view, redraw, paper = false, slide) {
   }
   surface.onlostpointercapture = surface.onpointercancel = release
   surface.onpointerup = e => {
+    checkCapture()
     if (start && e.pointerId === start.pointerId && e.timeStamp - start.timeStamp < 350 && distance(e, start) < 7) {
       start = null
       if (tap && e.timeStamp - tap.timeStamp < 350 && distance(e, tap) < 24) {
@@ -96,6 +104,7 @@ export function inspectGestures(surface, view, redraw, paper = false, slide) {
     release(e)
   }
   surface.onpointermove = e => {
+    checkCapture()
     const last = points.get(e.pointerId)
     if (!last) return
     if (start && distance(e, start) < 7) return

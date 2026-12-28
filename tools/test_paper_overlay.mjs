@@ -73,7 +73,8 @@ test('both marks stay reachable and a failed save can be retried with arrows', (
 
 test('a finger slides the loose sheet, a pinch zooms the pair and cancellation releases it', () => {
   const view = inspectionView(), pair = matchDoors(papers())
-  const surface = { style: {}, setPointerCapture() {}, getBoundingClientRect: () => ({ left: 0, top: 0, width: 420, height: 320 }) }
+  const surface = { style: {}, setPointerCapture() {}, hasPointerCapture: () => true,
+    getBoundingClientRect: () => ({ left: 0, top: 0, width: 420, height: 320 }) }
   const touch = (pointerId, clientX) => ({ pointerId, clientX, clientY: 110, pointerType: 'touch', button: 0, buttons: 1 })
   inspectGestures(surface, view, () => {}, true, (x, y) => pair.drag(x, y, view.state.zoom))
   surface.onpointerdown(touch(1, 128))

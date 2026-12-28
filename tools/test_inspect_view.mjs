@@ -19,8 +19,31 @@ test('inspection turns in either direction and zooms around the pointer without 
   assert.equal(key('k'), false)
 })
 
-const stage = () => ({ style: {}, setPointerCapture() {}, getBoundingClientRect: () => ({ width: 200, height: 200, top: 0, left: 0 }) })
+const stage = () => ({
+  style: {}, captured: new Set(),
+  setPointerCapture(id) { this.captured.add(id) },
+  hasPointerCapture(id) { return this.captured.has(id) },
+  getBoundingClientRect: () => ({ width: 200, height: 200, top: 0, left: 0 }),
+})
 const finger = (pointerId, clientX, buttons = 1) => ({ button: buttons === 2 ? 2 : 0, buttons, pointerId, clientX, clientY: 100 })
+
+test('lost presses neither turn an object on hover nor reserve fingers for a later pinch', () => {
+  const view = inspectionView(), surface = stage()
+  inspectGestures(surface, view, () => {})
+  surface.onpointerdown(finger(0, 50))
+  surface.captured.clear()
+  surface.onpointermove(finger(0, 140, 0))
+  assert.equal(view.state.yaw, 0)
+  assert.equal(surface.style.cursor, '')
+  for (const id of [1, 2]) {
+    surface.onpointerdown(finger(id, 40))
+    surface.captured.clear()
+  }
+  surface.onpointerdown(finger(3, 50))
+  surface.onpointermove(finger(3, 150))
+  assert.ok(Math.abs(view.state.yaw - Math.PI / 2) < 1e-10)
+  assert.equal(view.state.zoom, 1)
+})
 
 test('inspection light keeps the angle and crop, and resets with the item', () => {
   const view = inspectionView()
