@@ -76,8 +76,8 @@ export function strandPlay({ s, player, learned, eye, friends, sound, reduced, f
     const yard = close()
     // Crouching towards us offers a shoulder. A free shot still requires
     // the hook in hand, as does the actual landing after the cast.
-    const group = friends()
-    const friendsInReach = group.awake?.length && (s.food === hookId || fromPocket && canBorrow(hookId)) &&
+    const group = (fromPocket || s.food === hookId) && friends?.()
+    const friendsInReach = group?.awake?.length && (s.food === hookId || fromPocket && canBorrow(hookId)) &&
       rescueSites(s, player, group.awake, fromPocket)
     if (!yard && !friendsInReach?.length && !outdoor.some(byRing)) return
     const fixed = yard ? targets : outdoor, from = start(), c = cos(s.pitch)
