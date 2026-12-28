@@ -50,7 +50,8 @@ export const stripAt = k => (2 * k + 1) / strips - 1
 // Friends always leave one for you, and yours is the next.
 const theirs = (p, taken) => min(taken, p.left.length - 1)
 export const nextStrip = (p, taken = 0) => p.left[theirs(p, taken)]
-export const tornOff = (p, mine, taken = 0) => p.left.slice(0, theirs(p, taken) + Number(mine))
+export const tornCount = (p, mine, taken = 0) => theirs(p, taken) + Number(mine)
+export const tornOff = (p, mine, taken) => p.left.slice(0, tornCount(p, mine, taken))
 
 // The one somebody stands in front of and looks at, near enough to reach the strips. `feet` is how
 // high they stand above the sea.

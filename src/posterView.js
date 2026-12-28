@@ -4,10 +4,11 @@ import { english, tr } from './language.js'
 import { layOut } from './notePlan.js'
 import { hand } from './notes.js'
 import { catPortrait } from './phoneArt.js'
-import { chance, paper, posters, sheets, spotOn, strips, tear, tornOff } from './posterPlan.js'
+import { chance, paper, posters, sheets, spotOn, strips, tear, tornCount } from './posterPlan.js'
 
 const { ceil, cos, floor, hypot, sin } = Math
 const [wide, high] = paper, across = 5, down = ceil(posters.length / across)
+const join = high - tear, stub = high + 4, stubHeight = 10, stride = stub + stubHeight + 2
 const inks = ['#27356f', '#3a2b2b', '#7a2320', '#24503f']
 const artwork = poster => posters.findIndex(p => p.name === poster.name)
 
@@ -26,16 +27,16 @@ export function paintStrip(g, poster, end = 0) {
   g.fillText(tr(...poster.called), 0, 1)
   g.restore()
 }
-// A coloured drawing of the cat, the name, what the owner knows, and strips to tear off. `gone` lists
-// those that somebody here has torn off.
-function paint(g, poster, i, portrait, found, gone) {
+// Keep the ragged ends in a narrow row below the intact artwork. Tearing
+// a strip then needs no new painting or texture upload.
+function paint(g, poster, i, portrait, found) {
   const ink = inks[i % inks.length], middle = wide / 2
   g.save()
   g.beginPath()
-  g.rect(i % across * wide, floor(i / across) * high, wide, high)
+  g.rect(i % across * wide, floor(i / across) * stride, wide, stride)
   g.clip()
-  g.translate(i % across * wide, floor(i / across) * high)
-  g.clearRect(0, 0, wide, high)
+  g.translate(i % across * wide, floor(i / across) * stride)
+  g.clearRect(0, 0, wide, stride)
   g.fillStyle = ['#f6f4ea', '#f8f2de', '#fdf6c9'][i % 3]
   g.fillRect(0, 0, wide, high - tear)
   g.strokeStyle = '#9fb8d255'
@@ -77,19 +78,17 @@ function paint(g, poster, i, portrait, found, gone) {
   const measure = (text, size) => { g.font = hand(size); return g.measureText(text).width }
   const { size, lines } = layOut(poster.words[Number(english)], wide - 44, 136, measure), step = Math.min(size * 1.3, 142 / lines.length)
   lines.forEach((line, n) => write(line, Math.min(size, 27), 324 + (n - (lines.length - 1) / 2) * step, ink))
-  // Where a strip is gone, the wall shows. One torn off just now leaves a ragged end.
   for (const k of poster.left) {
     g.save()
-    g.translate(k * wide / strips, high - tear)
-    if (!gone.includes(k)) paintStrip(g, poster, 3 * chance(i + k))
-    else {
-      g.fillStyle = ['#fbfaf4', '#fbf8ec', '#fdf9dc'][i % 3]
-      g.beginPath()
-      g.moveTo(1, -1)
-      for (let n = 0; n <= 6; n++) g.lineTo(1 + n * (wide / strips - 2) / 6, 3 + 6 * chance(i * 7 + k * 3 + n))
-      g.lineTo(wide / strips - 1, -1)
-      g.fill()
-    }
+    g.translate(k * wide / strips, join)
+    paintStrip(g, poster, 3 * chance(i + k))
+    g.translate(0, stub - join)
+    g.fillStyle = ['#fbfaf4', '#fbf8ec', '#fdf9dc'][i % 3]
+    g.beginPath()
+    g.moveTo(1, -1)
+    for (let n = 0; n <= 6; n++) g.lineTo(1 + n * (wide / strips - 2) / 6, 3 + 6 * chance(i * 7 + k * 3 + n))
+    g.lineTo(wide / strips - 1, -1)
+    g.fill()
     g.restore()
   }
   g.fillStyle = '#d9cf9ab0'
@@ -107,24 +106,37 @@ function paint(g, poster, i, portrait, found, gone) {
   g.restore()
 }
 
-// Taped at the top, so the strips lift from the wall.
+// Taped at the top, so the strips lift from the wall. The intact strips
+// and ragged ends are in tear order on either side of the poster body.
+// Sliding the draw range by one quad trades one strip for its own end.
 function sheet(poster, i) {
   const position = [], normal = [], uv = [], index = [], [c, s] = [cos(poster.face), sin(poster.face)]
-  for (const [k, v, out] of [[0, 1, 0], [1, -.6, .002], [2, -1, .012]]) for (const u of [-1, 1]) {
-    position.push(...spotOn(poster, u, v, out))
-    normal.push(s, 0, c)
-    uv.push((i % across + (u + 1) / 2) / across, 1 - (floor(i / across) + (1 - v) / 2) / down)
-    if (k && u > 0) { const n = position.length / 3 - 1; index.push(n - 3, n - 1, n - 2, n - 2, n - 1, n) }
+  const fold = .8 * high
+  function quad(left, right, top, bottom, source = top) {
+    const n = position.length / 3
+    for (const y of [top, bottom]) for (const x of [left, right]) {
+      const out = y <= fold ? .002 * y / fold : .002 + .01 * (y - fold) / (high - fold)
+      position.push(...spotOn(poster, 2 * x - 1, 1 - 2 * y / high, out))
+      normal.push(s, 0, c)
+      uv.push((i % across + x) / across, 1 - (floor(i / across) + (source + y - top) / stride) / down)
+    }
+    index.push(n, n + 2, n + 1, n + 1, n + 2, n + 3)
   }
+  for (const k of poster.left) quad(k / strips, (k + 1) / strips, join, high)
+  quad(0, 1, 0, fold)
+  quad(0, 1, fold, join)
+  const count = index.length
+  for (const k of poster.left) quad(k / strips, (k + 1) / strips, join, join + stubHeight, stub)
   const geo = new BufferGeometry()
+  geo.setDrawRange(0, count)
   for (const [name, data, size] of [['position', position, 3], ['normal', normal, 3], ['uv', uv, 2]]) geo.setAttribute(name, new BufferAttribute(new Float32Array(data), size))
   return geo.setIndex(index)
 }
 
-// Drawn the first time somebody comes near one, a poster at a time, and again when a cat is found or
-// a strip torn off.
+// Drawn the first time somebody comes near one, a poster at a time, and again when a cat is found.
 export function postersView(scene, still) {
   const cats = posters.map(p => hiders.find(c => c.name === p.name)), drawn = posters.map(() => null)
+  const copies = posters.map(() => []), missing = posters.map(() => 0)
   let portraits, g, map, meshes
   function open() {
     portraits = cats.map(({ coat }) => {
@@ -132,8 +144,8 @@ export function postersView(scene, still) {
       image.src = 'data:image/svg+xml,' + encodeURIComponent(catPortrait(coat).replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" ').replace('width="52" height="46"', 'width="320" height="280"'))
       return image
     })
-    const canvas = Object.assign(document.createElement('canvas'), { width: wide * across, height: high * down })
-    g = canvas.getContext('2d')
+    const canvas = Object.assign(document.createElement('canvas'), { width: wide * across, height: stride * down })
+    g = canvas.getContext('2d', { willReadFrequently: true })
   }
   const nearby = (poster, x, z) => hypot(poster.x - x, poster.z - z) < (poster.indoors ? 26 : 55)
   function show(x, z) {
@@ -142,7 +154,10 @@ export function postersView(scene, still) {
     // Put up after the town is finished, they still need the light of the hour and the torch.
     outside.userData.streetObjects = outside.userData.late = true
     meshes = sheets.map(poster => {
-      const mesh = new Mesh(sheet(poster, artwork(poster)), poster.indoors ? inside : outside)
+      const i = artwork(poster), geometry = sheet(poster, i)
+      geometry.drawRange.start = 6 * missing[i]
+      copies[i].push(geometry)
+      const mesh = new Mesh(geometry, poster.indoors ? inside : outside)
       // The visibility pass ran before these meshes existed.
       mesh.visible = nearby(poster, x, z)
       scene.add(mesh)
@@ -152,10 +167,15 @@ export function postersView(scene, still) {
   function paintOne(i, { petted, heard, taken, tishkaReported }) {
     const { name } = posters[i]
     const found = name === 'Tishka' && tishkaReported != null ? tishkaReported : !!petted?.has(name)
-    const gone = tornOff(posters[i], !!heard?.has(name), taken?.get(name)), look = `${english} ${found} ${gone.length}`
+    const gone = tornCount(posters[i], !!heard?.has(name), taken?.get(name))
+    if (gone !== missing[i]) {
+      missing[i] = gone
+      for (const geometry of copies[i]) geometry.drawRange.start = 6 * gone
+    }
+    const look = `${english} ${found}`
     if (drawn[i] === look) return false
     drawn[i] = look
-    paint(g, posters[i], i, portraits[i], found, gone)
+    paint(g, posters[i], i, portraits[i], found)
     if (map) map.needsUpdate = true
     return true
   }

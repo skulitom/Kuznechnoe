@@ -60,6 +60,48 @@ test('the nearby landing and porch sheets appear on the first frame, sharing art
   }
 })
 
+test('taking a strip removes just its lower flap on every copy without another upload', t => {
+  installCanvas()
+  globalThis.Image = class { complete = true }
+  t.after(() => { delete globalThis.Image; delete globalThis.document; delete globalThis.Path2D })
+  const scene = new Scene(), update = postersView(scene, true)
+  const { s } = reader(porch, 1, { heard: new Set(), taken: new Map(), petted: new Set() })
+  update(s)
+  const { map } = scene.children[0].material, version = map.version
+  function check(p, n) {
+    const mesh = scene.children[sheets.indexOf(p)], { geometry } = mesh
+    assert.ok(geometry.drawRange.start + geometry.drawRange.count <= geometry.index.count)
+    function hit(k, v) {
+      const eye = new Vector3(...spotOn(p, stripAt(k), v, 1))
+      return new Raycaster(eye, new Vector3(-sin(p.face), 0, -cos(p.face))).intersectObject(mesh).length > 0
+    }
+    for (const [i, k] of p.left.entries()) {
+      assert.equal(hit(k, -.84), i >= n, `${p.name} strip ${k} after ${n} tears`)
+      assert.ok(hit(k, -.69), 'the top of the strip stays on the poster')
+    }
+    assert.equal(geometry.index.version, 0)
+    assert.equal(geometry.attributes.uv.version, 0)
+    assert.equal(map.version, version)
+  }
+  for (const p of posters) {
+    check(p, 0)
+    s.heard.add(p.name)
+    for (let n = 1; n <= p.left.length; n++) {
+      s.taken.set(p.name, n - 1)
+      update(s)
+      check(p, n)
+      if (p.name === porch.name) check(porch, n)
+    }
+    s.heard.clear()
+    s.taken.clear()
+    update(s)
+    check(p, 0)
+  }
+  s.petted.add(porch.name)
+  update(s)
+  assert.ok(map.version > version, 'a found stamp still repaints the poster')
+})
+
 test('the flat prepares only its landing poster and never waits for a late portrait', t => {
   installCanvas()
   const images = []
