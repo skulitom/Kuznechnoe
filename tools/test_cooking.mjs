@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import * as T from 'three'
 import { pieId, pieNeeds, squares } from '../src/berryPie.js'
-import { animalLabel, animalOffer } from '../src/animalActions.js'
+import { animalLabel, animalOffer, catOffer } from '../src/animalActions.js'
 import { neighbourhoodCats, cats } from '../src/cats.js'
 import { roomLight } from '../src/atmosphere.js'
 import { cookPlay, feast, stove } from '../src/cooking.js'
@@ -307,6 +307,30 @@ test('pots come and go in the flat, one for each cook', () => {
     draw(null, [], eye, 3)
     assert.equal(meshes(), 0)
   }
+})
+
+test('the laser is a deliberate extra choice for a street cat in fair weather', () => {
+  const { s, meals, hold } = cook('sosiski')
+  const what = { name: 'Ryzhik', ru: 'Рыжика' }
+  const target = { kind: 'cat', what, off: .05 }
+  const offer = (grade = 1, roaming = [what]) =>
+    catOffer(target, meals, s, { craftGrade: id => id === 'laser' && grade }, { roaming })
+  const options = (...args) => {
+    const first = offer(...args)
+    return [first, ...(first.more ?? [])].map(o => o.intent)
+  }
+  assert.deepEqual(options(0), ['pet', 'sosiski'])
+  assert.deepEqual(options(1, []), ['pet', 'sosiski'])
+  assert.deepEqual(options(), ['pet', 'sosiski', 'laser'])
+  const laser = offer().more.at(-1)
+  assert.equal(laser.subject, what)
+  assert.equal(animalLabel(laser)[2].pose, 'laser')
+  hold('sosiski')
+  assert.deepEqual(options(2), ['sosiski', 'pet', 'laser'])
+  s.weather = 'thunderstorm'
+  assert.deepEqual(options(), ['sosiski', 'pet'])
+  s.laserOn = true
+  assert.deepEqual(options(), ['stowLaser'])
 })
 
 test('a stowed treat leaves Pet first, with one portion and the correct wrapper per pack', () => {

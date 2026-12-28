@@ -18,7 +18,22 @@ export function animalOffer(target, meals, canPet) {
   return choices(list)
 }
 
-export function animalLabel({ kind, what, id }) {
+// Only the street cats can follow a projected dot. Taking out the pointer
+// doesn't mark a spot, pet anyone or award a discovery.
+export function catOffer(target, meals, s, bag, cats) {
+  const subject = target.what
+  if (s.laserOn) return { ...target, subject, intent: 'stowLaser' }
+  const pet = animalOffer(target, meals, true)
+  if (s.weather !== 'thunderstorm' && bag.craftGrade('laser') && cats.roaming.includes(subject)) {
+    pet.more = [...(pet.more ?? []), { ...target, subject, intent: 'laser' }]
+  }
+  return pet
+}
+
+export function animalLabel({ kind, what, id, intent }) {
+  if (intent === 'laser' || intent === 'stowLaser')
+    return [intent === 'laser' ? tr('Достать лазерную указку', 'Take out laser pointer') :
+      tr('Убрать лазерную указку', 'Stow laser pointer'), PawPrint, { pose: 'laser' }]
   const { ru, en } = kind === 'cat' ? { ru: what.ru, en: what.name } : creatures[what.kind]
   if (!id) return [tr('Погладить ' + ru, 'Pet ' + en), PawPrint, { pose: 'pet' }]
   return [tr('Угостить ' + ru, 'Feed ' + en) + ' · ' + tr(...food(id).name), PawPrint, { item: id }]

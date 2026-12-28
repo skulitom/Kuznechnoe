@@ -322,7 +322,7 @@ import { drawnRooms } from './rooms.js'
 import { crackerPlay } from './crackers.js'
 import { foragePlay, foragePosition } from './forage.js'
 import { likesOf } from './animalPlan.js'
-import { animalLabel, animalOffer } from './animalActions.js'
+import { animalLabel, animalOffer, catOffer } from './animalActions.js'
 import { palLabel, palOffer } from './palActions.js'
 import { foodPlay } from './foodPlay.js'
 import { toyPlay } from './toyPlay.js'
@@ -974,15 +974,13 @@ function stowLaser() {
 }
 function toggleLaser() {
   if (s.mode !== 'walk' || !bag.craftGrade('laser') || turningDay || friends.waiting) return false
-  if (s.laserOn) stowLaser()
+  if (s.laserOn) releasePocketItem('laser')
   else {
     if (world.cats.petting || s.tapes || s.seat?.cycle || s.seat?.snow || player.climbing || s.hold || tosses.charging) {
       tell(tr('Сначала освободите руки.', 'Free your hands first.'))
       return false
     }
-    if (heldItem(s)) putInHand(null)
-    s.laserOn = true
-    friends.stopWave()
+    putInHand('laser', 'stow', undefined, true)
     tell(tr('Укажите на землю рядом с кошкой.', 'Point at the ground near a cat.') +
       (lastHand() === 'keys' ? tr(' Shift+F — убрать.', ' Shift+F to stow.') : ''), 3300, 'laser')
     dirty = true
@@ -1470,7 +1468,7 @@ function leave({ keepWalk = false } = {}) {
   views.remember(player)
   if (phone?.isOpen() || readingRailMap() || readingNotebook() || usingComputer()) modal.close()
   world?.tv.unload()
-  s.laserOn = false
+  if (s.laserOn) releasePocketItem('laser')
   s.viewerOn = false
   finder.stop()
   points?.cancel()
@@ -2086,13 +2084,14 @@ function pickupTarget() {
 }
 const selection = handHistory(s, bag)
 function putInHand(item, pickup, origin, temporary = false) {
-  if (item) stowLaser()
   if (item && s.seat?.cycle) cycling.park()
   if (s.binoculars) lowerLens()
   friends.stopWave()
   campfire?.release()
   // The lens and snowballs can also change hands outside this function.
   selection.sync()
+  if (item === 'laser') s.laserOn = true
+  else stowLaser()
   snow.takeInHand(item, pickup, origin)
   selection.sync(temporary)
   if (!temporary && (s.paper || s.food && (pickup === 'pocket' || pickup === 'swap')))
@@ -2197,6 +2196,7 @@ function useNeck() {
 }
 function swapHand() {
   if (!canThrow() || turningDay || s.crackerLit || tosses.charging || s.fling < Infinity || s.tapes) return
+  if (s.laserOn) return toggleLaser()
   const id = selection.recall()
   if (id) toggleItem(id)
   else if (heldItem(s)) take(null)
@@ -2660,7 +2660,8 @@ const providers = [
   },
   () => {
     const what = world?.cats.action(s, player.surface)
-    if (what && handsAvailable()) return animalOffer(located('cat', what, ground(what, .2 + (what.snowLift || 0))), meals, true)
+    if (what && (s.laserOn || handsAvailable()))
+      return catOffer(located('cat', what, ground(what, .2 + (what.snowLift || 0))), meals, s, bag, world.cats)
   },
   () => {
     const what = world?.animals.action(s, kind => meals.snacks(likesOf(kind)).length)
@@ -3367,6 +3368,7 @@ function interact(expected, picked) {
     }
     stairDoor.use(s) || apartmentDoor.use(s) || player.openWindow() || useTicketDoor(s) || grocerDoor.use(s) || shopDoors.use(s) || useSunDoor(s) || useDoor(s)
   } else if (kind === 'cat') {
+    if (intent === 'laser' || intent === 'stowLaser') return toggleLaser()
     if (!world.cats.pet(s, player.surface, id)) return
     if (id) {
       meals.share(undefined, id)
@@ -4577,7 +4579,7 @@ function syncAim(cat) {
   syncGoOn()
   const aim = el('aim')
   const looking = s.mode === 'walk' && !paused() && !world.cats.petting && !modal.open && !s.wave && !s.binoculars
-  const free = looking && !cat
+  const free = looking && (!cat || s.laserOn)
   const hit = free && s.can && spray.aim()
   const ring = hit?.holds || (free && s.can && performance.now() < capShown)
   const laser = !!(free && s.laserOn && !heldItem(s) && !player.climbing)
@@ -5217,7 +5219,7 @@ function navigate(groundStep, preview) {
       if (e.repeat) return
       shortcut.cancel()
       const place = slots().find(i => i.key === digit)
-      if (!place) return heldItem(s) && !world.cats.petting ? take(null) : belt.show()
+      if (!place) return (heldItem(s) || s.laserOn) && !world.cats.petting ? take(null) : belt.show()
       if (place.items.length === 1 || s.tapes) return toggleItem(place.id)
       // A short tap draws the pictured item. Do not draw a replacement
       // if the stack changed while the key was down.

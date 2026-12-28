@@ -301,7 +301,8 @@ export const quickItems = (s, bag) => packedCells(pockets(s, bag), bag)
 export function handHistory(s, bag) {
   let current = null, previous = null, temporary = null
   function sync(borrow = false) {
-    const next = s.food || heldItem(s) || null
+    // The laser is mounted on the open hand and has no inventory slot.
+    const next = s.food || heldItem(s) || (s.laserOn ? 'laser' : null)
     // A contextual tool or neck accessory leaves both Q selections intact.
     // Explicitly choosing another item ends the temporary action.
     if (borrow && next !== current) temporary = next

@@ -10,6 +10,7 @@ function hands(seed = {}) {
   const history = handHistory(s, bag)
   function take(item, temporary = false) {
     history.sync()
+    s.laserOn = item === 'laser'
     snow.takeInHand(item)
     history.sync(temporary)
   }
@@ -47,6 +48,26 @@ test('briefly using a neck tool preserves the selected item, empty hands and the
   take(recall())
   assert.equal(recall(), 'alenka')
   take('whistle', true)
+  take('rocket')
+  assert.equal(history.temporary, null)
+  assert.equal(recall(), null)
+})
+
+test('stowing a glove pointer returns to the original hand and leaves Q alone', () => {
+  const { take, history, recall } = hands({ food: { alenka: 1 }, rockets: 3 })
+  take('rocket')
+  take('alenka')
+  take('laser', true)
+  assert.equal(history.temporary, 'laser')
+  take(recall())
+  assert.equal(history.temporary, null)
+  assert.equal(recall(), 'rockets')
+  take(null)
+  take('laser', true)
+  assert.equal(recall(), null)
+  take(recall())
+  assert.equal(recall(), 'alenka')
+  take('laser', true)
   take('rocket')
   assert.equal(history.temporary, null)
   assert.equal(recall(), null)
