@@ -34,15 +34,19 @@ test('a pin forwards pointer releases to the map and lets only the chosen tap or
     const e = Object.assign(new Event('click'), { detail, stopPropagation: () => events.push('blocked') })
     pins.dispatchEvent(e)
   }
+  const touch = () => pins.dispatchEvent(new Event('touchstart', { cancelable: true }))
+  assert.equal(touch(), false, 'the gallery backdrop must not receive a new click')
   for (const type of ['pointermove', 'pointerup', 'pointercancel']) pins.dispatchEvent(new Event(type))
   click(0) // keyboard or map's tap
   click(1) // the browser's second click
   assert.deepEqual(events, ['pointermove', 'pointerup', 'pointercancel', 'blocked'])
   map = false // aerial view still uses native clicks
+  assert.equal(touch(), true)
   click(1)
   pins.dispatchEvent(new Event('pointerup'))
   controls.abort()
   map = true
+  assert.equal(touch(), true)
   click(1)
   pins.dispatchEvent(new Event('pointermove'))
   assert.equal(events.length, 4)

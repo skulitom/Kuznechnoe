@@ -1985,6 +1985,15 @@ with sync_playwright() as pw:
         click("#collapse")
         click(place('lake'))
         assert p.locator("#dialog").is_visible()
+        p.close()
+
+        # On a phone the quarry pin sits above the gallery. A second click
+        # from the same tap used to land on its backdrop and close it.
+        p = open_view(mobile=True, fallback=True)
+        p.locator('#pin-quarry').tap()
+        assert p.locator('#dialog.gallery').is_visible()
+        p.locator('#dismiss').tap()
+        assert not p.locator('#dialog').is_visible()
 
     try:
         check()

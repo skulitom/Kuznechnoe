@@ -18,6 +18,11 @@ export function pinGestures(pins, { move, up, cancel, active = () => true, signa
   pins.addEventListener('click', e => {
     if (e.detail && active()) e.stopPropagation()
   }, { capture: true, signal })
+  // A touch click can also land on the backdrop of the gallery the tap
+  // just opened. Stop that click before the browser picks its new target.
+  pins.addEventListener('touchstart', e => {
+    if (e.cancelable && active()) e.preventDefault()
+  }, { passive: false, signal })
 }
 
 // Anchor a pinch at the previous midpoint, then move it with both fingers.
