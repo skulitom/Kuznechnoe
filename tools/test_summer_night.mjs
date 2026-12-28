@@ -290,3 +290,26 @@ test('warming night textures leaves daylight intact and does not repeat the surv
   assert.equal(asked, 1)
   prepareLamps(atmosphere(() => assert.fail('still windows need no animation'), true))
 })
+
+test('an overcast summer start keeps the same mist sampler through the doorway and back', async () => {
+  const climate = atmosphere(), camera = new T.PerspectiveCamera()
+  const night = { season: 1, timeOfDay: 'night', weather: 'overcast' }
+  let surveys = 0
+  const draw = mistOver(climate, async () => {
+    surveys++
+    return new Float32Array(2 * mistCells ** 2)
+  })
+  await draw.prepare()
+  const map = climate.mistLand.value
+  assert.equal(map.type, T.HalfFloatType)
+  assert.equal(map.format, T.RGFormat)
+  assert.equal(map.minFilter, T.LinearFilter)
+  const version = map.version
+  for (const [time, inside] of [[0, false], [5100, true], [6100, false]]) {
+    draw(night, camera, inside, time, false)
+    assert.equal(climate.mist.value.x > 0, !inside)
+    assert.equal(climate.mistLand.value, map)
+    assert.equal(map.version, version)
+  }
+  assert.equal(surveys, 1)
+})

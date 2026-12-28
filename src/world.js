@@ -213,6 +213,10 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
   // a core each for terrain and paint. Terrain work ends before play.
   const alone = software || !!window.bundledAssets
   const warmDesktop = software && !coarse
+  // If the first view already uses summer mist, start with its real
+  // half-float map. Changing the sampler format a few steps into a walk
+  // can make the driver specialise the outdoor shaders all over again.
+  const warmMist = warmDesktop || misty
   const roomy = warmDesktop && navigator.deviceMemory >= 8
   const spareCores = roomy && navigator.hardwareConcurrency >= 4 && !window.bundledAssets
   const painting = spareCores ? paintShop(undefined, 1) : alone ? null : paintShop()
@@ -230,7 +234,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
   const parallel = renderer.extensions.has('KHR_parallel_shader_compile')
   // A browser that makes programs only one after another gets the mist at once. Later on
   // the walk would stop for each of them.
-  const materials = outdoorMaterials(climate, warmDesktop || misty || !parallel)
+  const materials = outdoorMaterials(climate, warmMist || !parallel)
   const output = sceneOutput(renderer, materials.prepare, materials.variant)
   const shopLamps = roomLamps(climate.flashlight, output.prepare)
   function dress(object) {
@@ -739,7 +743,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
   const updateSky = skyUpdates(lake, renderer.shadowMap)
   const gatherMist = mistOver(climate, async () => {
     const ground = layMist({ height: H, kind: landKind, house: nearHouse, water: lakeAt, brook: (x, z) => streams.inside(x, z, 9) })
-    if (warmDesktop) return inTurns(ground, rest, 8)
+    if (warmMist) return inTurns(ground, rest, 8)
     const land = inSlices(ground)
     const change = materials.mistPrograms()
     if (change) await changePrograms(renderer, scene, camera, change)
@@ -1110,10 +1114,8 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     // A software desktop can prepare the flat at the first step too,
     // without drawing the whole street behind the aerial picture.
     const flatStart = warmDesktop ? first : start
-    if (warmDesktop) {
-      prepareLamps(climate)
-      await gatherMist.prepare()
-    }
+    if (warmDesktop) prepareLamps(climate)
+    if (warmMist) await gatherMist.prepare()
     // A direct walk link can bypass all the time normally available to
     // furnish on approach. On a roomy software desktop, stage the fixed
     // interiors before handing over. Keep tighter budgets elsewhere.
