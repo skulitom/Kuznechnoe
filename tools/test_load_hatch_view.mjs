@@ -5,7 +5,8 @@ import { freightYard } from '../src/freightYard.js'
 import { play } from '../src/gameMode.js'
 import { loadHatch, loadYaw } from '../src/loadHatchPlan.js'
 import { loadHatchView } from '../src/loadHatchView.js'
-import { datum } from '../src/stationPlan.js'
+import { datum, serviceWagons } from '../src/stationPlan.js'
+import { sampleWagon } from '../src/wagonNumbers.js'
 import { streetProps } from '../src/streetProps.js'
 import { batchesFor } from '../src/townBatch.js'
 
@@ -44,6 +45,39 @@ test('the sample hatch is lazy, reused and absent from Explore', () => {
   play('explore')
   show()
   assert.ok(!hatch.visible)
+})
+
+test('every number on the standing freight identifies a single wagon, from either end and either side', () => {
+  const scene = new Scene(), H = () => datum, props = streetProps(scene, H, [])
+  const panels = new Map()
+  function surface(width, height, paint) {
+    const map = new Texture()
+    panels.set(map, { width, height, paint })
+    return map
+  }
+  freightYard({ ...props, scene, Batch: batchesFor(H), surface }, () => {})
+  const letters = scene.children.find(mesh => mesh.material?.alphaTest && panels.has(mesh.material.map))
+  const { width, height, paint } = panels.get(letters.material.map), marks = []
+  paint({ fillText(text, x, y) {
+    if (/^\d{8}$/.test(text)) marks.push({ text, u: x / width, v: 1 - y / height })
+  } })
+  const { uv } = letters.geometry.attributes
+  assert.equal(uv.count, serviceWagons.length * 16)
+  const numbers = new Set()
+  for (let i = 0; i < serviceWagons.length; i++) {
+    const sides = new Set()
+    for (let corner = 0; corner < 4; corner++) {
+      const j = 16 * i + 4 * corner
+      const matches = marks.filter(({ u, v }) => u > uv.getX(j) && u < uv.getX(j + 2) && v > uv.getY(j) && v < uv.getY(j + 2))
+      assert.equal(matches.length, 1)
+      sides.add(matches[0].text)
+    }
+    assert.equal(sides.size, 1)
+    assert.equal(sides.has(sampleWagon), i === 0)
+    numbers.add([...sides][0])
+  }
+  assert.equal(sampleWagon, '61543963')
+  assert.equal(numbers.size, serviceWagons.length)
 })
 
 test('the real wagon skin sits against the flange and neither the frame nor the lips block the sight line', () => {

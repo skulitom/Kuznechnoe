@@ -1,3 +1,4 @@
+import { sampleWagon } from './wagonNumbers.js'
 import { claimStamp } from './claimPaper.js'
 import { tr } from './language.js'
 import { carbonLabel } from './pencil.js'
@@ -26,7 +27,7 @@ const front = sheet => `
     <g fill="#214963" font-family="monospace" stroke="none">
       <text x="275" y="46" font-size="21" letter-spacing="2">14.VI</text>
       <text x="398" y="160" font-size="18" text-anchor="middle">${tr('Новостроек, 4', '4 Novostroyek')}</text>
-      <text x="398" y="193" font-size="15" text-anchor="middle" letter-spacing="3">61543963</text>
+      <text x="398" y="193" font-size="15" text-anchor="middle" letter-spacing="3">${sampleWagon}</text>
     </g>
     <g transform="rotate(-8 400 76)" stroke="#ad382b">
       <path d="M331 62h150v49H331z" stroke-width="3"/>
@@ -85,7 +86,7 @@ export function replyCard(sheet, turned, bag) {
           : [tr('Тебе налить?', 'Tea?')]
   const signature = stamp ? tr(' Мой штемпель с конверта.', ' My stamp from the envelope.') : tr(' Моя подпись.', ' My signature.')
   const desc = turned ? words.join(' ') + signature
-    : tr('Вагон 61543963. Новостроек, 4. Моя пометка. ', 'Wagon 61543963. 4 Novostroyek. My mark. ') +
+    : tr(`Вагон ${sampleWagon}. Новостроек, 4. Моя пометка. `, `Wagon ${sampleWagon}. 4 Novostroyek. My mark. `) +
       (tea ? tr('Кресло отодвинуто.', 'The chair is out.') : tr('Колесо на проводе.', 'A castor on the wire.')) + ' 14.VI · 05:58 · 7–20'
   return `<svg viewBox="0 0 520 300" role="img" aria-label="${desc}" xmlns="http://www.w3.org/2000/svg">
     <path fill="#fff1c9" d="M4 5L487 4l29 32-2 259H6Z"/>

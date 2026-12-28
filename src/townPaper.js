@@ -1,3 +1,4 @@
+import { sampleWagon } from './wagonNumbers.js'
 import { tr } from './language.js'
 import { materialArt } from './craftMaterials.js'
 import { craftArt } from './craftArt.js'
@@ -91,7 +92,7 @@ function quarryTrain(id, s, bag) {
     <path stroke="${ink}" stroke-width="3" fill="none" d="M41 141l23 54m233-54-23 54M19 222h302m-302 7h302"/>
     <path fill="#285452" stroke="${ink}" d="M229 179h20v13h-20Z"/>
     <path stroke="#ffc450" stroke-width="3" d="M238 182h7m-2 0v7"/>
-    ${text(159, '61543963', 11, '#fff0bf', 253)}
+    ${text(159, sampleWagon, 11, '#fff0bf', 253)}
     <path stroke="#a52418" stroke-width="2" fill="none" d="M221 204Q200 166 239 166T257 204Q241 219 219 202"/>
     ${text(258, tr('РОВНОЕ    →    КУЗНЕЧНОЕ', 'ROVNOYE   →   KUZNECHNOE'), 17)}
     <path d="M16 272h308" stroke="${ink}" stroke-dasharray="5 4"/>

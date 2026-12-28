@@ -1,10 +1,13 @@
 import { bearing, datum, railPoint, serviceWagons, shunter } from './stationPlan.js'
+import { wagonNumber } from './wagonNumbers.js'
 import { wagonPaint } from './streetPaint.js'
 
 const green = [0x376553, 0x38644c, 0x496a46, 0x226477, 0x445543, 0x346650, 0x634936, 0x3b795b]
 const steel = 0x343535, rust = 0x563e30, black = 0x252421
 export function freightYard({ scene, Batch, surface, frame, rod }, truck) {
   const walls = new Batch(), lettering = new Batch()
+  const cols = 10, rows = Math.ceil(serviceWagons.length / cols)
+  const width = 144, height = 72
   const at = ([u, w, turn]) => {
     const [x, z] = railPoint(u, w)
     return frame(x, datum, z, bearing + turn)
@@ -37,10 +40,11 @@ export function freightYard({ scene, Batch, surface, frame, rod }, truck) {
       for (const j of [-1, 1]) rod(p(j * 6.58, 1.58, 1.56 * s), p(j * 5.34, high - 0.07, 1.56 * s), 0.067, rust)
       for (const j of [-1, 1]) {
         const x = j * s * 4.635, y = high - 0.57
-        const row = (i + (j > 0 ? 1 : 0)) % 8
+        const col = i % cols, row = Math.floor(i / cols)
+        const l = col / cols, r = (col + 1) / cols, t = 1 - row / rows, b = 1 - (row + 1) / rows
         lettering.face([p(x - s * 0.53, y - 0.24, 1.55 * s), p(x + s * 0.53, y - 0.24, 1.55 * s),
           p(x + s * 0.53, y + 0.24, 1.55 * s), p(x - s * 0.53, y + 0.24, 1.55 * s)], 0xffffff,
-          [0, 1 - (row + 1) / 8, 1, 1 - (row + 1) / 8, 1, 1 - row / 8, 0, 1 - row / 8])
+          [l, b, r, b, r, t, l, t])
       }
       if (covered) {
         box(0, mid, 1.62 * s, 3.26, 2.52, 0.14, 0x406030)
@@ -52,13 +56,14 @@ export function freightYard({ scene, Batch, surface, frame, rod }, truck) {
     else for (let j = -2; j <= 2; j++) box(2.48 * j, 1.615, 0, 0.09, 0.06, 2.84, black)
   }
   walls.finish(scene, wagonPaint(surface))
-  const marks = surface(256, 1024, g => {
-    for (let i = 0; i < 8; i++) {
-      g.fillStyle = '#cac8a9'
-      g.font = 'bold 44px monospace'
-      g.fillText(String(61324560 + i * 219403), 12, 56 + 128 * i)
-      g.font = 'bold 21px monospace'
-      g.fillText('69 т   73 м³', 12, 91 + 128 * i)
+  const marks = surface(width * cols, height * rows, g => {
+    g.fillStyle = '#e7deb7'
+    for (let i = 0; i < serviceWagons.length; i++) {
+      const x = i % cols * width + 8, y = Math.floor(i / cols) * height
+      g.font = 'bold 26px monospace'
+      g.fillText(wagonNumber(i), x, y + 34)
+      g.font = 'bold 13px monospace'
+      g.fillText('69 т   73 м³', x, y + 54)
     }
   })
   lettering.finish(scene, marks, { alphaTest: 0.44 })

@@ -780,6 +780,7 @@ the granite splits into printing plates. The last layer carries a destination. S
 mornings at Bench 7. Leave open how much of the town gets printed and who places the order.
 
 1. Turn over a second calendar leaf or the [scale rubbing](#net-weight). Find **61543963** on the first rust-red freight wagon.
+   Both ends on both sides carry that number. No other parked wagon carries it.
    From coach 01, go past the open door and down the north steps. Beyond the lamp tower and
    the concrete bin, turn right. Stay on the platform side of the standing freight. The small
    green hatch has a yellow latch and the crossed picks from the neural token.

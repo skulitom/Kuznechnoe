@@ -1,3 +1,4 @@
+import { sampleWagon } from './wagonNumbers.js'
 import { ticketDrawing } from './benchTicket.js'
 import { copyLandscape } from './carbonStop.js'
 import { claimStamp } from './claimPaper.js'
@@ -130,7 +131,7 @@ function netWeight() {
     <path fill="${rust}" d="M-95 22H96v5h-4v32H-91V27h-4Z"/>
     <path d="M-74 27v31M-56 27v31M54 27v31M72 27v31" stroke="#f6d9b4" stroke-width="3"/>
     <rect x="-48" y="28" width="94" height="26" fill="${green}"/>
-    ${text(-1, 47, '61543963', 17, 'middle', '#fff0c9', 82)}
+    ${text(-1, 47, sampleWagon, 17, 'middle', '#fff0c9', 82)}
     <path stroke="#ebe0c2" opacity=".6" stroke-width="2" d="M-113 65l216-42m-204 20L95 5M-92 70l147-28"/>
     <circle cy="103" r="15" stroke="${ochre}" stroke-width="5" fill="none"/>
     <path stroke="${ochre}" stroke-width="7" d="M0 82v10"/>

@@ -1,3 +1,4 @@
+import { sampleWagon } from './wagonNumbers.js'
 import * as T from 'three'
 import { part, merge } from './foodParts.js'
 import { scalePoint } from './quarryPath.js'
@@ -61,7 +62,7 @@ export function tareView(scene, floor, parts) {
     face(0, .106, .018, .318, .112, red), face(0, .049, .019, .326, .011, iron),
     face(0, .167, .019, .33, .012, 0x712d20),
     face(0, .079, .02, .207, .044, 0x7a311f),
-    number('61543963', 0, .078, .021, .026, milk),
+    number(sampleWagon, 0, .078, .021, .026, milk),
     box(0, .149, .024, .101, .095, .011, iron),
     box(0, .149, .031, .089, .085, .007, spruce),
     box(0, .195, .042, .034, .024, .041, brass),

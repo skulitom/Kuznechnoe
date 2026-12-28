@@ -1,3 +1,4 @@
+import { sampleWagon } from './wagonNumbers.js'
 import { useTime } from './busyPlan.js'
 import { crewLanding } from './crewLanding.js'
 import { story } from './gameMode.js'
@@ -7,7 +8,7 @@ import { datum } from './stationPlan.js'
 import { atScale, latch, plate, tareTarget, weighFoot } from './tarePlan.js'
 
 export const tareLabel = action => action === 'ride'
-  ? tr('К вагону № 61543963', 'Ride to wagon 61543963')
+  ? tr('К вагону № ', 'Ride to wagon ') + sampleWagon
   : tr('Потянуть кольцо весов', 'Pull the scale ring')
 
 const nx = Math.sin(loadYaw), nz = Math.cos(loadYaw)

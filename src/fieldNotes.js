@@ -1,3 +1,4 @@
+import { sampleWagon } from './wagonNumbers.js'
 import { dialId } from './dialPlan.js'
 import { story } from './gameMode.js'
 import { imprintDigits } from './imprintPlan.js'
@@ -190,8 +191,8 @@ function observed(s, bag, keep) {
   note(bag.weighbill >= 1, 'shift', 'rock', ['Лента весов', 'Scale roll'],
     ['Скол исчез, зажим не открывался. На бумаге скол остался.', 'The cut vanished. The clamp never opened. The paper still remembers the cut.'])
   note(knows('zero-load'), 'shift', 'zero-load', ['Масса нетто', 'Net weight'],
-    ['Как только подошвы оторвались от плиты, кольцо приподнялось. С весов на «Ровном» прямо к зелёному люку вагона № 61543963. Масса пассажира — 0 г.',
-      'As soon as both soles left the plate, the ring lifted. Straight from the Rovnoye scales to the green hatch on wagon 61543963. Passenger weight 0 g.'])
+    [`Как только подошвы оторвались от плиты, кольцо приподнялось. С весов на «Ровном» прямо к зелёному люку вагона № ${sampleWagon}. Масса пассажира — 0 г.`,
+      `As soon as both soles left the plate, the ring lifted. Straight from the Rovnoye scales to the green hatch on wagon ${sampleWagon}. Passenger weight 0 g.`])
   note(bag.weighbill === 3 || bag.paperSeen?.('meterStrip'), 'shift', 'pulse', ['Обратная линия', 'Return line'],
     ['Один импульс. В карьере 23:59:59, на подстанции уже 06:00.', 'The same pulse reads 23:59:59 at the quarry and 06:00 at the substation.'])
   note(bag.weighbill >= 3, 'shift', 'print', ['Накладная', 'Waybill'],
