@@ -140,7 +140,9 @@ starts with the evidence to let two players leave the same chair in different po
 
 [Walking from the study](../tools/test_first_walk.mjs), allow 12–14 seconds from standing up to the
 first lid without pausing. From there the nearest answer is roughly eight seconds up the street.
-Go round the shop railing at ground level. Going the other way through the gap beside the car,
+The [browser walk](../tools/test_doorstep.py) starts in bed and checks that the first lid, a second
+lid, the television and the printer can all be used on one continuous walk, including the return up
+the stairs. It uses ordinary doors in both directions. Go round the shop railing at ground level. Going the other way through the gap beside the car,
 allow eleven seconds to the row of four. The narrow way is optional. Going the long way round
 the trees adds another seven seconds. Listen for the same knock on either approach.
 

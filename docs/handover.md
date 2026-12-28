@@ -20,7 +20,8 @@ faithful to their sources. New ways of getting somewhere belong to what the walk
 - [Print a page at home](../tools/test_home_print.py) before signing a delivery. Keep the
   [Notepad printout](../src/homePrint.js) local to that player. It never starts an objective.
   [Walk the first outing](../tools/test_first_walk.mjs) with `npm test -- first_walk mail_notice bin_lids`
-  for all four places, both doors and the approaches to the shop.
+  for all four places, both doors and the approaches to the shop. The [doorstep test](../tools/test_doorstep.py)
+  walks from a new game to the old TV and back to the study by keyboard and mouse, without walk links.
 - [Bake the pie](../tools/test_berry_pie.py) checks a trip out for flour and berries. Use
   `--hand` for the stove instead of Inspect or `--friends` to pass a piece to another
   player who can share it with Grandma. Neither opens a story thread.
