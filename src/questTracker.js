@@ -1,3 +1,4 @@
+import { freightLead } from './freightLead.js'
 import { flashAvailable } from './feeder.js'
 import { railwayTask } from './railwayLead.js'
 import { firstLead } from './claimDesk.js'
@@ -113,6 +114,8 @@ function neighbourhood(s) {
   const near = (x, z, r) => (s.x - x) ** 2 + (s.z - z) ** 2 < r * r
   if (near(1211, 94, 17)) return 'flat'
   if (near(1188, 114, 52)) return 'bins'
+  if (near(777, 1066, 112)) return 'railway'
+  if (near(1039, 1465, 22)) return 'siding'
   if (near(427, -97, 26)) return 'yard'
   if (near(464, -110, 73)) return 'station'
   if (near(579, -113, 42)) return 'pond'
@@ -607,10 +610,18 @@ export function dayPlan(bits, s, bag, limit = 2) {
         ['Рассмотреть ночной штамп', 'Examine the night postmark'])
     }
   }
+  const load = freightLead(bag)
+  if (load) {
+    leads.set(load.task, { ...load, after: 0 })
+    if (area === 'railway' || area === 'siding' || load.task === 'siding') order.unshift(load.task)
+    else if (area === 'bench' || area === 'flat') order.splice(1, 0, load.task)
+    else order.push(load.task)
+  }
   const train = bag && railwayTask(bag, s)
   if (train) {
     add('railway', 0, train.detail, train.text)
-    order.unshift('railway')
+    if (load && (area === 'siding' || area === 'railway' && load.task === 'spill')) order.push('railway')
+    else order.unshift('railway')
   }
   if (bag?.receipt && !current(clues.receipt)) {
     examine('receipt', 'receipt')
@@ -653,12 +664,13 @@ export function questRows(bits, s, bag) {
 
 export function dayContext(s, bag) {
   return [neighbourhood(s), s.sharedJournal, bag.flashCell, bag.flashCell && flashAvailable(s, bag), bag.knows('bin'), bag.knows('bin') && !bag.parcel && bag.revision, bag.focusLead, canStore(s, bag), s.season, s.timeOfDay, s.grandma?.basket, s.strandPower, s.strandWire, !!(s.strandA || s.strandB), !!(s.strandA && s.strandB), s.strandLatch, s.foldOn, s.surveyOn, s.feederOn, bag.expressUsed,
-    bag.knows('blank-press'), bag.knows('day-press') && bag.revision, s.roomProof?.cue, s.roomProof?.stamps, s.roomProof?.filed,
+    bag.paperSeen?.('rubbing', true), bag.paperSeen?.('calendarLeaf', true), bag.knows('wagon-leaf'),
+    bag.knows('sample'), bag.knows('spill'), bag.knows('granite-run'), bag.knows('blank-press'), bag.knows('day-press') && bag.revision, s.roomProof?.cue, s.roomProof?.stamps, s.roomProof?.filed,
     s.watch?.day, bag.fitted('lens'), bag.fitted('felt'), bag.signed.size, bag.stampCount, bag.weighbill, bag.benchTicket, bag.knows('roll-back'), bag.tracingCount, bag.counterfoil, bag.roubles >= stampPrice,
     bag.hasPaper?.('waybill'), bag.hasPaper?.('workOrder'), bag.hasPaper?.('duplicate'), bag.hasPaper?.('reply'),
     bag.hasPaper?.('summitCopy'), bag.paperSeen?.('rubbing'), bag.paperSeen?.('meterStrip'),
     bag.claimStage === 'copy' && bag.paperSeen?.('duplicate', true), bag.needsFax, bag.hasPaper?.('fax'), bag.hasPaper?.('envelope'),
-    bag.claimStage, bag.knows('post-line'), bag.tokenOpen, bag.railway, bag.matched, bag.bay, s.tea?.breakfast, !!bag.portions('home-tea'), bag.hasToken, bag.neural, bag.issued, bag.delivered, bag.receipt, bag.parcels.map(p => p.id + Number(p.ready)).join(' '), bag.visits?.met, bag.visits?.tea, bag.knows('hook-knot'), bag.visits?.mark, bag.visits?.inside, !!bag.portions(hookId), bag.dial, s.partForecast?.id, !!bag.portions(sockets[bag.dial]), !!bag.lenses, bag.hasPair('felt'),
+    bag.claimStage, bag.knows('post-line'), bag.tokenOpen, bag.railway, bag.paperSeen?.('railTicket'), bag.matched, bag.bay, s.tea?.breakfast, !!bag.portions('home-tea'), bag.hasToken, bag.neural, bag.issued, bag.delivered, bag.receipt, bag.parcels.map(p => p.id + Number(p.ready)).join(' '), bag.visits?.met, bag.visits?.tea, bag.knows('hook-knot'), bag.visits?.mark, bag.visits?.inside, !!bag.portions(hookId), bag.dial, s.partForecast?.id, !!bag.portions(sockets[bag.dial]), !!bag.lenses, bag.hasPair('felt'),
     bag.noted.devices.has(mapperId), bag.noted.devices.has(hookId), bag.noted.devices.has(wireId),
     bag.noted.devices.has(dialId), !!bag.portions(wireId), !!(bag.portions(mapperId) || bag.portions(hookId) || bag.portions(wireId) || bag.portions(dialId))].join()
 }
@@ -700,7 +712,7 @@ export function mountQuest({ app, icon, s, bag }) {
         `<li${done ? ' class="done"' : ''}><i aria-hidden="true">${done ? icon(Check, 12) : ''}</i>${
           done ? `<span class="spoken">${tr('Готово', 'Done')} · </span>` : ''}${text}</li>`).join('')
     }
-    const hide = !visible || !list.children.length
+    const hide = !visible || !!s?.seat?.wagon || !list.children.length
     if (panel.hidden !== hide) panel.hidden = hide
   }
 }

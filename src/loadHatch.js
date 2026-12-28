@@ -118,8 +118,8 @@ export function openLoad({ s, bag, icon, modal, dialog, valid, sound }) {
     tabs.forEach((tab, k) => tab.setAttribute('aria-pressed', String(i === k)))
     strip.hidden = i !== 2
     refresh()
-    const scene = addressed ? 'granite' : 'blank-granite'
-    if (i === 2 && !bag.knows(scene) && !bag.learn(scene, true)) status.textContent = failed()
+    const scene = i === 0 ? 'sample' : i === 1 ? 'spill' : addressed ? 'granite' : 'blank-granite'
+    if (!bag.knows(scene) && !bag.learn(scene, true)) status.textContent = failed()
   }
   tabs.forEach((tab, i) => { tab.onclick = () => show(i) })
   tray.onkeydown = e => {

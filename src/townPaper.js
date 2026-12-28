@@ -31,6 +31,12 @@ function sheet(id, body, paper = '#f8edce', height = 390) {
 const scratch = (line, x, y, width, color = '#124d78') => carbonLabel(line).replace('class="carbonLabel"',
   `class="paperPencil" color="${color}" x="${x}" y="${y}" width="${width}" height="${width / 4}"`)
 
+function raisedInk(line, x, y, width) {
+  const edge = (v, tone) => scratch(line, x, y + v, width, tone)
+    .replace('class="paperPencil" role="img"', 'aria-hidden="true"')
+  return edge(1.5, '#9f7654') + edge(-1.2, '#fffef6') + scratch(line, x, y, width)
+}
+
 function signalRow(keys) {
   const dots = signalMarks(keys)
   const words = dots.map(({ hit }) => hit ? tr('стук', 'knock') : tr('пауза', 'pause')).join(', ')
@@ -63,7 +69,7 @@ function calendar(id, { count, day, empty = 0, etchings }, s) {
     <path fill="#f8edce" d="M216 175h14v6h-14z"/>${keys ? signalRow(keys) : rule(248)}
     ${text(keys ? 289 : 282, tr('ВТОРНИК', 'TUESDAY'), 30)}${text(keys ? 314 : 310, time, 17, red)}${line}
     ${etchings?.at(-1) ? `<g transform="rotate(-7 170 211)">
-      <path fill="#f9efce" stroke="#bd9c67" d="M65 185h212l-4 53H66Z"/>${scratch(etchings.at(-1), 71, 187, 198)}</g>` : ''}`)
+      <path fill="#f9efce" stroke="#bd9c67" d="M65 185h212l-4 53H66Z"/>${raisedInk(etchings.at(-1), 71, 187, 198)}</g>` : ''}`)
 }
 
 // A two-ink illustration on the back of a leaf. The cut in the wagon
@@ -96,7 +102,7 @@ function quarryTrain(id, s, bag) {
     <path stroke="#a52418" stroke-width="2" fill="none" d="M221 204Q200 166 239 166T257 204Q241 219 219 202"/>
     ${text(258, tr('РОВНОЕ    →    КУЗНЕЧНОЕ', 'ROVNOYE   →   KUZNECHNOE'), 17)}
     <path d="M16 272h308" stroke="${ink}" stroke-dasharray="5 4"/>
-    ${line ? scratch(line, 60, 279, 220) + text(362, status, 21, red) :
+    ${line ? raisedInk(line, 60, 279, 220) + text(362, status, 21, red) :
       text(323, '23:59:59   →   06:00', 24, red) + text(356, tr('ЩЕБЕНЬ', 'CRUSHED STONE'), 17)}
     ${page.punched ? '<circle fill="#503f36" cx="291" cy="294" r="12"/>' : ''}`)
 }

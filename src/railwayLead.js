@@ -85,11 +85,23 @@ const direction = () => `<span class="railReturn" role="img" aria-label="${tr('�
 export const passName = () => tr('Бессрочный проездной', 'Lifetime rail pass')
 const sketch = ['Кто-то нарисовал вывеску на платформе у красной электрички. Три дырки прямо на месте букв.',
   'Someone sketched the platform sign beside the red train. Three holes where the letters should be.']
-const imprint = ['На обороте проступил штамп той же кассы. Стрелка указывает влево.',
-  'The same ticket window stamped the back. The arrow points left.']
+const imprint = ['На билете штамп той же кассы. Теперь стрелка указывает влево.',
+  'The ticket bears the same ticket window stamp. Now the arrow points left.']
+
+function unreadTicket(bag) {
+  if (bag.railway !== 1 && bag.railway !== 2) return false
+  return bag.paperSeen?.('railTicket') === false && !bag.knows?.(bag.railway === 1 ? 'outbound' : 'return')
+}
 
 export function railwayTask(bag, s) {
   if (!active(bag, s)) return null
+  if (unreadTicket(bag)) return bag.railway === 1 ? {
+    text: ['Рассмотреть билет', 'Examine the ticket'],
+    detail: ['Из лотка вылез билет. В нём три круглые дырки.', 'The ticket from the tray has three round holes in it.'],
+  } : {
+    text: ['Проверить оттиск на билете', 'Examine the ticket imprint'],
+    detail: ['У вывески бумага потемнела. На пальцах красная краска.', 'The paper darkened against the sign. Red ink on my thumb.'],
+  }
   if (bag.railway === 1) return {
     text: ['Найти вывеску с рисунка', 'Find the sign in the sketch'],
     detail: sketch,
@@ -120,7 +132,7 @@ function windowSeat(bag, bearingTo) {
 }
 
 export function railwayNote(s, bag, bearingTo, icon = () => '', obstacle) {
-  if (!s.watch || !active(bag, s) || !bag.railway && !bag.matched) return ''
+  if (!s.watch || !active(bag, s) || unreadTicket(bag) || !bag.railway && !bag.matched) return ''
   const approach = () => {
     const { title, at } = railApproach(s, bag.railway, ticketTrays, boards)
     return bearingTo ? title + ' · ' + bearingTo(at, true) : title

@@ -62,7 +62,7 @@ test('an offline phone shows exactly the last copy even when more personal evide
 
 test('a stamp reveals its own digit only, and a reading never explains the next test', () => {
   play('tuesday')
-  const bag = bagFrom({ neural: true, tracings: ['watch'], weighbill: 1, railway: 1, fitted: ['lens'],
+  const bag = bagFrom({ neural: true, tracings: ['watch'], weighbill: 1, railway: 1, paperSeen: { railTicket: 1 }, fitted: ['lens'],
     kerchief: { met: true, tea: true }, notes: { devices: ['karta'] }, learned: ['posted', 'duplicate', 'slip'] })
   const rows = ids(discoveryList({ discoveries: clues.dispatch }, bag))
   for (const id of ['stamp-watch', 'rock', 'dispatch', 'outbound', 'range', 'cups', 'paths', 'slip', 'posted', 'duplicate'])

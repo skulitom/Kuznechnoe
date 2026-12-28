@@ -204,18 +204,30 @@ function observed(s, bag, keep) {
   note(knows('direct-line'), 'shift', 'direct-line', ['Прямая линия', 'Direct line'],
     ['Белый телефон в дежурке. Вместо гудка из него вылезла настольная лампа. На листке тень кресла на пяти колёсиках. Самого кресла нет.',
       'The ivory phone in the duty room grew a desk lamp. A chair with five little wheels cast a shadow on the paper. No chair.'])
+  note(bag.paperSeen?.('rubbing', true), 'rail', 'wagon-stamp', ['Вместо подписи', 'In place of a signature'],
+    [`На обороте ленты с весов пара ботинок повисла над вагоном № ${sampleWagon}. Стрелка на нуле.`,
+      `On the back of the scale strip, two boots hang over wagon ${sampleWagon}. The needle reads zero.`])
+  note(knows('wagon-leaf'), 'rail', 'wagon-leaf', ['На полях', 'In the margin'],
+    [`Вагон № ${sampleWagon}. Под номером кто-то обвёл красным маленький зелёный прямоугольник.`,
+      `Wagon ${sampleWagon}. Someone circled a little green rectangle below the number in red.`])
+  note(knows('sample'), 'rail', 'sample', ['Проба из вагона', 'Wagon sample'],
+    ['Под лупой в камне видны весы и два зажима. Один синий, другой красный. На табло 23:59.',
+      'Under the lens the stone shows scales with two clamps. One blue, one red. The clock reads 23:59.'])
+  note(knows('spill'), 'rail', 'spill', ['У рельсов', 'Beside the track'],
+    ['Второй срез. Щебень с двумя полосками, жёлтая рукавица и кольцо под маленьким паровозом. Вагон ещё полный.',
+      'Second layer. Two stripes through the stone, a yellow glove, a ring under a little locomotive. The wagon is still full.'])
   note(knows('blank-granite'), 'rail', 'blank-granite', ['Пустая строка', 'Blank line'],
-    ['Внутри камня — поезд. Ещё глубже — конверт с карандашом на бечёвке. Обратный адрес пустой.',
-      'A train inside the stone. Underneath, an envelope with a pencil on a string. The return address was blank.'])
+    ['В глубине камня — конверт с карандашом на бечёвке. Обратный адрес пустой.',
+      'Deep in the stone, an envelope with a pencil on a string. The return address was blank.'])
   note(knows('blank-press'), 'rail', 'blank-press', ['До востребования', 'Poste restante'],
     ['На повороте из гранита выдавили конверт. К чему ещё привязывают карандаш на бечёвке?',
       'At the bend they squeezed an envelope out of a stone. How many things come with a pencil on a string?'])
   note(knows('granite'), 'rail', 'granite', ['Срез породы', 'Cross section'],
-    ['Верхний слой — весовая в полночь. Чуть глубже — наша комната в шесть утра. У четвёрки скол, как на листке из принтера.',
-      'The top layer shows the scales at midnight. A little deeper, our room at six. Even the 4 has the same nick as the strip from our printer.'])
-  note(bag.calendar?.etchings?.at(-1), 'rail', 'granite-proof', ['Печатная форма', 'Printing plate'],
-    ['На листке моя царапина из вагона. Похоже, на карьере добывают печатные формы для утра. Кто утвердил тираж?',
-      'That scratch on the calendar is mine, from the wagon. Looks like they quarry printing plates for the morning. Who ordered this many copies?'])
+    ['На третьем срезе — наша комната в шесть утра. На бумаге в принтере моя метка.',
+      'The third layer shows our room at six. My mark is on the paper in the printer.'])
+  note(bag.calendar?.etchings?.at(-1), 'rail', 'granite-proof', ['Зазубрина', 'A little nick'],
+    ['На листке моя царапина из вагона. На камне она была вдавлена. На бумаге выпуклая.',
+      'There’s my scratch from the wagon, on a calendar leaf. It went into the stone. It stands out on the paper.'])
   note(knows('granite-run'), 'rail', 'granite-run', ['Остановка по звонку', 'One bell'],
     ['До поворота ехали вместе с гранитом. Там у путей стоит пресс. На станине выбито 7–20.',
       'The granite and I got off at the bend. There’s a press beside the track. Stamped into the frame, 7–20.'])
@@ -252,9 +264,9 @@ function observed(s, bag, keep) {
   note(knows('seat-ride'), 'rail', 'seat-ride', ['Остановка по требованию', 'Request stop'],
     ['Из вагона 01 я вышел там, где сел в электричку. Рельсы туда ещё не провели.',
       'I stepped off coach 01 right where I boarded. They haven’t laid the tracks there yet.'])
-  note(bag.railway >= 1, 'rail', 'outbound', ['Туда', 'Outbound'],
+  note(knows('outbound') || bag.railway === 1 && bag.paperSeen?.('railTicket'), 'rail', 'outbound', ['Туда', 'Outbound'],
     ['Вторник, 23:59. Багаж на месте. Пассажира потеряли.', 'Tuesday, 23:59. The bag is accounted for. The passenger is missing.'])
-  note(bag.railway >= 2, 'rail', 'return', ['Обратно', 'Return'],
+  note(knows('return') || bag.railway === 2 && bag.paperSeen?.('railTicket'), 'rail', 'return', ['Обратно', 'Return'],
     ['На просвет проступило обратное время. Вторник, 06:00. Стрелка указывает влево.', 'Held to the light, the ticket shows a return time. Tuesday, 06:00. The arrow points left.'])
   note(bag.railway === 3 || knows('rail'), 'rail', 'rail', ['Бессрочно', 'Lifetime pass'],
     ['Багаж меня опознал. Проездной в разделе «Цели» возит от станции к подъезду и обратно.', 'My luggage identified me. My pass under Objectives runs between the station and our front steps.'])

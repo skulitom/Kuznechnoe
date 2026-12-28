@@ -3,7 +3,7 @@ import { breakfastDishes } from './teaPlan.js'
 
 export const knownActions = [
   'tuned', 'addressed', 'pinned-date', 'hook-knot',
-  'blank-granite', 'blank-press', 'ivory-mark', 'balance-mark', 'wagon-mark', 'proof-clock', 'spare-place', 'quiet-room',
+  'outbound', 'return', 'wagon-leaf', 'sample', 'spill', 'blank-granite', 'blank-press', 'ivory-mark', 'balance-mark', 'wagon-mark', 'proof-clock', 'spare-place', 'quiet-room',
   'carbon-door', 'samovar', 'tea-lift', 'class-seat', 'zero-load', 'seat-ride', 'granite', 'ink-ride', 'granite-run', 'day-press', 'sight-step', 'direct-line',
   'seal', 'install', 'carry', 'marker', 'compass', 'hook', 'wire', 'dial', 'map', 'receiver',
   'rail', 'slip', 'posted', 'duplicate', 'bin', 'tape', 'watch', 'light', 'cuff', 'home-tea', 'vatrushka', 'fold', 'post-line', 'watch-pads', 'watch-pins', 'roll-back', 'carbon-ride', 'freight', 'flash-cell', 'flash-post', 'bag-pull', 'updraft', ...breakfastDishes,
@@ -15,5 +15,5 @@ export const archiveIds = [
   ...knownActions, 'window', 'cups', 'thread', 'reverse', 'coach-print', 'coach-pair', 'granite-proof',
   'loop-wire', 'loop-pin', 'loop-coil', 'same-date', 'slow-hand', 'slow-hand-2', 'receipt', 'brass', 'paths', 'summit', 'stamp-watch', 'stamp-karta', 'stamp-pogoda',
   'post-night', 'post-express', 'post-match', 'luggage', 'bag-tag',
-  'dispatch', 'rock', 'pulse', 'print', 'counterfoil', 'carbon-copy', 'outbound', 'return', 'range', 'cushion', 'lining', 'cold-ticket', 'heat-ticket', 'balance', ...loopNoteIds,
+  'dispatch', 'rock', 'pulse', 'print', 'counterfoil', 'carbon-copy', 'wagon-stamp', 'range', 'cushion', 'lining', 'cold-ticket', 'heat-ticket', 'balance', ...loopNoteIds,
 ]

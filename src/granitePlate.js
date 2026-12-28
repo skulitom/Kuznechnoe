@@ -102,6 +102,37 @@ function bench(bits, id) {
     ${label(300, 248, mass(bits), 22, '#f7cb6d')}`
 }
 
+// A few metres outside the hatch the stone has the same two veins.
+// The glove at the turn and the enamel signal are both life-size there.
+function wayside() {
+  const chips = [[271, 205, 1.3], [251, 221, 1], [209, 230, 1.4], [282, 235, .76],
+    [312, 239, 1.16], [369, 231, .9], [398, 215, .92]].map(([x, y, size], i) =>
+    `<g transform="translate(${x} ${y}) scale(${size}) rotate(${i % 2 ? 14 : -19})">
+      <path d="M-14 3l5-12 13-3 10 8-3 10-12 3Z" fill="#5e5c69" stroke="${ink}" stroke-width="2"/>
+      <path d="M-10-8l14-4 5 4-8 4Z" fill="#bdb4ab"/>
+      <path stroke="${blue}" stroke-width="2.5" d="M-11-4L13-1"/>
+      <path stroke="${copper}" stroke-width="2" d="M-13 1L11 4"/>
+    </g>`).join('')
+  return `${chips}
+    <g transform="translate(159 220) rotate(-53)" stroke="${ink}" stroke-width="2.5" stroke-linejoin="round">
+      <path d="M-15 11l-9-19q-2-8 5-4l6 6-2-22q0-7 7-3l2 17v-21q3-7 8-2l1 23 3-19q3-5 7 0l-2 22 4-13q6-5 7 2l-4 26-5 11Z" fill="${gold}"/>
+      <path d="M-18 9l33 2v12l-34-1Z" fill="#2a4649"/>
+      <path d="M-17 18l30 1" stroke="${gold}" stroke-width="4"/>
+    </g>
+    <g transform="translate(446 141)" stroke="${ink}" stroke-width="4">
+      <path d="M18-21V118" stroke-width="10"/>
+      <rect x="-26" y="-31" width="52" height="54" rx="4" fill="#23494a"/>
+      <path d="M-31-30h62" stroke="#6f9180" stroke-width="6"/>
+      <circle cy="-13" r="10" fill="#df9b38"/>
+      <path fill="${cream}" stroke="none" d="M-22 1h44v17h-44Z"/>
+      <path d="M-16 10h31m-27 0V6h7v4"/>
+      <path d="M0 23v17" stroke="#b6863e" stroke-width="7"/>
+      <circle cy="57" r="17" stroke="${ink}" stroke-width="10" fill="none"/>
+      <circle cy="57" r="17" stroke="${gold}" stroke-width="6" fill="none"/>
+      <path d="M-10 73h20" stroke="${gold}" stroke-width="8"/>
+    </g>`
+}
+
 function freight() {
   const wagons = ['#477c6a', '#a85137', '#487d72'].map((fill, i) => `
     <g transform="translate(${77 + i * 156} 160)">
@@ -124,7 +155,8 @@ function freight() {
       <path d="M70 230H540" stroke="#acb8b4" stroke-width="5"/>
       <path d="M70 238H540" stroke="${ink}" stroke-width="10" stroke-dasharray="16 10"/>
       <path d="M95 133H184M214 139H259M324 121H419M362 130H503M107 251H444" stroke="${cream}" stroke-width="2" opacity=".68"/>
-    </g>`
+    </g>
+    ${wayside()}`
 }
 
 // The study window, printer, white-framed monitor and June leaf match the
@@ -211,7 +243,8 @@ export function granitePlate(cut = 0, bits = 0, addressed = true, mark) {
   const scene = cut === 2 ? addressed ? study(mark) : envelope() : cut === 1 ? freight() : bench(bits, id)
   const title = cut === 2 ? addressed ? tr('Домашний факс, 14 июня', 'Home fax, June 14')
     : tr('Конверт без адреса и карандаш на бечёвке', 'Unaddressed envelope and a pencil on a string')
-    : cut === 1 ? tr('Вагоны со щебнем', 'Gravel wagons') : tr('Весовая', 'Quarry scales') + ' · ' + mass(bits)
+    : cut === 1 ? tr('Вагоны со щебнем. Полосатые камни, жёлтая рукавица и кольцо под паровозиком.',
+      'Gravel wagons. Striped stones, a yellow glove and a ring below a little locomotive.') : tr('Весовая', 'Quarry scales') + ' · ' + mass(bits)
   const time = cut === 2 ? '06:00' : cut === 1 ? '23:59:59' : '23:59'
   const width = cut === 1 ? 152 : 108
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 420" width="600" height="420"

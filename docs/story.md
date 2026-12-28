@@ -732,7 +732,10 @@ a quarry visit or a repaired Forecast.
 
 After the link and service registration, try either ticket tray at the station. Take the perforated
 ticket out to a platform nameboard. Slide it until the holes line up. Departure is Tuesday **23:59**.
-Arrival is Tuesday **06:00**. Read the visible letters in reverse and punch **ЧЕК** back at the tray.
+Arrival is Tuesday **06:00**. A crooked red impression of the punch appears over the holes.
+Read the visible letters in reverse and punch **ЧЕК** back at the tray. The phone waits for
+each reading before copying its sketch or impression. A passenger who recognises the sign can
+try the ticket straight away and skip either reading.
 
 The pass gives permanent travel between home and the station from Objectives, even without the map.
 For the luggage service, collect both kinds of delivery and align the two postmarks at a bin. The
@@ -787,7 +790,11 @@ mornings at Bench 7. Leave open how much of the town gets printed and who places
 2. Open the sample hatch. Another passenger nearby can open it too, or light the seam with a
    torch. Examine the granite. Drag across the section or try the three layers. The first
    shows the scales at **23:59** with the cuts and mass of the crew's actual test block. The
-   second shows the loaded train at **23:59:59**. At **06:00**, the third shows a blank envelope
+   second shows the loaded train at **23:59:59**. Look for the striped chips, lost glove and
+   ring below a little locomotive. The same chips lead along the bank. The glove lies where
+   the trail turns towards the signal. Only someone who saw the second layer records that
+   connection. A sharp eye can follow the spill without opening the hatch.
+   At **06:00**, the third shows a blank envelope
    and the pencil on a string from the courtyard. Feed a duplicate into your own printer and look
    again. Now it's the study with your mark in the printer. The 4 has the same nick as the strip.
 3. There is a nail on a string. Scratch any line across the soft band and slide the sample back.

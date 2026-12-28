@@ -122,6 +122,18 @@ function trails(bag) {
   return sheet(tr('Оттиски', 'Pencil trails'), marks + text(419, tr('От коробки до коробки', 'From tin to tin'), 16), '#f6e2bb')
 }
 
+// The same brass plungers and arrow as the return press, printed between
+// the outbound sketch and the three holes. The order is for the rider.
+function punchMark() {
+  return `<g transform="translate(170 170) rotate(-4)" stroke="${red}" stroke-width="2" fill="none">
+    <rect x="-94" y="-30" width="188" height="60" rx="6"/>
+    <path d="M-88-24H88V24H-88Z"/>
+    <path d="M-80-18H80" stroke-dasharray="14 4" stroke-width="4"/>
+    <path d="M65 14H-66l11-6m-11 6 11 6" stroke-width="3"/>
+    <g fill="#f5ddb7">${holes.map(i => `<circle cx="${(i - 4) * 18}" cy="-4" r="7"/>`).join('')}</g>
+  </g>`
+}
+
 function ticket(bag) {
   const stage = bag.railway, outward = stage === 1, done = stage === 3
   const name = tr('Кузнечное', 'Kuznechnoe')
@@ -135,7 +147,7 @@ function ticket(bag) {
   const footer = outward ? tr('Багаж 1 · Пассажир утерян', 'Bags 1 · Passenger missing')
     : done ? tr('Проезд без карты', 'Travel without a map') : tr('← Обратно', '← Return')
   const perforation = '<path stroke="#ac7141" stroke-dasharray="3 3" d="M9 230h322M9 292h322"/>'
-  return sheet(title, text(109, route, 17) + place(railSketch(), 135, 300, 73) + perforation + row +
+  return sheet(title, text(109, route, 17) + (stage === 2 ? punchMark() : place(railSketch(), 135, 300, 73)) + perforation + row +
     mark(bag) + text(420, footer, outward ? 16 : 19, red), '#f1dbb8', red)
 }
 

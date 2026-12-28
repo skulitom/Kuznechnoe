@@ -35,6 +35,8 @@ def exercise(p):
 
     go(p, 803.596, 1071.358, 804.617, 1070.637, 29.6)
     take(p, 'take ticket from tray')
+    p.locator('#questList').filter(has_text='Examine the ticket').wait_for(state='attached')
+    assert 'sign in the sketch' not in p.text_content('#questList')
     read_ticket(p, '23:59')
     assert p.locator('.railSketch circle').count() == 3
     assert 'red train' in p.get_attribute('.railSketch', 'aria-label')
@@ -47,6 +49,7 @@ def exercise(p):
     p.click('[data-right]')
     assert p.get_attribute('[data-slide]', 'aria-valuenow') == '-1'
     p.locator('[data-slide]').press('ArrowRight')
+    p.locator('#questList').filter(has_text='Examine the ticket imprint').wait_for(state='attached')
     ticket = read_ticket(p, '06:00')
     assert '←' in ticket.text_content()
     holes = [letter for letter in ticket.locator('text').all_text_contents() if len(letter) == 1]

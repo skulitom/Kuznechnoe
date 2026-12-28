@@ -179,7 +179,7 @@ def weigh(p, line, prior_load=None):
     inspect_paper(p, 'rubbing', '19.960 kg', '20.000 kg')
     ride_scales([p])
     if prior_load is None:
-        scratch(p)
+        scratch(p, look_at_train=True)
     else:
         p.click('[data-layer="2"]')
         assert 'Home fax' in p.get_attribute('[data-rock] svg', 'aria-label')
@@ -203,7 +203,12 @@ def weigh(p, line, prior_load=None):
     print('The mark from day one came back from the scales on the waybill.', flush=True)
 
 
-def scratch(p):
+def scratch(p, look_at_train=False):
+    assert 'sample' in saved(p)['learned'] and 'spill' not in saved(p)['learned']
+    if look_at_train:
+        p.click('[data-layer="1"]')
+        assert 'yellow glove' in p.get_attribute('[data-rock] svg', 'aria-label')
+        assert 'spill' in saved(p)['learned']
     p.click('[data-layer="2"]')
     # Leave a different mark on the granite from the one on the envelope.
     pencil = p.locator('[data-pencil]')
@@ -212,6 +217,10 @@ def scratch(p):
         pencil.press(key)
     p.click('[data-load-send]')
     until(p, 's.loadHatch.pending')
+    if look_at_train:
+        p.locator('#questList').filter(has_text='Follow the spilled granite').wait_for(state='attached')
+    else:
+        assert 'spill' not in saved(p)['learned']
 
 
 def play(p):
