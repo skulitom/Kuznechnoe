@@ -281,7 +281,7 @@ const visitClues = {
   snowNight: ['Ночь и снег', 'Night + snow', CloudSnow],
 }
 
-export function makePhone({ modal, dialog, icon: drawIcon, inspectItem, turnStamp, craft, toggleLaser, toggleViewer, flaskAction, finder, atGrocer, returnContainers, sellFish, reduced, quietUI = () => reduced, aid, returnTo, travelBlock, handleCopy, rideInParcel, bins, slot = () => 0, bench, retrofit, fitDial, openDial, bag, s, toggleFlashlight, flashlightButton, gearChanged, useLens, toggleItem, putDown, handoff, consume, music, playMusic, changeTape, fitPart, rocketAction, aimedRocket, catLocations, callCat, quarry, level, showOnMap, openMap, mapped = () => true, preview = previewWalker({ s, bag, slot, reduced }) }) {
+export function makePhone({ modal, dialog, icon: drawIcon, inspectItem, turnStamp, craft, toggleLaser, toggleViewer, flaskAction, finder, atGrocer, returnContainers, sellFish, reduced, quietUI = () => reduced, aid, returnTo, travelBlock, handleCopy, rideInParcel, bins, slot = () => 0, bench, retrofit, fitDial, openDial, bag, s, toggleFlashlight, flashlightButton, gearChanged, raiseWrist, useLens, toggleItem, putDown, handoff, consume, music, playMusic, changeTape, fitPart, rocketAction, aimedRocket, catLocations, callCat, quarry, level, showOnMap, openMap, mapped = () => true, preview = previewWalker({ s, bag, slot, reduced }) }) {
   let page, basePage, reading, timer, catTab, chosen, chosenAt = 0
   let unlocked = false, planning = false
   // The same Lucide shapes recur in slots, actions and the live mirror.
@@ -1561,6 +1561,11 @@ export function makePhone({ modal, dialog, icon: drawIcon, inspectItem, turnStam
         refresh()
         if (!quietUI() && bag.dial > before) modal.querySelector(`[data-part-seat="${b.dataset.socket}"]`)?.classList.add('seated')
         return
+      }
+      if (use === 'wrist') {
+        if (!bag.wornTools().watch || s.mode !== 'walk') return
+        modal.close()
+        return raiseWrist()
       }
       if (use === 'dial') {
         modal.close()

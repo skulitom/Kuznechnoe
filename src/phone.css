@@ -1252,6 +1252,8 @@ div.slot {
   color: #ffdc9e;
 }
 .wearInfo .watchFace:not(:empty) {
+  width: calc(100% - 4px);
+  white-space: normal;
   display: grid;
   grid-template-columns: auto 1fr;
   align-items: center;
@@ -1265,6 +1267,13 @@ div.slot {
   box-shadow: inset 0 2px 4px #1c3e3652, 0 0 0 1px #ffd694;
   font-size: 13px;
   font-weight: 650;
+}
+.phone .wearInfo button.watchFace:enabled:hover {
+  color: #192d22;
+  background: #e4e9bf;
+}
+.wearInfo .watchFace:empty {
+  display: none;
 }
 .watchFace strong {
   font: 700 26px/1.2 ui-monospace, monospace;

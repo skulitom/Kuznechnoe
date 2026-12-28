@@ -153,7 +153,12 @@ back of the discarded set holds a transistor. Ferrite follows on morning four.
 Once the date has been recognised, fit the resistors and then the transistor to a worn watch.
 The unmodified day lasts 15 minutes of play. The two upgrades give 30 and 45 minutes. The best
 worn watch among active companions sets the pace. Walking and NPC motion keep their ordinary speed.
-Show the hour on the phone or let the player raise the watch with **T**.
+Show the hour on the phone. Raise the watch with **T** or tap the face in the watch slot.
+The small marks below the digits give way to two bars, then three. Watch the light
+travel between them. A whole minute waits for it to come around. The notebook records
+each rhythm only after watching a full cycle on the wrist. Let someone with the second
+upgrade join someone with the first. A third light appears between the first player's
+two bars. Have the visitor put their watch away. The minute stays the same.
 
 ### Cues for staging and testing
 
@@ -172,7 +177,8 @@ The printer stamps the date below the player's own words. The preview stays on t
 Walking past the calendar, hearing a knock or seeing a friend's progress doesn't count. Reading
 an old fax again supplies no new date. No countdown or announcement of the loop.
 
-[Clock](../src/storyClock.js) · [Weather at dawn](../src/conditions.js) · [Routine](../src/townRoutine.js) ·
+[Clock](../src/storyClock.js) · [The watch face](../src/wristView.js) · [Fit both parts](../tools/test_watch_rate.py) ·
+[Wear different watches](../tools/test_crew_watch.py) · [Weather at dawn](../src/conditions.js) · [Routine](../src/townRoutine.js) ·
 [Calendar](../src/wallCalendar.js) · [Thread](../src/threadLine.js) · [Breakfast](../src/teaPlan.js) ·
 [Grandma](../src/grandmaPlay.js) · [Interrupt her](../tools/test_town_routine.mjs) · [Three mornings test](../tools/test_recurring.py) · [First outing, solo and together](../tools/test_first_outing.py)
 

@@ -98,7 +98,7 @@ in any order.
 | [Three mornings](story.md#the-first-three-mornings) | Two rings spread across the tea. After the player pins the railway strip, the reflected paper ripples before the spoon moves. Let the chipped 4 show through the next leaf. |
 | [The writer](story.md#somebody-else-is-counting) | Let a few grains of blue chalk climb the landing wall into the copied stroke. When the radio answers, the dust jumps in the player's six-key rhythm. |
 | [The short way](story.md#the-short-way) | In the flashlight beam the tag casts the shadow of the other door handle. Let it turn when the traveller pulls this one. |
-| [Worn gear](story.md#what-crosses-a-morning) | At first sync, follow a glint along the worn strap to its clasp. When fitting the watch, let the second hand's reflection fall behind as the day lengthens. |
+| [Worn gear](story.md#what-crosses-a-morning) | At first sync, follow a glint along the worn strap to its clasp. Try reflecting the [new bars on the digital watch](story.md#morning-three--the-answer-comes-first) in the glass when time slows. |
 | [Grandma](story.md#what-grandma-recognises) | When she shows the way home, let the knot she recognises appear in the map's line at the front door. |
 
 ### 3. Give each route its own material

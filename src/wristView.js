@@ -17,7 +17,7 @@ const bars = [
   ['a', 10, 0, 63, 17], ['b', 67, 11, 17, 61], ['c', 67, 81, 17, 61],
   ['d', 10, 136, 63, 17], ['e', 0, 81, 17, 61], ['f', 0, 11, 17, 61], ['g', 10, 68, 63, 17],
 ]
-function paint(ctx, { wrist, time, day }) {
+function paint(ctx, { wrist, time, day, beats, tick }) {
   const forecast = wrist === dialId
   const ink = forecast ? '#b7fce7' : '#ffd991'
   ctx.fillStyle = forecast ? '#0a292a' : '#231f20'
@@ -29,7 +29,20 @@ function paint(ctx, { wrist, time, day }) {
   if (time !== '--:--') ctx.fillText(day ? storyDate(true) : tr('МЕСТН.', 'LOCAL'), 480, 47)
   ctx.textAlign = 'left'
   for (const y of [115, 176]) ctx.fillRect(247, y, 18, 18)
-  for (let i = 0; i <= 30; i++) ctx.fillRect(29 + i * 15, 256, 5, i % 5 ? 10 : 20)
+  if (beats) {
+    const step = 456 / beats, lit = Number.isFinite(tick) ? tick % beats : -1
+    for (let i = 0; i < beats; i++) {
+      const x = 34 + i * step
+      ctx.fillStyle = ink
+      ctx.fillRect(x, 249, step - 12, 30)
+      if (i !== lit) {
+        ctx.fillStyle = '#231f20'
+        ctx.fillRect(x + 4, 253, step - 20, 22)
+      }
+    }
+  } else {
+    for (let i = 0; i <= 30; i++) ctx.fillRect(29 + i * 15, 256, 5, i % 5 ? 10 : 20)
+  }
   for (const [i, x] of [[0, 30], [1, 132], [3, 296], [4, 398]]) {
     for (const [bar, left, top, width, height] of bars) {
       ctx.fillStyle = segments[time[i]].includes(bar) ? ink : '#ffffff0e'
@@ -78,7 +91,8 @@ export function watchCase(sleeve, canvas) {
     body.position.z = radius
     for (const ring of rings) ring.scale.x = ring.scale.z = radius / .063
     band.visible = pose.wrist !== 'empty'
-    if (!band.visible || (last?.wrist === pose.wrist && last.time === pose.time && last.day === pose.day && lastEnglish === english)) return
+    if (!band.visible || (last?.wrist === pose.wrist && last.time === pose.time && last.day === pose.day &&
+        last.beats === pose.beats && last.tick === pose.tick && lastEnglish === english)) return
     paint(ctx, pose)
     map.needsUpdate = true
     crown.color.setHex(pose.wrist === dialId ? 0x8ed8bd : 0xeea44e)

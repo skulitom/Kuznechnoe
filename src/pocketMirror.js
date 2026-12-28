@@ -296,7 +296,8 @@ function wardrobe({ s, bag, slot, icon, hat, helmet, hurt, resting, portraitRead
       if (wrist || place === 'map') use = `<button data-use="${wrist ? 'dial' : 'map'}" ${walking}>${wrist ? tr('Открыть прогноз', 'Open forecast') : tr('Открыть карту', 'Open map')}</button>`
     }
     const inspect = id && !basic[id] ? `<button data-inspect="${id}">${wrist ? tr('Детали прибора', 'Device parts') : tr('Об этом предмете', 'Item actions')}</button>` : ''
-    const face = wrist && id ? '<div class="watchFace" data-watch></div>' : ''
+    const face = wrist && id ? `<button type="button" class="watchFace" data-use="wrist"
+      title="${tr('Поднять руку', 'Raise wrist')}" ${walking} data-watch></button>` : ''
     const controls = pick.length ? `${face}<div class="mirrorPairs">${use}${inspect}${pick.join('')}</div>` : ''
     const art = id && (lightArt(id, bag) || garmentArt(id, slot, torch && !!s.flashlight) || bagArt({ id }))
     return [place, shape, label, id && name(id), hint, controls, art, id]

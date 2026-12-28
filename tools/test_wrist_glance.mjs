@@ -4,6 +4,8 @@ import { Group, PerspectiveCamera, Vector3 } from 'three'
 import { app, newPage } from './smallPage.mjs'
 import { dialId } from '../src/dialPlan.js'
 import { toggleLanguage } from '../src/language.js'
+import { storyClock } from '../src/storyClock.js'
+import { watchLights } from '../src/watchPlan.js'
 import { wristGlance } from '../src/wristGlance.js'
 import { watchCase, wristView } from '../src/wristView.js'
 
@@ -134,6 +136,73 @@ test('the wrist reads only equipped gear, and Explore uses the local clock', () 
   assert.ok([before, local()].includes(wrist.pose.time))
   wrist.step(4, false)
   assert.equal(wrist.pose, null)
+})
+
+test('only watching an uninterrupted cycle records the rhythm, with separate evidence for borrowed time', () => {
+  const { s, wrist, bag, worn, label } = walk()
+  const learned = [], friends = []
+  bag.learn = id => learned.push(id)
+  bag.watchGrade = 1
+  s.watch = storyClock({ localStorage: new Map() }, () => bag.watchGrade, () => friends)
+  const glimpse = (seconds = 0) => {
+    s.watch.step(seconds, false)
+    wrist.step(.05, true, true)
+    return wrist.pose?.tick % wrist.pose?.beats
+  }
+  const beat = 5 / 6
+  wrist.toggle()
+  assert.equal(glimpse(), 0)
+  assert.equal(glimpse(beat), 1)
+  assert.deepEqual(learned, ['watch'])
+  wrist.clear()
+  wrist.toggle()
+  glimpse()
+  s.watch.set('night')
+  assert.equal(glimpse(), 0)
+  assert.equal(glimpse(beat), 1)
+  assert.ok(!learned.includes('watch-two'))
+  assert.equal(glimpse(beat), 0)
+  assert.equal(learned.at(-1), 'watch-two')
+  assert.match(label.querySelector('time').ariaLabel, /Два|Two/)
+  friends.push({ watchTier: 2 })
+  glimpse()
+  assert.equal(wrist.pose.beats, 3)
+  assert.deepEqual([glimpse(beat), glimpse(beat), glimpse(beat)], [1, 2, 0])
+  assert.equal(learned.at(-1), 'watch-together')
+  assert.ok(!learned.includes('watch-three'))
+  friends[0].busy = 'away'
+  glimpse()
+  assert.equal(wrist.pose.beats, 2)
+  bag.watchGrade = 2
+  glimpse()
+  for (let i = 0; i < 3; i++) glimpse(beat)
+  assert.equal(learned.at(-1), 'watch-three')
+  worn.watch = dialId
+  bag.dial = 1
+  glimpse()
+  assert.equal(wrist.pose.beats, undefined)
+  assert.equal(watchLights(s.watch, 2, false).tick, undefined)
+  assert.equal(watchLights(s.watch, 0, true), undefined)
+  assert.equal(watchLights(null, 2, true), undefined)
+})
+
+test('the lamp advances with the town clock, reusing the face between beats', () => {
+  const watch = new Group(), marks = []
+  const ink = { fillRect(x, y, w, h) { if (y > 245) marks.push([x, y, w, h]) }, fillText() {} }
+  const draw = watchCase(watch, { getContext: () => ink })
+  for (const beats of [2, 3]) {
+    for (let beat = 0; beat < beats; beat++) {
+      marks.length = 0
+      const frame = { wrist: 'watch', time: '12:34', day: 1, tick: beat, beats }
+      draw(frame)
+      draw({ ...frame })
+      assert.equal(marks.length, 2 * beats - 1)
+      const hollow = marks.filter(m => m[1] === 253)
+      const bars = marks.filter(m => m[1] === 249)
+      assert.equal(bars.length, beats)
+      assert.deepEqual(bars.filter(b => !hollow.some(h => h[0] === b[0] + 4)), [bars[beat]])
+    }
+  }
 })
 
 test('the display stays in view on wide and narrow screens and keeps its texture between minutes', () => {

@@ -32,7 +32,7 @@ import { strandKind } from './strandTools.js'
 import { deckId } from './tapeList.js'
 import { innards } from './tapeModel.js'
 import { model } from './thingView.js'
-import { watchParts } from './watchPlan.js'
+import { watchLights, watchParts } from './watchPlan.js'
 import { watchCase } from './wristView.js'
 import { story } from './gameMode.js'
 import { attachInspectionMark } from './inspectionMarks.js'
@@ -81,7 +81,10 @@ export function inspectSnapshot(s, bag, id = inspectedId(s)) {
   } else if (id === 'watch') {
     snap.watch = { time: s.watch?.time ?? new Date().toTimeString().slice(0, 5), day: s.watch?.day ?? 0 }
     if (story() && bag?.linked) snap.watch.imprint = true
-    if (story() && bag?.noticedRepeat && bag.watchGrade) snap.watch.grade = bag.watchGrade
+    if (story() && bag?.noticedRepeat && bag.watchGrade) {
+      snap.watch.grade = bag.watchGrade
+      Object.assign(snap.watch, watchLights(s.watch, bag.watchGrade, bag.wornTools?.().watch === 'watch'))
+    }
     if (story() && (bag?.threadMask & 3)) snap.watch.thread = bag.threadMask & 3
   }
   return snap
@@ -420,7 +423,7 @@ function expressStamp(lens) {
 function inHand(s, id) {
   if (id === 'watch') {
     const group = new T.Group()
-    watchCase(group, document.createElement('canvas'))({ wrist: id, time: s.watch?.time ?? '--:--', day: s.watch?.day })
+    watchCase(group, document.createElement('canvas'))({ wrist: id, time: '--:--', ...s.watch })
     group.children[0].rotation.z = -1.39
     if (s.watch?.thread) watchContacts(group, s.watch)
     if (s.watch?.grade) watchFittings(group, s.watch.grade)

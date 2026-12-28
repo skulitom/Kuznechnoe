@@ -24,6 +24,24 @@ def fit(p, panel, part, tier):
     until(p, f"s.phone.page==='inventory' && s.watch.grade==={tier} && s.watch.tier==={tier}")
 
 
+def glance(p, tier):
+    fact = 'watch-two' if tier == 1 else 'watch-three'
+    assert fact not in state(p)['phone'].get('learned', [])
+    if tier == 1:
+        p.click('[data-wear=watch] summary')
+        p.click('button[data-use=wrist]')
+    else:
+        p.keyboard.press('i')
+        p.keyboard.press('t')
+    p.wait_for_selector('#wristGlance:not([hidden]) time')
+    label = p.locator('#wristGlance time').get_attribute('aria-label')
+    assert ('Two bars' if tier == 1 else 'Three bars') in label
+    until(p, f"(s.phone.learned||[]).includes('{fact}')")
+    p.wait_for_selector('#wristGlance', state='hidden')
+    p.keyboard.press('i')
+    until(p, "s.phone.page==='inventory'")
+
+
 def rate(p, grade, tier):
     # Make the two clock readings in the same JavaScript turn so slow
     # rendering cannot introduce an extra step between them.
@@ -52,7 +70,8 @@ def exercise(p):
     p.keyboard.press('i')
     p.locator(watch).wait_for()
     assert state(p)['watch']['day'] == 2 and not state(p)['watch']['noticed']
-    assert p.locator(parts + ' span').inner_text() == '2'
+    assert p.locator(parts).get_attribute('data-front') in ('rezistory', 'tranzistor')
+    assert all(state(p)['food']['bag'][part] == 1 for part in ('rezistory', 'tranzistor'))
     panel = inspect_pair(p, watch, 'watch')
     assert 'Tue, 14 Jun' in panel.locator('h2').inner_text()
     until(p, 's.watch.noticed')
@@ -61,9 +80,11 @@ def exercise(p):
     # The open grid must now contain exactly the transistor, no stale stack.
     assert 'rezistory' not in state(p)['food']['bag']
     assert 'transistor' in p.locator(parts).get_attribute('title').lower()
+    glance(p, 1)
     rate(p, 1, 1)
     fit(p, inspect_pair(p, parts, 'tranzistor'), 'watch', 2)
     assert not p.locator(parts).count()
+    glance(p, 2)
     rate(p, 2, 2)
     p.click(watch)
     p.click('[data-wear=watch] [data-clip=""]')

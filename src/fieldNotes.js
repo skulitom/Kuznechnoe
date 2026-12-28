@@ -131,10 +131,21 @@ function observed(s, bag, keep) {
   note((bag.linked || knows('addressed')) && bag.noticedRepeat && bag.checkedDate, 'watch', 'same-date', ['Две отметки', 'Two readings'],
     ['Вчера — вторник, 14 июня. Сегодня — вторник, 14 июня. Календарь доволен своей работой.',
       'Yesterday, Tuesday 14 June. Today, Tuesday 14 June. The calendar is pleased with itself.'])
-  note(bag.watchGrade >= 1, 'watch', 'slow-hand', ['Двойной ход', 'Double tick'],
-    ['Два щелчка на одно деление. На кухне часы тоже замедлились.', 'Two ticks to a mark. The kitchen clock slowed down too.'])
-  note(bag.watchGrade === 2, 'watch', 'slow-hand-2', ['Третий щелчок', 'Third tick'],
-    ['Теперь три щелчка на деление. Снимаю часы — и всё снова спешит.', 'Three ticks to a mark. Take it off and everything is in a hurry again.'])
+  note(bag.watchGrade >= 1, 'watch', 'slow-hand', ['Под стеклом', 'Under the glass'],
+    ['Вставил резисторы. На месте мелких рисок под цифрами появились две длинные полоски.',
+      'I fitted the resistors. Two long bars appeared where the little marks used to be.'])
+  note(bag.watchGrade === 2, 'watch', 'slow-hand-2', ['Три ножки', 'Three legs'],
+    ['Транзистор встал на место. Между полосками поместилась третья.',
+      'The transistor slipped into place. A third bar fitted between the other two.'])
+  note(knows('watch-two'), 'watch', 'watch-two', ['Двойной ход', 'Double tick'],
+    ['Слева, справа. Только теперь прибавилась минута. Цифры ждут, пока огонёк вернётся.',
+      'Left, right. Only then did the minute change. The digits wait for the light to come back.'])
+  note(knows('watch-three'), 'watch', 'watch-three', ['Тройной ход', 'Triple tick'],
+    ['Слева, посередине, справа. У минуты теперь три такта. Удобно, если опаздываешь.',
+      'Left, middle, right. Three beats to the minute. Convenient when running late.'])
+  note(knows('watch-together'), 'watch', 'watch-together', ['Общее время', 'Keeping time'],
+    ['На моих часах две полоски. Пока мы вместе, между ними загорается ещё одна. Минута ждёт все три.',
+      'My watch has two bars. With company a third lights up between them. The minute waits for all three.'])
   note(knows('watch'), 'watch', 'watch', ['На запястье', 'At a glance'],
     ['На руке часы видно по клавише T. Телефон показывает то же время.', 'With the watch on, T brings it into view. The phone keeps the same time.'])
   note(knows('light'), 'light', 'light', ['Прищепка', 'The clip'],

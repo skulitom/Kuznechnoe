@@ -4793,6 +4793,7 @@ function navigate(groundStep, preview) {
   inspectButton.setAttribute('aria-label', tr('Осмотреть', 'Inspect'))
   inspectButton.onclick = examine
   phone = makePhone({ modal, bag, s, icon, preview, quietUI, handoff: () => handoff, inspectItem: inspector.open, craft, toggleLaser, toggleViewer, flaskAction, finder, atGrocer, returnContainers, sellFish, reduced, aid, returnTo, travelBlock: () => blockedInBag || returnBlocked(), handleCopy, rideInParcel, toggleFlashlight, flashlightButton, bins: () => collectionBins,
+    raiseWrist: wrist.toggle,
     gearChanged(sound) {
       if (s.apparel && !inPocket(bag, s.apparel)) putInHand(null, 'stow')
       if (sound) ambience.forage(sound, s, sound === 'rip' ? .32 : 1)

@@ -1,5 +1,6 @@
 import { tr } from './language.js'
 import { displayTime, storyDate } from './storyClock.js'
+import { watchLights } from './watchPlan.js'
 
 function busy(s) {
   return s.mode !== 'walk' || s.target || s.binoculars || s.wave || s.tear ||
@@ -16,10 +17,11 @@ export function wristGlance(root, s, bag) {
   label.append(time, note)
   label.hidden = true
   root.append(label)
-  let pose = null, raised = false, height = 0, elapsed = 0
+  let pose = null, raised = false, height = 0, elapsed = 0, seen = 0
 
   function clear() {
     raised = false
+    seen = 0
     height = 0
     pose = null
     label.hidden = true
@@ -36,20 +38,32 @@ export function wristGlance(root, s, bag) {
     const lift = height * height * (3 - 2 * height)
     const wrist = bag.wornTools().watch || 'empty', reading = displayTime(s, bag)
     const day = s.watch?.day
-    if (pose?.lift === lift && pose.wrist === wrist && pose.time === reading && pose.day === day) return false
+    const lights = wrist === 'watch' ? watchLights(s.watch, bag.watchGrade, true) : undefined
+    const { beats, tick } = lights ?? {}
+    if (pose?.lift === lift && pose.wrist === wrist && pose.time === reading && pose.day === day &&
+        pose.beats === beats && pose.tick === tick) return false
     if (raised && lift === 1 && pose?.lift !== 1 && day && reading !== '--:--') {
       bag.learn?.('watch')
       bag.observeDate?.(day)
     }
-    if (!pose || pose.wrist !== wrist || pose.time !== reading || pose.day !== day) {
+    // Count a full cycle in view. Toggling the wrist, a cut to the next
+    // period or a change of pace during the glance starts a fresh reading.
+    if (!raised || lift < 1 || pose?.lift !== 1 || pose.day !== day || pose.beats !== beats ||
+        tick === undefined || tick !== pose.tick + 1) seen = 0
+    else if (++seen === beats) {
+      const borrowed = beats > 1 + bag.watchGrade
+      bag.learn?.(borrowed ? 'watch-together' : beats === 3 ? 'watch-three' : 'watch-two')
+    }
+    if (!pose || pose.wrist !== wrist || pose.time !== reading || pose.day !== day || pose.beats !== beats) {
       label.dataset.wrist = wrist
       time.textContent = wrist === 'empty' ? '' : reading
       time.ariaLabel = day && reading !== '--:--' ? storyDate() + ' · ' + reading : null
+      if (beats) time.ariaLabel += beats === 3 ? tr(' · Три деления', ' · Three bars') : tr(' · Два деления', ' · Two bars')
       note.textContent = wrist === 'empty' ? tr('Часы в сумке.', 'Watch in your bag.')
         : reading === '--:--' ? tr('Гнездо часов пусто.', 'The hour socket is empty.') : ''
       label.hidden = false
     }
-    pose = { lift, wrist, time: reading, day }
+    pose = { lift, wrist, time: reading, day, ...lights }
     return true
   }
   return {

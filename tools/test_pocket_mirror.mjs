@@ -305,11 +305,13 @@ test('a hat keeps its dye on another coat and only counts while visible on the h
 test('a clipped map and forecast have their own controls while the watch still shows time', () => {
   const { s, bag, view } = visit({ food: { karta: 1, pogoda: 1, thermos: 4 } })
   assert.match(view(), /Watch · Wristwatch/)
+  assert.match(view(), /data-use="wrist"/)
   assert.ok(changeWear(s, bag, 'watch', 'pogoda'))
   const html = view()
   assert.match(html, /data-wear="map"[^>]*>\s*<summary[^>]*data-equipped="karta"[^>]*aria-label="Map · Map of Tomorrow"/)
   assert.match(html, /data-wear="watch"[^>]*>\s*<summary[^>]*data-equipped="pogoda"[^>]*aria-label="Watch · Tomorrow’s Forecast"/)
   assert.match(html, /data-watch>[\s\S]*data-use="dial"/)
+  assert.match(html, /data-use="wrist"/)
   assert.match(html, /data-use="map"/)
   assert.doesNotMatch(html, /data-equipped="thermos"|data-draw=/)
   for (const tool of ['karta', 'pogoda']) {
@@ -326,6 +328,7 @@ test('a clipped map and forecast have their own controls while the watch still s
   assert.match(view(), /Карта · Пусто[\s\S]*data-clip="karta"/)
   assert.match(view(), /Часы · Пусто[\s\S]*data-clip="pogoda"/)
   assert.doesNotMatch(view(), /data-watch>/)
+  assert.doesNotMatch(view(), /data-use="wrist"/)
   assert.doesNotMatch(view(), /data-equipped="(karta|pogoda)"/)
 })
 
