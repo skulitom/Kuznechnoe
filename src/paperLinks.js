@@ -6,7 +6,7 @@ const observations = {
   slip: 'fax', addressed: 'fax', tuned: 'duplicate', duplicate: 'duplicate', fold: 'reply',
   'post-night': 'postmarks', 'post-line': 'postmarks', 'post-express': 'postmarks', 'post-match': 'postmarks',
   luggage: 'luggageTag', freight: 'freight', summit: 'summitPass', 'carbon-copy': 'carbonCopy',
-  dispatch: 'workOrder', rock: 'rubbing', pulse: 'meterStrip', print: 'waybill', 'roll-back': 'waybill',
+  dispatch: 'workOrder', rock: 'rubbing', 'zero-load': 'rubbing', pulse: 'meterStrip', print: 'waybill', 'roll-back': 'waybill',
   counterfoil: 'counterfoil', outbound: 'railTicket', return: 'railTicket', rail: 'railTicket',
   'carbon-echo': 'impressions', 'carbon-station': 'impressions', 'carbon-scales': 'impressions',
   'carbon-fold': 'impressions', 'carbon-complete': 'impressions',

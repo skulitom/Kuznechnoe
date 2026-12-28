@@ -98,7 +98,7 @@ within five days. An early flight of curiosity should always leave a way back in
 | 1 | Drew a crooked line at a bin, found it under a second lid, tuned the discarded TV, fed the copy to my printer. | A reply should carry my drawing. |
 | 2 | Opened the reply, fitted the mine check, drank tea with one sugar and switched on collection. Recycled five empties on the walk across the square. Posted my untouched pancakes. | I sent paper through a night. Can I collect yesterday’s breakfast? |
 | 3 | Collected five pancakes, kept the receipt, stamped a summit and took a chip out of a weighed stone. | The scales should still be short by exactly that much tomorrow. |
-| 4 | Came back on a ticket, compared the two weights, checked the bills, answered a phone, scratched a different mark on a stone and rode with the freight. Sent a print. | I have two drawings on two different routes. Which one comes back? |
+| 4 | Came back on a ticket, compared the weights and rode the scales. Scratched a second mark in the granite, checked the bills, answered a phone and rode with the freight. Sent a print. | I have two drawings on two different routes. Which one comes back? |
 | 5 | My second drawing on the front. My first on the back, next to a tea ring and one square. Folded to the press. Stepped onto the quilt. | If I change one thing at breakfast and send it again, who will notice? |
 
 The [browser journey](../tools/test_tuesday_journey.py) starts at the new game menu and uses
@@ -133,6 +133,7 @@ starts with the evidence to let two players leave the same chair in different po
 | Study to pavement | Does someone who used the desk light try it on the other carbon mark? | The stairs work throughout. The brass impression survives a premature attempt. |
 | Recorder to green case | Do I test the eyepiece after seeing the binoculars on the tripod? | The bench bearing follows the dry lip. A partner at the far staff can lend plain binoculars focus. |
 | Scales to duty room | Did I pack a hot drink or remember where I can return to? | Numbered posts climb back to the road between the ponds. The lift saves the climb. |
+| Scales to wagon | Do both feet leave the weighing plate? Does the stamp ring a bell for anyone who came from the station? | [Push down and step off](../tools/test_tare_plan.mjs), or let a friend work the plate. Either way you choose whether to board. |
 | Duty desk | While dialling, can I see the other phone answer early? | The second reply on a fitted receiver can reach it. A listener gets time to answer after the caller hangs up. |
 | Sample hatch to press | Can I follow the spilled stone and match the paint at the bend? | Ride the granite or walk. A passenger can call for the next group or bring the empties back. |
 | Press to the study | Does someone try the little lamp? Do they test the chair twice before touching the lever? | The other side of the room has a bed. If you miss the shoe prints, the train and map still work. |

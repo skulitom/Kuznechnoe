@@ -197,10 +197,10 @@ either wall without ever having received a fax of their own.
 Move the right half up or down until the torn edges meet. A registration circle closes,
 the two pieces of the player's drawing join and an impression appears in the middle
 at **06:00**. A knock. “At 06:14 I knock first. One tap could be the pipes. Two means
-you’re home.” Listen in the study one morning. The answer has been coming before the
-spoon since the third Tuesday.
+you’re home.” The drawing shows a railway calendar. With it on the wall from the third
+Tuesday onwards, listen in the study. The paper answers before the spoon.
 
-A little drawing of a calendar. “My four is chipped in the same place.” With the fax
+“My four is chipped in the same place.” With the fax
 joined and the calendar pinned, the knock leaves your chalk mark beside **June**. It
 follows today's leaf onto its pins. Come home late and it will be waiting. At dawn
 it disappears from the old sheet. The next knock puts it on the new one. The train
@@ -217,9 +217,9 @@ others up for silence. **Listen** plays the pattern from left to right. **Leave 
 morning** saves it with the time on the town clock. Change it until dawn, or close
 the set to discard the unsaved changes.
 
-The next morning the familiar knock and two taps at **06:14** are followed by the
-player’s rhythm. The first key falls in the space the answer occupied on Tuesday two.
-With the calendar pinned, watch the leaf lift with each knock. Six circles appear below the date,
+Listen to the pinned calendar at **06:14** next morning. After the knock and the space for
+Grandma's two taps, the paper plays the player's rhythm. The first key falls in the space
+the answer occupied on Tuesday two. The leaf lifts with each knock. Six circles appear below the date,
 filled where a key went down. A late visitor can still read them on today's leaf
 on the wall or in Inspect. Listening at the radio always works, even after the
 keys have stuck.
@@ -484,6 +484,27 @@ invoice somebody for it. Keep the ledger precise enough to support both readings
 [Inspection marks](../src/imprintPlan.js) · [Cage](../src/shiftCarbon.js) ·
 [Carbon stop](../src/carbonStop.js) · [Playtest](../tools/test_quarry_shift.py)
 
+### Net weight
+
+**Playable, optional.** When someone takes a rubbing, a little dial folds up on their side of
+the scales. On the back of the paper a pair of work boots hangs above a weighing plate. They
+have been stamped at an angle. The wagon below them is **61543963**.
+
+Stand in the yellow footprints. Too heavy. Press the ring and a tiny boot hops. If the player
+jumps, the scales catch the instant when the passenger weighs nothing. The same happens if they
+press the plate all the way down by crouching and step off low. A green zero appears behind the
+ring. The freight department will now accept them as empty packaging.
+
+A partner can work the plate. Each passenger needs their own rubbing and the token in. Anyone
+still at the scales can stay there to compare figures, or pull the raised ring to come along.
+The ring carries passengers just over 2.5 km to the platform side of the [sample hatch](#the-granite-run).
+The load is the same block they weighed. If they know the wagon first, the stamp can be the
+first time they realise where its stone came from. Leave the plate empty and the service goes
+back to weighing stone when the last witness walks away.
+
+[Scales](../src/tare.js) · [Stamp](../src/worksPaper.js) · [Footing](../tools/test_tare_plan.mjs) ·
+[Ride together](../tools/test_tare.py)
+
 ### One step
 
 **Playable, optional.** The tripod at the recorder has two halves of a target and a tiny pair of
@@ -650,7 +671,7 @@ holds a place. Loose supplies still go through the bins.
 the granite splits into printing plates. The last layer carries a destination. Someone is making
 mornings at Bench 7. Leave open how much of the town gets printed and who places the order.
 
-1. Turn over a second calendar leaf. Find **61543963** on the first rust-red freight wagon.
+1. Turn over a second calendar leaf or the [scale rubbing](#net-weight). Find **61543963** on the first rust-red freight wagon.
    From coach 01, go past the open door and down the north steps. Beyond the lamp tower and
    the concrete bin, turn right. Stay on the platform side of the standing freight. The small
    green hatch has a yellow latch and the crossed picks from the neural token.

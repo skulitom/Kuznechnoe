@@ -4,6 +4,7 @@ import { story } from './gameMode.js'
 import { clues } from './questTracker.js'
 import { dispatchPoint, scalePoint, trail } from './quarryPath.js'
 import { brass, enamel, iron, steel } from './strandFinish.js'
+import { tareView } from './tareView.js'
 import { surveyPlate } from './surveyBox.js'
 
 const { PI, sin, cos, abs, hypot } = Math
@@ -190,7 +191,7 @@ function station(scene, at) {
 }
 
 export function quarryWorks(scene, floor, reduced, prepare) {
-  let material, upper, lower, latch, dial, roll, chart, previous, feed
+  let material, tare, upper, lower, latch, dial, roll, chart, previous, feed
   const poles = [], presses = []
   function mesh(group, name, shape) {
     if (!material) {
@@ -276,5 +277,8 @@ export function quarryWorks(scene, floor, reduced, prepare) {
       const defer = s.worksOpen && previous != null && !(bits & clues.developed)
       weigh(defer ? previous : bits, time, near(scalePoint, 5))
     } else if (lower) lower.visible = false
+    const close = near(scalePoint, 36)
+    if (close && !tare) tare = tareView(scene, floor, { mesh, box, face, line, disc, number })
+    tare?.(close, s.tare, reduced)
   }
 }

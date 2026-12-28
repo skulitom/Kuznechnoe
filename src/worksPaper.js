@@ -97,6 +97,45 @@ function trace(bits, both = false) {
   </g>`
 }
 
+// The reverse picks up a worn stamp from the other side of the scales.
+// An ordinary railway vignette, except for the gap under both heels.
+function netWeight() {
+  const green = '#245448', ochre = '#bc873a'
+  const shoe = (x, y, a) => `<g transform="translate(${x} ${y}) rotate(${a})">
+    <path fill="${ink}" d="M-12-48h24l2 26q3 6 22 9q9 3 9 9H-14Z"/>
+    <path fill="${ink}" d="M-14-2H5v7h-19ZM9-2h37v5l-6 2H11Z"/>
+    <path stroke="#ebe0c2" stroke-width="2" d="M-9-42H9M2-30l11-3M4-24l11-3M6-18l12-3"/>
+  </g>`
+  return `<g transform="translate(170 259) rotate(-6)" opacity=".90">
+    <circle r="134" fill="none" stroke="${green}" stroke-width="3.5"/>
+    <circle r="127" fill="none" stroke="${green}" stroke-width="2" stroke-dasharray="1 5"/>
+    <g transform="translate(50 -55)" stroke="${ink}" fill="none">
+      <circle r="40" stroke-width="4"/>
+      <path d="M-30-12A32 32 0 0 1-16-28" stroke="${rust}" stroke-width="9"/>
+      <path d="M-8-24l-2-6M0-25v-7M8-24l2-6M14-21l4-6" stroke-width="3"/>
+      <path d="M22-23q7 7 9 15" stroke="${green}" stroke-width="9"/>
+      <circle r="5" fill="${ink}"/><path d="M-8 5L25-15" stroke-width="4"/>
+      <path d="M0 40V63" stroke-width="6"/>
+    </g>
+    ${text(64, -33, '0', 20, 'middle', green)}
+    ${shoe(-82, -26, 8)}${shoe(-42, -48, -16)}
+    <path stroke="${ochre}" stroke-width="3" d="M-86-12l-1 9M-72-14l5 8M-57-12l9 6"/>
+    <path fill="${green}" d="M-112 5H112v7h-224ZM-90 12h7v12h-7ZM85 12h7v12h-7Z"/>
+    <g stroke="${ink}" stroke-width="5" fill="none">
+      <circle cx="-65" cy="72" r="10"/><circle cx="-42" cy="72" r="10"/>
+      <circle cx="42" cy="72" r="10"/><circle cx="65" cy="72" r="10"/>
+      <path d="M-91 61H91M-91 51h-21m203 0h21"/>
+    </g>
+    <path fill="${rust}" d="M-95 22H96v5h-4v32H-91V27h-4Z"/>
+    <path d="M-74 27v31M-56 27v31M54 27v31M72 27v31" stroke="#f6d9b4" stroke-width="3"/>
+    <rect x="-48" y="28" width="94" height="26" fill="${green}"/>
+    ${text(-1, 47, '61543963', 17, 'middle', '#fff0c9', 82)}
+    <path stroke="#ebe0c2" opacity=".6" stroke-width="2" d="M-113 65l216-42m-204 20L95 5M-92 70l147-28"/>
+    <circle cy="103" r="15" stroke="${ochre}" stroke-width="5" fill="none"/>
+    <path stroke="${ochre}" stroke-width="7" d="M0 82v10"/>
+  </g>`
+}
+
 function ticket(bag, bits) {
   const punched = bag.benchTicket === 'used'
   const draw = y => place(ticketDrawing(bits & clues.left, bits & clues.right), 30, y, 280, 88)
@@ -141,9 +180,12 @@ export function worksPaper(id, s, bag, bins) {
       text(170, 316, tr('Оставить на весах.', 'Leave on scales.')) +
       stamp(tr('До 06:00', 'Until 06:00')))
     case 'benchTicket': return { front: ticket(bag, bits) }
-    case 'rubbing': return face(row(133, '23:59 · ' + mark(bits), mass(bits)) + trace(bits) +
-      row(294, '06:00', mass(0)) + row(324, tr('Открывали', 'Opened'), '0 ×') +
-      stamp(tr('Счётчик дежурки', 'Duty room meter'), 384, blue))
+    case 'rubbing': return {
+      front: sheet(id, row(133, '23:59 · ' + mark(bits), mass(bits)) + trace(bits) +
+        row(294, '06:00', mass(0)) + row(324, tr('Открывали', 'Opened'), '0 ×') +
+        stamp(tr('Счётчик дежурки', 'Duty room meter'), 384, blue)),
+      back: sheet(id, netWeight(), '#ebe0c2'),
+    }
     case 'meterStrip': return face(row(133, tr('Весовая ', 'Scales ') + mark(bits), '23:59:59') +
       trace(bits, true) + row(298, tr('Подстанция', 'Substation'), '06:00:00') +
       stamp(tr('На дом · факс', 'Home printer')))

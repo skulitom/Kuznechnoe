@@ -98,6 +98,9 @@ def exercise(p, midnight=False):
     until(p, 's.phone.weighbill===1')
     roll = read_sheet(p, 'rubbing')
     assert weight in roll and '20.000 kg' in roll
+    p.keyboard.press('f')
+    p.locator('.looseSheet > svg').filter(has_text='61543963').wait_for()
+    assert state(p)['phone']['weighbill'] == 1
     close_sheet(p)
     objective(p, 'Match the two strips')
     today(p)

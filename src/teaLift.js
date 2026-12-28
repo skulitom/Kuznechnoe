@@ -1,4 +1,5 @@
 import { useTime } from './busyPlan.js'
+import { crewLanding } from './crewLanding.js'
 import { beamHitsStamp, carbonObstacle } from './carbonLight.js'
 import { food, mealTime, warmCup } from './foodPlan.js'
 import { tr } from './language.js'
@@ -10,24 +11,8 @@ const plates = [teaLower, teaUpper].map(p => ({ ...p, y: p.y - .131, z: p.z + .1
 export const teaLiftLabel = act => act === 'ride' ? tr('Подняться на край карьера', 'Ride up to the rim')
   : tr('Звякнуть ложкой', 'Tap the spoon')
 
-// Reserve each rider's place before distributing the spares. Look at
-// both ends of an interpolated step when someone is already on the rim.
 export function teaLanding(player, others, slot) {
-  const first = Number.isInteger(slot) && slot >= 0 && slot < 4 ? slot : 0
-  const waiting = new Set([first])
-  for (const p of others)
-    if (teaLiftSite(p.told ?? p) === 'lower') waiting.add(p.slot)
-  const open = teaLandings.map(at => {
-    const { x, z } = at
-    const occupied = p => Math.hypot(p.x - x, p.z - z) < 1
-    if (others.some(p => occupied(p) || p.told && occupied(p.told))) return
-    const spot = player.start(x, z, 0)
-    if (spot.error || spot.x !== x || spot.z !== z || !(Math.abs(player.surface(x, z) - teaUpper.y + 1.2) < .6)) return
-    return at
-  })
-  if (open[first]) return open[first]
-  const before = open.filter((p, i) => !p && waiting.has(i) && i < first).length
-  return open.filter((p, i) => p && !waiting.has(i))[before]
+  return crewLanding(teaLandings, player, others, slot, p => teaLiftSite(p) === 'lower', teaUpper.y - 1.2, .6)
 }
 
 export function teaLiftPlay({ s, bag, eye, offBy, sound, travel }) {

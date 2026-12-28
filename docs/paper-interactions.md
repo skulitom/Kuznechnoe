@@ -68,7 +68,7 @@ Jump to [home and the first delivery](#home-and-the-first-delivery), [post and t
 | Where | Player action | Progress and limits |
 | --- | --- | --- |
 | [Green work-order box](../src/quarryShift.js) | Take the order and inspect the route drawing. | Opening the box requires a stamp. Reading shares the lead with the crew. |
-| [Bench scales](../src/quarryShift.js) | Take a rubbing from the scale roll after dawn. | The cuts, weighing and comparison stay at the scales. Each player keeps a rubbing. |
+| [Bench scales](../src/quarryShift.js) | Take a rubbing after dawn. Turn it over for a stamp from wagon 61543963. | The [ring](../src/tare.js) and the plate stay at the scales. Each traveller keeps their rubbing, including after the ride. |
 | [Return fax and stub](../src/benchTicket.js) | Inspect the fax and tear off the stub. | Board at an active bin. Only a successful ride punches the ticket. |
 | [Meter strips](../src/quarryShift.js) | Align the strips at the meter and keep the matched pair. | The live [relay](../src/feeder.js) stays at the meter. |
 | [Waybill](../src/quarryShift.js) and [carbon reverse](../src/shiftCarbon.js) | Take the waybill. Inspect the front and turn it over to find the marks. | The two faces record separate clues. The press stays at the printer. |

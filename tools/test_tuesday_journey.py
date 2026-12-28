@@ -10,7 +10,6 @@ from test_bin_route import (at_printer, collect_stack, get_up, install_chip, lay
                             open_bin, send_stack, take_token, tune_tv)
 from test_breakfast import finish, table
 from test_crew_direct_line import exercise as answer_call
-from test_crew_load_hatch import wagon_plan
 from test_crew_press_siding import journey, plan as train_plan
 from test_crew_room_proof import come_home, plan as press_plan, read, turn
 from test_crew_samovar import aim
@@ -18,6 +17,7 @@ from test_feeder import meter
 from test_quarry_shift import close_sheet, read_sheet, works
 from test_ridge_route import inspect_paper
 from test_strand import go, state, stow_paper, take, until
+from test_tare import journey as ride_scales
 
 
 def sleep(p, day):
@@ -143,6 +143,8 @@ def weigh(p, line):
     p.click('[data-rubbing]')
     until(p, 's.phone.weighbill===1')
     inspect_paper(p, 'rubbing', '19.960 kg', '20.000 kg')
+    ride_scales([p])
+    scratch(p)
     meter(p)
     works(p, 'compare strips', 'meter')
     p.click('[data-shift="1"]')
@@ -161,11 +163,7 @@ def weigh(p, line):
     print('The mark from day one came back from the scales on the waybill.', flush=True)
 
 
-def freight(p):
-    wagon = wagon_plan()
-    aim(p, wagon['host'], wagon['hatch'])
-    take(p, 'open sample hatch')
-    take(p, 'examine granite')
+def scratch(p):
     p.click('[data-layer="2"]')
     # Leave a different mark on the granite from the one on the envelope.
     pencil = p.locator('[data-pencil]')
@@ -174,8 +172,6 @@ def freight(p):
         pencil.press(key)
     p.click('[data-load-send]')
     until(p, 's.loadHatch.pending')
-    journey(p, train_plan(), 1)
-    return saved(p)['loadPending']
 
 
 def play(p):
@@ -183,7 +179,8 @@ def play(p):
     sign_summit(p)
     weigh(p, line)
     answer_call([p])
-    signature = freight(p)
+    journey(p, train_plan(), 1)
+    signature = saved(p)['loadPending']
     print('One fresh save reached the press with all three observations.', flush=True)
     site = press_plan()
     turn(p, site, 0, False, signature=signature, sugar=1)

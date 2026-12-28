@@ -258,6 +258,7 @@ import { sketchMap } from './sketch.js'
 import { finderDial } from './fieldTools.js'
 import { useFlask } from './flask.js'
 import { samovarLabel, samovarPlay } from './samovar.js'
+import { tareLabel, tarePlay } from './tare.js'
 import { teaLiftLabel, teaLiftPlay } from './teaLift.js'
 import { coachLabel, coachPlay } from './coachGlass.js'
 import { hatchLabel, hatchPlay, openLoad, ridePrint, trainLabel } from './loadHatch.js'
@@ -2031,6 +2032,8 @@ function tapeFailed(at) {
 const walkEye = () => player.surface(s.x, s.z) + eyeHeight(s)
 const samovar = samovarPlay({ s, bag, eye: walkEye, offBy, sound: (...args) => ambience.forage(...args) })
 const direct = directLine({ s, bag, eye: walkEye, offBy, sound: (...args) => ambience.forage(...args) })
+const tare = tarePlay({ s, bag, eye: walkEye, offBy, travel,
+  blocked: () => returnBlocked('freight'), sound: (...args) => ambience.forage(...args) })
 const teaLift = teaLiftPlay({ s, bag, eye: walkEye, offBy, travel, sound: (...args) => ambience.forage(...args) })
 const coach = coachPlay({ s, bag, eye: walkEye, offBy, travel,
   blocked: () => returnBlocked('coach'), sound: (...args) => ambience.forage(...args) })
@@ -2563,6 +2566,7 @@ const providers = [
   () => threadTarget(s, walkEye, offBy, world?.H),
   () => tokenTarget(s, walkEye, offBy),
   () => printerTarget(s, walkEye, offBy),
+  tare.target,
   () => worksTarget(s, walkEye, offBy),
   teaLift.target,
   coach.target,
@@ -3422,9 +3426,10 @@ function interact(expected) {
     }
   } else if (kind === 'coachGlass') {
     useCoach(prompt.shown)
-  } else if (kind === 'teaLift') {
+  } else if (kind === 'tare' || kind === 'teaLift') {
     if (turningDay || friends.waiting) return
-    const action = teaLift.use(prompt.shown, player, friends.others, friends.slot)
+    const lift = kind === 'tare' ? tare : teaLift
+    const action = lift.use(prompt.shown, player, friends.others, friends.slot)
     if (typeof action === 'string') return tell(action)
     if (!action) return
     prompt.clear()
@@ -3815,6 +3820,8 @@ function syncDoor() {
   } else if (is('sketch')) {
     const name = here.what.scribble ? tr('Прочитать надпись', 'Read scribble') : tr('Прочитать записку', 'Read note')
     showOffer(name, NotebookPen)
+  } else if (is('tare')) {
+    showOffer(tareLabel(is('tare')), is('tare') === 'ride' ? TrainFront : Hand)
   } else if (is('quarry')) {
     const name = worksLabel(is('quarry'), s.discoveries, bag)
     showOffer(name, NotebookPen)
@@ -6276,6 +6283,9 @@ async function start(resumeView) {
     const hot = s.samovarHot
     if (samovar.step(dt, friends.awake, reduced, turningDay)) dirty = true
     if (hot !== s.samovarHot) prompt.clear()
+    const free = s.tare?.free
+    if (tare.step(dt, friends.awake, turningDay, player, reduced)) dirty = true
+    if (free !== s.tare?.free) prompt.clear()
     const warm = s.teaLiftWarm
     if (teaLift.step(dt, friends.awake, turningDay, reduced)) dirty = true
     if (warm !== s.teaLiftWarm) prompt.clear()
@@ -6477,6 +6487,8 @@ async function start(resumeView) {
           used: !!bag.calendar?.punched && bag.calendar.day === s.watch.day } }),
         ...(s.watch && { coachGlass: { side: s.coachSide ?? null, mist: !!s.coachMist, print: bag.coachPrint,
           touching: !!s.coachTouch, reservation: bag.seatReturn, used: bag.seatUsed } }),
+        ...(s.tare && { tare: { load: s.tare.load, free: s.tare.free, needle: s.tare.needle,
+          offer: prompt.shown?.kind === 'tare' ? prompt.shown.what : null } }),
         ...(s.watch && { teaLift: { site: s.teaLiftSite ?? null, warm: !!s.teaLiftWarm, lit: !!s.teaLiftLit,
           knocking: !!s.teaLiftKnock, arrived: !!s.teaLiftArrival } }),
         railMap: readingRailMap() ? 'open' : canReadMap() ? 'nearby' : null,

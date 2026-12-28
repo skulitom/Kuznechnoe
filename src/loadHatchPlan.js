@@ -10,7 +10,7 @@ const [x, z] = railPoint(u + along * Math.cos(turn) - across * Math.sin(turn),
 export const loadHatch = { x, y: datum + 1.82, z }
 export const loadYaw = -bearing - turn
 const nx = Math.sin(loadYaw), nz = Math.cos(loadYaw)
-const handle = { x: x + .191 * nz + .141 * nx, y: loadHatch.y + .049, z: z - .191 * nx + .141 * nz }
+export const hatchHandle = { x: x + .191 * nz + .141 * nx, y: loadHatch.y + .049, z: z - .191 * nx + .141 * nz }
 
 export function nearHatch(s) {
   if (!story() || s.roof || s.stairStep) return false
@@ -29,6 +29,6 @@ export function loadHatchTarget(s, eye, offBy) {
   const d = Math.hypot(s.x - x, y - loadHatch.y, s.z - z)
   if (!(d <= 2.4)) return
   // Close up, the raised handle can appear well to the right of the sample.
-  const off = Math.min(offBy(loadHatch), offBy(handle))
+  const off = Math.min(offBy(loadHatch), offBy(hatchHandle))
   if (off < .025 + Math.atan2(.24, d)) return { kind: 'loadHatch', what: 'hatch', at: loadHatch, off }
 }
