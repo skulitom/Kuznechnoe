@@ -1,8 +1,8 @@
 .joinField { display: flex; gap: 6px; min-width: 0 }
-#pasteInvite { background: #35545b; color: #fff6df; font-size: 13px; gap: 5px }
-#joinTarget { display: flex; align-items: center; gap: 7px; font-size: 13px; margin: 8px 0 19px; color: #bdd0cf }
-#joinTarget.valid { color: #96edc6 }
-#joinTarget.problem { color: #ffc0ae }
+.joinField .pasteInvite { background: #35545b; color: #fff6df; font-size: 13px; gap: 5px }
+.joinTarget { display: flex; align-items: center; gap: 7px; font-size: 13px; margin: 8px 0 19px; color: #bdd0cf }
+.joinTarget.valid { color: #96edc6 }
+.joinTarget.problem { color: #ffc0ae }
 .joinField input { min-width: 0 }
 
 .inviteBar {

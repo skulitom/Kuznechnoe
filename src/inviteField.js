@@ -5,20 +5,24 @@ import { tr } from './language.js'
 import { partyErrors } from './partyInvite.js'
 
 export function inviteField(icon, id) {
+  // A closed Together dialog can still be in the page behind the pause
+  // menu. Keep each description and paste action with its own form.
+  const title = id === 'joinCode'
+  const target = title ? 'joinTarget' : 'walkTarget'
   return `<div class="joinField">
     <input id="${id}" spellcheck="false" inputmode="url" autocomplete="off" autocapitalize="off"
       aria-label="${tr('Ссылка или код приглашения', 'Invite link or code')}" maxlength="2048" required
-      placeholder="https://…  ·  K2-…" aria-describedby="joinTarget">
-    ${globalThis.navigator?.clipboard?.readText ? `<button type="button" id="pasteInvite">${icon(ClipboardPaste, 16)}${tr('Вставить', 'Paste')}</button>` : ''}
+      placeholder="https://…  ·  K2-…" aria-describedby="${target}">
+    ${globalThis.navigator?.clipboard?.readText ? `<button type="button" class="pasteInvite" id="${title ? 'pasteInvite' : 'pasteWalk'}">${icon(ClipboardPaste, 16)}${tr('Вставить', 'Paste')}</button>` : ''}
   </div>
-  <div id="joinTarget" role="status">${icon(Link2, 16)}<span></span></div>`
+  <div class="joinTarget" id="${target}" role="status">${icon(Link2, 16)}<span></span></div>`
 }
 
 // The title and the walk use the same preview. Inspecting an invitation
 // never navigates or opens a connection. Only the submit handler can join.
 export function wireJoin(form, code, accept, join) {
-  const target = document.getElementById('joinTarget')
-  const paste = document.getElementById('pasteInvite')
+  const target = form.querySelector('.joinTarget')
+  const paste = form.querySelector('.pasteInvite')
   const modal = form.closest('dialog')
   const hint = tr('Попросите приглашение у ведущего.', 'Get an invite from the host.')
   function update(report = false, message = '') {
@@ -26,7 +30,8 @@ export function wireJoin(form, code, accept, join) {
     const story = token && gameOfCode(token.code) === 'tuesday'
     const invalid = !token && report
     code.setAttribute('aria-invalid', String(invalid))
-    target.className = invalid ? 'problem' : token ? 'valid' : ''
+    target.classList.toggle('problem', invalid)
+    target.classList.toggle('valid', !!token)
     target.querySelector('span').textContent = message || (token
       ? story ? tr('Снова вторник', 'Tuesday Again') + (token.crew ? tr(' · Лобби', ' · Lobby') : '')
         : tr('Просто гулять', 'Explore')

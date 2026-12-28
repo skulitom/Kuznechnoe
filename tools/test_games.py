@@ -156,10 +156,21 @@ def title(pw):
         assert 'crew=' in p.url and fresh['watch']['day'] == 1 and fresh['watch']['time'].startswith('06:')
         assert [fresh[k] for k in ('season', 'weather', 'timeOfDay', 'event')] == ['Summer', 'clear', 'morning', 'none']
         assert not fresh['food']['bag']
+        # Together keeps its closed dialog in the page. The pause
+        # menu must still update its own invite preview and Back button.
+        p.click('#together')
+        p.fill('#invitation', 'K2-incomplete')
+        p.click('#dismiss')
         p.click('#settings')
         p.click('#goMainMenu')
         p.wait_for_selector('#mainMenu')
         paused = state(p)
+        p.click('#menuJoin')
+        p.fill('#joinCode', 'K1-' + 'a' * 32 + '-' + 'b' * 32)
+        assert 'Explore' in p.inner_text('#mainMenu #joinTarget')
+        assert p.input_value('#invitation') == 'K2-incomplete'
+        p.go_back(wait_until='commit')
+        p.wait_for_selector('#menuJoin')
         p.evaluate('advanceTime(2000)')
         assert state(p)['watch'] == paused['watch']
         p.click('#menuSave')
@@ -171,7 +182,8 @@ def title(pw):
         assert copied and copied not in p.url
         p.click('#dismiss')
         p.click('#menuLoad')
-        erase = p.locator(f'[data-erase="{copied}"]')
+        # The closed Save dialog also lists the copy. Use the active Load menu.
+        erase = p.locator(f'#mainMenu [data-erase="{copied}"]')
         erase.click()
         assert p.locator('.keepSave:focus').count()
         p.keyboard.press('Escape')

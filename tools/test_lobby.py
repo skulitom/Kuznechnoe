@@ -96,6 +96,10 @@ def exercise(browser, play):
         host.keyboard.press('Escape')
         host.wait_for_selector('#inviteQR', state='detached')
         assert host.is_visible('#crewLobby')
+        host.click('#showInviteQR')
+        host.go_back(wait_until='commit')
+        host.wait_for_selector('#inviteQR', state='detached')
+        assert host.is_visible('#crewLobby') and host.input_value('#inviteLink') == link
     else:
         assert host.evaluate('sharedInvite.text') == ticket
     host.click('#copyInvite')
@@ -106,7 +110,13 @@ def exercise(browser, play):
         const field = document.getElementById('inviteLink')
         return field === document.activeElement && field.selectionStart === 0 && field.selectionEnd === field.value.length
     }""")
+    host.evaluate("""() => {
+        navigator.clipboard.writeText = () => new Promise((resolve, reject) => window.denyLater = reject)
+    }""")
+    host.click('#copyInvite')
     host.fill('#ownName', 'Max')
+    host.evaluate("() => denyLater(Error('Denied after typing'))")
+    assert host.evaluate("document.activeElement.id === 'ownName'")
     host.click('#readyWalk')
     host.click('[data-size="4"]')
     assert host.get_attribute('#readyWalk', 'aria-pressed') == 'false'
@@ -125,6 +135,10 @@ def exercise(browser, play):
         # A pasted invite is a deliberate Join action. Opening a friend's
         # link directly (below) must still wait for consent.
         joiner = visit('?lang=en', phone=True)
+        joiner.click('#menuJoin')
+        joiner.go_back(wait_until='commit')
+        joiner.wait_for_selector('#menuJoin')
+        assert joiner.evaluate("document.activeElement.id === 'menuJoin'")
         joiner.click('#menuJoin')
         joiner.fill('#joinCode', 'K2-incomplete')
         joiner.click('#acceptInvite')
@@ -252,6 +266,12 @@ def exercise(browser, play):
         assert host.input_value('#inviteLink') == link
         assert host.locator('.companion .partyFace svg').count() == 2
         assert 'Вера' in host.inner_text('#heir')
+        if host.is_visible('#showInviteQR'):
+            host.click('#showInviteQR')
+            host.wait_for_selector('#inviteQR div svg')
+            host.go_back(wait_until='commit')
+            host.wait_for_selector('#inviteQR', state='detached')
+            assert host.is_visible('#dialog.together[open] #heir')
         guest.click('#together')
         guest.wait_for_selector('#dialog.together[open] #hide')
         assert not guest.is_visible('#endWalk') and not guest.is_visible('#inviteLink')

@@ -99,7 +99,7 @@ import { badgeIcons, makePhone } from './phone.js'
 import { previewWalker } from './previewWalker.js'
 import { together } from './together.js'
 import { crewLobby } from './crewLobby.js'
-import { networking } from './partyInvite.js'
+import { closeInviteQR, networking } from './partyInvite.js'
 import { holdScripts } from './pageVersion.js'
 import { asset, binary, download, photoURL, previewURL } from './assets.js'
 import {
@@ -1777,6 +1777,7 @@ const stepsIn = () => [
   belt.opened,
   menuOpen(),
   modal.open,
+  el('inviteQR')?.open,
   phone.deep,
   phone.isOpen() && inspector?.active,
 ].filter(Boolean).length + (pauseMenu?.depth ?? 0)
@@ -5622,16 +5623,29 @@ function beginning() {
   const view = readWalkLink(location.hash)
   return view ? [{ mode: 'walk', x: view.x, z: view.z, yaw: view.yaw }] : []
 }
-let opening, startupFailed = false
+let opening, startupFailed = false, earlyBack
+// Join and the invitation QR can open before the town exists. Retire
+// their listeners when the live page takes over the same history.
+function followBack(open, close) {
+  const events = new AbortController()
+  const { signal } = events
+  const back = backButton({ open, close, signal })
+  // A phone can go Back before the next frame.
+  for (const type of ['click', 'keydown']) window.addEventListener(type, back.sync, { signal })
+  return { sync: back.sync, stop: () => events.abort() }
+}
 // A direct map link is one history level. A search opened while waiting
 // adds another, just as it does once the rest of the town is visible.
 function pageHistory() {
+  earlyBack?.stop()
+  earlyBack = null
   window.addEventListener('hashchange', () => {
     if (!opening) openLocation()
   })
-  const back = backButton({
-    open: () => opening ? opening.depth() : stepsIn(),
-    close() {
+  const back = followBack(
+    () => opening ? opening.depth() : stepsIn(),
+    () => {
+      if (el('inviteQR')?.open) return closeInviteQR()
       if (opening) return opening.back()
       if (inspector?.active) inspector.close()
       else if (modal.open) phone.back() || modal.close()
@@ -5639,10 +5653,7 @@ function pageHistory() {
       else if (menuOpen()) closeMenus()
       else stepBack()
     },
-  })
-  // Right after the tap or key that opened something. On a slow phone, Back
-  // can come before the next frame.
-  for (const type of ['click', 'keydown']) window.addEventListener(type, back.sync)
+  )
   document.addEventListener('pointerlockchange', back.sync)
   return back
 }
@@ -6882,11 +6893,14 @@ async function start(resumeView, intent, lobby) {
 }
 let closeTips
 function begin(interrupted) {
+  earlyBack?.stop()
+  earlyBack = null
   if (interrupted?.sky) Object.assign(s, interrupted.sky)
   reduced = quietUI()
   el('app').classList.toggle('quietCues', tuning.calm)
   const intent = takeStart()
   const lobby = crewLobby({ app: el('app'), icon, start: intent })
+  if (lobby) earlyBack = followBack(() => Number(!!el('inviteQR')?.open), closeInviteQR)
   closeTips = lobby ? () => {} : tipReader(el('tip'))
   start(interrupted?.view, intent, lobby).catch(e => failed(e, lobby))
 }
@@ -6906,5 +6920,6 @@ function failed(e, lobby) {
   $('#loading button').onclick = () => location.reload()
 }
 if (showTitle(window)) {
-  mainMenu({ app: el('app'), icon, language: pageLanguage, settings: settingsPage, multiplayer: !local.length, begin, discard: discardStory })
+  const menu = mainMenu({ app: el('app'), icon, language: pageLanguage, settings: settingsPage, multiplayer: !local.length, begin, discard: discardStory })
+  earlyBack = followBack(() => menu.depth - 1 + Number(modal.open), () => modal.open ? modal.close() : menu.back())
 } else begin()

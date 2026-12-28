@@ -2,7 +2,7 @@
 // time: a window, then a place card or a walk, and only then the page itself.
 // Each thing that opens gets an entry in the tab's history. Closing it by hand
 // leaves the entry for the next thing to use, and Back passes over a spare one.
-export function backButton({ open, close, browser = window }) {
+export function backButton({ open, close, browser = window, signal }) {
   const { history, location } = browser
   const entry = () => history.state?.depth || 0
   // What a link opened has no entry of its own. There is nothing behind it but
@@ -41,8 +41,8 @@ export function backButton({ open, close, browser = window }) {
       close()
       if (open() >= left) break
     }
-  })
-  browser.addEventListener('hashchange', arrive)
+  }, { signal })
+  browser.addEventListener('hashchange', arrive, { signal })
   arrive()
   return { sync }
 }

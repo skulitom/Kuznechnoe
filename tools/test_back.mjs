@@ -69,6 +69,30 @@ function game(browser, stack = []) {
   }
 }
 
+test('the town takes over Back while an invitation is still open, without a second listener closing the walk', () => {
+  const browser = tab(), events = new AbortController()
+  const sheets = []
+  const early = backButton({ open: () => sheets.length, close: () => sheets.pop(), browser, signal: events.signal })
+  sheets.push('join')
+  early.sync()
+  browser.travel(-1)
+  assert.deepEqual(sheets, [])
+  sheets.push('qr')
+  early.sync()
+  events.abort()
+  const play = game(browser, sheets)
+  play.back()
+  assert.deepEqual(sheets, [])
+  assert.equal(browser.left, false)
+  play.show('current group')
+  play.show('qr')
+  play.back()
+  assert.deepEqual(sheets, ['current group'])
+  play.back()
+  assert.deepEqual(sheets, [])
+  assert.equal(browser.left, false)
+})
+
 test('Back closes one thing at a time and only then leaves the page', () => {
   const browser = tab(), play = game(browser)
   play.show('walk')

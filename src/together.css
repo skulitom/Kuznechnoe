@@ -398,11 +398,11 @@ dialog.together {
 }
 .together #inviteForm label { margin-bottom: 8px }
 .together #inviteForm :is(input,button) { min-height: 44px }
-.together #pasteInvite { padding: 0 12px; border-radius: 12px }
-.together #pasteInvite:hover { background: #46666d }
-.together #joinTarget { margin: 7px 0 11px; font-weight: 470 }
-.together #joinTarget.valid + #joinWalk { background: var(--sun); color: var(--ink) }
-.together #joinTarget.valid + #joinWalk:hover { background: #ffe2a6 }
+.together .pasteInvite { padding: 0 12px; border-radius: 12px }
+.together .pasteInvite:hover { background: #46666d }
+.together .joinTarget { margin: 7px 0 11px; font-weight: 470 }
+.together .joinTarget.valid + #joinWalk { background: var(--sun); color: var(--ink) }
+.together .joinTarget.valid + #joinWalk:hover { background: #ffe2a6 }
 .together #joinWalk:disabled { opacity: .6; cursor: progress }
 .together #invitation[aria-invalid=true] { border-color: #f0967b }
 .together .networkInfo { color: #b5cccb; font-size: 12px; line-height: 1.45 }
@@ -507,7 +507,7 @@ dialog.together {
   .togetherEntry .hostChoice { padding: 7px 9px; gap: 7px }
   .togetherEntry .hostChoice small { font-size: 12px; margin-top: 2px }
   .together #inviteForm { padding-top: 9px; margin-top: 9px }
-  .together #joinTarget { margin: 6px 0 8px }
+  .together .joinTarget { margin: 6px 0 8px }
   .together .networkInfo small { margin-top: 8px }
   .networkInfo summary { padding-top: 5px }
 }

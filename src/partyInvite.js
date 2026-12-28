@@ -112,13 +112,13 @@ export function wireInvite(icon, ticket) {
   field.onclick = () => field.select()
   let action = 0
   function feedback(id, copied) {
-    if (action !== id || !field.isConnected || field.value !== link) return
+    if (action !== id || !field.isConnected || field.value !== link || field.closest('[hidden], dialog:not([open])')) return
     if (copied) copy.innerHTML = icon(Check, 17) + tr('Скопировано', 'Copied')
-    else {
+    else if ([field, copy, share, document.body].includes(document.activeElement)) {
       field.focus()
       field.select()
       copy.textContent = tr('Выделено', 'Selected')
-    }
+    } else copy.textContent = tr('Не удалось', 'Copy failed')
     setTimeout(() => {
       if (action === id && field.value === link) copy.innerHTML = original
     }, 2500)
