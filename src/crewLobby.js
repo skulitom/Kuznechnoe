@@ -214,7 +214,15 @@ export function crewLobby({ app, icon, start }) {
   window.addEventListener('pageshow', e => { if (e.persisted) location.reload() }, { signal: events.signal })
   $('#leaveWalk').onclick = leave
   join.onclick = connect
-  retry.onclick = () => failure ? location.reload() : connect()
+  retry.onclick = () => {
+    if (!failure) return connect()
+    // Retrying the town is already a choice to resume. Keep the same
+    // seat through pagehide without another trip through the title.
+    const url = new URL(location.href)
+    url.searchParams.set('play', '1')
+    try { history.replaceState(history.state, '', url) } catch { /* Local file. */ }
+    location.reload()
+  }
   ready.onclick = () => {
     seats.toggle()
     sync()

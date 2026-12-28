@@ -46,6 +46,7 @@ Start with the feature module when changing a single rule.
 | Wildlife reacting to walkers | [walkerPace.js](../src/walkerPace.js) estimates speed. [wildlife.js](../src/wildlife.js) runs each group and decides whether to redraw. | `npm test -- wildlife` plus the group suite, such as `birds` |
 | Quarry blasts | [quarry.js](../src/quarry.js) schedules the event and calculates the tremor. [quarryAudio.js](../src/quarryAudio.js) generates the sound. | `npm test -- quarry` |
 | A walk with friends | [together.js](../src/together.js) connects the page to [walkParty.js](../src/walkParty.js) for messages and [walkPeer.js](../src/walkPeer.js) for connections. See [Together](together.md). | `npm test -- together rejoin friends_page` |
+| Tuesday Again lobby | [crewLobby.js](../src/crewLobby.js) opens before the town loads. [lobbySeats.js](../src/lobbySeats.js) shares names, progress and readiness over the same connection used in play. [crewStart.js](../src/crewStart.js) counts votes once each player has loaded. | `npm test -- party crew_start games back` |
 
 ## Trace an action on a walk
 
@@ -58,6 +59,7 @@ Start with `npm test -- offers stack_input hand_history hints` and the affected 
 
 | Interaction | Browser checks |
 | --- | --- |
+| Starting together | [Lobby](../tools/test_lobby.py) holds both town downloads and uses a local relay. Add `--play` to let the host finish first, check the clock and wake both players. |
 | Outdoors | [Rope](../tools/test_context_rope.py), [fishing](../tools/test_context_fishing.py), [campfire](../tools/test_context_fire.py), [animals](../tools/test_context_animals.py), [winter](../tools/test_context_winter.py) |
 | At home and in town | [Kitchen](../tools/test_context_home.py), [Grandma](../tools/test_context_grandma.py), [grocer](../tools/test_context_grocer.py), [Stepan](../tools/test_context_picker.py), [bins](../tools/test_context_bins.py), [carton](../tools/test_home_carton.py) with `--letter` |
 | Equipment and care | [Leaf](../tools/test_context_leaf.py), [footwear and workbenches](../tools/test_field_kit.py) with `--context`, [cassette player](../tools/test_fitting.py) with `--alone` |

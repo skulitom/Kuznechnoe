@@ -1,0 +1,161 @@
+"""Start together before the terrain arrives. Use --play to finish loading both worlds too."""
+from collections import defaultdict
+import os
+import re
+import sys
+from urllib.parse import urlsplit
+
+from playwright.sync_api import sync_playwright
+from pointer import ignore_real_mouse
+from test_crew_wake import morning
+from test_strand import state
+
+base = next((arg for arg in sys.argv[1:] if not arg.startswith('--')), 'http://127.0.0.1:5177/')
+
+
+def exercise(browser, play):
+    topics, errors = defaultdict(set), []
+
+    # Relay only inside these browser contexts. The game still has to
+    # validate the invite, assign seats and exchange its real messages.
+    def relay(socket):
+        if not urlsplit(socket.url).hostname.startswith('broker.'):
+            return  # Leave PeerJS disconnected, without opening a real socket.
+
+        def receive(packet):
+            end = 1
+            while packet[end] & 128:
+                end += 1
+            body, kind = packet[end + 1:], packet[0] >> 4
+            if kind == 1:
+                socket.send(b'\x20\x02\x00\x00')
+            elif kind == 12:
+                socket.send(b'\xd0\x00')
+            elif kind in (3, 8, 10):
+                at = 0 if kind == 3 else 2
+                length = int.from_bytes(body[at:at + 2], 'big')
+                subscribers = topics[socket.url, body[at + 2:at + 2 + length]]
+                if kind == 8:
+                    subscribers.add(socket)
+                    socket.send(b'\x90\x03' + body[:2] + b'\x00')
+                elif kind == 10:
+                    subscribers.discard(socket)
+                    socket.send(b'\xb0\x02' + body[:2])
+                else:
+                    for other in list(subscribers):
+                        other.send(packet)
+        socket.on_message(receive)
+
+    def visit(query, phone=False):
+        p = browser.new_page(viewport={'width': 390, 'height': 844} if phone else {'width': 1120, 'height': 740},
+                             has_touch=phone, is_mobile=phone)
+        ignore_real_mouse(p)
+        p.on('pageerror', lambda exc: errors.append((exc.stack or str(exc))[:500]))
+        p.set_default_timeout(60000)
+        p.route_web_socket(re.compile('^wss://'), relay)
+        p.route('https://*.peerjs.com/**', lambda route: route.abort())
+        p.add_init_script("""(() => {
+            window.RTCPeerConnection = undefined
+            localStorage['kuznechnoe.resolution'] = '0.6'
+            const load = window.fetch.bind(window)
+            window.fetch = (...args) => {
+                if (!String(args[0]).includes('geo/town.json')) return load(...args)
+                return new Promise(done => { window.releaseTown = () => done(load(...args)) })
+            }
+        })()""")
+        p.goto(base + query)
+        return p
+
+    host = visit('?lang=en')
+    host.click('#menuTogether')
+    host.wait_for_selector('#crewLobby #inviteLink')
+    host.wait_for_function('!!window.releaseTown')
+    link = host.input_value('#inviteLink')
+    assert re.fullmatch('together=K2-[0-9a-f]{32}-[0-9a-f]{32}~[0-9a-f]{12}', urlsplit(link).fragment)
+    host.fill('#ownName', 'Max')
+    host.click('#readyWalk')
+    host.click('[data-size="4"]')
+    assert host.get_attribute('#readyWalk', 'aria-pressed') == 'false'
+    for width, height in [(320, 568), (360, 690), (568, 320), (844, 390), (1366, 768)]:
+        host.set_viewport_size({'width': width, 'height': height})
+        assert host.evaluate("""() => {
+            const lobby = document.getElementById('crewLobby')
+            return lobby.scrollWidth <= innerWidth && lobby.scrollHeight <= innerHeight + 1
+        }"""), (width, height)
+    host.set_viewport_size({'width': 960, 'height': 650})
+    host.click('[data-size="2"]')
+    host.click('#readyWalk')
+
+    guest = visit('#' + urlsplit(link).fragment, phone=True)
+    guest.wait_for_selector('#crewLobby #joinWalk')
+    assert not host.locator('.lobbySeat[data-slot]').count()
+    guest.fill('#ownName', 'Вера')
+    guest.click('#joinWalk')
+    host.wait_for_selector('.lobbySeat[data-slot="1"]:has-text("Вера")')
+    guest.wait_for_selector('.lobbySeat[data-slot="0"]:has-text("Max") b.confirmed')
+    guest.click('#readyWalk')
+    host.wait_for_selector('.lobbySeat[data-slot="1"] b.confirmed')
+    for p in (host, guest):
+        p.keyboard.press('i')
+        assert p.evaluate("""() => !!window.releaseTown && !document.pointerLockElement &&
+            document.getElementById('app').inert && !document.querySelector('dialog[open]') &&
+            document.querySelector('#crewLobby [role=progressbar]').ariaValueNow < 100""")
+    print('Host and guest exchanged names and readiness while both town downloads were held.', flush=True)
+
+    if play:
+        host.evaluate('releaseTown()')
+        host.wait_for_selector('#loading', state='detached', timeout=480000)
+        assert host.is_visible('#crewLobby') and state(host)['watch']['time'] == '06:00'
+        print('The host finished loading and the clock remained at 06:00.', flush=True)
+        # Finishing the download alone cannot release the group. The
+        # guest's early Ready should count, and the host can still undo.
+        host.click('#readyWalk')
+        guest.evaluate('releaseTown()')
+        guest.wait_for_selector('#loading', state='detached', timeout=480000)
+        host.wait_for_function("JSON.parse(render_game_to_text()).together.ready === 2")
+        for p in (host, guest):
+            assert p.is_visible('#crewLobby') and state(p)['watch']['time'] == '06:00'
+        print('Both towns loaded. Tuesday still waited for the host to confirm again.', flush=True)
+        host.click('#readyWalk')
+        for p in (host, guest):
+            p.wait_for_selector('#crewLobby', state='detached')
+            assert not p.evaluate("document.getElementById('app').inert")
+        morning([host, guest], 1)
+    else:
+        guest.click('#leaveWalk')
+        guest.wait_for_selector('#mainMenu')
+        host.wait_for_selector('.lobbySeat.vacant')
+        assert not host.locator('.lobbySeat[data-slot]').count()
+        # Simulate a graphics context failure on the next visit only.
+        host.add_init_script("""(() => {
+            if (sessionStorage.triedGraphics) return
+            sessionStorage.triedGraphics = '1'
+            const canvas = HTMLCanvasElement.prototype, get = canvas.getContext
+            canvas.getContext = function(kind, ...args) {
+                return kind === 'webgl2' ? null : get.call(this, kind, ...args)
+            }
+        })()""")
+        host.reload()
+        host.click('#menuResume')
+        host.wait_for_selector('#retryLobby')
+        assert 'WebGL 2' in host.inner_text('#lobbyStatus') and not host.is_visible('#readyWalk')
+        host.click('#retryLobby')
+        host.wait_for_selector('#crewLobby #inviteLink')
+        assert host.input_value('#inviteLink') == link
+        assert host.get_attribute('#readyWalk', 'aria-pressed') == 'false'
+        host.click('#leaveWalk')
+        host.wait_for_selector('#mainMenu')
+        assert host.is_disabled('#menuLoad') and not host.locator('#menuResume').count()
+        print('The invitation survived refresh and retry. Leaving created no save.')
+    assert not errors, errors
+
+
+if __name__ == '__main__':
+    with sync_playwright() as pw:
+        path = os.environ.get('CHROME')
+        chrome = {'executable_path': path} if path else {'channel': 'chrome'}
+        browser = pw.chromium.launch(**chrome, headless=True, args=['--mute-audio', '--disable-background-timer-throttling'])
+        try:
+            exercise(browser, '--play' in sys.argv)
+        finally:
+            browser.close()
