@@ -1452,6 +1452,9 @@ with sync_playwright() as pw:
         expect(False)
         assert p.locator('[data-page=inventory] .slots').is_visible()
         check_backdrop()
+        if p.locator('#app.software').count():
+            assert p.locator('.mirrorWear .worn > svg:first-of-type, .inventoryBag svg.bagArt').evaluate_all(
+                "icons => icons.length > 0 && icons.every(icon => getComputedStyle(icon).filter === 'none')")
         key('Shift+Tab')
         assert p.locator('[data-page=inventory] .slots').is_visible()
         key('Tab')
