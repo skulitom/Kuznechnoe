@@ -210,8 +210,15 @@
   #crewLobby #copyInvite { padding: 0 10px; font-size: 13px }
   #crewLobby .lobbyHeading div { color: #ffdda0 }
 }
-@media (max-height: 730px), (max-width: 480px) {
+@media (max-height: 854px) {
   #crewLobby .lobbyPage { padding-block: max(12px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-bottom)) }
+  #crewLobby #leaveWalk { margin-bottom: 14px }
+  #lobbyTitle { margin-bottom: 14px }
+  .lobbyLoading { margin-top: 14px }
+  .lobbySeat { min-height: 54px; padding-block: 4px }
+  #lobbyStatus { margin-block: 10px }
+}
+@media (max-height: 740px), (max-width: 480px) {
   #crewLobby #leaveWalk { margin-bottom: 10px; min-height: 38px }
   .lobbyHeading { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px }
   #lobbyTitle { font-size: 40px; margin: 0; order: -1 }
@@ -223,7 +230,7 @@
   #lobbyStatus { margin: 11px 0; font-size: 13px }
   #crewLobby .lobbyAction { min-height: 48px }
 }
-@media (max-height: 610px) and (min-width: 610px) {
+@media (max-height: 610px) and (min-width: 550px) {
   #crewLobby .lobbyPage {
     width: min(90%, 860px);
     margin-inline: auto;
@@ -242,7 +249,7 @@
   .lobbySeat.vacant { min-height: 38px }
   .lobbySeat.vacant i { height: 32px }
 }
-@media (max-height: 490px) and (min-width: 610px) {
+@media (max-height: 490px) and (min-width: 550px) {
   #crewLobby .lobbyPage { width: min(95%, 880px); gap: 8px 3vw }
   .lobbyRoster:has(.lobbySeat:nth-child(3)) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)) }
   .lobbyRoster:has(.lobbySeat:nth-child(3)) .lobbySeat { gap: 5px; padding: 3px 6px; min-height: 48px }
@@ -255,13 +262,30 @@
   .lobbyRoster:has(.lobbySeat:nth-child(3)) .lobbySeat label svg { display: none }
   #crewLobby summary { padding-top: 6px }
 }
-@media (max-height: 680px) and (max-width: 609px) {
+@media (max-height: 370px) and (min-width: 550px) {
+  #crewLobby .lobbyPage { padding-block: max(5px, env(safe-area-inset-top)) max(5px, env(safe-area-inset-bottom)) }
+  .lobbyGroup { padding-block: 6px }
+  .lobbyPlan, #lobbyStatus { margin-block: 0 5px }
+  .lobbyInvite { margin-block: 5px }
+  #crewLobby #inviteLink, #crewLobby #copyInvite { min-height: 36px }
+  #crewLobby .lobbyAction { min-height: 42px }
+  #lobbyStatus { font-size: 12px; line-height: 1.3 }
+}
+@media (max-height: 680px) and (max-width: 549px) {
   .lobbyGroup { padding: 9px 11px }
   .lobbySeat, .lobbySeat.vacant { min-height: 44px; padding-block: 3px }
   .lobbySeat i, .lobbySeat.vacant i { width: 36px; height: 36px }
   .lobbyInvite { margin-top: 8px }
   .lobbyPlan { margin-bottom: 8px }
   .lobbyLoading { margin-top: 10px }
+}
+@media (max-height: 620px) and (max-width: 549px) {
+  #crewLobby .lobbyPage { display: grid; grid-template-columns: 1fr auto; align-content: center }
+  #crewLobby #leaveWalk { align-self: center; margin-bottom: 8px; padding-inline: 10px }
+  .lobbyHeading { order: -1; margin-bottom: 8px }
+  .lobbyHeading div { display: none }
+  #lobbyTitle { font-size: 32px }
+  .lobbyGroup, .lobbyLoading { grid-column: 1 / -1; min-width: 0 }
 }
 @media (prefers-reduced-motion: reduce) {
   .lobbyLoading i { transition: none }

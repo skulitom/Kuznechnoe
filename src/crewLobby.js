@@ -132,14 +132,17 @@ export function crewLobby({ app, icon, start }) {
     $('.lobbyInvite').hidden = !host || !pass || !!error || count === partySize
     const info = $('#lobbyStatus')
     info.classList.toggle('problem', !!error)
+    const others = [...friends.values()]
+    const everyone = seats.ready && count >= seats.size && others.every(p => p[2])
+    const loaded = seats.percent === 100 && others.every(p => p[1] === 100)
     const message = error || (waiting
       ? tr('Вас пригласили играть вместе. Входите, только если доверяете ведущему. При прямом подключении друзья могут видеть IP-адреса друг друга.',
         'You’re invited to play together. Only join a host you trust. Friends on a direct connection can see each other’s IP addresses.')
       : mode === 'returning' ? tr('Восстанавливаем связь…', 'Reconnecting…')
       : mode === 'connecting' ? tr('Подключаемся…', 'Connecting…')
-      : seats.ready && count >= seats.size && [...friends.values()].every(p => p[2])
-        ? tr('Все готовы. Посёлок ещё загружается.', 'Everyone’s ready. The town is still loading.')
-        : tr('Начнём, когда все будут готовы и у каждого загрузится посёлок.', 'We’ll start together once everyone’s ready and the town has loaded.'))
+      : everyone && loaded ? tr('Начинаем вместе…', 'Starting together…')
+      : everyone ? tr('Все готовы. Посёлок ещё загружается.', 'Everyone’s ready. The town is still loading.')
+      : tr('Начнём, когда все будут готовы и посёлок загрузится.', 'We’ll start when everyone’s ready and the town has loaded.'))
     if (info.textContent !== message) info.textContent = message
     ready.hidden = !!error || waiting
     ready.setAttribute('aria-pressed', String(seats.ready))
@@ -158,6 +161,7 @@ export function crewLobby({ app, icon, start }) {
     mode = next
     if (party.active) host = party.schedulesBlasts
     if (code && code !== pass) {
+      if (pass) $('#copyInvite').innerHTML = icon(Copy, 16) + copy
       pass = code
       wireInvite($('#inviteLink'), $('#copyInvite'), icon, code + '~' + crew)
     }
