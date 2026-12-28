@@ -1,6 +1,6 @@
 import { Box3, Frustum, Matrix4, Vector3 } from 'three'
 import { flatDepth, flatEntry, flatHeight, flatStep, openings, roomAt, rooms, windowSpans } from './flatPlan.js'
-import { back as stairBack, ceiling, halfWidth, pitch, rise, stairBay, stairLocal, stairPoint } from './stairPlan.js'
+import { back as stairBack, ceiling, halfWidth, pitch, rise, stairBay, stairEntry, stairLights, stairLocal, stairPoint } from './stairPlan.js'
 
 const floor = stairBay.sill + flatStep * rise
 const c = Math.cos(stairBay.angle), s = Math.sin(stairBay.angle)
@@ -8,7 +8,7 @@ const c = Math.cos(stairBay.angle), s = Math.sin(stairBay.angle)
 const across = [c, s], back = [s, -c]
 const stride = .12, margin = stride + .08
 
-// Treat every door and window as open from floor to ceiling.
+// In the flat, allow for open doors and windows from floor to ceiling.
 function framed({ vertical, at, a, b, bottom = floor, top = floor + flatHeight }) {
   const box = new Box3()
   for (const edge of [a, b]) {
@@ -16,7 +16,7 @@ function framed({ vertical, at, a, b, bottom = floor, top = floor + flatHeight }
     box.expandByPoint(new Vector3(x, bottom, z))
     box.expandByPoint(new Vector3(x, top, z))
   }
-  return { vertical, at, a, b, box: box.expandByScalar(.08) }
+  return { vertical, at, a, b, bottom, top, box: box.expandByScalar(.08) }
 }
 const windows = Object.fromEntries(Object.entries(windowSpans).map(([name, { from, to }]) => {
   const [, a, r, b] = rooms[name]
@@ -38,13 +38,17 @@ const gaps = Object.fromEntries(['living', 'nyusha', 'balcony', 'cactus', 'kitch
 // there and keep every view out of the flat, including the stairwell.
 const entrance = framed(openings.find(o => o.vertical && o.at === flatEntry.x))
 gaps.hall = [...Object.values(windows), entrance]
-// Keep the entire courtyard face of the stairs open, including the
-// front door and all nine windows. Below the first landing the plaster
-// stops short, so also allow for both narrow rear corner joints.
+// Keep the whole width of the front door and the strip of windows
+// above it. Below the first landing the plaster stops short, so
+// also allow for both narrow rear corner joints.
+const door = stairEntry.x - halfWidth, halfPane = Math.max(...stairLights.map(light => light.half))
 const bottom = stairBay.sill, stairs = [-2 * halfWidth, .18 - flatDepth, 0, stairBack - flatDepth]
 gaps.stairs = [
   entrance,
-  framed({ vertical: false, at: stairs[1], a: stairs[0], b: stairs[2], bottom, top: bottom + ceiling }),
+  framed({ vertical: false, at: stairs[1], a: door - stairEntry.width / 2, b: door + stairEntry.width / 2,
+    bottom, top: bottom + pitch }),
+  framed({ vertical: false, at: stairs[1], a: -halfWidth - halfPane, b: -halfWidth + halfPane,
+    bottom: bottom + pitch, top: bottom + ceiling }),
   ...[stairs[0], stairs[2]].map(edge =>
     framed({ vertical: false, at: stairs[3], a: edge, b: edge, bottom, top: bottom + pitch / 2 })),
 ]
@@ -52,18 +56,21 @@ gaps.stairs = [
 // study is set back a little from the kitchen on the courtyard side.
 const shell = [flatEntry.x, rooms.computer[1], rooms.hall[2], rooms.balcony[3]]
 
-// Two planes through the eye and the jambs. Widen the gap in both
-// directions to include all eye positions within one stride. A line
+// Four planes through the eye and the edges of the opening. The
+// landing door is only on one floor. A view straight ahead on the
+// flights above and below it meets plaster. Widen the opening for
+// a stride in any direction, including a step up or down. A line
 // nearly parallel to the wall needs the closer edge of that margin.
-function through({ vertical, at, a, b }, x, d) {
+function through({ vertical, at, a, b, bottom, top }, x, d, y) {
   const distance = at - (vertical ? x : d), along = vertical ? d : x
   const normal = vertical ? across : back, tangent = vertical ? back : across
-  function side(sign, end) {
-    const offset = (end - along) * sign + margin
+  function side(sign, end, level = false) {
+    const offset = (end - (level ? y : along)) * sign + margin
     const slope = Math.sign(distance) * offset / (Math.abs(distance) - Math.sign(offset) * margin)
+    if (level) return { x: slope * normal[0], z: slope * normal[1], y: -sign }
     return { x: slope * normal[0] - sign * tangent[0], z: slope * normal[1] - sign * tangent[1] }
   }
-  return [side(-1, a), side(1, b)]
+  return [side(-1, a), side(1, b), side(-1, bottom, true), side(1, top, true)]
 }
 
 // The study looks across the hall into solid partitions. No window
@@ -82,7 +89,7 @@ function exitsInReach(name, u, d) {
 }
 
 export function flatSight() {
-  let room, x, z, ways, openingsInReach
+  let room, x, y, z, ways, openingsInReach
   function update(eye, camera) {
     const here = camera?.isPerspectiveCamera && stairLocal(eye.x, eye.z)
     if (here) {
@@ -90,17 +97,18 @@ export function flatSight() {
       const name = roomAt(u, d) ?? 'stairs'
       if (gaps[name]) {
         // A wall cut by the near plane cannot be trusted.
-        const shaft = name === 'stairs', y = eye.y - (shaft ? bottom : floor)
+        const shaft = name === 'stairs', above = eye.y - (shaft ? bottom : floor)
         const [l, a, r, b] = shaft ? stairs : name === 'hall' ? shell : rooms[name]
         const lens = camera.projectionMatrix.elements
         const near = camera.near * Math.hypot(1, (1 + Math.abs(lens[8])) / lens[0], (1 + Math.abs(lens[9])) / lens[5])
-        if (Math.min(u - l, r - u, d - a, b - d, y, (shaft ? ceiling : flatHeight) - y) > near + margin) {
-          if (room === name && Math.hypot(eye.x - x, eye.z - z) <= stride) return false
+        if (Math.min(u - l, r - u, d - a, b - d, above, (shaft ? ceiling : flatHeight) - above) > near + margin) {
+          if (room === name && Math.hypot(eye.x - x, eye.y - y, eye.z - z) <= stride) return false
           room = name
           x = eye.x
+          y = eye.y
           z = eye.z
           openingsInReach = exitsInReach(name, u, d)
-          ways = openingsInReach.map(gap => through(gap, u, d))
+          ways = openingsInReach.map(gap => through(gap, u, d, y))
           return true
         }
       }
@@ -115,8 +123,9 @@ export function flatSight() {
     const left = min.x - x, right = max.x - x, front = min.z - z, rear = max.z - z
     // Always keep the whole flat and anything that reaches into it.
     if (left < 16 && right > -16 && front < 16 && rear > -16) return false
-    const outside = p => p.x * (p.x > 0 ? right : left) + p.z * (p.z > 0 ? rear : front) < 0
-    for (const [a, b] of ways) if (!outside(a) && !outside(b)) return false
+    const outside = p => p.x * (p.x > 0 ? right : left) + p.z * (p.z > 0 ? rear : front) +
+      (p.y ? p.y * ((p.y > 0 ? max.y : min.y) - y) : 0) < 0
+    for (const way of ways) if (!way.some(outside)) return false
     return true
   }
   // A turn can uncover a window even if the eye stayed in place. Only a

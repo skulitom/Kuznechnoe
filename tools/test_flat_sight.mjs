@@ -103,6 +103,21 @@ test('the stairs keep the courtyard, all nine windows and the open door from the
   }
 })
 
+test('only the landing with the flat entrance has a view through that door', () => {
+  const lens = camera(), flat = flatSight(), centre = flatStep * rise + 1.62
+  for (const y of [1.62, 10.62]) {
+    const eye = onStairs(-.7, flatDepth, y), ahead = onStairs(100, flatDepth, y)
+    assert.ok(flat.update(eye, lens))
+    assert.ok(flat.active)
+    assert.ok(flat.hidden(new T.Box3(ahead, ahead)))
+    const through = eye.clone().lerp(onStairs(halfWidth, flatDepth, centre), 50)
+    assert.ok(!flat.hidden(new T.Box3(through, through)), 'keep the view on a slope through the doorway')
+    assert.ok(!flat.hidden(new T.Box3().setFromPoints([ahead, through])), 'the batch can span several storeys')
+    assert.ok(!flat.update(onStairs(-.7, flatDepth, y + .1), lens))
+    assert.ok(flat.update(onStairs(-.7, flatDepth, y + .3), lens), 'a climb changes the bounds')
+  }
+})
+
 test('every view rejected on a flight or landing hits actual stair concrete or plaster', () => {
   const scene = new T.Scene(), update = stairwell(scene, () => new T.Texture())
   scene.updateMatrixWorld(true)
@@ -119,12 +134,12 @@ test('every view rejected on a flight or landing hits actual stair concrete or p
     let hidden = 0
     for (let i = 0; i < 180; i++) {
       const dx = Math.cos(i * Math.PI / 90), dd = Math.sin(i * Math.PI / 90)
-      const far = onStairs(x + dx * 100, depth + dd * 100, h)
-      lens.lookAt(far)
-      lens.updateMatrixWorld()
-      if (!flat.hidden(new T.Box3(far, far)) && !flat.closed(lens)) continue
-      hidden++
-      for (const pitch of [-.6, 0, .6]) {
+      for (const pitch of [-2, -.6, -.12, 0, .12, .6, 2]) {
+        const far = onStairs(x + dx * 100, depth + dd * 100, h + pitch * 100)
+        lens.lookAt(far)
+        lens.updateMatrixWorld()
+        if (!flat.hidden(new T.Box3(far, far)) && !flat.closed(lens)) continue
+        if (!pitch) hidden++
         ray.origin.set(x, h, -depth)
         ray.direction.set(dx, pitch, -dd).normalize()
         if (boxes.some(box => ray.intersectsBox(box))) continue
