@@ -64,9 +64,12 @@ export function nightNotice(s, bag) {
   if (!bag.neural || !bag.knows('carry')) return ''
   const loose = bag.atRisk(s)
   if (!loose.length) return ''
-  if (bag.knows('carry-worn') && loose.some(id => nightGear.includes(id)))
-    return tr('Скоро полночь. Проверь застёжки. У карманов плохая память.',
+  if (bag.knows('carry-worn') && loose.some(id => nightGear.includes(id))) {
+    if (bag.knows('carry-loss')) return tr('Скоро полночь. Проверь застёжки. У карманов плохая память.',
       'Midnight is due. Check your clasps. Pockets have short memories.')
+    return tr('Скоро полночь. В прошлый раз застёжки продержались до шести.',
+      'Nearly midnight. The clasps held until six last time.')
+  }
   const { gear, limit } = s.overnight
   if (gear && knowsMail(bag) && loose.some(id => bag.canDeposit(id, limit, gear)))
     return tr('Скоро полночь. Бак ещё принимает посылки на завтра.', 'Midnight is due. The bin is still taking parcels for tomorrow.')

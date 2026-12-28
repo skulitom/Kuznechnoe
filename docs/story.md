@@ -440,8 +440,9 @@ The insert compares what went to bed with what turned up at six. Only the wearer
 the comparison. Turning it off leaves the post office to track its own parcels. The list
 is a record of the crossing, so a returned item stays on it when you put it away.
 An empty pocket proves nothing about loss. A starter watch coming back proves nothing
-about the insert. Let one night teach either, both or neither. A late reminder can mention
-the post after a personal look under an active lid.
+about the insert. A player who wore the map through one night and took it off the next
+hears only that the clasp held until six. Save the joke about pockets for someone who
+has lost something. A late reminder can mention the post after a personal look under an active lid.
 
 - **On the body.** The insert's transfer layer follows worn gear. A worn backpack comes through.
   The starter watch, torch and binoculars get their own exceptions. Forecast competes with the

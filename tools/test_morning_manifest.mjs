@@ -59,6 +59,25 @@ test('a link to the service never tells someone about a lid they have yet to ope
   assert.doesNotMatch(nightNotice(s, bag), /бак|посыл/i)
 })
 
+test('a clasp that held at six cannot tell us what happens to a loose map', () => {
+  const bag = walk({ food: { karta: 1 } })()
+  bag.nextDay()
+  assert.deepEqual(notes(bag), ['carry', 'carry-worn'])
+  assert.ok(bag.clip('map', null))
+  assert.match(nightNotice(s, bag), /застёжки.*шести/)
+  assert.doesNotMatch(nightNotice(s, bag), /карман/i)
+  toggleLanguage()
+  try {
+    assert.match(nightNotice(s, bag), /clasps.*six/)
+    assert.doesNotMatch(nightNotice(s, bag), /pockets/i)
+    bag.nextDay()
+    assert.deepEqual(bag.morning.missing, ['karta'])
+    bag.buyFood('karta')
+    assert.ok(bag.atRisk().includes('karta'))
+    assert.match(nightNotice(s, bag), /Pockets have short memories/)
+  } finally { toggleLanguage() }
+})
+
 test('each clip, layer, pair and the backpack earn a place in the reading only when they really travel', () => {
   for (const equipped of [true, false]) {
     for (const pair of ['studs', 'rubber', 'felt']) {
