@@ -27,6 +27,23 @@ const first = iceHoles[0], away = (a, b) => hypot(a.x - b.x, a.z - b.z)
 // Somebody `far` steps south of a hole, looking at it.
 const beside = (hole, far = 1) => ({ x: hole.x, z: hole.z + far, yaw: 0 })
 
+test('a kept fish can only go back through the same free hole', () => {
+  const friends = []
+  const { play, s, bag, splashes } = angler({ state: { food: 'alenka' }, friends })
+  bag.set('plotva', 1)
+  const [offer] = play.castTarget().more
+  assert.equal(offer.subject, first)
+  friends.push({ line: 'waiting', floatX: first.x, floatZ: first.z })
+  assert.equal(play.letGo(offer.what), undefined)
+  assert.equal(bag.get('plotva'), 1)
+  friends.length = 0
+  assert.equal(play.letGo(offer.what), 'plotva')
+  assert.equal(bag.get('plotva'), 0)
+  assert.equal(play.castTarget().more, undefined)
+  assert.equal(s.food, 'alenka')
+  assert.equal(splashes.length, 0)
+})
+
 test('a rod in a pocket can reach a free hole from the box but never another angler’s line', () => {
   const friends = []
   const { s, play } = angler({ state: { food: null, seat: iceSeats[0] }, friends })

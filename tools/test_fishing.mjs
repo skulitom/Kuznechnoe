@@ -17,7 +17,7 @@ import { poseActions, position, readPosition } from '../src/walkParty.js'
 const lake = (x, z) => z < -1 ? { level: -.3, depth: Math.min(1, (-1 - z) / 4.5) } : null
 const pond = (x, z) => Math.hypot(x, z + 6) < 5 ? { level: -.3, depth: Math.min(1, (5 - Math.hypot(x, z + 6)) / 3) } : null
 
-function angler({ state = {}, waterAt = lake, surface = (x, z) => waterAt(x, z)?.level ?? 0, wallAt = () => false, friends = [], seed = 1, room = true, turned } = {}) {
+function angler({ state = {}, waterAt = lake, surface = (x, z) => waterAt(x, z)?.level ?? 0, wallAt = () => false, friends = [], lent = new Set(), seed = 1, room = true, turned } = {}) {
   const s = { mode: 'walk', x: 0, z: 0, yaw: 0, pitch: 0, season: 1, weather: 'clear', timeOfDay: 'daytime', food: rodId, foodLeft: 1, fling: Infinity, ...state }
   const bag = new Map(), heard = [], splashes = [], player = { surface, climbing: false, waterAt, wallAt }, random = dice(seed)
   for (let i = 0; i < 8; i++) random()
@@ -28,7 +28,7 @@ function angler({ state = {}, waterAt = lake, surface = (x, z) => waterAt(x, z)?
       heard.push(kind)
       origins[kind] = { x, z }
     },
-    bag: { eatFood: id => bag.set(id, (bag.get(id) ?? 0) - 1), portions: id => bag.get(id) ?? 0 },
+    bag: { lent, eatFood: id => bag.set(id, (bag.get(id) ?? 0) - 1), portions: id => bag.get(id) ?? 0 },
     hold: id => { s.food = id; s.foodLeft = id ? 1 : 0 },
     stow: id => room && (bag.set(id, (bag.get(id) ?? 0) + 1), true),
   })
@@ -56,6 +56,31 @@ function angler({ state = {}, waterAt = lake, surface = (x, z) => waterAt(x, z)?
   })
   return { s, bag, heard, origins, splashes, play, run, until, cast, bring }
 }
+
+test('a cast can also return a kept fish close to shore, never by default or on loan', () => {
+  const lent = new Set(['plotva'])
+  const { s, bag, play, splashes } = angler({ state: { food: 'alenka' }, lent })
+  bag.set('okun', 2).set('plotva', 1).set('alenka', 1)
+  const offer = play.castTarget()
+  assert.equal(offer.kind, 'cast')
+  assert.deepEqual(offer.more.map(o => o.what), ['okun'])
+  assert.equal(play.letGo('plotva'), undefined)
+  assert.equal(play.letGo('alenka'), undefined)
+  assert.equal(play.letGo('lesch'), undefined)
+  lent.add('okun')
+  assert.equal(play.letGo('okun'), undefined)
+  lent.clear()
+  s.z = 3.5
+  assert.equal(play.castTarget().more, undefined, 'within casting distance, too far to release')
+  assert.equal(play.letGo('okun'), undefined)
+  assert.equal(splashes.length, 0)
+  s.z = 0
+  assert.equal(play.letGo('okun'), 'okun')
+  assert.equal(s.food, 'alenka')
+  assert.equal(play.line.stage, 'ready')
+  assert.deepEqual([...bag], [['okun', 1], ['plotva', 1], ['alenka', 1]])
+  assert.equal(splashes.at(-1).kind, 'rise')
+})
 
 test('a pocket cast is offered only at a reachable shore and never replaces a held fish', () => {
   const state = { food: 'alenka' }
@@ -156,6 +181,10 @@ test('from the cast to the fish in the hand, kept or let go', () => {
     t.until('caught', lasts.lifting + .1)
     assert.equal(t.play.line.id, id)
     assert.equal(t.play.action(), id)
+    const catchOffer = t.play.fishOffer(0, k => k === id)
+    assert.equal(catchOffer.intent, 'release')
+    assert.equal(catchOffer.more[0].intent, 'keep')
+    assert.equal(t.play.fishOffer(0, () => false).more, undefined, 'no room')
     if (seed % 2) {
       assert.equal(t.play.press(), 'kept')
       assert.equal(t.bag.get(id), 1)
@@ -163,6 +192,7 @@ test('from the cast to the fish in the hand, kept or let go', () => {
       // Later it can still be put back into the lake.
       Object.assign(t.s, { food: id, foodLeft: 1 })
       assert.equal(t.play.action(), id)
+      assert.equal(t.play.fishOffer(.13).intent, 'held')
       assert.equal(t.play.letGo(), id)
       assert.equal(t.bag.get(id), 0)
       assert.equal(t.s.food, null)

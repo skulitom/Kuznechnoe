@@ -2572,7 +2572,7 @@ const providers = [
     const what = sledding.target(canUsePocketTool(discId))
     return what && { kind: 'sled', what, off: 0, intent: what.act, subject: friends.visit(what.slot) }
   },
-  () => fishing?.line.stage === 'caught' && { kind: 'fish', what: fishing.action(), off: 0 },
+  () => fishing?.line.stage === 'caught' && fishing.fishOffer(0, meals.hasRoom),
   () => {
     const what = heavy?.target()
     return what && { kind: 'heavy', what, off: what.at ? offBy({ ...what.at, y: player.snowGround(what.at.x, what.at.z) + what.y }) * .5 : 0 }
@@ -2779,10 +2779,7 @@ const providers = [
   // Down over the edge of a cliff.
   () => climbing?.edge() && { kind: 'edge', what: true, off: roomy },
   // A fish from the bag can go back into the water too.
-  () => {
-    const what = fishing?.action()
-    return what && { kind: 'fish', what, off: near }
-  },
+  () => fishing?.fishOffer(near, meals.hasRoom),
   () => !s.seat && s.food === seedId && scatterOffer(),
   () => !s.seat && s.mode === 'walk' && !s.binoculars && s.worn?.length && { kind: 'burs', what: s.worn.length, off: near },
   () => s.finds !== 'leaves' && leafOffer(),
@@ -3715,7 +3712,9 @@ function interact(expected, picked) {
     standStill()
     friends.moved()
   } else if (kind === 'fish') {
-    fishing.letGo()
+    if (intent === 'keep') useRod()
+    else if (!fishing.letGo(fromBag ? what : undefined)) return
+    prompt.clear()
     el('status').hidden = true
   }
   else if (kind === 'snow') {
@@ -3846,6 +3845,14 @@ function takeFind({ id, day }, origin) {
   take(id, { [id]: 1 }, origin)
 }
 function actionLabel(here, menu = false) {
+  if (here.kind === 'cast')
+    return [here.what === 'ice' ? tr('Опустить леску в лунку', 'Lower the line') : tr('Забросить удочку', 'Cast the line'), FishIcon, { item: rodId }]
+  if (here.kind === 'fish') {
+    const [, ru, en] = fish[here.what].name
+    const name = here.intent === 'keep' ? tr('Положить ' + ru + ' в рюкзак', 'Keep the ' + en)
+      : tr('Отпустить ' + ru, 'Let the ' + en + ' go')
+    return [name, FishIcon, { item: here.what }]
+  }
   if (here.kind === 'strand') {
     if (here.intent === 'retrofit')
       return [tr(...fitLabels[here.id]), Hand, here.id === 'felt' ? { garment: 'felt' } : { item: 'lens' }]
@@ -3979,11 +3986,6 @@ function syncDoor() {
   } else if (feeding) {
     const name = tr('Насыпать семечек', 'Scatter seeds')
     showOffer(name, Bird, { pose: 'seeds' })
-  } else if (is('cast')) {
-    showOffer(is('cast') === 'ice' ? tr('Опустить леску в лунку', 'Lower the line') : tr('Забросить удочку', 'Cast the line'), FishIcon, { item: rodId })
-  } else if (slippery) {
-    const name = tr('Отпустить ', 'Let the ') + tr(fish[slippery].name[1], fish[slippery].name[2] + ' go')
-    showOffer(name, FishIcon, { item: slippery })
   } else if (load) {
     const name = {
       release: tr('Отпустить', 'Let go'), feed: tr('Положить в костёр', 'Lay it on the fire'), log: tr('Поднять за конец', 'Lift one end'),

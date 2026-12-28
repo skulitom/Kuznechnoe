@@ -1,6 +1,7 @@
 import { raining } from './conditions.js'
+import { choices } from './offers.js'
 import {
-  bendOf, castAt, fish, floatPose, haul, hooked, isFish, lasts, lineOut, longest, nextBite, openWater, rodId, snaps, swing,
+  bendOf, castAt, fish, fishIds, floatPose, haul, hooked, isFish, lasts, lineOut, longest, nextBite, openWater, rodId, snaps, swing,
 } from './fishPlan.js'
 import { deepest, flaps, iceHoles, iceLasts, iceLeash, jigging, lineDown, nearHole, quiet, taken } from './icePlan.js'
 
@@ -168,7 +169,7 @@ export function fishPlay({ s, player, bag, friends = () => [], hold = () => {}, 
   // Only suggest a pocket rod at the water's edge. Use a few cheap water
   // probes before tracing a cast past walls and decks. On ice, remember the
   // particular hole, since a friend can take it between frames.
-  function castTarget() {
+  function castingSpot() {
     if (line.stage !== 'ready' || line.ice !== (s.season === 3) || busy() || s.jump || s.ride ||
         s.seat?.lying || s.seat?.snow || s.seat?.tub || s.seat?.woken || s.seat?.fallen ||
         s.hold || s.fling < Infinity || s.food === rodId || isFish(s.food) || s.pitch < -.08) return
@@ -186,24 +187,43 @@ export function fishPlay({ s, player, bag, friends = () => [], hold = () => {}, 
       break
     }
   }
+  // A kept fish needs water within arm's reach. It is only an alternative
+  // to a cast, never something a tap can spend from an unrelated pocket.
+  const inBag = id => bag.portions(id) > 0 && !bag.lent?.has(id)
+  function castTarget() {
+    const cast = castingSpot()
+    if (!cast) return
+    const packed = fishIds.filter(inBag)
+    if (!packed.length || !cast.subject && !near()) return cast
+    return choices([cast, ...packed.map(what => ({
+      kind: 'fish', what, intent: 'return-' + what, subject: cast.subject, pocket: true,
+    }))])
+  }
   // A fish in the hand that can be let go here.
   function action() {
     if (line.stage === 'caught') return line.id
     return isFish(s.food) && s.foodLeft && !busy() && !(s.fling < Infinity) && near() ? s.food : undefined
   }
-  function letGo() {
-    const id = action()
-    if (!id) return
-    const to = line.stage === 'caught' && line.ice ? line : near()
+  function fishOffer(off, hasRoom) {
+    const what = action()
+    if (!what) return
+    const caught = line.stage === 'caught'
+    const release = { kind: 'fish', what, off, intent: caught ? 'release' : 'held', subject: what }
+    if (!caught || !hasRoom(what)) return release
+    return choices([release, { ...release, intent: 'keep' }])
+  }
+  function letGo(packed) {
+    const id = packed ?? action()
+    if (!id || packed && (!isFish(id) || !inBag(id) || !castingSpot())) return
+    const caught = line.stage === 'caught'
+    const to = caught && line.ice ? line : near()
+    if (!caught && (!to || !bag.eatFood(id))) return
     if (to) {
       if (!line.ice) splash({ kind: 'rise', size: .5 + fish[id].long, x: to.x, y: to.level, z: to.z })
       sound('slip', to, line.ice ? .6 : 1)
     }
-    if (line.stage === 'caught') turn('ready', { id: null, bend: 0 })
-    else {
-      bag.eatFood(id)
-      hold(bag.portions(id) ? id : null)
-    }
+    if (caught) turn('ready', { id: null, bend: 0 })
+    else if (!packed) hold(bag.portions(id) ? id : null)
     return id
   }
 
@@ -397,7 +417,7 @@ export function fishPlay({ s, player, bag, friends = () => [], hold = () => {}, 
     return others || !(line.stage === 'waiting' && age > 1.2 || line.stage === 'caught' && age > (line.ice ? quiet : 4))
   }
   return {
-    line, press, release, rest, step, action, letGo, keep, castTarget,
+    line, press, release, rest, step, action, letGo, keep, castTarget, fishOffer,
     get cue() { return cue() },
     get tension() { return tension() },
     // A finger on the screen acts at once, instead of waiting to see if it moves.

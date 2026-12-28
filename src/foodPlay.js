@@ -215,7 +215,7 @@ export function foodPlay({ s, player, bag, inside, hold, sound = () => {}, taste
     return { pitch: food(s.food).way === 'drink' ? .022 * raise : -.009 * tug, roll: 0 }
   }
   return {
-    target, buy, stow, held, use, press, treat, snacks, share, spend, next: id => hold(id), release, step, eating, kick,
+    target, buy, stow, hasRoom, held, use, press, treat, snacks, share, spend, next: id => hold(id), release, step, eating, kick,
     status: () => {
       const at = target()?.ware
       return {
