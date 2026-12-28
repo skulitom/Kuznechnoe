@@ -482,7 +482,8 @@ before bed has yet to try the experiment.
 [Morning inventory and receipts](../src/pocket.js) · [The 06:00 list](../src/daySheet.js) ·
 [Pack differently](../tools/test_crew_manifest.py) · [What the wearer can infer](../tools/test_morning_manifest.mjs) · [Slots](../src/wornTools.js) ·
 [Street finds](../tools/test_street_packs.mjs) · [Lids](../src/toss.js) · [Return line](../src/feeder.js) ·
-[Flash post](../tools/test_flash_post.mjs) · [From the meter to a lid](../tools/test_feeder.py) · [Map stops](../src/returnVisit.js)
+[Flash post](../tools/test_flash_post.mjs) · [From the meter to a lid](../tools/test_feeder.py) ·
+[Two lights at six](../tools/test_crew_flash.py) · [Map stops](../src/returnVisit.js)
 
 ### What Grandma recognises
 
