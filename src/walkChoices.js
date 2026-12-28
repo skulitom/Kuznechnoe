@@ -90,7 +90,7 @@ export function walkChoices({ button, modal, show, icon, device, shortcut, promp
   let down
   button.onpointerdown = e => {
     if (e.button !== 0) return
-    down = { origin: prompt.shown, id: e.pointerId }
+    down = { origin: prompt.shown, id: e.pointerId, badge: extra.contains(e.target) }
     if (!down.origin?.more) return
     const press = down
     shortcut.start(e.pointerId, () => { press.tap = true }, () => open(press.origin))
@@ -108,7 +108,16 @@ export function walkChoices({ button, modal, show, icon, device, shortcut, promp
   }
   button.onpointerleave = e => { if (e.buttons & 1) cancel(e) }
   button.onpointercancel = cancel
-  button.onpointerup = e => shortcut.release(e.pointerId)
+  button.onpointerup = e => {
+    // A mouse click across the divider goes to the parent. Touch can
+    // keep the original target even with a finger now over Hold.
+    if (down?.id === e.pointerId && down.origin?.more && !down.cancelled) {
+      const end = e.pointerType === 'mouse' ? e.target : document.elementFromPoint(e.clientX, e.clientY)
+      if (!button.contains(end)) cancel(e)
+      else if (extra.contains(end)) down.badge = true
+    }
+    shortcut.release(e.pointerId)
+  }
   // A touch click is hit-tested again on release. After a hold it could
   // select a row underneath the finger or dismiss the new dialog.
   button.ontouchend = e => {
@@ -116,11 +125,12 @@ export function walkChoices({ button, modal, show, icon, device, shortcut, promp
   }
   button.onclick = e => {
     const press = e.detail && down
+    const badge = press?.badge || extra.contains(e.target)
     down = undefined
-    if (!press) return use()
-    if (press.cancelled || !press.origin || !available()) return
-    if (!press.origin.more) return use(press.origin)
-    if (press.tap) extra.contains(e.target) ? open(press.origin) : use(press.origin)
+    if (!press) return badge ? open(prompt.shown) : use()
+    if (press.cancelled || !press.origin || !available() || press.origin.more && !press.tap) return
+    if (badge) open(press.origin)
+    else use(press.origin)
   }
   return { active, key, start, sync }
 }

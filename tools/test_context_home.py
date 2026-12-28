@@ -40,6 +40,15 @@ def hold_touch(p):
         p.wait_for_timeout(350)
         touch('touchEnd')
         assert not p.locator('.walkOptions').is_visible()
+        # Touch capture keeps the original target across the divider.
+        badge = p.locator('#shopDoor > small:visible').bounding_box()
+        y = badge['y'] + badge['height'] / 2
+        touch('touchStart', {'x': badge['x'] - 3, 'y': y})
+        touch('touchMove', {'x': badge['x'] + 3, 'y': y})
+        touch('touchEnd')
+        p.wait_for_selector('.walkOptions')
+        p.locator('#dismiss').tap()
+        p.locator('#shopDoor > small:visible').wait_for()
         touch('touchStart', point)
         p.wait_for_selector('.walkOptions')
         touch('touchEnd')
@@ -91,6 +100,15 @@ def exercise(p):
         assert p.locator('#tips-home').is_visible()
         p.keyboard.press('Escape')
         assert state(p)['water']['sink'] and not state(p)['flask']
+        # A slight mouse drift across the divider must not fill the flask.
+        badge = p.locator('#shopDoor > small:visible').bounding_box()
+        y = badge['y'] + badge['height'] / 2
+        p.mouse.move(badge['x'] + 3, y)
+        p.mouse.down()
+        p.mouse.move(badge['x'] - 3, y)
+        p.mouse.up()
+        p.wait_for_selector('.walkOptions')
+        p.keyboard.press('Escape')
         choose(p)
         p.keyboard.press('Escape')
     until(p, '!s.flask')
@@ -136,7 +154,20 @@ def exercise(p):
     print('Boil, refill a pocket thermos, heat water and make tea.', flush=True)
     at(p, by_pan, pan)
     if '--touch' in sys.argv:
-        p.locator('#shopDoor > small').tap()
+        p.set_viewport_size({'width': 320, 'height': 600})
+        badge = p.locator('#shopDoor > small:visible')
+        badge.wait_for()
+        assert badge.evaluate("""el => {
+            const b = el.getBoundingClientRect(), prompt = el.parentElement
+            return b.height >= 44 && b.width >= 44 && b.right <= innerWidth &&
+                prompt.scrollWidth <= prompt.clientWidth && prompt.getBoundingClientRect().right - b.right <= 2
+        }""")
+        # Tapping the far edge of Hold should open the list, never cook the default dish.
+        rect = p.locator('#shopDoor').bounding_box()
+        p.touchscreen.tap(rect['x'] + rect['width'] - 3, rect['y'] + rect['height'] / 2)
+        choices = p.locator('.walkOptions > div')
+        choices.wait_for()
+        assert choices.evaluate('el => el.scrollWidth <= el.clientWidth')
         p.locator('.walkOptions [data-intent=potato]').tap()
     else:
         p.locator('#shopDoor > small').click()

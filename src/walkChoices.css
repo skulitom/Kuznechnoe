@@ -4,14 +4,46 @@
   gap: 4px;
   flex: none;
   align-self: stretch;
-  padding: 0 10px;
-  margin: -4px -9px -4px 0;
+  padding: 0 15px 0 10px;
+  margin: -6px -15px -6px 0;
   color: #9aeadb;
   border-left: 1px solid #b6f8ed40;
   font-size: 12px;
 }
 #shopDoor > small svg { color: inherit }
 #shopDoor:has(> small:not([hidden])) { touch-action: none; user-select: none; -webkit-touch-callout: none }
+/* Include the pill's edge in the Hold target. A thumb near the right
+   border shouldn't accidentally run the primary action. */
+@media (pointer: coarse) {
+  #shopDoor > small:not([hidden]) {
+    min-height: 44px;
+    margin: -7px -14px -7px 0;
+    padding-right: 14px;
+  }
+}
+/* A single long name must not displace the Hold target or widen every
+   row in the picker. Keep complete words wherever they fit. */
+#shopDoor > span, .walkOptions button span, .controls [data-walk-action] {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 400px) {
+  #shopDoor > small:not([hidden]) {
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+    min-width: 48px;
+    padding-left: 7px;
+    padding-right: 11px;
+  }
+  /* Keep an ingredient, arrow and result together above the dish name. */
+  #shopDoor > span:has(> svg + svg + svg),
+  .walkOptions button span:has(> svg + svg + svg) {
+    flex-wrap: wrap;
+    justify-content: center;
+    row-gap: 2px;
+  }
+}
 dialog.glass.walkChoices {
   width: min(94vw, 380px);
   padding: 14px;
@@ -22,7 +54,14 @@ dialog.glass.walkChoices {
 .walkChoices::backdrop { background: #061e2652; backdrop-filter: blur(2px) }
 .walkOptions, .walkOptions > div { display: grid; gap: 6px }
 .walkOptions { grid-template-rows: auto minmax(0, 1fr); max-height: calc(90dvh - 32px) }
-.walkOptions > div { overflow-y: auto; overscroll-behavior: contain; padding: 7px; gap: 8px; scroll-padding: 7px }
+.walkOptions > div {
+  grid-auto-rows: max-content;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 7px;
+  gap: 8px;
+  scroll-padding: 7px;
+}
 .walkOptions :is(h2, button, span) {
   display: flex;
   align-items: center;

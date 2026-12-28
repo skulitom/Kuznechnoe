@@ -52,8 +52,9 @@ Start with the feature module when changing a single rule.
 1. Find the target in `providers` in [main.js](../src/main.js). Offer alternatives for that same target with [choices](../src/offers.js). The first entry sets the aim priority and the short press. Put an explicitly held item first when it fits. Check stock, loans and reservations without changing the bag.
 2. Give each option an `intent` and a stable `subject`. Reuse the same label and picture in `actionLabel` and the [hold menu](../src/walkChoices.js). On selection, `interact` asks the provider again. A different target, departed friend or missing supply should cancel the action.
 3. If the action needs the tool in hand, borrow it with `putInHand` and return it with `releasePocketItem`. [handHistory](../src/items.js) keeps both Q selections. For a direct transfer, spend only the chosen portion and leave the hand alone.
+4. Match the visible prompt to an existing help topic in [controlActivity](../src/controls.js) when useful. Opening Controls reads the displayed action without searching for a new target. Check a long label on a narrow phone, including a tap on the edge of **Hold**.
 
-Start with `npm test -- offers stack_input hand_history` and the affected feature suites. Follow the [browser safeguards](../AGENTS.md) for an in-game check. For example, run `python tools/test_context_home.py http://127.0.0.1:5177/ --touch` or replace `--touch` with `--pad`.
+Start with `npm test -- offers stack_input hand_history hints` and the affected feature suites. Follow the [browser safeguards](../AGENTS.md) for an in-game check. For example, run `python tools/test_context_home.py http://127.0.0.1:5177/ --touch` or replace `--touch` with `--pad`.
 
 | Interaction | Browser checks |
 | --- | --- |
