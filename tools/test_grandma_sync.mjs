@@ -246,7 +246,7 @@ test('a guest alone in Nyusha’s room sees the same stroke, and can interrupt b
 })
 
 test('a guest shares a whole slice, with a single personal receipt and a shared gesture', () => {
-  for (const kept of [false, true]) {
+  for (const packed of [false, true]) for (const kept of [false, true]) {
     const p = stops.study, q = stops.bedroom
     const s = { x: p.x, y: p.y, z: p.z, slot: 1, mode: 'walk', stairStep: flatStep,
       yaw: Math.atan2(p.x - q.x, p.z - q.z), pitch: .8, timeOfDay: 'morning', season: 1, weather: 'clear',
@@ -254,12 +254,17 @@ test('a guest shares a whole slice, with a single personal receipt and a shared 
     const h = { ...s, slot: 0, food: null, mode: 'aerial', x: 10, z: 30 }
     const queue = [], sent = [], bag = pocket(undefined, null, null)
     bag.buyFood(s.food, 3)
+    if (packed) Object.assign(s, { food: 'alenka', foodLeft: 4 })
     const guest = grandmaPlay({ s, bag, slot: () => 1, guest: () => true, aid: { status: () => ({}) },
-      eye: () => s.y + 1.66, ask: text => !!queue.push(text), hold: id => { s.food = id }, changed() {}, sound() {} })
+      eye: () => s.y + 1.66, ask: text => !!queue.push(text), available: () => packed,
+      hold(id) { Object.assign(s, { food: id, foodLeft: id ? 3 : 0 }) },
+      release() { Object.assign(s, { food: 'alenka', foodLeft: 4 }) }, changed() {}, sound() {} })
     const host = grandmaPlay({ s: h, friends: () => [s], send: text => sent.push(text), sound() {} })
+    assert.ok(guest.use('pie', packed ? 'home-pie' : undefined))
     const wire = position(s, { surface: () => s.y, climbing: false, onRoof: false })
     const visitor = JSON.parse(passOn(JSON.stringify(wire)))
-    assert.ok(guest.use('pie'))
+    guest.step(2)
+    assert.equal(s.food, 'home-pie')
     assert.equal(bag.portions(s.food), 3)
     assert.ok(!host.requested(queue[0], { ...visitor, left: 1 }, s.slot))
     assert.ok(!host.requested(queue[0], { ...visitor, eating: true }, s.slot))
@@ -272,7 +277,7 @@ test('a guest shares a whole slice, with a single personal receipt and a shared 
     assert.ok(!guest.match(receipt.replace('taste', 'wave')))
     assert.ok(guest.match(receipt) && guest.match(receipt))
     assert.equal(s.grandma.act, 'taste')
-    assert.equal(s.food, null)
+    assert.equal(s.food, packed && !kept ? 'alenka' : null)
     assert.equal(bag.portions('home-pie'), kept ? 3 : 0)
     assert.equal(bag.gaveCorner, !kept)
     assert.ok(!bag.visits)

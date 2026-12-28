@@ -96,7 +96,9 @@ or try the berries with flour in Inspect. You can make it without ever reading t
 Give one to a friend, or keep one for a dark walk.
 The berries still help you see at night.
 
-Offer a whole piece to Grandma. She puts out her hand, takes three small bites and nods.
+Offer a whole piece to Grandma. Hold **E** to choose a packed slice alongside a greeting, a
+toast or showing her a device. A toast costs no tea. She puts out her hand for the pie, takes
+three small bites and nods.
 She gets a corner. Once each morning is enough from any one person. Nothing goes on the
 checklist.
 

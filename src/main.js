@@ -3265,7 +3265,7 @@ function interact(expected, picked) {
   }
   if (kind === 'strand') return strands.fire(what)
   if (kind === 'grandma') {
-    if (grandma.use(what) && what !== 'read') reachOut()
+    if (grandma.use(what, id)) reachOut()
     return
   }
   if (kind === 'aidFriend') {
@@ -3780,6 +3780,17 @@ function takeFind({ id, day }, origin) {
   take(id, { [id]: 1 }, origin)
 }
 function actionLabel(here, menu = false) {
+  if (here.kind === 'grandma') {
+    const { what: act, id } = here
+    const name = act === 'tea' ? tr('Чокнуться с бабушкой', 'Toast Grandma')
+      : act === 'show' ? tr('Показать бабушке', 'Show Grandma')
+      : act === 'help' ? tr('Попросить бабушку перевязать', 'Ask Grandma for a bandage')
+      : act === 'pie' ? tr('Угостить бабушку пирогом', 'Give Grandma a slice')
+      : act === 'sew' ? tr('Спросить бабушку про 7–20', 'Ask Grandma about 7–20')
+      : tr('Поздороваться с бабушкой', 'Greet Grandma')
+    const item = id && (menu || act === 'show') ? ' · ' + titleOf(id) : ''
+    return [name + item, act === 'tea' ? CupSoda : act === 'help' ? Bandage : HandHelping, { item: id }]
+  }
   if (here.kind === 'samovar') {
     const item = here.act === 'thermos' ? 'thermos' : ['fill', 'heat'].includes(here.act) ? 'flask' : undefined
     return [samovarLabel(here.act), Coffee, { item }]
@@ -3832,15 +3843,6 @@ function syncDoor() {
   } else if (cycle) {
     const name = cycle === 'park' ? tr('Слезть с велосипеда', 'Park bicycle') : tr('Сесть на велосипед', 'Ride bicycle')
     showOffer(name, Bike)
-  } else if (is('grandma')) {
-    const act = is('grandma')
-    const name = act === 'tea' ? tr('Чокнуться с бабушкой', 'Toast Grandma')
-      : act === 'show' ? tr('Показать бабушке', 'Show Grandma')
-      : act === 'help' ? tr('Попросить бабушку перевязать', 'Ask Grandma for a bandage')
-      : act === 'pie' ? tr('Угостить бабушку пирогом', 'Give Grandma a slice')
-      : act === 'sew' ? tr('Спросить бабушку про 7–20', 'Ask Grandma about 7–20')
-      : tr('Поздороваться с бабушкой', 'Greet Grandma')
-    showOffer(name, act === 'tea' ? CupSoda : act === 'help' ? Bandage : HandHelping)
   } else if (is('aidFriend')) {
     const name = is('aidFriend').act === 'ask' ? tr('Попросить о перевязке', 'Ask for a dressing') : tr('Перевязать друга', 'Bandage friend')
     showOffer(name, Bandage)
@@ -5892,17 +5894,20 @@ async function start(resumeView) {
     done: () => bag.unlock('snowman') })
   snow.men = snowmen
   s.pack = bag.pack
+  function releasePocketItem(id) {
+    if (selection.temporary === id) finishTool()
+  }
   strands = onFoot() ? strandPlay({ s, player, learned: id => bag.learn(id),
     canBorrow: canUsePocketTool,
     borrow(id) {
       putInHand(id, 'pocket', undefined, true)
       return s.food === id
     },
-    release(id) { if (selection.temporary === id) finishTool() },
+    release: releasePocketItem,
     folded: () => aid?.applyEffect('disoriented'), eye: () => walkEye() + s.jump, friends: () => friends, sound: ambience.forage, reduced }) : null
   grandma = onFoot() ? grandmaPlay({ s, bag, aid, hold: putInHand, nyusha: () => world.cats.nyusha, eye: walkEye, sound: ambience.forage, friends: company,
     speak: ambience.speak,
-    guest, slot: mySlot, reduced, ...homeMessages('grandma'),
+    available: handsAvailable, release: releasePocketItem, guest, slot: mySlot, reduced, ...homeMessages('grandma'),
     terrain: world?.H, feet: () => player.surface(s.x, s.z) + s.jump, gather: wild.gather, leave: () => leaveRussula(friends),
     changed(act, pocket) {
       dirty = true

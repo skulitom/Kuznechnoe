@@ -8,6 +8,7 @@ import { breakfastCue } from './grandmaLines.js'
 import { grandmaPick } from './grandmaOutdoors.js'
 import { grandmaBlocked, grandmaPath, grandmaPrevious, grandmaSees, grandmaStops as stops, grandmaTraffic } from './grandmaPaths.js'
 import { grandmaSync } from './grandmaSync.js'
+import { choices } from './offers.js'
 import { powered } from './powerCut.js'
 import { flatRoom } from './stairPlan.js'
 import { glass, hot, spot } from './teaPlan.js'
@@ -43,7 +44,7 @@ const responses = { greet: 'wave', show: 'point', tea: 'offer', help: 'offer', s
 
 // The walker in the bed still has to be able to get up with a single press.
 export function grandmaPlay({ s, bag, aid, eye, sound, speak, changed, nyusha = () => 'resting', friends = () => [], guest = () => false, slot = () => 0, reduced, send, ask,
-  terrain, feet = () => s.y, gather, leave, hold }) {
+  terrain, feet = () => s.y, gather, leave, hold, available = () => false, release }) {
   const pose = s.grandma = {}
   const outing = terrain && grandmaForage({ s, pose, terrain, feet, friends, gather, leave, reduced })
   let route, previous, dwell, next, interruption, attention, greeting, nearby, resting, listening
@@ -142,11 +143,18 @@ export function grandmaPlay({ s, bag, aid, eye, sound, speak, changed, nyusha = 
     greeting = 22
   }
   const size = food(pieId).portions
-  const offering = () => s.food === pieId && s.foodLeft === size && !Number.isFinite(s.mealAge) &&
-    !bag.gaveCorner && !bag.lent.has(pieId) && bag.portions(pieId) >= size && bag.portions(pieId) % size === 0
+  const slice = () => !bag.gaveCorner && !bag.lent.has(pieId) && bag.portions(pieId) >= size && bag.portions(pieId) % size === 0
+  const offering = () => s.food === pieId && s.foodLeft === size && !Number.isFinite(s.mealAge) && slice()
+  let showing
+  function putBack() {
+    if (!showing) return
+    const { id } = showing
+    showing = undefined
+    if (s.food === id) release(id)
+  }
   function give() {
     if (!offering() || !bag.giveCorner()) return false
-    hold(bag.portions(pieId) ? pieId : null, 'stow')
+    if (!showing) hold(bag.portions(pieId) ? pieId : null, 'stow')
     changed('pie')
     return true
   }
@@ -166,6 +174,7 @@ export function grandmaPlay({ s, bag, aid, eye, sound, speak, changed, nyusha = 
       // Only the giver spends a piece. They may have started eating it
       // while waiting for the other end to answer.
       if (guest()) give()
+      putBack()
       return
     }
     if (act === 'help' && !aid.receive()) return
@@ -186,7 +195,7 @@ export function grandmaPlay({ s, bag, aid, eye, sound, speak, changed, nyusha = 
     say(cue, true)
   }
   function target() {
-    if (!story() || s.binoculars || s.jump || s.wave || !near(null)) return
+    if (!story() || showing || s.binoculars || s.jump || s.wave || !near(null)) return
     // Only the first toast can take the place of standing up at the table.
     if (s.seat && (!atTable(s) || bag.visits?.tea)) return
     const d = distance(pose, s)
@@ -206,8 +215,21 @@ export function grandmaPlay({ s, bag, aid, eye, sound, speak, changed, nyusha = 
       : tea(s) ? 'tea' : !visits?.met ? 'greet' : null
     // Give the monitor to the person looking straight at the glass.
     // A turn towards her face still offers a greeting beside the desk.
-    if (!act || act === 'greet' && nearComputer(s, true)) return
-    return { kind: 'grandma', what: act, off, at: { x: pose.x, y: level + 1.22, z: pose.z } }
+    if ((!act || act === 'greet') && nearComputer(s, true)) return
+    const at = { x: pose.x, y: level + 1.22, z: pose.z }
+    const offer = (what, id) => ({ kind: 'grandma', what, id, off, at, subject: 'grandma', intent: id ? what + '-' + id : what })
+    const list = act ? [offer(act)] : []
+    // A bandage, the first greeting and what is already in hand come
+    // first. Do not replace getting up at the table or a bite in progress.
+    if (act !== 'help' && pose.act !== 'taste' && !s.seat && available()) {
+      const packed = id => bag.portions(id) > 0 && !bag.lent.has(id)
+      const cup = !visits?.tea && !tea(s) && [glass, 'flask-tea'].find(packed)
+      if (cup) list.push(offer('tea', cup))
+      const instrument = !visits?.mark && !device(s) && bag.foods().find(id => isDevice(id) && packed(id))
+      if (instrument) list.push(offer('show', instrument))
+      if (s.food !== pieId && slice()) list.push(offer('pie', pieId))
+    }
+    return choices(list)
   }
   // Leave the aisle to someone carrying a hot pot. Always reach the next
   // corner before changing rooms, even if the destination changes on the way.
@@ -454,12 +476,23 @@ export function grandmaPlay({ s, bag, aid, eye, sound, speak, changed, nyusha = 
       // A first sip together is the same toast as raising the glass by hand.
       if (id === glass && (bag.breakfast & 1) && !bag.visits?.tea && tea(s)) shared.use('tea')
     },
-    use(act) {
-      if (act !== target()?.what) return false
-      return shared.use(act)
+    use(act, id) {
+      const first = target()
+      if (!first) return false
+      if (!id) return !first.id && act === first.what && shared.use(act)
+      if (![first, ...first.more ?? []].some(o => o.what === act && o.id === id)) return false
+      // The actual item must reach the hand before a guest sends a pose.
+      // A pie stays there until the host's receipt, just like a held slice.
+      hold(id, 'pocket', undefined, true)
+      if (s.food !== id) return false
+      showing = { id, until: elapsed + 1.8 }
+      if (shared.use(act)) return true
+      putBack()
+      return false
     },
     step(dt) {
       elapsed += dt
+      if (showing && (s.food !== showing.id || !shared.waiting() && elapsed >= showing.until)) putBack()
       const hadCap = pose.picked
       const active = shared.step(dt)
       const leg = outing?.way(pose.stop)

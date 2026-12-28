@@ -131,6 +131,7 @@ export function grandmaSync({ guest = () => false, friends = () => [], send = ()
     }
     return true
   }
+  const waiting = () => !!pending && performance.now() < pending.until
   function use(act) {
     if (!story() || !requests.includes(act)) return false
     if (!guest()) {
@@ -140,7 +141,7 @@ export function grandmaSync({ guest = () => false, friends = () => [], send = ()
       wait = beat
       return true
     }
-    if (pending && performance.now() < pending.until) return false
+    if (waiting()) return false
     const key = ticket()
     pending = { act, key, until: performance.now() + 4000 }
     if (ask(act + ' ' + key)) return true
@@ -188,5 +189,5 @@ export function grandmaSync({ guest = () => false, friends = () => [], send = ()
     listeners = near
     return active
   }
-  return { row: () => pose.act === 'sleep' ? 'asleep' : pose.stop, fresh, match, requested, adopt, step, use }
+  return { row: () => pose.act === 'sleep' ? 'asleep' : pose.stop, fresh, match, requested, adopt, step, use, waiting }
 }

@@ -13,7 +13,7 @@ import { boilTime, glass, spot } from '../src/teaPlan.js'
 test.beforeEach(() => play('tuesday'))
 test.afterEach(() => play('explore'))
 
-function visit(data = {}, nyusha) {
+function visit(data = {}, nyusha, pockets = false) {
   const records = new Map([['kuznechnoe.tuesday.v2.pocket.v1', JSON.stringify(data)]])
   const storage = { getItem: k => records.get(k), setItem: (k, v) => records.set(k, v) }
   const load = () => pocket(() => {}, () => storage, null)
@@ -21,8 +21,14 @@ function visit(data = {}, nyusha) {
     pitch: .28, tea: { boil: null }, jump: 0 }
   const effects = [], sound = id => effects.push(id), bag = load(), aid = firstAid({ s, bag, sound })
   const actions = []
+  let previous
   const grandma = grandmaPlay({ s, bag, aid, sound, nyusha, eye: () => s.y + (s.seat ? 1.31 : 1.66), friends: () => [], slot: () => 0,
-    hold(id) { s.food = id; s.foodLeft = id ? 3 : 0 },
+    available: () => pockets,
+    hold(id, source, at, temporary) {
+      if (temporary) previous = { food: s.food, foodLeft: s.foodLeft }
+      Object.assign(s, { food: id, foodLeft: id ? 3 : 0, mealAge: Infinity })
+    },
+    release(id) { assert.equal(s.food, id); Object.assign(s, previous) },
     changed: (act, pocket) => actions.push([act, !!pocket]) })
   const g = s.grandma
   s.yaw = Math.atan2(s.x - g.x, s.z - g.z)
@@ -352,4 +358,51 @@ test('keep a partly eaten piece and never charge for a failed offer', () => {
   assert.ok(!full.giveCorner())
   assert.equal(full.portions(id), 3)
   assert.ok(!full.gaveCorner)
+})
+
+test('a greeting does not spend a packed corner, and a toast and an instrument come back', () => {
+  const { grandma, advance, s, bag, actions } = visit({}, undefined, true)
+  for (const id of ['home-pie', glass, 'kryuk', 'alenka']) bag.buyFood(id, id === 'kryuk' ? 1 : 3)
+  Object.assign(s, { food: 'alenka', foodLeft: 3, mealAge: Infinity })
+  const greeting = grandma.target()
+  assert.equal(greeting.what, 'greet')
+  assert.deepEqual(greeting.more.map(o => o.id), [glass, 'kryuk', 'home-pie'])
+  assert.ok(!grandma.use('pie', 'kryuk'))
+  assert.ok(grandma.use('greet'))
+  assert.equal(bag.portions('home-pie'), 3)
+  assert.ok(!bag.gaveCorner)
+  advance(1)
+  for (const [act, id] of [['tea', glass], ['show', 'kryuk']]) {
+    const count = bag.portions(id)
+    assert.ok(grandma.use(act, id))
+    assert.equal(s.food, id)
+    assert.equal(grandma.target(), undefined)
+    advance(2)
+    assert.equal(s.food, 'alenka')
+    assert.equal(bag.portions(id), count)
+  }
+  assert.ok(grandma.use('pie', 'home-pie'))
+  assert.equal(s.food, 'alenka')
+  assert.equal(s.foodLeft, 3)
+  assert.equal(bag.portions('home-pie'), 0)
+  assert.ok(bag.gaveCorner)
+  assert.deepEqual(actions.map(([act]) => act), ['greet', 'tea', 'show', 'pie'])
+  advance(6)
+  assert.ok(!grandma.use('pie', 'home-pie'))
+})
+
+test('no pocket treats during first aid, while seated, or after the last slice was started', () => {
+  const { grandma, aid, s, bag } = visit({}, undefined, true)
+  bag.buyFood('home-pie', 3)
+  s.seat = {}
+  assert.equal(grandma.target(), undefined)
+  s.seat = null
+  assert.ok(grandma.target().more.some(o => o.what === 'pie'))
+  bag.eatFood('home-pie')
+  assert.ok(!grandma.use('pie', 'home-pie'))
+  assert.equal(bag.portions('home-pie'), 2)
+  bag.buyFood('home-pie', 1)
+  aid.impact(12, 'stone')
+  assert.equal(grandma.target()?.what, 'help')
+  assert.equal(grandma.target()?.more, undefined)
 })
