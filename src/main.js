@@ -1745,8 +1745,13 @@ function openMainMenu() {
   releaseControls()
   remember()
   ambience.pause(true)
+  let visitedSettings = false
   pauseMenu = mainMenu({
-    app: el('app'), icon, language: translateGame, settings: settingsPage, multiplayer: !local.length, paused: true,
+    app: el('app'), icon, language: translateGame, multiplayer: !local.length, paused: true,
+    settings() {
+      visitedSettings = true
+      settingsPage()
+    },
     dialogue: ambience?.recentDialogue?.length ? { title: dialogueTitle, read: readDialogue } : undefined,
     save(refresh) {
       friends.saves()
@@ -1755,6 +1760,7 @@ function openMainMenu() {
     discard: discardStory,
     begin() {
       pauseMenu = null
+      if (visitedSettings) freezes.resumeFromSettings()
       ambience.pause(false)
       dirty = true
       if (s.mode === 'walk' && finePointer()) lockMouse()

@@ -91,6 +91,35 @@ test('a pause is dated from the first frame back from Settings, including a late
   assert.equal(log.report().events.at(-1).sinceSettingsMs, undefined)
 })
 
+test('Settings under Escape marks the first frame back without charging for time in the menu', () => {
+  let open = false
+  const { log, paint, advance } = setup(() => open)
+  log.ready(false)
+  log.set(true)
+  paint()
+  advance(30000)
+  log.resumeFromSettings()
+  advance(100)
+  paint()
+  advance(300)
+  paint()
+  advance(300)
+  open = true
+  paint()
+  open = false
+  paint()
+  advance(300)
+  paint()
+  const { events } = log.report()
+  assert.equal(events.length, 3)
+  assert.equal(events[0].durationMs, 335)
+  assert.equal(events[0].sinceSettingsMs, 0)
+  assert.ok(events[0].settingsViaPause && events[1].settingsViaPause)
+  assert.equal(events[1].sinceSettingsMs, 335)
+  assert.equal(events[2].sinceSettingsMs, 0)
+  assert.equal(events[2].settingsViaPause, undefined)
+})
+
 test('completion includes queue time even on a responsive loop, and stale fences expire', async () => {
   const { log, paint, advance } = setup()
   log.set(true)

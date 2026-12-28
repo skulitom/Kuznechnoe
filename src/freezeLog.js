@@ -84,12 +84,14 @@ function traceDraws(renderer, frame, now, mirror) {
 
 export function freezeLog(state, now = () => performance.now(), notify, inSettings) {
   const entries = []
-  let enabled = false, renderer, start, current, previous, returnedAt, stopTracing, serial = 0, total = 0
+  let enabled = false, renderer, start, current, previous, stopTracing, serial = 0, total = 0
+  let returnedAt, viaPause = false
   function reset() {
     stopTracing?.()
     stopTracing = undefined
     current = previous = null
     returnedAt = undefined
+    viaPause = false
     serial++
   }
   function transfer(call, elapsed, bytes) {
@@ -125,8 +127,14 @@ export function freezeLog(state, now = () => performance.now(), notify, inSettin
       // completes much later, without recording any settings values.
       if (inSettings?.()) current.settingsOpen = true
       else {
-        if (previous?.settingsOpen) returnedAt = at
-        if (returnedAt !== undefined && at - returnedAt < 10000) current.sinceSettingsMs = Math.round(at - returnedAt)
+        if (previous?.settingsOpen) {
+          returnedAt = at
+          viaPause = false
+        } else if (!previous && viaPause) returnedAt = at
+        if (returnedAt !== undefined && at - returnedAt < 10000) {
+          current.sinceSettingsMs = Math.round(at - returnedAt)
+          if (viaPause) current.settingsViaPause = true
+        }
       }
     },
     updated() { phase('updateMs') },
@@ -177,6 +185,12 @@ export function freezeLog(state, now = () => performance.now(), notify, inSettin
   let currentX, currentZ, yaw, pitch, frameId = 0
   return {
     ready(software) { renderer = software ? 'software' : 'standard' },
+    // Escape suspends the loop. No callbacks see this Settings dialog.
+    resumeFromSettings() {
+      if (!enabled) return
+      reset()
+      viaPause = true
+    },
     set(value) {
       enabled = value
       reset()
