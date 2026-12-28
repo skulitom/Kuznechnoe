@@ -157,21 +157,38 @@ test('a departing lobby guest frees a seat without leaving their name or readine
   }
 })
 
-test('a loading late arrival still gets the sky and the first snapshot from a running walk', async () => {
-  const host = person({}, { conditions: () => sky, homeNow: () => ['late'] }), guest = waiting('Alex')
+test('a lobby guest in the original host’s seat sees everyone after the lead changes hands', async () => {
+  const host = waiting('Max'), guest = waiting('Jo')
   try {
-    await host.party.start()
-    await guest.party.start(host.code)
-    await until(() => guest.state === 'connected')
-    await new Promise(done => setTimeout(done, 220))
-    assert.equal(host.seen.size, 0)
-    guest.load()
-    await until(() => guest.received.length)
-    assert.deepEqual(guest.sky, sky)
-    assert.deepEqual(guest.received, ['late'])
+    // The second player leads now. The new guest gets the vacant first seat.
+    const code = 'K2-' + 'a'.repeat(32) + '-' + 'b'.repeat(32)
+    await host.party.start(code, { host: true, slot: 0, faces: '1023', term: 1 })
+    await guest.party.start(code)
+    await until(() => guest.party.lead === 1 && guest.lobby.players().size === 2, 'new guest sees both seats')
+    assert.equal(guest.party.slot, 0)
+    assert.deepEqual([...guest.lobby.players()], [[0, ['Jo', 0, false]], [1, ['Max', 0, false]]])
   } finally {
     guest.party.leave()
     host.party.leave()
+  }
+})
+
+test('a loading late arrival sees the friends already standing still before spawning beside the host', async () => {
+  const host = person({}, { conditions: () => sky, homeNow: () => ['late'] }), guest = waiting('Alex')
+  const first = person({ x: base.x + 1 }), second = person({ x: base.x - 1 })
+  try {
+    await group(host, first, second)
+    await guest.party.start(host.code)
+    await until(() => guest.state === 'connected')
+    await new Promise(done => setTimeout(done, 220))
+    assert.equal(host.seen.size, 2)
+    guest.load()
+    await until(() => guest.received.length)
+    assert.deepEqual([...guest.seen], [first.party.slot, second.party.slot, host.party.slot])
+    assert.deepEqual(guest.sky, sky)
+    assert.deepEqual(guest.received, ['late'])
+  } finally {
+    for (const p of [guest, second, first, host]) p.party.leave()
   }
 })
 

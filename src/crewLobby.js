@@ -102,7 +102,7 @@ export function crewLobby({ app, icon, start }) {
     for (const b of plan.querySelectorAll('button')) b.setAttribute('aria-pressed', String(+b.dataset.size === seats.size))
     $('#lobbyCount').textContent = tr('Игроки', 'Players') + ' · ' + count + ' / ' + total
     const showing = !waiting && !error && (host || mode === 'connected')
-    const slot = host || party.slot ? party.slot : 1
+    const slot = host || party.slot !== party.lead ? party.slot : 1
     friends.delete(slot)
     const layout = JSON.stringify([showing, host, slot, party.lead, total, [...friends]])
     if (layout !== lastRoster) {

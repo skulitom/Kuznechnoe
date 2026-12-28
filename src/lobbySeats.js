@@ -13,8 +13,10 @@ export function lobbySeats({ party, name, changed }) {
   let size = 2, ready = false, percent = 0, others = new Map(), open = true
   const mine = () => [cleanName(name()), percent, ready]
   const players = () => {
-    const { slot, guests, schedulesBlasts } = party()
-    if (!schedulesBlasts && !slot) return new Map()
+    const { slot, lead, guests, schedulesBlasts } = party()
+    // Before welcome a guest still has the host's number. After a
+    // handover the first seat itself can belong to a real guest.
+    if (!schedulesBlasts && slot === lead) return new Map()
     const seats = schedulesBlasts ? new Map(guests.map(n => [n, others.get(n) ?? ['', 0, false]])) : new Map(others)
     seats.set(slot, mine())
     return new Map([...seats].sort(([a], [b]) => a - b))

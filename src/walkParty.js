@@ -1018,11 +1018,12 @@ export function walkParty(game) {
           if (preparing ? link.ready : !data.startsWith('lobby 1 ')) return
           if (!link.ready) {
             link.lastSeen = Date.now()
-            // A running host may have sent the first sky and step before
-            // learning that this guest is still building their town.
+            // The loading guest ignored our first snapshot, including
+            // friends whose positions won't change until they move.
             if (host && preparing && !link.loading) {
               link.sendConditions = !!game.conditions
               link.sendTV = new Set(Object.keys(channels))
+              link.sent.clear()
               delete link.lastPose
             }
             link.loading = preparing
