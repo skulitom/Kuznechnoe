@@ -21,18 +21,52 @@ function button() {
 }
 
 function controls() {
-  const joystick = button(), duck = button(), jump = button()
+  const joystick = button(), duck = button(), jump = button(), hurl = button()
   joystick.firstChild = element()
   joystick.getBoundingClientRect = () => ({ x: 30, y: 40, width: 100, height: 100 })
   joystick.drag = (pointerId, x, y) => joystick.onpointermove({ pointerId, clientX: 80 + x, clientY: 90 + y })
   const keys = new WalkKeys(), modal = { open: false }, s = {}, actions = []
   const touch = touchWalk({
-    el: id => ({ joystick, duck, jump })[id], modal, keys, s,
+    el: id => ({ joystick, duck, jump, throw: hurl })[id], modal, keys, s,
     paddling: () => s.swimming, grasp: () => s.grasp,
     interact: () => actions.push('interact'), jumpOrStand: () => actions.push('jump'),
+    windUp: () => actions.push('aim'), throwIt: () => actions.push('throw'), cancelThrow: () => actions.push('cancel'),
   })
-  return { stick: joystick, duck, jump, touch, keys, modal, s, actions }
+  return { stick: joystick, duck, jump, hurl, touch, keys, modal, s, actions }
 }
+
+test('only the finger that started a throw can release it, even with two fingers on the button', () => {
+  const { hurl, actions } = controls()
+  hurl.down(0)
+  hurl.down(1)
+  hurl.onpointerup({ pointerId: 1 })
+  hurl.onlostpointercapture({ pointerId: 1 })
+  hurl.onclick({ detail: 0 })
+  assert.equal(hurl.held, 0)
+  assert.deepEqual(actions, ['aim'])
+  hurl.onpointerup({ pointerId: 0 })
+  hurl.up(0)
+  hurl.onclick({ detail: 1 })
+  assert.deepEqual(actions, ['aim', 'throw'])
+  hurl.onclick({ detail: 0 })
+  assert.deepEqual(actions, ['aim', 'throw', 'aim', 'throw'])
+})
+
+test('lost capture, a cancelled gesture or a view change disarms the throw', () => {
+  const { hurl, touch, actions } = controls()
+  hurl.down(1)
+  hurl.up(1) // Capture lost without a pointerup on the button.
+  hurl.down(2)
+  hurl.onpointerup({ pointerId: 1 })
+  hurl.onpointercancel({ pointerId: 2 })
+  hurl.up(2)
+  hurl.down(3)
+  touch.release(true)
+  assert.equal(hurl.held, null)
+  hurl.onpointerup({ pointerId: 3 })
+  hurl.onlostpointercapture({ pointerId: 3 })
+  assert.deepEqual(actions, ['aim', 'cancel', 'aim', 'cancel', 'aim', 'cancel'])
+})
 
 test('only the steering thumb moves the stick, and the rim holds a run until it comes back inside', () => {
   const { stick, touch, keys, modal } = controls()

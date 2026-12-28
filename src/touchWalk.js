@@ -2,10 +2,10 @@ import { touchStick } from './touch.js'
 
 // Each thumb keeps its own pointer. A view change can end a press before
 // the browser delivers lostpointercapture, even after a new walk has begun.
-export function touchWalk({ el, modal, keys, s, paddling, grasp, interact, jumpOrStand }) {
-  const stick = el('joystick'), duck = el('duck'), jump = el('jump')
+export function touchWalk({ el, modal, keys, s, paddling, grasp, interact, jumpOrStand, windUp, throwIt, cancelThrow }) {
+  const stick = el('joystick'), duck = el('duck'), jump = el('jump'), hurl = el('throw')
   const move = [0, 0]
-  let stickId, stickBounds, nearest, duckId, swimId
+  let stickId, stickBounds, nearest, duckId, swimId, throwId
   let stay = false, tapped, swam = false
 
   function steer(e) {
@@ -96,7 +96,30 @@ export function touchWalk({ el, modal, keys, s, paddling, grasp, interact, jumpO
   jump.onclick = e => {
     if (!e.detail) pressJump()
   }
-  duck.oncontextmenu = jump.oncontextmenu = e => e.preventDefault()
+  // Only a deliberate release by the finger that aimed can spend the item.
+  hurl.onpointerdown = e => {
+    e.preventDefault()
+    if (throwId != null || modal.open || e.button > 0) return
+    throwId = e.pointerId
+    hurl.setPointerCapture(throwId)
+    windUp()
+  }
+  hurl.onpointerup = e => {
+    if (throwId !== e.pointerId) return
+    throwId = undefined
+    throwIt()
+  }
+  hurl.onpointercancel = hurl.onlostpointercapture = e => {
+    if (throwId !== e.pointerId) return
+    throwId = undefined
+    cancelThrow()
+  }
+  hurl.onclick = e => {
+    if (e.detail || throwId != null) return
+    windUp()
+    throwIt()
+  }
+  duck.oncontextmenu = jump.oncontextmenu = hurl.oncontextmenu = e => e.preventDefault()
 
   function release(keepWalk = false) {
     if (stickId != null) {
@@ -105,6 +128,11 @@ export function touchWalk({ el, modal, keys, s, paddling, grasp, interact, jumpO
     }
     if (duckId != null && duck.hasPointerCapture(duckId)) duck.releasePointerCapture(duckId)
     if (swimId != null && jump.hasPointerCapture(swimId)) jump.releasePointerCapture(swimId)
+    if (throwId != null) {
+      if (hurl.hasPointerCapture(throwId)) hurl.releasePointerCapture(throwId)
+      throwId = undefined
+      cancelThrow()
+    }
     // Keep only a tapped crouch through a map visit. Never latch a held thumb.
     if (!keepWalk || !stay || duckId != null) {
       stay = swam = false

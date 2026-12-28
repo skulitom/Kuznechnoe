@@ -4678,7 +4678,8 @@ function navigate(groundStep, preview) {
   const gestures = viewGestures((finger, e) => {
     if (touchLook(finger, e, s, tuning, innerWidth, innerHeight)) dirty = true
   })
-  const touch = touchWalk({ el, modal, keys, s, paddling, grasp, interact, jumpOrStand })
+  const touch = touchWalk({ el, modal, keys, s, paddling, grasp, interact, jumpOrStand,
+    windUp, throwIt, cancelThrow: () => tosses?.cancel() })
   window.addEventListener('resize', () => touch.release(true))
   let sparkPointer
   // A held thumb or drag belongs to the view where it started.
@@ -5027,21 +5028,6 @@ function navigate(groundStep, preview) {
     if (e.button === 2) throwIt()
     else if (e.button === 0 && finePointer()) endPress()
   }, true)
-  const hurl = el('throw')
-  hurl.onpointerdown = (e) => {
-    e.preventDefault()
-    hurl.setPointerCapture(e.pointerId)
-    windUp()
-  }
-  hurl.onpointerup = throwIt
-  hurl.onpointercancel = () => tosses.cancel()
-  hurl.oncontextmenu = (e) => e.preventDefault()
-  // From a keyboard it is a gentle toss.
-  hurl.onclick = (e) => {
-    if (e.detail) return
-    windUp()
-    throwIt()
-  }
   // The right button draws or moves the view, and may be let go over a label or a button.
   window.addEventListener('contextmenu', e => {
     if ((s.mode === 'map' || s.mode === 'aerial') && !e.target.closest?.('input, a, dialog')) e.preventDefault()
