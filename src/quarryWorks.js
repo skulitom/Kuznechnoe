@@ -125,6 +125,14 @@ function granite() {
     const x = .383 * sin(i * 12)
     if (abs(x) > .108) parts.push(face(x, -.166 + .033 * sin(i * 29), -.038, .016, .005, i % 3 ? steel : zinc, -.34))
   }
+  // The two veins run behind the stamped weight. The same tilt and
+  // pigments survive the cuts in the sample and the die on the flywheel.
+  for (const [at, colour] of [[-.151, 0xbbe7ef], [-.183, 0xe6a871]]) {
+    for (const side of sides) {
+      const a = .106 * side, b = .396 * side
+      parts.push(line(a, at + a * .032, b, at + b * .032, -.0374, .006, colour))
+    }
+  }
   return merge(parts)
 }
 

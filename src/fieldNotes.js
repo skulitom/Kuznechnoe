@@ -198,6 +198,12 @@ function observed(s, bag, keep) {
       `As soon as both soles left the plate, the ring lifted. Straight from the Rovnoye scales to the green hatch on wagon ${sampleWagon}. Passenger weight 0 g.`])
   note(bag.weighbill === 3 || bag.paperSeen?.('meterStrip'), 'shift', 'pulse', ['Обратная линия', 'Return line'],
     ['Один импульс. В карьере 23:59:59, на подстанции уже 06:00.', 'The same pulse reads 23:59:59 at the quarry and 06:00 at the substation.'])
+  note(bag.paperSeen?.('meterStrip', true), 'shift', 'circuit', ['На обороте ленты', 'On the back of the strip'],
+    ['Стрелка счётчика за нулём. От двух жёлтых контактов провода тянутся к паре телефонов.',
+      'The needle is below zero. Wires run from two yellow contacts to a pair of phones.'])
+  note(knows('line-tag'), 'shift', 'line-tag', ['Две трубки', 'Two handsets'],
+    ['Когда пошёл ток с карьера, на реле проступили два телефона. Белый и чёрный. Между ними один провод.',
+      'When the quarry current came through, a pair of phones appeared on the relay. Black and ivory, with a single wire between them.'])
   note(bag.weighbill >= 3, 'shift', 'print', ['Накладная', 'Waybill'],
     ['С карьера списали 18 часов. Кузнечному выдали один вторник. Подпись моя.', 'The quarry was debited 18 hours. Kuznechnoe was issued one Tuesday. My handwriting.'])
   note(knows('roll-back') || bag.counterfoil, 'shift', 'roll-back', ['На пальцах', 'Carbon fingers'],

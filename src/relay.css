@@ -1,4 +1,20 @@
 dialog.glass.relay { width: min(94vw, 434px); padding: clamp(15px, 4vw, 26px) }
+.relayPanel { position: relative }
+.relayPair {
+  display: none;
+  position: absolute;
+  right: 44px;
+  top: -4px;
+  width: min(25%, 87px);
+  pointer-events: none;
+  background: #efdeb4;
+  border: 2px solid #ae895e;
+  border-radius: 5px;
+  transform: rotate(-2deg);
+}
+.relayPanel[data-live] .relayPair { display: block }
+.relayPair svg { display: block; width: 100% }
+.relayPanel[data-live] h2 { margin-right: calc(26% + 46px) }
 .relayPanel h2 { margin: 0 26px 18px 0; font-size: 20px }
 .relayPanel h2 small { color: #efc780; margin-left: 9px; font: 650 15px monospace }
 .relayCase {
@@ -150,10 +166,11 @@ dialog.glass.relay { width: min(94vw, 434px); padding: clamp(15px, 4vw, 26px) }
   .relayPanel[data-live]:not([data-charged]) .relayRay { animation: meterBeam 2.5s infinite alternate }
   @keyframes meterBeam { from { fill: #ffbf44 } to { fill: #fffbdb } }
 }
-@media (min-width: 530px) and (max-height: 490px) {
+@media (min-width: 530px) and (max-height: 715px) {
   dialog.glass.relay { width: min(94vw, 700px); max-width: 94vw; padding: 14px }
   .relayPanel { display: grid; grid-template-columns: 1fr 1fr; gap: 10px }
-  .relayPanel h2 { grid-column: 1/-1; margin-bottom: 3px }
+  .relayPanel h2 { grid-column: 1/-1; margin-bottom: 5px }
+  .relayPanel .relayPair { right: 46px; width: 77px; top: -2px }
   .relayCase { grid-row: 2 / 4; padding: 10px }
   .relayPanel button[data-ground] { margin: 0 }
   .relayPanel [role=status] { grid-column: 1/-1 }

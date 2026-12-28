@@ -118,7 +118,12 @@ def exercise(p, midnight=False):
     p.click(f'[data-shift="{direction}"]')
     until(p, 's.phone.weighbill===2')
     assert 'Home printer' in read_sheet(p, 'meterStrip')
+    assert 'meter contacts' not in p.text_content('#questList')
+    p.keyboard.press('f')
+    p.locator('.looseSheet .lineDrawing').wait_for()
+    assert 'ivory' in p.get_attribute('.looseSheet .lineDrawing', 'aria-label')
     close_sheet(p)
+    objective(p, 'Check the meter contacts')
 
     p.evaluate("location.hash='walk=61.12214859,29.88247087,291.80,32.83,65,25'")
     objective(p, 'Check the printer at home')

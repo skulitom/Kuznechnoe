@@ -881,7 +881,12 @@ Someone who skips the flat experiment can recognise the stamp here first.
 
 ## A chair on the line
 
-**Playable.** Connect the duty meter, lift the black handset and dial. Watch the ivory phone next
+**Playable.** A person who starts at the quarry can turn over the meter strip. The reverse shows
+the negative current, the two yellow contacts and a black telephone sharing a lead with an ivory
+one. Someone coming from the yard can find the very same picture on the relay once it draws
+power. The picture belongs to the person looking at it. Power belongs to the whole group.
+
+Lift the black handset and dial. Watch the ivory phone next
 to it. It starts ringing **before the last digit**. A second tap and a green eye stay in the
 player's line of sight. If somebody hangs up the black phone the light still waits.
 
@@ -934,7 +939,7 @@ Give the player a lead only after they have actually tried the control.
 
 | Touch | If it sticks | What changes |
 | --- | --- | --- |
-| The red wheel | A block with a blue vein on scales. Restore the test block, compare the meter strips and take the waybill from your printer. | The wheel punches one of the two times above it. The little screen tells you which. |
+| The red wheel | A block on scales. Its blue and copper veins repeat in the actual test block, in the jaws and in the first layer at the wagon. Restore it, compare the strips and read the waybill from your printer. | The wheel punches one of the two times above it. The little screen tells you which. |
 | The green shade | Two phones. Answer the ivory one at the [duty desk](#a-chair-on-the-line). | The lamp casts the missing shadow on the rug. The minute on the screen changes. A flashlight on the shade works too. |
 | The hanging strip | A nail on a string beside a green hatch. Return a [marked sample](#the-granite-run) and print again. | Your granite scratch folds under the sheet. The pencil line on the original envelope stays on the paperwork from home. |
 

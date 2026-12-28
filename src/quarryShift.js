@@ -131,6 +131,8 @@ function block(bits, restored) {
     <path fill="#777775" stroke="#37474a" stroke-width="2"
       d="M64 32H276V42${right ? 'l-16 7 16 6 -16 7 16 6' : 'v26'}V85H64V63${left ? 'l16-9-16-10' : 'V44'}Z"/>
     <path fill="url(#aggregate)" opacity=".65" d="M65 34H275V42${right ? 'l-16 7 16 6 -16 7 16 6' : 'v26'}V84H65V63${left ? 'l16-9-16-10' : 'V44'}Z"/>
+    <path stroke="#bbe7ef" stroke-width="3" d="M${left ? '79 53' : '65 54'}L275 38"/>
+    <path stroke="#e6a871" stroke-width="4" d="M65 77L${right ? '260 62' : '275 61'}"/>
     <g fill="#fff7dc" font-family="monospace" font-weight="bold" font-size="17" text-anchor="middle">
       <path fill="#3b4e50" d="M132 44h76v28h-76z"/><text x="170" y="64">7–20</text>
     </g></svg>`

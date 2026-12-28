@@ -1,3 +1,4 @@
+import { lineDrawing } from './lineDrawing.js'
 import { durations } from './ailments.js'
 import { feederState, feederReading, lightReserve } from './feeder.js'
 import { hasLight } from './wornTools.js'
@@ -37,6 +38,7 @@ function testButton(id, n) {
 export function relayPanel() {
   return `<section class="relayPanel">
     <h2>${tr('Обратная линия', 'Return line')} <small>7–20</small></h2>
+    <div class="relayPair">${lineDrawing()}</div>
     <div class="relayCase">
       ${scale()}
       <div class="relayLamps">
@@ -86,6 +88,7 @@ export function openRelay({ s, bag, modal, dialog, valid, sound, connect, ground
     last = key
     page.style.setProperty('--amps', (mine ? -55 : town > .5 ? 50 : 0) + 'deg')
     page.toggleAttribute('data-live', engaged)
+    if (engaged && !bag.knows('line-tag')) bag.learn('line-tag', true)
     page.toggleAttribute('data-grid', town > .5)
     page.toggleAttribute('data-mine', mine)
     reserve.textContent = lightReserve(s, bag)

@@ -376,12 +376,23 @@ export function dayPlan(bits, s, bag, limit = 2) {
   }
   const proofs = bag?.postmarks
   const flash = flashAvailable(s, bag)
-  const traceLine = current(issued) && followPostmark(s, bag, proofs, flash)
+  const circuit = bag?.paperSeen?.('meterStrip', true)
+  const unanswered = bag && !bag.knows('direct-line') && !s?.direct?.answered
+  const pair = unanswered && (circuit || bag.knows('line-tag'))
+  const traceLine = pair && !s?.feederOn && (circuit || current(clues.meter)) || current(issued) && followPostmark(s, bag, proofs, flash)
   if (traceLine && !current(clues.meter)) {
-    order.unshift('post-line')
-    add('post-line', 0, ['Под уголком ночного штампа — телефон и счётчик. Красным карандашом подписано «Старая подстанция».',
-      'The corner of the night postmark hides a telephone and a meter. “Old substation” in red pencil.'],
-      ['Найти счётчик с рисунка', 'Find the meter in the sketch'])
+    if (circuit) {
+      order.unshift('circuit')
+      add('circuit', 0, ['На обороте ленты стрелка счётчика за нулём. Под ней два жёлтых контакта.',
+        'The back of the meter strip shows a needle below zero and two yellow contacts underneath.'],
+        ['Проверить контакты счётчика', 'Check the meter contacts'])
+      leads.get('circuit').paper = 'meterStrip'
+    } else {
+      order.unshift('post-line')
+      add('post-line', 0, ['Под уголком ночного штампа — телефон и счётчик. Красным карандашом подписано «Старая подстанция».',
+        'The corner of the night postmark hides a telephone and a meter. “Old substation” in red pencil.'],
+        ['Найти счётчик с рисунка', 'Find the meter in the sketch'])
+    }
   }
   if (!s?.feederOn && (current(clues.meter) || current(feeder)) &&
     (traceLine || !current(feeder) || !flash && bag?.parcels.some(p => !p.ready && !p.nightOnly) && !bag.expressUsed) &&
@@ -642,6 +653,21 @@ export function dayPlan(bits, s, bag, limit = 2) {
     examine('insert', 'summitCopy')
     order.unshift('insert')
   }
+  if (unanswered && (s?.direct || pair && s?.feederOn)) {
+    if (s.direct || area === 'station') order.unshift('handsets')
+    else order.push('handsets')
+    if (s.direct) add('handsets', 0,
+      ['Щелчок. На белом телефоне горит зелёный глазок.',
+        'A click. There’s a green light on the ivory set.'],
+      ['Ответить на звонок', 'Answer the ringing phone'])
+    else add('handsets', 0, bag.knows('line-tag')
+      ? ['В реле проявились два телефона с дежурного стола. Диск для набора есть только у чёрного.',
+        'The pair on the relay look like the phones on the duty desk. Only the black one has a dial.']
+      : ['На схеме два телефона, а провод один. Старая подстанция.',
+        'Two phones and a single wire on the diagram. Old substation.'],
+      ['Проверить пару телефонов', 'Try the paired phones'])
+    if (circuit) leads.get('handsets').paper = 'meterStrip'
+  }
   const press = pressLead(s, bag)
   if (press) {
     const [id, text, detail] = press
@@ -674,6 +700,7 @@ export function questRows(bits, s, bag) {
 export function dayContext(s, bag) {
   return [neighbourhood(s), s.sharedJournal, bag.flashCell, bag.flashCell && flashAvailable(s, bag), bag.knows('bin'), bag.knows('bin') && !bag.parcel && bag.revision, bag.focusLead, canStore(s, bag), s.season, s.timeOfDay, s.grandma?.basket, s.strandPower, s.strandWire, !!(s.strandA || s.strandB), !!(s.strandA && s.strandB), s.strandLatch, s.foldOn, s.surveyOn, s.feederOn, bag.expressUsed,
     bag.paperSeen?.('rubbing', true), bag.paperSeen?.('calendarLeaf', true), bag.knows('wagon-leaf'),
+    bag.paperSeen?.('meterStrip', true), bag.knows('line-tag'), bag.knows('direct-line'), !!s.direct, s.direct?.answered,
     bag.knows('wire-stamp'), bag.knows('sample'), bag.knows('spill'), bag.knows('granite-run'), bag.knows('blank-press'), bag.knows('day-press') && bag.revision, s.roomProof?.cue, s.roomProof?.stamps, s.roomProof?.filed,
     s.watch?.day, bag.fitted('lens'), bag.fitted('felt'), bag.signed.size, bag.stampCount, bag.weighbill, bag.benchTicket, bag.knows('roll-back'), bag.tracingCount, bag.counterfoil, bag.roubles >= stampPrice,
     bag.hasPaper?.('waybill'), bag.hasPaper?.('workOrder'), bag.hasPaper?.('duplicate'), bag.hasPaper?.('reply'),

@@ -97,6 +97,8 @@ function bench(bits, id) {
     <path fill="#c6b9a3" d="M219 169L235 155H366L381 169Z"/>
     <path d="${block}" fill="#999493" stroke="${ink}" stroke-width="2"/>
     <path d="${block}" fill="url(#${id}mica)"/>
+    <path d="M${left ? '232 189' : '220 190'}L380 176" stroke="#bbe7ef" stroke-width="3"/>
+    <path d="M220 209L${right ? '369 196' : '380 195'}" stroke="#e6a871" stroke-width="3"/>
     <path fill="#3b4e50" d="M262 177H338V205H262Z"/>
     ${label(300, 198, '7–20', 20)}
     ${label(300, 248, mass(bits), 22, '#f7cb6d')}`

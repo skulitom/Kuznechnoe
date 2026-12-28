@@ -156,6 +156,31 @@ test('ordinary repairs stay off the tracker and only concrete observations suppl
   assert.deepEqual(leads(clues.air), [])
 })
 
+test('the telephone circuit follows a real diagram or an actual ring, never just a shared power flag', t => {
+  const bag = walk(t, { issued: true, neural: true, weighbill: 2, delivered: true })
+  const s = { x: 458, z: -104, watch: { day: 4 }, sharedJournal: true }
+  const leads = () => dayPlan(questBits(s, bag), s, bag, Infinity)
+  assert.ok(readPaper('meterStrip', bag, 4))
+  assert.ok(!leads().some(row => row.task === 'circuit'))
+  s.feederOn = true
+  assert.ok(!leads().some(row => row.task === 'handsets'))
+  assert.ok(readPaper('meterStrip', bag, 4, true))
+  assert.equal(leads()[0].text[1], 'Try the paired phones')
+  assert.equal(leads()[0].paper, 'meterStrip')
+  s.feederOn = false
+  assert.equal(leads()[0].text[1], 'Check the meter contacts')
+  assert.doesNotMatch(JSON.stringify(leads()), /garage|stamp hides|lamp|chair/)
+  s.direct = { age: 0 }
+  assert.equal(leads()[0].text[1], 'Answer the ringing phone')
+  s.direct.answered = true
+  assert.ok(!leads().some(row => row.task === 'handsets'))
+  assert.ok(!bag.knows('direct-line'))
+  assert.ok(bag.learn('direct-line'))
+  delete s.direct
+  assert.ok(!leads().some(row => ['circuit', 'handsets'].includes(row.task)))
+  assert.ok(!bag.knows('line-tag'))
+})
+
 test('tea, the hook and the mark follow the actual conversation', t => {
   const bag = registered(t), s = { x: 1211, z: 94 }
   const todo = () => questRows(questBits(s, bag), s, bag).filter(row => !row.done).map(row => row.text)

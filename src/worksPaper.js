@@ -1,3 +1,4 @@
+import { lineDrawing } from './lineDrawing.js'
 import { sampleWagon } from './wagonNumbers.js'
 import { ticketDrawing } from './benchTicket.js'
 import { copyLandscape } from './carbonStop.js'
@@ -170,6 +171,25 @@ function waybill(bits, bag) {
   return { front: sheet('waybill', front, '#e0ebd7'), back: sheet('waybill', back, '#d2dfdf') }
 }
 
+function circuit() {
+  const mark = tr('ОБРАТНАЯ ЛИНИЯ', 'RETURN LINE')
+  const contact = (x, n) => `<circle cx="${x}" cy="248" r="19" fill="#e4b34e" stroke="#7d4d2c" stroke-width="3"/>
+    ${text(x, 255, n, 20)}`
+  return `${text(170, 127, tr('Старая подстанция', 'Old substation'), 19, 'middle', blue)}
+    <path stroke="${blue}" stroke-width="3" fill="none" d="M85 248H255M170 248V203M85 248V271H110V295M255 248V271H230V295"/>
+    <g transform="translate(170 219)">
+      <path d="M-65 2a65 65 0 0 1 130 0Z" fill="#fff5d6" stroke="${ink}" stroke-width="4"/>
+      <path d="M-54 -5Q-52-22 -36-38" fill="none" stroke="#de8a63" stroke-width="11"/>
+      <path stroke="${ink}" stroke-width="2.5" d="M0-59V-47M-23-55l4 10M23-55l-4 10M43-39l-7 8"/>
+      <path stroke="${rust}" stroke-width="5" d="M0-7L-48-28"/>
+      <circle cy="-8" r="7" fill="${ink}"/>
+      ${text(0, -28, '0')}${text(-35, -11, '−', 17, 'middle', rust)}${text(35, -11, '+')}
+    </g>
+    ${contact(85, 'I')}${contact(255, 'II')}
+    ${place(lineDrawing(), 45, 280, 250, 90)}
+    ${stamp(mark, 399)}`
+}
+
 export function worksPaper(id, s, bag, bins) {
   const bits = s.discoveries
   const face = (body, color) => ({ front: sheet(id, body, color) })
@@ -189,10 +209,13 @@ export function worksPaper(id, s, bag, bins) {
         stamp(tr('Счётчик дежурки', 'Duty room meter'), 394, blue)),
       back: sheet(id, netWeight(), '#ebe0c2'),
     }
-    case 'meterStrip': return face(row(133, tr('Весовая ', 'Scales ') + mark(bits), '23:59:59') +
-      trace(bits, true) + row(298, tr('Подстанция', 'Substation'), '06:00:00') +
-      stamp(tr('На дом · факс', 'Home printer'), 348) +
-      claimStamp(bag.claim?.mark, 287, 382, .77) + signature(bag))
+    case 'meterStrip': return {
+      front: sheet(id, row(133, tr('Весовая ', 'Scales ') + mark(bits), '23:59:59') +
+        trace(bits, true) + row(298, tr('Подстанция', 'Substation'), '06:00:00') +
+        stamp(tr('На дом · факс', 'Home printer'), 348) +
+        claimStamp(bag.claim?.mark, 287, 382, .77) + signature(bag)),
+      back: sheet(id, circuit()),
+    }
     case 'waybill': return waybill(bits, bag)
     case 'counterfoil': return {
       front: sheet(id, row(133, tr('Клеть №7', 'Cage 7'), '23:59:59') +

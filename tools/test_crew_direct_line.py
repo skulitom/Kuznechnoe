@@ -32,11 +32,17 @@ def power(p):
     meter(p)
     take(p, 'connect return line')
     until(p, 's.feeder.engaged')
-    p.wait_for_selector('.relayPanel[data-live]')
+    p.wait_for_selector('.relayPanel[data-live] .lineDrawing')
+    if p.viewport_size and p.viewport_size['height'] >= 520 and p.viewport_size['width'] >= 530:
+        assert p.locator('dialog.relay').evaluate('d => d.scrollHeight <= d.clientHeight + 1')
+    assert 'line-tag' in saved(p)['learned']
+    assert 'direct-line' not in saved(p)['learned']
     p.click('#dismiss')
+    p.locator('#questList').filter(has_text='Try the paired phones').wait_for(state='attached')
 
 
 def answer(p):
+    p.locator('#questList').filter(has_text='Answer the ringing phone').wait_for(state='attached')
     take(p, 'answer the ivory phone')
     p.locator('#shopDoor:visible').filter(has_text='Put the ivory handset back').wait_for()
     assert 'direct-line' in saved(p)['learned']
@@ -50,6 +56,7 @@ def exercise(pages):
     if len(pages) > 1:
         listener = pages[1]
         until(listener, 's.feeder.engaged')
+        assert 'line-tag' not in saved(listener).get('learned', [])
         aim(listener, at['listener'], at['ivory'])
     aim(host, at['caller'], at['black'])
     take(host, 'lift the handset')

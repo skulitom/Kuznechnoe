@@ -101,6 +101,7 @@ test('the same open meter follows a local or remote connection and rechecks stal
       connect() { ++connections; s.feederOn = true } })
     const click = button => page.onclick({ target: { closest: () => button } })
     assert.ok(!lever.hidden && socket.hidden)
+    assert.ok(!bag.knows('line-tag'))
     assert.match(label.textContent, /Заземлиться · 60 с/)
     click(earth)
     assert.equal(s.grounded, 60)
@@ -114,6 +115,7 @@ test('the same open meter follows a local or remote connection and rechecks stal
     if (remote) s.feederOn = true
     click(lever)
     assert.equal(connections, remote ? 0 : 1)
+    assert.ok(bag.knows('line-tag') && !bag.knows('direct-line'))
     assert.ok(lever.hidden && !socket.hidden && !socket.disabled)
     s.overnight.gear = false
     click(socket)
