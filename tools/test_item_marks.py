@@ -78,6 +78,20 @@ def exercise(p):
     assert tab.evaluate('el => document.activeElement === el')
     tab.press('Enter')
 
+    # Another control takes the press before the first move. Hovering
+    # afterward must not leave the slip lifted and out of reach.
+    pieces.first.scroll_into_view_if_needed()
+    box = pieces.first.bounding_box()
+    x, y = box['x'] + box['width'] / 2, box['y'] + box['height'] / 2
+    pieces.first.evaluate("""slip => slip.closest('dialog').addEventListener('pointerdown',
+        e => e.currentTarget.setPointerCapture(e.pointerId), {once:true})""")
+    p.mouse.move(x, y)
+    p.mouse.down()
+    p.mouse.move(x, y - box['height'])
+    p.mouse.up()
+    p.mouse.move(x + 10, y)
+    assert not p.locator('.carbonAssembly [data-lifted], .carbonAssembly [data-over]').count()
+
     # Mix dragging, a rejected tap and a keyboard retry on the same sheet.
     pieces.first.drag_to(p.locator('[data-die=watch]'))
     p.wait_for_selector('[data-die=watch].inked[data-fresh]')

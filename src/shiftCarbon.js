@@ -4,6 +4,7 @@ import { tr } from './language.js'
 import { completeSet, imprintDigits, punchOrder } from './imprintPlan.js'
 import { money } from './money.js'
 import { stampPrice } from './pocket.js'
+import { pointerDrag } from './pointerDrag.js'
 
 const symbols = {
   watch: '<circle cx="16" cy="16" r="12"/><path d="M16 5v2m0 18v2M5 16h2m18 0h2M16 10v6l5 3"/>',
@@ -158,8 +159,13 @@ export function openCarbon({ page, bag, valid, sound, failed, back, printed }) {
   const board = card.querySelector('.carbonAssembly')
   const handle = card.querySelector('[data-press-carbon]')
   const live = () => valid() && page.contains(card) && bag.weighbill === 3 && !bag.counterfoil
+  function bindPieces() {
+    for (const piece of board.querySelectorAll('[data-rubbing]')) pointerDrag(piece, e => lift(piece, e))
+  }
+  bindPieces()
   function redraw(focus) {
     board.innerHTML = assembly(bag, press)
+    bindPieces()
     card.querySelector('#punchFeed').textContent = feed(press)
     if (handle) handle.disabled = !press.ready
     const next = board.querySelector(focus) || board.querySelector('[data-rubbing]') ||
@@ -201,17 +207,14 @@ export function openCarbon({ page, bag, valid, sound, failed, back, printed }) {
 
   // A short tap remains a native click. Pointer capture keeps a dragged slip
   // under the finger even when it crosses a gap between pins.
-  board.onpointerdown = e => {
-    const piece = e.target.closest('[data-rubbing]')
-    if (!piece || e.button !== 0 || !e.isPrimary || !live()) return
-    piece.setPointerCapture(e.pointerId)
+  function lift(piece, e) {
+    if (!e.isPrimary || !live()) return
     let over
     function target(event) {
       const die = document.elementFromPoint(event.clientX, event.clientY)?.closest('[data-die]')
       return die && board.contains(die) && !press.fitted(die.dataset.die) ? die : null
     }
-    piece.onpointermove = event => {
-      if (event.pointerId !== e.pointerId) return
+    function move(event) {
       const dx = event.clientX - e.clientX, dy = event.clientY - e.clientY
       if (!piece.hasAttribute('data-lifted') && Math.hypot(dx, dy) < 6) return
       piece.setAttribute('data-lifted', '')
@@ -220,18 +223,17 @@ export function openCarbon({ page, bag, valid, sound, failed, back, printed }) {
       over = target(event)
       over?.setAttribute('data-over', '')
     }
-    piece.onpointerup = event => {
-      if (event.pointerId !== e.pointerId || !piece.hasAttribute('data-lifted') || !live()) return
+    function up(event) {
+      if (!piece.hasAttribute('data-lifted') || !live()) return cancel()
       const die = target(event)
       if (die) place(piece.dataset.rubbing, die.dataset.die)
       else redraw('[data-rubbing="' + piece.dataset.rubbing + '"]')
     }
-    piece.onlostpointercapture = event => {
-      if (event.pointerId !== e.pointerId) return
-      piece.onpointermove = piece.onpointerup = piece.onlostpointercapture = null
+    function cancel() {
       piece.removeAttribute('data-lifted')
       piece.style.translate = ''
       over?.removeAttribute('data-over')
     }
+    return { move, up, cancel }
   }
 }
