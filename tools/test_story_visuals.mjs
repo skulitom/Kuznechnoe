@@ -47,6 +47,26 @@ test('overnight previews separate deposited stacks from loose ones and never cha
   assert.deepEqual(bag.state(), before)
 })
 
+test('the lid carries only the marks of actual slots, including shared repairs', () => {
+  const bag = load(data)
+  const draw = limit => collectionPanel(bin, bag, icon, 0, { ...s, overnight: { gear: true, limit } }, true)
+  toggleLanguage()
+  assert.doesNotMatch(draw(0), /data-mail-clock|many openings|Forecast/i)
+  for (let level = 0; level <= 3; level++) {
+    const panel = draw(level)
+    const row = panel.match(/<span class="slotStamps"[^]*?<\/span>/)[0]
+    assert.equal(row.includes('data-mail-clock'), level > 0)
+    assert.ok(row.includes(['Parcel', 'Clock', 'Cloud', 'Leaf'].slice(0, level + 1).join(' · ')))
+    assert.equal(row.match(/<i>/g).length, level + 1)
+    assert.ok(!bag.knows('mail-clock'))
+  }
+  assert.ok(bag.deposit('buratino', binKey(bin), 2, true, true))
+  assert.match(draw(2), /<i class="filled">/)
+  bag.nextDay()
+  assert.ok(bag.collect('other'))
+  assert.match(draw(2), /One bin. Many openings./)
+})
+
 test('parcel seals follow pickup and only permit retrieval at eligible lids', () => {
   const bag = load(data)
   bag.recycle(3)

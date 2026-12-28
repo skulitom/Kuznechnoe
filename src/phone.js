@@ -1057,9 +1057,9 @@ export function makePhone({ modal, dialog, icon: drawIcon, inspectItem, turnStam
     if (previous && pos != null && !stacked && id !== 'helmet') bag.moveCells([previous, pos])
     if (place === 'light') flashlightButton?.()
     const pair = place === 'hands' || place === 'feet'
-    // A removed layer lands in the grid. Clear the popover from that
-    // square even when an ordinary jacket or trousers is still underneath.
-    if (outfit || !id && (pair || place === 'coat' || place === 'legs')) row.open = false
+    // The returned item can land under this popover, including after
+    // visiting Objectives. Leave its square open for dragging and Inspect.
+    if (outfit || !id) row.open = false
     gearChanged?.(outfit || pair ? 'rip' : undefined)
     planning = false
     chosen = id ?? previous

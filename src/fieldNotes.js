@@ -1,5 +1,5 @@
 import { sampleWagon } from './wagonNumbers.js'
-import { dialId } from './dialPlan.js'
+import { dialId, matchingClock } from './dialPlan.js'
 import { story } from './gameMode.js'
 import { imprintDigits } from './imprintPlan.js'
 import { tr } from './language.js'
@@ -78,6 +78,9 @@ function observed(s, bag, keep) {
       'The token was under the second sheet. Both sheets had the same date.'])
   note(bag.delivered || knows('bin'), 'bin', 'bin', ['Смена открыта', 'Clocked in'],
     ['Баки платят за пустую тару и принимают посылки. Получать у другой крышки.', 'Bins pay for empties and accept parcels. Collection is at a different lid.'])
+  note(knows('mail-clock'), 'bin', 'mail-clock', ['Второе место', 'Second slot'],
+    ['Под крышкой ряд окошек. Над первым посылка, над вторым часы.',
+      'A row of slots under the lid. A parcel on the first, a clock on the second.'])
   note(bag.paperSeen?.('receipt'), 'bin', 'receipt', ['Ночная квитанция', 'Night receipt'],
     ['Посылка одна. Пассажир один. Подпись продавлена в четырёх местах.', 'One parcel. One passenger. Four dents where the signature should be.'])
 
@@ -171,6 +174,9 @@ function observed(s, bag, keep) {
       'The lining handed me my parcel. The box stayed behind. The tag has gone cold until morning.'])
   note(knows('dial'), dialId, 'dial', ['Первый контакт', 'First contact'],
     ['Радиодеталь встала в гнездо. На приборе ожил переключатель.', 'A radio part clicked into the socket. A switch on the instrument came to life.'])
+  note(matchingClock(bag), dialId, 'clock-slot', ['Знакомые часы', 'The same clock'],
+    ['Первое деление на приборе, второе место под крышкой бака. У часов даже стрелки стоят одинаково.',
+      'First mark on the dial, second slot under the bin lid. Even the hands of the little clocks agree.'])
   note(knows('updraft'), dialId, 'updraft', ['Местные осадки', 'Local showers'],
     ['Красная кнопка даёт прогноз для одной детали. Дождь идёт от неё вверх. Под крышей тоже.',
       'The red button gives a forecast for a single part. Rain falls up from it. Even indoors.'])

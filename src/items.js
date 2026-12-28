@@ -175,6 +175,27 @@ const tastes = {
 }
 // The name of anything one can pick, buy or cook.
 export const titleOf = id => tr(...(apparelName(id) ?? kinds[id]?.[1] ?? food(id).name))
+// This text is also visible in the right-click menu. Only describe
+// what a walker can handle here. Inspect keeps the individual field notes.
+function firstImpression(id, bag) {
+  if (id === hookId) {
+    if (bag.knows?.('hook')) return ['Кольцо остаётся на месте. Подтягивает меня', 'The ring stays put. I get reeled in']
+    return ['На синей рукоятке две шерстяные петельки. Одна совсем короткая',
+      'Two loops of wool on the blue handle. One is very short']
+  }
+  if (id === wireId) {
+    if (bag.knows?.('wire')) return ['Попадаю в одну клемму. Провод сам находит вторую', 'Hit one contact. The wire finds the other']
+    return ['Сзади на катушке латунная пластинка. Держится на четырёх винтах',
+      'A brass plate on the back of the reel, held by four screws']
+  }
+  if (id === mapperId && !bag.knows?.('map')) return ['На стекле мои следы. Даже там, где я шёл без карты',
+    'My trail is on the glass. Even the part I walked without a map']
+  if (id === dialId && !bag.knows?.('updraft')) return ['Часы, облако и листок на одной шкале. Красная кнопка отполирована до блеска',
+    'A clock, a cloud and a leaf on one scale. The red button is polished smooth']
+  if (id === dialId) return ['У каждой детали свой прогноз. Зонтик не прилагается',
+    'A separate forecast for each part. Umbrella sold separately']
+}
+
 function recoveryHint(id) {
   const note = story() && recoveryNote(id)
   return note ? ' ' + tr(...note) : ''
@@ -183,7 +204,8 @@ export function foodItem(id, bag) {
   const { name, way, portions: all } = food(id), rest = left(id, bag.portions(id)) - keeps(id), portions = all - keeps(id), amount = bag.amount(id)
   const [shape, colour] = pictures.get(id) ?? (way === 'drink' ? [CupSoda, '#ffb04d'] : [Cookie, '#e8bd72'])
   const noodles = ['kurochka', 'rollton', 'bigbon'].includes(id) ? 'doshirak' : id
-  const taste = (id !== 'thermos' || rest) && tastes[noodles] && tr(...tastes[noodles]).replace(/[^!.]$/, '$&.')
+  const label = story() && firstImpression(id, bag) || tastes[noodles]
+  const taste = (id !== 'thermos' || rest) && label && tr(...label).replace(/[^!.]$/, '$&.')
   const plain = id === 'thermos' ? tr('Пустой. Чай можно заварить на кухне в доме Новостроек, 4.', 'Empty. Brew more tea in the kitchen at 4 Novostroyek.')
     : isMushroom(id) ? tr('Пожарьте на кухне в доме Новостроек, 4, или на палке у костра.', 'Fry it in the kitchen at 4 Novostroyek, or on a stick over a campfire.')
     : isRare(id) ? tr('Редкая! Поставьте её на улице, когда стемнеет, и подожгите фитиль. Лучше позовите друзей.', 'A rare one! When it is dark, stand it outside and light the fuse. Better with friends.')

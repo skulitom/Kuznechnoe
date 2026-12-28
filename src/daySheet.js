@@ -8,7 +8,7 @@ import { tr } from './language.js'
 import { dayPlan, feeder, personalFinds } from './questTracker.js'
 import { dutyBearing } from './dutyRoute.js'
 import { chipCard, collectionNote, gearNote } from './collection.js'
-import { dialId } from './dialPlan.js'
+import { dialId, matchingClock } from './dialPlan.js'
 import { mapEquipped, returnStops } from './returnVisit.js'
 import { titleOf } from './items.js'
 import { mapperId } from './mapperPlan.js'
@@ -27,15 +27,20 @@ export function tickets(s, bag, icon, bearingTo, obstacle) {
       ${icon(id === 'home' ? House : stop.icon || MapPin, 18)}
       <span>${tr(stop.shortRu, stop.name)}<small>${bearingTo({ x, z })}</small></span>${icon(ArrowUpRight, 16)}</button>`
   }).join('')
-  const note = !mapEquipped(bag) ? tr('Закрепи карту в снаряжении для телепортации.', 'Equip the map to teleport.')
+  const known = bag.knows?.('map')
+  const note = !mapEquipped(bag) ? tr('Закрепи карту, чтобы выбрать знакомое место.', 'Equip the map to choose a familiar place.')
     : tr('Карта запоминает места, куда ты дошёл пешком.', 'Your map remembers places you reach on foot.')
-  return `<section class="dayRides"><h3>${bagArt({ id: mapperId })}${tr('Телепортация', 'Teleport')}</h3>
+  const title = known ? tr('Телепортация', 'Teleport') : tr('Вернуться по следам', 'Retrace your steps')
+  return `<section class="dayRides"><h3>${bagArt({ id: mapperId })}${title}</h3>
     ${rides ? `<div>${rides}</div>${travelMarks(icon, true, obstacle)}` : `<small role="status">${note}</small>`}</section>`
 }
 
 function storageNote(s, bag) {
   if (!s.neural || !s.overnight.gear) return tr('В полночь спишут припасы. Память списать не удалось.',
     'Midnight claims loose supplies. Memory proved harder to confiscate.')
+  if (matchingClock(bag))
+    return tr('В полночь содержимое сумки спишут. У второго места в баке такие же часы, как на приборе с подстанции.',
+      'Loose supplies expire at midnight. The clock on the second bin slot matches the one on the substation instrument.')
   return bag.knows('bin') || bag.delivered || bag.parcel
     ? tr('В полночь припасы в сумке спишут. Баки в опись не входят.',
       'Midnight confiscates loose supplies. The bins have diplomatic immunity.')

@@ -4,12 +4,12 @@ import { itemPicture } from './craftMaterials.js'
 import { food } from './foodPlan.js'
 import { tr } from './language.js'
 
-const symbols = [Clock3, Cloud, Leaf]
+export const socketSymbols = [Clock3, Cloud, Leaf]
 export function socketRows(bag, icon, disabled) {
   return sockets.slice(0, bag.dial + 1).map((id, i) => {
     const insert = i === bag.dial
     const action = insert ? tr('Вставить', 'Put in') : tr('Вынуть', 'Take out')
-    return `<div class="deckFace fitted">${icon(symbols[i], 19)}
+    return `<div class="deckFace fitted">${icon(socketSymbols[i], 19)}
       <i class="partSeat ${insert ? 'vacant' : ''}" data-part-seat="${id}">${itemPicture(id) || icon(Plug, 18)}</i><span>${tr(...food(id).name)}</span>
       ${i < bag.dial - 1 ? '' : `<button data-socket="${insert ? id : ''}" ${disabled || (insert && !bag.portions(id) ? 'disabled' : '')}>${action}</button>`}</div>`
   }).join('')
@@ -39,11 +39,11 @@ export function dialMenu({ s, bag, menu, company, close, icon }) {
     for (const [group, key] of groups) group.hidden = !canSet(best, key)
     if (hidden) return
     const shared = best > (own ?? -1)
-    const strip = symbols.map((symbol, i) => `<i class="${i < best ? 'on' : ''}">${icon(symbol, 17)}</i>`).join('')
+    const strip = socketSymbols.map((symbol, i) => `<i class="${i < best ? 'on' : ''}">${icon(symbol, 17)}</i>`).join('')
     panel.innerHTML = `<div>${shared ? icon(UsersRound, 17) : ''}<strong>${tr(...food(dialId).name)}</strong>${strip}</div>
       ${next ? `<button data-socket="${next}" ${ready ? '' : 'disabled'}>${icon(Plug, 18)}
         ${ready ? tr('Вставить ', 'Put in the ') + tr(...food(next).ask) : tr(...food(next).name)}
-        ${icon(symbols[own], 18)}</button>` : ''}`
+        ${icon(socketSymbols[own], 18)}</button>` : ''}`
   }
   return { sync, level }
 }

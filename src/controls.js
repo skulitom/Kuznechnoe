@@ -72,7 +72,7 @@ export function controlSheet({ icon, touch, mode, pad = false, tale = false, map
       ]
   const chart = [
     ...tale
-      ? [[tr('Телепортация', 'Teleport'), tr('со своей картой в снаряжении выберите место, где уже были, на карте или в разделе «Цели» в инвентаре.',
+      ? [[tr('Вернуться по следам', 'Retrace your steps'), tr('со своей картой в снаряжении выберите место, где уже были, на карте или в разделе «Цели» в инвентаре.',
         'Equip your own map. Choose a place you’ve visited on the map or under Objectives in Inventory.')]]
       : [[touch ? tr('Коснуться', 'Tap') : tr('Щёлкнуть', 'Click'), tr('выбрать точку старта', 'pick a starting point')]],
     ...(touch

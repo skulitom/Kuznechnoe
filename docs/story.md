@@ -420,7 +420,11 @@ always work. A missed experiment can wait for any later Tuesday.
   with other loose items. The player can find the devices again at their usual sites.
 - **In the mail.** Use an activated lid for one eligible stack per slot. Before delivery, recall it
   at the sending lid. After delivery, try a different lid. Start with one slot, gain one per Forecast
-  stage and one from the station. Money and recorded discoveries survive separately.
+  stage and one from the station. The row above the chute grows by a clock, a cloud and a leaf,
+  in the same order as the instrument. A luggage tag adds a suitcase. Show only available slots.
+  Anyone who opens the lid can notice the clock. To recognise it from the Forecast, a walker
+  also needs their own look at the instrument. Save the line about one bin and many openings
+  for someone who has actually received a parcel. Money and recorded discoveries survive separately.
 - **For money.** Look down. A bottle and a tin beside the steps. Two cartons, a bottle and
   another tin across the square. These are the same packages that were lying there yesterday.
   Each player can pick them up, even on their first walk. Keep a part for a project, or take

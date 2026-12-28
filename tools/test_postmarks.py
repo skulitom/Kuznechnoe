@@ -96,7 +96,11 @@ def phone_copy(p):
 
 def exercise(p):
     get_up(p)
+    assert 'mail-clock' not in state(p)['phone'].get('learned', [])
     open_bin(p)
+    assert p.get_attribute('[data-mail-clock]', 'aria-label') == 'Parcel · Clock'
+    until(p, "s.phone.learned?.includes('mail-clock')")
+    assert 'Many openings' not in p.inner_text('.collectionPanel')
     assert not p.locator('[data-check-post]').count()
     p.check('.binSort input[value=night]')
     p.click('[data-send-stack=alenka]')
@@ -165,6 +169,8 @@ def exercise(p):
     open_bin(p)
     assert '0 / 3' in p.inner_text('.collectionPanel h2')
     assert p.locator('.binBay').count()
+    assert 'Luggage' in p.get_attribute('.slotStamps', 'aria-label')
+    assert 'Many openings' in p.inner_text('.collectionPanel')
     p.click('[data-check-post]')
     p.wait_for_selector('[data-postmarks][data-aligned]')
     p.click('[data-fold]')

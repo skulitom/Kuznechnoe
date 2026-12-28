@@ -187,6 +187,7 @@ def teleport(pw):
     p.keyboard.press('i')
     p.click('[data-wear=map] [data-equipped=karta]')
     p.click('[data-wear=map] [data-clip=""]')
+    assert not p.locator('[data-wear=map][open]').count()
     p.click('[data-today]')
     assert not p.locator('[data-return]').count()
     assert 'Equip the map' in p.inner_text('.dayRides')

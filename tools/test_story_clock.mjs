@@ -385,7 +385,7 @@ test('a flashlight can stay stowed across saves and mornings, and each game has 
   assert.equal(load().wornTools().watch, 'watch')
 })
 
-test('overnight advice names bins only after activation and never offers remote deposits', t => {
+test('overnight advice needs a real lid and the instrument before it connects the two clocks', t => {
   const { load, clock } = town(t)
   const bag = load(), s = { watch: clock(), timeOfDay: 'morning', overnight: overnight(0) }
   const advice = () => daySheet(s, bag, () => '').split('class="daySaves"').at(-1)
@@ -427,9 +427,17 @@ test('overnight advice names bins only after activation and never offers remote 
   assert.ok(bag.registerKit())
   s.overnight = overnight(questBits(s, bag))
   bag.buyFood('alenka')
+  both(() => assert.doesNotMatch(advice(), /подстанц|substation|бак|bin\b/i))
+  assert.ok(bag.learn('bin'))
+  both(() => {
+    assert.match(advice(), /бак|bins?\b/i)
+    assert.doesNotMatch(advice(), repair)
+  })
+  assert.ok(bag.learn('mail-clock'))
+  s.overnight.limit = 1
   both(() => {
     assert.match(advice(), repair)
-    assert.match(advice(), /бак|bin\b/i)
+    assert.match(advice(), /бак|bins?\b/i)
     assert.doesNotMatch(daySheet(s, bag, () => ''), /data-save-stack|data-protect|Keep overnight|Сохранить до утра/)
     assert.doesNotMatch(advice(), /<button/)
   })

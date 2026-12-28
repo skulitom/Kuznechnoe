@@ -2909,6 +2909,7 @@ function openCollection(bin, paid, reserved) {
   walkDialog(collectionPanel(bin, bag, icon, tosses.empties(), s, friends.sharedStory, paid, reserved), 'collection')
   const panel = modal.querySelector('.collectionPanel')
   if (panel) bag.learn('bin')
+  if (panel?.querySelector('[data-mail-clock]')) bag.learn('mail-clock')
   modal.setAttribute('aria-label', tr('Пункт сбора', 'Collection point'))
   if (paid) panel.querySelector('.routePaid').scrollIntoView({ block: 'nearest' })
   panel.onclick = e => {

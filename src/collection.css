@@ -92,7 +92,19 @@ dialog.glass.collection:has(.collectionStamp) {
   padding: 14px 32px 13px 0;
   border-bottom: 1px dashed #f5d59b70;
 }
-.collectionPanel h2 { margin: 16px 0 8px; font-size: 22px }
+.collectionPanel h2 { margin: 16px 0 8px; font-size: 22px; flex-wrap: wrap }
+.collectionPanel h2 small, .slotStamps { display: inline-flex; align-items: center; gap: 7px }
+.slotStamps { gap: 4px }
+.slotStamps i {
+  display: grid;
+  place-items: center;
+  width: 23px;
+  height: 23px;
+  border: 1px solid #7adeca80;
+  border-radius: 5px;
+  color: #87e0d2;
+}
+.slotStamps .filled { color: #183434; background: #87e0d2 }
 .collectionPanel p { margin: 8px 0 16px; font-size: 14px; line-height: 1.48 }
 .sendStacks { display: grid; gap: 7px }
 @media (min-width: 680px) {

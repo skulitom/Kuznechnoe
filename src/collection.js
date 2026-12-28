@@ -2,7 +2,8 @@ import { freightPaper } from './freightRide.js'
 import { boardingStub } from './benchTicket.js'
 import { carbonLabel } from './pencil.js'
 import { tokenArt } from './tokenArt.js'
-import { ArrowRight, Check, Compass, Clock, Moon, Package, Flashlight, Stamp, Sunrise, Trash2, Zap } from 'lucide'
+import { ArrowRight, Check, Compass, Clock, Moon, Package, Flashlight, Luggage, Stamp, Sunrise, Trash2, Zap } from 'lucide'
+import { socketSymbols } from './dialMenu.js'
 import { bagArt } from './bagArt.js'
 import { binKey } from './claimPlan.js'
 import { titleOf } from './items.js'
@@ -146,6 +147,20 @@ function schedule(fast, flash, icon) {
   </div>`
 }
 
+// The punched plates only appear on usable openings. Anyone at the
+// lid can see the clock even if somebody else found the instrument.
+function slots(icon, capacity, parcels, bay) {
+  const extra = capacity - 1 - Number(bay)
+  const keys = [Package, ...socketSymbols.slice(0, extra)]
+  const labels = [tr('Посылка', 'Parcel'), tr('Часы', 'Clock'), tr('Облако', 'Cloud'), tr('Листок', 'Leaf')].slice(0, keys.length)
+  if (bay) {
+    keys.push(Luggage)
+    labels.push(tr('Багаж', 'Luggage'))
+  }
+  const stamps = keys.map((symbol, i) => `<i${i < parcels ? ' class="filled"' : ''}>${icon(symbol, 16)}</i>`).join('')
+  return `<span class="slotStamps" role="img" aria-label="${labels.join(' · ')}" ${extra ? 'data-mail-clock' : ''}>${stamps}</span>`
+}
+
 export function collectionPanel(b, bag, icon, empties, s, together = false, paid, reserved) {
   const { gear, limit } = s.overnight
   const capacity = bag.binCapacity(limit, gear)
@@ -170,14 +185,16 @@ export function collectionPanel(b, bag, icon, empties, s, together = false, paid
   })
   return `<section class="collectionPanel">
     <div class="collectionStamp">${icon(Stamp, 21)} ${tr('Ночная смена', 'Night shift')} · ${String(b.i + 1).padStart(3, '0')}${carbonLabel(bag.pencil)}</div>
-    <h2>${together ? tr('Мои посылки', 'My parcels') : tr('Пункт сбора', 'Collection point')} <small>${parcels.length} / ${capacity}</small></h2>
+    <h2>${together ? tr('Мои посылки', 'My parcels') : tr('Пункт сбора', 'Collection point')}
+      <small>${slots(icon, capacity, parcels.length, bag.bay)}${parcels.length} / ${capacity}</small></h2>
     ${together ? `<small>${tr('Бак общий. Места, посылки и рубли у каждого свои.', 'Shared bin. Separate slots, parcels and roubles.')}</small>` : ''}
     ${bag.bay ? `<small class="binBay">${tr('Камера хранения · +1 место', 'Left luggage · +1 slot')}</small>` : ''}
     ${s.benchFare === 'held' ? boardingStub() : ''}
     ${postmarkButton(bag, icon)}
     ${!choice && (supplies.length || !bag.receipt && !parcels.length) ? timetable(icon, !supplies.length) : ''}
-    <p>${tr('До отправки можно забрать здесь. После — в любом другом баке. Бак один. Отверстий много.',
-      'Take it back here before pickup. Collect at any other bin after delivery. One bin. Many openings.')}</p>
+    <p>${tr('До отправки можно забрать здесь. После — в любом другом баке.',
+      'Take it back here before pickup. Collect at any other bin after delivery.')}${bag.delivered
+        ? tr(' Бак один. Отверстий много.', ' One bin. Many openings.') : ''}</p>
     <div class="sendStacks">${stored.join('')}</div>
     <div class="binRefund">${icon(Trash2, 17)} <span>${tr('За пустую упаковку', 'Per empty')} · ${money(recyclingRate)}
       <small>${tr('Бонус за день', 'Daily bonus')} · ${bag.recycled}/${cleanupGoal} · +${money(cleanupBonus)}${bag.recycled === cleanupGoal ? ' ✓' : ''}</small>

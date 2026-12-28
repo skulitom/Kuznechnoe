@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { discoveryList, fieldNotes, savedDiscoveries } from '../src/fieldNotes.js'
+import { foodItem } from '../src/items.js'
 import { play } from '../src/gameMode.js'
 import { toggleLanguage } from '../src/language.js'
 import { archiveIds, knownActions } from '../src/noteIds.js'
@@ -14,6 +15,49 @@ const art = () => ''
 const keys = rows => rows.map(row => row.id)
 const ids = pages => pages.flatMap(page => keys(page.notes))
 const bagFrom = data => pocket(() => {}, () => ({ getItem: () => JSON.stringify(data), setItem() {} }), null)
+
+test('a right click cannot supply the results of experiments or the locations on the reel', t => {
+  play('tuesday')
+  t.after(() => play('explore'))
+  const bag = bagFrom({ neural: true, food: { karta: 1, kryuk: 1, nitka: 1, pogoda: 1 } })
+  const tip = id => foodItem(id, bag).use
+  for (let i = 0; i < 2; i++) {
+    assert.match(tip('kryuk'), /шерстяные петельки|loops of wool/)
+    assert.match(tip('nitka'), /четырёх винтах|four screws/)
+    assert.match(tip('karta'), /следы|trail/)
+    assert.match(tip('pogoda'), /Красная кнопка|red button/)
+    for (const id of ['kryuk', 'nitka', 'karta', 'pogoda'])
+      assert.doesNotMatch(tip(id), /подтяг|reel yourself|болот|карьер|marsh|quarry|телепорт|teleport|выберете погоду|choose the weather/i)
+    toggleLanguage()
+  }
+  assert.ok(bag.learn('wire-stamp'))
+  assert.doesNotMatch(tip('nitka'), /вторую|other/)
+  for (const [id, experiment] of [['kryuk', 'hook'], ['nitka', 'wire'], ['karta', 'map'], ['pogoda', 'updraft']]) {
+    const before = tip(id)
+    assert.ok(bag.learn(experiment))
+    assert.notEqual(tip(id), before)
+  }
+  play('explore')
+  assert.match(tip('karta'), /телепорт|teleport/)
+})
+
+test('a shared bin slot and a personal Forecast can be compared in either order', () => {
+  play('tuesday')
+  for (const lidFirst of [true, false]) {
+    const bag = bagFrom({ neural: true, issued: true })
+    const clock = () => ids(discoveryList({}, bag)).includes('clock-slot')
+    for (const lid of [lidFirst, !lidFirst]) {
+      assert.ok(!clock())
+      assert.ok(lid ? bag.learn('mail-clock') : bag.takeDial())
+    }
+    assert.ok(clock())
+    assert.ok(bag.syncNotes(ids(discoveryList({}, bag))))
+    bag.nextDay()
+    assert.equal(bag.dial, undefined)
+    assert.ok(clock())
+    assert.ok(ids(savedDiscoveries(bag.archive)).includes('clock-slot'))
+  }
+})
 
 test('each strand tool describes only the effects of this walker’s successful casts', () => {
   play('tuesday')

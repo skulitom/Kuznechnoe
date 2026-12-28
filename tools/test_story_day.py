@@ -15,6 +15,8 @@ def exercise(p):
     p.click('[data-wear=neck] summary')
     p.click('[data-wear=neck] [data-clip=""]')
     assert int(used.get_attribute('value')) == n + 1 and p.locator('.slot[data-item=lens]').count() == 1
+    assert not p.locator('[data-wear=neck][open]').count()
+    p.click('[data-wear=neck] summary')
     p.click('[data-wear=neck] [data-clip=lens]')
     assert int(used.get_attribute('value')) == n and not p.locator('.slot[data-item=lens]').count()
     p.click('[data-wear=watch] summary')
