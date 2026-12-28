@@ -2538,7 +2538,7 @@ const providers = [
     const tab = carbonTarget(s, walkEye, offBy)
     if (tab) return { ...tab, act: carbonAction(s, tab.what) }
   },
-  () => threadTarget(s, walkEye, offBy),
+  () => threadTarget(s, walkEye, offBy, world?.H),
   () => tokenTarget(s, walkEye, offBy),
   () => printerTarget(s, walkEye, offBy),
   () => worksTarget(s, walkEye, offBy),
@@ -3389,7 +3389,7 @@ function interact(expected) {
     s.routine.turnPage()
     dirty = true
   } else if (kind === 'thread') {
-    if (turningDay || friends.waiting || threadTarget(s, walkEye, offBy)?.what !== what) return
+    if (turningDay || friends.waiting || threadTarget(s, walkEye, offBy, world?.H)?.what !== what) return
     if (!fits(s, bag, what) || !bag.takeThread(what, s.watch.day)) return refuse()
     ambience.forage('rustle', at)
     putInHand(what, 'reach', at)

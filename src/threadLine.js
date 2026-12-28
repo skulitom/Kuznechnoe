@@ -1,41 +1,39 @@
 import * as T from 'three'
-import { flatDepth, flatStep, furniture } from './flatPlan.js'
 import { merge, part, plain } from './foodParts.js'
 import { story } from './gameMode.js'
+import { oldSet } from './litterPlan.js'
 import { firstMorning, threadParts } from './partDays.js'
 import { partShape } from './partModel.js'
-import { halfWidth, rise, stairBay, stairLocal, stairPoint } from './stairPlan.js'
-import { inStudy } from './television.js'
 
-// Two brass drawing pins in the wooden lip beside the printer. Local +z
-// points out from the books towards the bed. The paper patterns are in mm.
-const [edge, start, , end] = furniture.shelves
-const across = edge + .006, middle = (start + end) / 2
-const [x, z] = stairPoint(halfWidth + across, -flatDepth - middle)
-const origin = new T.Vector3(x, stairBay.sill + flatStep * rise + 1.66, z)
-const angle = -stairBay.angle - Math.PI / 2
-const sag = u => 58 * ((u / 490) ** 2 - 1)
+// The back is missing from the old TV. Pin the line to its two wooden
+// cheeks, above the loose wires. Local +z faces the lane. Patterns in mm.
+const half = 312, back = .222
+const [x, z] = oldSet.point(0, back)
+const height = ground => ground(oldSet.x, oldSet.z) + oldSet.lift + oldSet.height - .035
+const sag = u => 22 * ((u / half) ** 2 - 1)
 const spots = threadParts.map((id, i) => {
-  const u = (i - 1) * 260, y = sag(u)
-  const at = new T.Vector3(u, y - 103, 45).multiplyScalar(.001)
-    .applyAxisAngle(new T.Vector3(0, 1, 0), angle).add(origin)
-  return { id, bit: 1 << i, u, y, at, day: firstMorning(id) }
+  const u = (i - 1) * 190, y = sag(u)
+  const [x, z] = oldSet.point(u * .001, back + .045)
+  return { id, bit: 1 << i, u, y, x, z, day: firstMorning(id) }
 })
-const here = s => story() && s.watch?.day > 0 && inStudy(s)
+const here = (s, radius) => s.mode === 'walk' && (s.x - x) ** 2 + (s.z - z) ** 2 < radius ** 2 &&
+  story() && s.watch?.day > 0
 
-export function threadTarget(s, walkEye, offBy) {
-  if (!here(s) || s.target || s.seat || s.seatMotion || s.ride || s.jump || s.wave || s.swimming ||
+export function threadTarget(s, walkEye, offBy, ground) {
+  if (!ground || !here(s, 2.2) || s.target || s.seat || s.seatMotion || s.ride || s.jump || s.wave || s.swimming ||
       s.onShoulders || s.hold || s.cast || s.binoculars || s.climb) return
-  const reach = across - .045 - (stairLocal(s.x, s.z)[0] - halfWidth)
+  // Leave the glass and the tuning knob alone on the far side of the case.
+  const reach = (s.z - z) * Math.cos(oldSet.a) - (s.x - x) * Math.sin(oldSet.a) - .045
   if (reach <= 0 || reach > 1.9) return
   let best
-  const eye = walkEye()
-  for (const { id, at, bit, day } of spots) {
+  const eye = walkEye(), top = height(ground)
+  for (const { id, x, z, y, bit, day } of spots) {
     if (s.watch.day < day || s.threadMask & bit) continue
-    const distance = Math.hypot(s.x - at.x, eye - at.y, s.z - at.z)
-    if (distance > 1.9 || reach < .38 * distance) continue
+    const at = { x, y: top + (y - 103) * .001, z }
+    const distance = Math.hypot(s.x - x, eye - at.y, s.z - z)
+    if (distance > 1.9 || reach < .15 * distance) continue
     const off = offBy(at)
-    if (off < Math.min(.14, .016 + Math.atan2(.079, distance)) && (!best || off < best.off))
+    if (off < .012 + Math.atan2(.067, distance) && (!best || off < best.off))
       best = { kind: 'thread', what: id, at, off }
   }
   return best
@@ -47,13 +45,13 @@ const box = (x, y, z, w, h, d, color, a = 0) =>
 const cord = (points, radius, steps) =>
   part(new T.TubeGeometry(new T.CatmullRomCurve3(points.map(p => new T.Vector3(...p))), steps, radius, 6), red)
 function line() {
-  const points = Array.from({ length: 15 }, (_, i) => {
-    const u = (i - 7) * 70
+  const points = Array.from({ length: 13 }, (_, i) => {
+    const u = (i - 6) * half / 6
     return [u, sag(u), 0]
   })
   const pieces = [cord(points, 2.6, 28)]
   for (const s of [-1, 1]) {
-    const u = s * 490
+    const u = s * half
     pieces.push(
       part(new T.CylinderGeometry(3, 3, 52, 8).rotateX(Math.PI / 2).translate(u, 0, -21), brass),
       part(new T.SphereGeometry(10, 12, 6).scale(1, 1, .45).translate(u, 0, 5), brass),
@@ -117,19 +115,19 @@ function packet(id) {
   return merge(pieces)
 }
 
-export function threadLineView(scene, reduced = false) {
+export function threadLineView(scene, ground, reduced = false) {
   let root, stub
   const packets = []
   return (s, time = 0) => {
-    if (!here(s)) {
+    if (!here(s, 24)) {
       if (root) root.visible = false
       return
     }
     if (!root) {
       root = new T.Mesh(line(), plain())
       root.scale.setScalar(.001)
-      root.position.copy(origin)
-      root.rotation.y = angle
+      root.position.set(x, height(ground), z)
+      root.rotation.y = -oldSet.a
       scene.add(root)
     }
     root.visible = true

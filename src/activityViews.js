@@ -70,7 +70,7 @@ function storyViews(scene, camera, reduced, prepare, floor, picker, calm, snowDe
   const showLuggage = luggageTagView(scene)
   const showCalendar = calendarView(scene, reduced)
   const showObserver = observerView(scene)
-  const showThread = threadLineView(scene, reduced)
+  const showThread = threadLineView(scene, floor, reduced)
   const showRoom = foldRoomView(scene, reduced, prepare)
   const showHatches = hatchView(scene, reduced)
   const showChairs = chairView(scene, reduced)

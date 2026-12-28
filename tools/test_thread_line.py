@@ -1,29 +1,28 @@
-"""Return to the same bookcase over five mornings in a fresh Story."""
+"""Return to the open back of the old TV over five mornings in a fresh Story."""
 from playwright.sync_api import sync_playwright
 from test_bin_route import get_up
-from test_strand import browser, errors, state, take, until, visit
+from test_strand import browser, errors, go, state, take, until, visit
 from test_watch_rate import inspect_pair, fit
 
-angles = ['185.51,6.41', '201.71,7.70', '217.91,6.41']
+packets = [(1189.9084, 114.9194, 49.38), (1189.7349, 114.8419, 50.80), (1189.5614, 114.7644, 51.01)]
 parts = ['rezistory', 'tranzistor', 'ferrit']
 labels = ['resistors', 'transistor', 'ferrite aerial']
 
 
-def shelf(p, i):
+def at_tv(p, i):
     # Waking moves us back to bed without changing the previous walk link.
     p.evaluate("history.replaceState(history.state,'',location.pathname+location.search)")
-    p.evaluate("a => { location.hash='walk=61.12215151,29.88246329,'+a+',65,25' }", angles[i])
-    until(p, 'Math.hypot(s.x-1210.547, s.z-94.547)<.1 && !s.seated')
+    go(p, 1190, 113.816, *packets[i])
     p.evaluate("async () => {for(let i=0;i<5;i++)await new Promise(requestAnimationFrame)}")
 
 
 def check_absent(p, i):
-    shelf(p, i)
+    at_tv(p, i)
     p.locator('#shopDoor').filter(has_text=labels[i]).wait_for(state='hidden', timeout=3000)
 
 
 def open_packet(p, i, mask):
-    shelf(p, i)
+    at_tv(p, i)
     take(p, labels[i])
     until(p, f"s.phone.threadMask==={mask} && s.phone.food?.{parts[i]}===1")
     p.locator('#shopDoor').filter(has_text=labels[i]).wait_for(state='hidden', timeout=3000)
@@ -63,7 +62,7 @@ def exercise(p):
     sleep(p, 3)
     check_absent(p, 0)
     check_absent(p, 2)
-    shelf(p, 1)
+    at_tv(p, 1)
     p.locator('#shopDoor').filter(has_text=labels[1]).wait_for()
     sleep(p, 4)
     open_packet(p, 1, 3)
