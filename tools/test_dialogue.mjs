@@ -350,3 +350,48 @@ test('muted and unavailable sounds leave readable clues and a later interaction 
   assert.deepEqual(files, ['chatter', 'chatter'])
   assert.deepEqual(starts, [])
 })
+
+test('recent dialogue keeps interrupted replies, including the original dish in either language', async () => {
+  const { player, speak, step, s, room, starts } = visit()
+  room.muted = true
+  s.tea = { dish: breakfastDishes[0] }
+  const breakfast = breakfastLines(s.tea).breakfast
+  speak('breakfast')
+  s.tea.dish = breakfastDishes[1]
+  speak('askKettle')
+  speak('askKettle')
+  speak('wave')
+  Object.assign(s, watchPost(s.season))
+  speak('pickerCap')
+  step(30)
+  assert.equal(room.text, undefined)
+  for (let lang = 0; lang < 2; lang++) {
+    const recent = player.recent
+    assert.deepEqual(recent.map(line => line.words), [pickerLines.pickerCap[lang], grandmaLines.askKettle[lang], breakfast[lang]])
+    assert.deepEqual(recent.map(line => line.who), [tr('Степан Фомич', 'Stepan Fomich'), tr('Бабушка', 'Grandma'), tr('Бабушка', 'Grandma')])
+    recent.length = 0
+    toggleLanguage()
+  }
+  await ready()
+  assert.deepEqual(starts, [])
+  assert.ok(!player.playing && !room.text, 'rereading never replays a scene')
+  assert.deepEqual(visit().player.recent, [], 'another game has no record of the previous one')
+})
+
+test('only the last twelve actual character lines are kept, never previews or distant cues', () => {
+  const { player, s, room, speak } = visit()
+  s.x = 12
+  speak('greet')
+  room.open = true
+  const button = { isConnected: true, closest: q => q === 'dialog' && room, setAttribute() {} }
+  speak('askHook', button)
+  speak('askHook', button)
+  speak('wave')
+  assert.deepEqual(player.recent, [])
+  room.open = false
+  s.x = 0
+  const keys = Object.keys(grandmaLines).filter(key => !['wave', 'shush', 'stroke', 'gather', 'pulse'].includes(key))
+  for (const key of keys) speak(key)
+  assert.equal(player.recent.length, 12)
+  assert.deepEqual(player.recent.map(line => line.words), keys.slice(-12).reverse().map(key => grandmaLines[key][0]))
+})

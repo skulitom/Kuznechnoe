@@ -9,6 +9,7 @@ import { readingTime } from './words.js'
 const mealSounds = { forEveryone: 'greet', byNapkin: 'askKettle', breakfast: 'greet', poured: 'askKettle', plate: 'hello', together: 'toast' }
 const aside = new Set(['wave', 'shush', 'stroke', 'gather', 'pulse'])
 const greetings = ['wave', 'hello', 'back'], dressings = ['help', 'bandage']
+const speaker = picker => picker ? tr('Степан Фомич', 'Stepan Fomich') : tr('Бабушка', 'Grandma')
 
 // Sample just the syllable at the current audio playhead. In particular, a
 // quiet pause, a hidden tab or a slow frame shouldn't leave her mouth open.
@@ -25,6 +26,14 @@ function speaking(samples, rate, time) {
 // take and button all belong to the same turn, even during a slow download.
 export function dialogue(s, decode, output, { covered, caption, pickerPose, reduced, subtitleScale = () => 1 }) {
   let recording, turn, waves = 0, help = 0
+  // Just this walk's character replies, newest first. Keep the actual words
+  // in both languages. The table may have changed by the time we look back.
+  const recent = []
+  function remember(picker, words) {
+    if (recent[0]?.picker === picker && recent[0].words[0] === words[0]) return
+    recent.unshift({ picker, words })
+    if (recent.length > 12) recent.pop()
+  }
   function stopAudio() {
     if (!turn?.audio) return
     const { source, gain, context } = turn.audio
@@ -57,7 +66,7 @@ export function dialogue(s, decode, output, { covered, caption, pickerPose, redu
   }
   function show(line) {
     line.shown = true
-    caption(line.picker ? tr('Степан Фомич', 'Stepan Fomich') : tr('Бабушка', 'Grandma'), line.words)
+    caption(speaker(line.picker), line.words)
   }
   function place({ at, audio }) {
     const { context, gain, pan } = audio
@@ -106,15 +115,16 @@ export function dialogue(s, decode, output, { covered, caption, pickerPose, redu
     if (hidden && aside.has(key)) return
     if (key === 'wave') key = greetings[waves++ % greetings.length]
     if (key === 'help') key = dressings[help++ % dressings.length]
-    const words = tr(...(picker ? pickerLines[key] : grandmaLines[key] ?? breakfastLines(s.tea)[key]))
+    const words = picker ? pickerLines[key] : grandmaLines[key] ?? breakfastLines(s.tea)[key]
     const take = dialogueTakes[mealSounds[key] ?? key]
     if (button && (!take || !output())) return
     stop()
     turn = line
     if (button) button.setAttribute('aria-pressed', 'true')
     else {
-      line.words = words
-      line.left = readingTime(words)
+      remember(picker, words)
+      line.words = tr(...words)
+      line.left = readingTime(line.words)
       // A confirmed answer can arrive behind the phone. Show it once the
       // view is clear, without playing a voice from an earlier moment.
       if (hidden) return mute()
@@ -163,5 +173,9 @@ export function dialogue(s, decode, output, { covered, caption, pickerPose, redu
     face.speaking = speaking(audio.samples, audio.source.buffer.sampleRate, audio.offset + elapsed)
     return true
   }
-  return { speak, step, mute, stop, get playing() { return !!turn?.audio } }
+  return {
+    speak, step, mute, stop,
+    get playing() { return !!turn?.audio },
+    get recent() { return recent.map(({ picker, words }) => ({ picker, who: speaker(picker), words: tr(...words) })) },
+  }
 }

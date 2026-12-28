@@ -70,6 +70,7 @@ import './wristGlance.css'
 import { canInspect, itemInspector } from './inspectHeld.js'
 import './inspectHeld.css'
 import { tune, tuning, tuningRange, tuningSheet, tuningTabs } from './tuning.js'
+import { dialoguePanel, dialogueTitle } from './dialoguePanel.js'
 import { fishPlay } from './fishing.js'
 import { cyclePlay } from './cycling.js'
 import { sledPlay } from './sledding.js'
@@ -128,6 +129,7 @@ import {
   Shirt,
   Camera,
   Keyboard,
+  MessagesSquare,
   Monitor,
   Languages,
   Menu as MenuIcon,
@@ -880,6 +882,11 @@ function settingsPage() {
     }
   }
 }
+function readDialogue() {
+  const recent = ambience?.recentDialogue
+  if (!recent?.length || turningDay || friends.waiting) return
+  dialoguePanel(modal, walkDialog, icon(MessagesSquare, 23), recent)
+}
 function help() {
   const activity = s.seat?.cycle ? 'roam' : s.swimming || s.food === rodId ? 'water' : s.climb ? 'climb' :
     s.ride || s.hasSnowball ? 'winter' : friends?.others.length ? 'company' : story() ? 'walk' : 'roam'
@@ -1050,6 +1057,7 @@ function openMenu(id) {
     el(menus[id]).scrollTop = 0
   }
   if (id === 'season') world?.prepareSeasons()
+  if (id === 'settings' && el('menuDialogue')) el('menuDialogue').hidden = !ambience?.recentDialogue?.length
   // On a walk with friends it is the game of whoever invited them.
   el('goMainMenu').disabled = friends.active
   for (const b of el('settingsMenu').querySelectorAll('[data-game]')) b.disabled = friends.active && b.dataset.game !== game
@@ -1112,6 +1120,7 @@ function header(keepSearch = false) {
       ${row('goMainMenu', House, tr('Главное меню', 'Main menu'), icon(ChevronRight, 17))}
       ${story() ? row('storySaves', NotebookTabs, tr('Сохранения', 'Story saves'), '', 'aria-haspopup="dialog"') : ''}
       ${row('menuPhone', Smartphone, tr('Телефон', 'Phone'), key('Z'), 'class="onWalk" aria-keyshortcuts="Z"')}
+      ${story() ? row('menuDialogue', MessagesSquare, dialogueTitle(), key('F2'), 'hidden aria-keyshortcuts="F2" aria-haspopup="dialog"') : ''}
       <div class="menuPair">
         ${row('help', Keyboard, tr('Управление', 'Controls'), key('F1'), 'aria-keyshortcuts="F1" aria-haspopup="dialog"')}
         ${row('tuning', SlidersHorizontal, tr('Настройки', 'Settings'), '', 'aria-haspopup="dialog"')}
@@ -1149,6 +1158,7 @@ function header(keepSearch = false) {
   el('flashlight').setAttribute('aria-keyshortcuts', 'F')
   el('flashlight').onclick = el('menuFlashlight').onclick = toggleFlashlight
   el('menuPhone').onclick = () => phone.open()
+  if (el('menuDialogue')) el('menuDialogue').onclick = readDialogue
   el('goMainMenu').onclick = openMainMenu
   if (el('storySaves')) el('storySaves').onclick = () => friends.saves()
   el('sound').setAttribute('aria-keyshortcuts', 'N')
@@ -5134,6 +5144,11 @@ function navigate(groundStep, preview) {
         if (phone.isOpen() && (k === 'z' || phone.page === 'inventory')) modal.close()
         else phone.open(k === 'z' ? 'home' : 'inventory')
       }
+      return
+    }
+    if (k === 'f2' && onFoot() && !e.ctrlKey && !e.isComposing && (!modal.open || modal.classList.contains('transcript'))) {
+      e.preventDefault()
+      if (!e.repeat) modal.open ? modal.close() : readDialogue()
       return
     }
     if (k === 'e' && !e.ctrlKey && (readingRailMap() || readingNotebook())) {

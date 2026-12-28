@@ -32,7 +32,7 @@ function lensShape(degrees) {
   return `M21 24L${21 - dx} ${y}A21 21 0 0 1 ${21 + dx} ${y}Z`
 }
 
-export function tuningRange(input, { lens, sound, resize }) {
+export function tuningRange(input, { lens, sound, resize } = {}) {
   const key = input.dataset.tune
   input.oninput = () => {
     tune(key, +input.value)
@@ -47,6 +47,15 @@ export function tuningRange(input, { lens, sound, resize }) {
   if (key === 'resolution') input.onchange = () => resize(tuning.resolution)
 }
 
+function slider(key, words) {
+  const [low, high, step] = ranges[key]
+  return `<label>${words}<input type="range" min="${low}" max="${high}" step="${step}" value="${tuning[key]}" aria-valuetext="${shown(key)}" data-tune="${key}"><output>${shown(key)}</output></label>`
+}
+
+export function subtitleDuration() {
+  return slider('subtitles', `<span>${tr('Длительность субтитров', 'Subtitle duration')}<small>${tr('Диалоги и чат', 'Conversations and chat')}</small></span>`)
+}
+
 export function tuningSheet({ touch, sound, enabled = true, labels = true, fullscreen, playing, freezes, icons = {} }) {
   const state = { ...tuning, enabled, labels, fullscreen }
   const names = {
@@ -59,7 +68,6 @@ export function tuningSheet({ touch, sound, enabled = true, labels = true, fulls
       ? tr('Без покачивания и тряски после перезагрузки', 'Reload to apply changes to sway and camera shake')
       : tr('Без покачивания камеры и тряски', 'Reduce sway and camera shake')],
     resolution: [tr('Разрешение 3D', '3D resolution'), tr('Снизьте для более плавной игры', 'Lower this for smoother play')],
-    subtitles: [tr('Длительность субтитров', 'Subtitle duration'), tr('Диалоги и чат', 'Conversations and chat')],
     fullscreen: [tr('Полный экран', 'Fullscreen')],
     labels: [tr('Названия мест', 'Place names'), tr('На карте и на виде сверху', 'On the map and in 3D view')],
     compass: [tr('Компас на прогулке', 'Walking compass')],
@@ -68,13 +76,13 @@ export function tuningSheet({ touch, sound, enabled = true, labels = true, fulls
     footsteps: [tr('Шаги', 'Footsteps')],
   }
   const row = key => {
+    if (key === 'subtitles') return subtitleDuration()
     const diagram = key === 'lens' ? `<svg aria-hidden="true" class="lensAngle" width="38" height="26" viewBox="0 0 42 28">
       <path d="${lensShape(tuning.lens)}" fill="#84e0d342" stroke="#87e4d3" stroke-width="1.5"/>
       <circle cx="21" cy="24" r="3" fill="#ffda94"/></svg>` : ''
     const [name, note] = names[key], words = `<span>${diagram}${name}${note ? `<small>${note}</small>` : ''}</span>`
     if (!ranges[key]) return `<button role="switch" aria-checked="${state[key]}" data-tune="${key}">${words}<i class="switch"></i></button>`
-    const [low, high, step] = ranges[key]
-    return `<label>${words}<input type="range" min="${low}" max="${high}" step="${step}" value="${tuning[key]}" aria-valuetext="${shown(key)}" data-tune="${key}"><output>${shown(key)}</output></label>`
+    return slider(key, words)
   }
   const called = `<label><span>${tr('Ваше имя', 'Your name')}<small>${tr('Его видят друзья на прогулке', 'Friends on a walk see it')}</small></span><input type="text" maxlength="${longest}" value="${tuning.name}" data-tune="name" autocomplete="nickname" spellcheck="false"></label>`
   const recording = freezes ? `

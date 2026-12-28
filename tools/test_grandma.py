@@ -69,6 +69,17 @@ def exercise(p, host=None):
     assert state(p)['condition']['dressings'] == 3
     caption = p.locator('#grandmaCaption')
     assert 'quarry' in caption.inner_text()
+    if not host:
+        p.keyboard.press('F2')
+        history = p.locator('dialog.transcript[open]')
+        history.wait_for()
+        assert 'quarry' in history.locator('p').first.inner_text()
+        assert 'hook' in history.inner_text() and 'Grandma' in history.inner_text()
+        history.locator('[data-tune=subtitles]').press('ArrowRight')
+        p.keyboard.press('F2')
+        history.wait_for(state='detached')
+        caption.wait_for()
+        assert 'quarry' in caption.inner_text()
     p.keyboard.press('i')
     caption.wait_for(state='hidden')
     p.click('.mirrorStatus summary')

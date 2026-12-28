@@ -1601,6 +1601,7 @@ export function walkAmbience(data, state, notify, earHeight = () => 0, ground = 
     crossing,
     speak: voices?.speak,
     stepDialogue: voices?.step,
+    get recentDialogue() { return voices?.recent },
     loudness,
     footfall,
     expectCycle() { if (active) foley.cycle() },

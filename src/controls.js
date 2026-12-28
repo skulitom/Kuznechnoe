@@ -55,6 +55,7 @@ export function controlSheet({ icon, touch, mode, pad = false, tale = false, map
       ]
   if (tale) {
     walk.push(
+      [touch ? tr('Меню', 'Menu') : keys('F2'), tr('перечитать недавние разговоры', 'reread recent dialogue')],
       [tr('Цели', 'Objectives'), tr('откройте инвентарь, чтобы выбрать, куда пойти', 'open Inventory to plan your next trip')],
     )
   }
