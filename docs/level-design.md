@@ -97,7 +97,7 @@ within five days. An early flight of curiosity should always leave a way back in
 | --- | --- | --- |
 | 1 | Drew a crooked line at a bin, found it under a second lid, tuned the discarded TV, fed the copy to my printer. | A reply should carry my drawing. |
 | 2 | Opened the reply, fitted the mine check, drank tea with one sugar and switched on collection. Recycled five empties on the walk across the square. Posted my untouched pancakes. | I sent paper through a night. Can I collect yesterday’s breakfast? |
-| 3 | Collected five pancakes, kept the receipt, stamped a summit and took a chip out of a weighed stone. | The scales should still be short by exactly that much tomorrow. |
+| 3 | Collected five pancakes, found a seat above the school, walked down to the recorder, stamped a summit and took a chip out of a weighed stone. | The scales should still be short by exactly that much tomorrow. |
 | 4 | Came back on a ticket, compared the weights and rode the scales. Scratched a second mark in the granite, checked the bills, answered a phone and rode with the freight. Sent a print. | I have two drawings on two different routes. Which one comes back? |
 | 5 | My second drawing on the front. My first on the back, next to a tea ring and one square. Folded to the press. Stepped onto the quilt. | If I change one thing at breakfast and send it again, who will notice? |
 

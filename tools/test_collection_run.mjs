@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { Scene } from 'three'
-import { collectionInk, collectionTurn, haulRun, schoolRun, stadiumRun } from '../src/collectionRun.js'
+import { collectionFrame, collectionInk, collectionTurn, haulRun, schoolRun, stadiumRun } from '../src/collectionRun.js'
 import { footing } from '../src/footing.js'
 import { play } from '../src/gameMode.js'
 import { injuries } from '../src/injury.js'
@@ -144,5 +144,16 @@ test('each place above the quarry leaves a safe final approach on foot before th
     assert.ok(Math.abs(ground(at.x, at.z) - 36) < .66)
     assert.ok(Math.hypot(at.x - surveyPoint.x, at.z - surveyPoint.z) > 60)
     for (const season of [0, 1, 2, 3]) walk(at, surveyPoint, season, 30)
+  }
+})
+
+test('a folded receipt fits the complete drawing between the map controls', () => {
+  for (const [w, h] of [[320, 540], [400, 915], [800, 540], [640, 320], [1440, 900]]) {
+    const { x, z, scale } = collectionFrame(w, h)
+    for (const at of [...schoolRun, ...haulRun, ...stadiumRun]) {
+      const u = w / 2 + (at.x - x) * scale
+      const v = h * .48 + (at.z - z) * scale
+      assert.ok(u > 74 && u < w - 74 && v > 64 && v < h - 64)
+    }
   }
 })

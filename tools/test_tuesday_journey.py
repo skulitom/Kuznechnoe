@@ -97,7 +97,12 @@ def first_delivery(p):
     assert 'Passengers 1' in read_sheet(p, 'receipt')
     p.keyboard.press('f')
     p.locator('.looseSheet > svg').filter(has_text='Class 6B').wait_for()
-    close_sheet(p)
+    assert 'Lay over map' in p.inner_text('[data-paper-action]')
+    p.keyboard.press('e')
+    until(p, "s.mode==='map'")
+    assert not {'school-rock', 'quarry'}.intersection(saved(p).get('visited', []))
+    p.keyboard.press('m')
+    until(p, "s.mode==='walk' && s.phone.held==='receipt'")
     stow_paper(p)
     assert state(p)['food']['bag']['home-pancakes'] == 5
     print('Found a mine check and posted breakfast overnight. That earned the receipt.', flush=True)

@@ -78,7 +78,7 @@ export function paperView({ panel, box, paper, view, redraw, s, bag, bins, readO
     active?.scrollIntoView({ block: 'nearest' })
   }
 
-  const action = () => !nested && s.paper === id && paperAction?.(id)
+  const action = () => !nested && s.paper === id && paperAction?.(id, reversed)
   use.onclick = () => {
     if (!box.open || use.hidden || !action()) return
     const source = id
@@ -138,6 +138,9 @@ export function paperView({ panel, box, paper, view, redraw, s, bag, bins, readO
     lit = light
     if (changedSide) {
       const saved = !back || !faces.back || readPaper(id, bag, s.watch.day, true)
+      const option = !failed && saved && action()
+      use.hidden = !option
+      use.textContent = option?.name ?? ''
       status.textContent = failed || !saved ? tr('Не удалось сохранить. Осмотрите ещё раз.', 'Couldn’t save. Inspect again.') : ''
     }
     flip.classList.toggle('unread', !!faces.back && !bag.paperSeen(id, true))
@@ -212,9 +215,6 @@ export function paperView({ panel, box, paper, view, redraw, s, bag, bins, readO
       failed = !readPaper(id, bag, s.watch.day, false, readOrder)
       faces = paperFaces(id, s, bag, bins?.())
       flip.hidden = failed || !faces.back
-      const option = !failed && action()
-      use.hidden = !option
-      use.textContent = option?.name ?? ''
       panel.toggleAttribute('data-watermark', !failed && doorSheet(id, bag) && !bag.knows('door-sketch'))
       turn(false)
       redraw()

@@ -450,7 +450,8 @@ the insert. Leave all three comparisons optional, including for **One passenger*
 signed, the clerk has drawn a chair. Turn the sheet over. Twenty-three exercise books,
 four dents in an empty place and a picture of the school. Hold it to the light.
 
-The map picks up two broken lines in the same ink. The blue one goes past the running
+The map picks up two broken lines in the same ink. On the back of the receipt,
+choose **Lay over map** to see both lines in full. The blue one goes past the running
 track, crosses a siding and follows the benches down to the recorder at Rovnoye. The
 yellow one stops on a rock above the school. Both lines run over the dark parts of
 the map. Only walking there fills in the ground.

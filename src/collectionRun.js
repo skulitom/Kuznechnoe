@@ -71,6 +71,18 @@ export function collectionTurn(s) {
   return way && { at: way.at, title: stop(way.at) }
 }
 
+// Laying the slip on the glass fits the whole drawing. Opening the map
+// normally still centres on the player at street scale.
+export function collectionFrame(width, height) {
+  const points = [...schoolRun, ...haulRun, ...stadium]
+  const xs = points.map(at => at.x), zs = points.map(at => at.z)
+  const left = Math.min(...xs), right = Math.max(...xs)
+  const top = Math.min(...zs), bottom = Math.max(...zs)
+  const space = height < 420 ? 65 : 90
+  const scale = Math.max(.05, Math.min((width - 150) / (right - left), (height - 2 * space) / (bottom - top)))
+  return { x: (left + right) / 2, z: (top + bottom) / 2 - .02 * height / scale, scale }
+}
+
 // Ink sits on top of the dark glass. It reveals no ground, pins or
 // unvisited streets. The same line fits the full map and the portable.
 export function drawCollection(c, scale, small = false) {

@@ -45,6 +45,7 @@ import { dialMenu } from './dialMenu.js'
 import { mapperId } from './mapperPlan.js'
 import { foldTool, mapEquipped, returnLanding, returnObstacle, returnStop, summitStops } from './returnVisit.js'
 import { notebookPage } from './notebookPage.js'
+import { collectionFrame, collectionInk } from './collectionRun.js'
 import { insertRoll } from './rollPage.js'
 import { insertSketch } from './summitSketch.js'
 import { discoveryList } from './fieldNotes.js'
@@ -2092,9 +2093,9 @@ function receivePaper(id, origin, data) {
   return true
 }
 
-function paperAction(id) {
+function paperAction(id, back) {
   if (!story() || turningDay || friends.waiting || s.mode !== 'walk' || !bag.hasPaper(id)) return
-  return claimPaperAction(id) ?? travelPaperAction(id) ?? worksPaperAction(id)
+  return claimPaperAction(id) ?? travelPaperAction(id, back) ?? worksPaperAction(id)
 }
 
 function letGo() {
@@ -2807,8 +2808,15 @@ function boardPrint(leaf) {
   ambience.forage('clunk', s, .65)
 }
 
-function travelPaperAction(id) {
+function travelPaperAction(id, back) {
   if (turningDay || friends.waiting || s.mode !== 'walk') return
+  if (id === 'receipt' && back && canMap() && collectionInk(s, bag)) return {
+    name: tr('Наложить на карту', 'Lay over map'),
+    run() {
+      switchMode('map')
+      if (s.mode === 'map') Object.assign(chart.view, collectionFrame(innerWidth, innerHeight))
+    },
+  }
   if (id === 'calendarLeaf' && s.trainReady) {
     const leaf = bag.calendar
     return { name: trainLabel(), run: () => boardPrint(leaf) }
