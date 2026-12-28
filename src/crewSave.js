@@ -38,7 +38,12 @@ export function recordCrew(bits, together, browser = window) {
   if (!crew) return false
   const row = { id: crew, bits, revision: 2, together: !!together, at: Date.now() }
   try {
-    browser.localStorage.setItem(crewIndex, JSON.stringify([row, ...hosted(browser).filter(r => r.id !== crew)]))
+    // hosted() is a filtered view for display. Its empty fallback on a
+    // failed read must never replace the player's other saves.
+    const store = browser.localStorage
+    const rows = JSON.parse(store.getItem(crewIndex) ?? '[]')
+    if (!Array.isArray(rows)) return false
+    store.setItem(crewIndex, JSON.stringify([row, ...rows.filter(r => r?.id !== crew)]))
     return true
   } catch { return false }
 }

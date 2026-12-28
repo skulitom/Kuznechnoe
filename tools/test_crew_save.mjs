@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test, { afterEach } from 'node:test'
 import { loadPreferences, savePreference } from '../src/conditions.js'
 import { savedStoryWatch, storyClock } from '../src/storyClock.js'
-import { crewCalendar, discoveryLog, hosted, joinInvite, openCrew, readInvite, recordCrew, takeStart } from '../src/crewSave.js'
+import { crewCalendar, crewIndex, discoveryLog, hosted, joinInvite, openCrew, readInvite, recordCrew, takeStart } from '../src/crewSave.js'
 import { crewAt, gameAt, gameLink, ownKey, play } from '../src/gameMode.js'
 import { questMask } from '../src/questTracker.js'
 import { inviteText } from '../src/walkParty.js'
@@ -180,6 +180,36 @@ test('damaged entries are ignored and returning to a save moves it to the front 
     assert.equal(recordCrew(bits, id === one, b), true)
   }
   assert.deepEqual(hosted(b).map(r => [r.id, r.bits, r.together]), [[one, 3, true], [two, 4, false]])
+})
+
+test('a failed read of the save list cannot retire other worlds on the next autosave', () => {
+  const b = visitor(), store = b.localStorage
+  const other = { id: two, at: 123, bits: 1, extra: 42 }
+  const rows = [other, null, { newer: true }, { id: one, at: 124, bits: 2 }]
+  store.setItem(crewIndex, JSON.stringify(rows))
+  play('tuesday', one)
+  const read = store.getItem
+  store.getItem = key => {
+    if (key !== crewIndex) return read(key)
+    store.getItem = read
+    throw new Error('temporarily unavailable')
+  }
+  assert.equal(recordCrew(3, false, b), false)
+  assert.deepEqual(JSON.parse(read(crewIndex)), rows)
+  assert.deepEqual(hosted(b).map(r => r.id), [two, one])
+  assert.equal(recordCrew(3, false, b), true)
+  assert.deepEqual(hosted(b).map(r => r.id), [one, two])
+  assert.deepEqual(JSON.parse(read(crewIndex)).slice(1), rows.slice(0, 3))
+})
+
+test('an unreadable save list is never replaced with a single entry', () => {
+  const b = visitor()
+  play('tuesday', one)
+  for (const raw of ['{"saves":[]}', 'null', '[{"id":"' + two + '"']) {
+    b.localStorage.setItem(crewIndex, raw)
+    assert.equal(recordCrew(3, false, b), false)
+    assert.equal(b.localStorage.getItem(crewIndex), raw)
+  }
 })
 
 test('discoveries merge once per save, ignoring unknown bits and malformed records', () => {
