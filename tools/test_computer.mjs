@@ -195,6 +195,28 @@ test('files survive in the browser, and a full or forbidden store is reported', 
   assert.equal(tidyName('  Дела: на/завтра?  '), 'Дела назавтра')
 })
 
+test('saving a still-open document after emptying the bin cannot replace a newer file', () => {
+  for (const kind of ['text', 'picture']) {
+    let raw = null
+    const open = () => fileStore(() => ({ getItem: () => raw, setItem: (_, value) => { raw = value } }))
+    const files = open()
+    const { file } = files.save({ kind: 'text', name: 'Draft', data: 'First' })
+    files.bin(file.id)
+    files.empty()
+    const data = kind === 'picture' ? 'data:image/png;base64,AA==' : 'Second'
+    const newer = files.save({ kind, name: 'Newer', data }).file
+    const edited = files.save({ ...file, data: 'Edited' }).file
+    const reopened = open()
+    assert.notEqual(file.id, newer.id)
+    assert.notEqual(edited.id, newer.id)
+    assert.equal(reopened.find(newer.id).data, data)
+    assert.equal(reopened.find(edited.id).data, 'Edited')
+    reopened.bin(edited.id)
+    reopened.empty()
+    assert.notEqual(open().save({ kind: 'text', name: 'Later', data: 'Third' }).file.id, edited.id)
+  }
+})
+
 test('the computer has its sounds', () => {
   for (const kind of ['welcome', 'goodbye', 'notice']) assert.ok(forageSounds.includes(kind))
 })
