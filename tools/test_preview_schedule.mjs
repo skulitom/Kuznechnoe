@@ -20,7 +20,10 @@ test('a remounted portrait reuses a pending frame and yields the worker during i
   const jobs = [], canvas = {
     style: {}, isConnected: true, clientHeight: 300, get clientWidth() { reads++; return 150 },
     getContext: () => ({ transferFromImageBitmap() { shown++ } }),
-    matches: () => false, setAttribute() {}, setPointerCapture() {},
+    matches: () => false,
+    setAttribute(name, value) { this[name] = value },
+    setPointerCapture(id) { this.captured = id },
+    hasPointerCapture(id) { return this.captured === id },
   }
   const svg = { isConnected: true, clientWidth: 150, clientHeight: 300, replaceWith(node) {
     assert.equal(node, canvas)
@@ -68,13 +71,24 @@ test('a remounted portrait reuses a pending frame and yields the worker during i
 
   const before = reads
   const pointer = { pointerId: 1, isPrimary: true, clientX: 0 }
+  const initial = canvas['aria-valuenow']
+  canvas.onpointerdown(pointer)
+  canvas.captured = undefined
+  canvas.onpointermove({ ...pointer, clientX: 60 })
+  assert.equal(canvas['aria-valuenow'], initial, 'hover cannot turn the walker after losing a press')
+  assert.equal(canvas.style.cursor, 'grab')
   canvas.onpointerdown(pointer)
   canvas.onpointermove({ ...pointer, clientX: 75 })
   canvas.onpointerup(pointer)
   assert.equal(reads, before, 'dragging uses the last observed width')
   assert.ok(Math.abs(jobs[2].yaw - jobs[1].yaw - Math.PI / 2) < .0001)
+  const turned = canvas['aria-valuenow']
+  canvas.onpointerdown(pointer)
   canvas.clientHeight = 0
   resize()
+  canvas.onpointermove({ ...pointer, clientX: 20 })
+  assert.equal(canvas['aria-valuenow'], turned, 'a hidden portrait keeps its last valid angle')
+  assert.equal(canvas.style.cursor, 'grab')
   finish()
   assert.equal(closed, 1)
   assert.equal(shown, 2)

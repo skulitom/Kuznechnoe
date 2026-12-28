@@ -13,7 +13,17 @@ export function previewWalker({ s, bag, slot = () => 0, reduced = false, kind = 
   let shown, pending = false
   const calm = () => reduced || motion?.matches
 
+  function release() {
+    drag = undefined
+    if (canvas) canvas.style.cursor = 'grab'
+  }
+  function dragging() {
+    if (drag && !canvas.hasPointerCapture(drag.id)) release()
+    return drag
+  }
   function stop() {
+    // A hidden portrait no longer has a width to turn against.
+    release()
     if (frame !== undefined) cancelAnimationFrame(frame)
     frames?.stop()
     pending = false
@@ -26,8 +36,7 @@ export function previewWalker({ s, bag, slot = () => 0, reduced = false, kind = 
     stop()
     observer?.disconnect()
     if (canvas?.parentNode && fallback) canvas.replaceWith(fallback)
-    if (canvas) canvas.style.cursor = 'grab'
-    fallback = drag = undefined
+    fallback = undefined
   }
 
   function dispose() {
@@ -78,7 +87,7 @@ export function previewWalker({ s, bag, slot = () => 0, reduced = false, kind = 
     // Let slow frames finish before requesting another, and keep a
     // keyboard user's chosen angle until they leave the slider.
     last ??= time
-    if (!drag && time >= pause && time - last >= 50 && !canvas.matches(':focus-visible')) {
+    if (!dragging() && time >= pause && time - last >= 50 && !canvas.matches(':focus-visible')) {
       angle = wrap(angle + Math.min(100, time - last) * turn / 18000)
       last = time
       paint()
@@ -114,20 +123,19 @@ export function previewWalker({ s, bag, slot = () => 0, reduced = false, kind = 
     canvas.setAttribute('aria-valuemax', '359')
     Object.assign(canvas.style, { objectFit: 'contain', touchAction: 'none', cursor: 'grab', pointerEvents: 'auto' })
     canvas.onpointerdown = e => {
-      if (!e.isPrimary || e.button) return
+      if (!e.isPrimary || e.button || dragging()) return
       displayWidth ??= canvas.clientWidth
+      if (!displayWidth) return
       canvas.setPointerCapture(e.pointerId)
       canvas.style.cursor = 'grabbing'
       drag = { id: e.pointerId, x: e.clientX, angle }
     }
     canvas.onpointermove = e => {
-      if (drag?.id !== e.pointerId) return
+      if (dragging()?.id !== e.pointerId) return
       rotate(drag.angle + (e.clientX - drag.x) * Math.PI / displayWidth)
     }
     canvas.onlostpointercapture = canvas.onpointerup = canvas.onpointercancel = e => {
-      if (drag?.id !== e.pointerId) return
-      drag = null
-      canvas.style.cursor = 'grab'
+      if (drag?.id === e.pointerId) release()
     }
     canvas.onkeydown = e => {
       const next = { ArrowLeft: angle - turn / 12, ArrowRight: angle + turn / 12, Home: 0, End: 359 * turn / 360 }
@@ -153,7 +161,7 @@ export function previewWalker({ s, bag, slot = () => 0, reduced = false, kind = 
         frames.stop()
         pending = false
         // Show the new attachment before continuing the usual rotation.
-        if (kit.receiver && !subject?.receiver && !drag) {
+        if (kit.receiver && !subject?.receiver && !dragging()) {
           angle = Math.PI - .35
           pause = performance.now() + 1600
         }
