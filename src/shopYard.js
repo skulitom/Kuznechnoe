@@ -13,6 +13,7 @@ import {
   channelBack,
   terraceLevel,
   binSpots,
+  binApronLift,
   openBins,
   yardTree,
 } from './shopPlan.js'
@@ -339,7 +340,7 @@ export function shopYard({ frame, rod, H, scene, surface, assets, Batch, season,
       [24.45, 50.3],
       [23.605, 35.27],
     ],
-    0.082,
+    binApronLift,
   )
   paved(
     [

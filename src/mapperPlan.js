@@ -1,10 +1,15 @@
 import { oldSet } from './litterPlan.js'
+import { binApronLift } from './shopPlan.js'
 
 // The portable set lies face down at the wire end of the discarded TV,
 // across the road from 4 Novostroyek.
 export const mapperId = 'karta'
 const { a } = oldSet, out = .4, along = -.17 // Clear of the loose wires.
-export const mapperSpot = { id: mapperId, x: oldSet.x - out * Math.sin(a) + along * Math.cos(a), z: oldSet.z + out * Math.cos(a) + along * Math.sin(a), a: .12 - a, up: .072, tall: .1, story: true } // On top of the paving.
+export const mapperSpot = {
+  id: mapperId, x: oldSet.x - out * Math.sin(a) + along * Math.cos(a),
+  z: oldSet.z + out * Math.cos(a) + along * Math.sin(a), a: .12 - a,
+  up: binApronLift + .006, tall: .1, story: true,
+}
 
 // Follow the paving along the hinge. The television sits level on its own
 // feet, so the loose end of its lead can be a few centimetres higher.

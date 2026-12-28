@@ -17,8 +17,8 @@ function tray({ x, z, a, tip = 0, wireRise = 0 }) {
   const at = new T.Vector3(tx - x, height + wireRise, tz - z)
     .applyAxisAngle(new T.Vector3(0, 1, 0), -a)
     .applyAxisAngle(new T.Vector3(1, 0, 0), -tip).multiplyScalar(1000)
-  const wire = new T.CatmullRomCurve3([at, new T.Vector3(24, 9, -82),
-    new T.Vector3(42, 8, -55), new T.Vector3(42, 11, -30)])
+  const wire = new T.CatmullRomCurve3([at, new T.Vector3(24, 21, -82),
+    new T.Vector3(42, 13, -55), new T.Vector3(42, 11, -30)])
   const parts = [
     part(new T.TubeGeometry(wire, 12, 3, 6), 0xc23a2c),
     part(new T.SphereGeometry(5, 8, 5).translate(...at), 0x56473e),
@@ -31,6 +31,8 @@ function tray({ x, z, a, tip = 0, wireRise = 0 }) {
   ]
   for (let i = 0; i < 5; i++) parts.push(box(54, 12.5, 60 + 15 * i, 5, 1, 6, steel))
   for (const side of [-1, 1]) parts.push(
+    // The crossfall is a few millimetres across the width of the case.
+    ...[5, 137].map(z => box(side * 87, -5, z, 19, 10, 17, 0x272420)),
     box(side * 106, 22, 24, 9, 40, 35, edge),
     part(new T.CylinderGeometry(12, 12, 18, 12).rotateZ(Math.PI / 2).translate(side * 108, 42, 24), steel),
     part(new T.CylinderGeometry(6, 6, 20, 10).rotateZ(Math.PI / 2).translate(side * 109, 42, 24), brass),

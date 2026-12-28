@@ -7,6 +7,7 @@ import { oldSet } from '../src/litterPlan.js'
 import { lostPlay } from '../src/lostPlan.js'
 import { mapperId } from '../src/mapperPlan.js'
 import { redLeadEnd } from '../src/partModel.js'
+import { binApronLift } from '../src/shopPlan.js'
 import { pocket } from '../src/pocket.js'
 import { walkingTerrain } from '../src/terrainPlan.js'
 import { installCanvas } from './pageParts.mjs'
@@ -113,4 +114,23 @@ test('reduced motion shows the linked portable set upright from either side of t
   draw(2)
   assert.ok(up < 0)
   assert.equal(hinge.rotation.x, up)
+})
+
+test('only the four rubber feet sink into the actual shop paving, leaving the lead and slip in view', () => {
+  const { model, base, draw } = site()
+  draw()
+  const tray = model.getObjectByName('TV test stand'), point = new T.Vector3()
+  const feet = new Set()
+  const vertices = tray.geometry.attributes.position
+  for (let i = 0; i < vertices.count; i++) {
+    point.fromBufferAttribute(vertices, i)
+    const foot = point.y < -.009
+    if (foot) feet.add([point.x < 0, point.z < .06].join())
+    point.applyMatrix4(tray.matrixWorld)
+    const height = point.y - H(point.x, point.z) - binApronLift
+    if (foot) assert.ok(height < 0, 'floating foot ' + height)
+    else assert.ok(height > .0008, 'under paving ' + height)
+  }
+  assert.equal(feet.size, 4)
+  assert.ok(base.y > H(base.x, base.z) + binApronLift)
 })
