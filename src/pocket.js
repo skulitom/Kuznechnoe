@@ -480,11 +480,16 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     const id = cells[from], other = cells[to]
     if (from === to || to >= cells.length || !validPlace(id, to)) return
     if (other) return moveCells([id, to], [other, from])
-    for (let i = slotKeys.length; i < cells.length; i++) {
+    for (let i = 0; i < cells.length; i++) {
       const loose = cells[i]
-      if (loose === id || !validPlace(loose, i) || slots[loose] || layout.has(loose)) continue
+      // Stowing a backpack can leave saved positions beyond the smaller
+      // grid. Pin the visible square, even for a relocated piece of gear.
+      if (loose === id || !validPlace(loose, i) || slots[loose] || layout.get(loose) === i) continue
       for (const [item, at] of layout) if (at === i) layout.delete(item)
-      layout.set(loose, i)
+      if (slotKeys[i] && kept.has(loose)) {
+        layout.delete(loose)
+        slots[loose] = slotKeys[i]
+      } else layout.set(loose, i)
     }
     moveCells([id, to])
   }

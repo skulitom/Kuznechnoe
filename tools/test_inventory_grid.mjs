@@ -83,6 +83,38 @@ test('spare binoculars keep their numbered cell while the neck pair stays equipp
   assert.equal(cells(load()).filter(id => id === 'lens').length, 1)
 })
 
+test('stowing the backpack and moving another stack leaves displaced items where they landed', t => {
+  const { s, cells, load } = pack(t, { pack: true })
+  const bag = load()
+  bag.moveCells(['rockets', 10], ['sparklers', 29])
+  assert.ok(changeWear(s, bag, 'back', null))
+  const before = cells(bag)
+  assert.deepEqual(before.slice(10, 13), ['rockets', 'sparklers', 'backpack'])
+  bag.moveInGrid(before, 10, 0)
+  const expected = [...before]
+  expected[0] = 'rockets'
+  expected[10] = null
+  assert.deepEqual(cells(bag), expected)
+  assert.deepEqual(cells(load()), expected)
+})
+
+test('a full loose row keeps its overflow in place when the backpack comes off', t => {
+  const ids = ['rockets', 'sparklers', 'alenka', 'babaev', 'vdohnov', 'mishka', 'shapochka', 'belochka', 'karakum', 'korovka', 'klyuchik']
+  const food = Object.fromEntries(ids.slice(2).map(id => [id, 1]))
+  const { s, cells, load } = pack(t, { pack: true, food })
+  const bag = load()
+  bag.moveCells(...ids.map((id, i) => [id, i + 10]))
+  assert.ok(changeWear(s, bag, 'back', null))
+  const before = cells(bag)
+  assert.deepEqual(before.slice(0, 3), ['klyuchik', 'backpack', null])
+  bag.moveInGrid(before, 10, 2)
+  assert.equal(bag.itemAt('1'), 'klyuchik')
+  assert.equal(bag.itemAt('2'), undefined)
+  assert.equal(bag.itemAt('3'), 'rockets')
+  assert.deepEqual(cells(load()).slice(0, 3), ['klyuchik', 'backpack', 'rockets'])
+  assert.equal(cells(load())[10], null)
+})
+
 test('packed equipment occupies the selected cell, can move between rows and leaves no phantom binding', t => {
   const { s, cells, load } = pack(t, { layers: ['coat'], pack: true })
   const bag = load()
