@@ -302,6 +302,22 @@ test('slow WebGL calls are timed only while recording, including a sheet sent be
   draw(() => assert.equal(gl.getQueryParameter(), true))
   paint()
   assert.deepEqual(log.report().events.at(-1).slowCall, { call: 'getQueryParameter', phase: 'render', ms: 411 })
+  Object.assign(gl, { ACTIVE_UNIFORMS: 0x8b86, ACTIVE_ATTRIBUTES: 0x8b89, LINK_STATUS: 0x8b82 })
+  for (const [query, key] of [['ACTIVE_UNIFORMS', gl.ACTIVE_UNIFORMS], ['ACTIVE_ATTRIBUTES', gl.ACTIVE_ATTRIBUTES],
+    ['LINK_STATUS', gl.LINK_STATUS], ['COMPLETION_STATUS_KHR', 0x91b1]]) {
+    draw(() => assert.equal(gl.getProgramParameter({ name: 'private' }, key), key))
+    paint()
+    assert.deepEqual(log.report().events.at(-1).slowCall, { call: 'getProgramParameter', phase: 'render', ms: 310, query })
+  }
+  draw(() => {
+    gl.bufferData(1, new Uint16Array(100))
+    gl.bufferData(1, 700)
+    advance(260)
+  })
+  paint()
+  const allocation = log.report().events.at(-1)
+  assert.deepEqual(allocation.slowCall, { call: 'bufferData', phase: 'render', ms: 15, bytes: 200 })
+  assert.equal(allocation.bufferBytes, 900)
   assert.ok(!JSON.stringify(log.report()).includes('private'))
   log.reset()
   assert.equal(gl.bufferData, buffer)

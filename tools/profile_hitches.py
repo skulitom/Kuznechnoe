@@ -160,11 +160,15 @@ def breakdown(row):
     gpu = {i: f['gpu'] for i, f in enumerate(frames) if f['gpu'] is not None}
     require(all(math.isfinite(t) and t >= 0 for t in gpu.values()), 'Invalid GPU timer sample')
     peak = max(gpu, key=gpu.get, default=None)
+    waits = {i: f['uniformWaitMs'] for i, f in enumerate(frames) if f.get('uniformReads')}
+    slow = max(waits, key=waits.get, default=None)
     worst = max(range(len(gaps)), key=gaps.__getitem__)
     parts = ('update', 'prepare', 'render', 'finish')
     frame = frames[worst]
     return {'index': worst, 'gap': gaps[worst], **frame,
             'outside': max(0, gaps[worst] - sum(frame[p] for p in parts)),
+            'phaseUniformReads': sum(f.get('uniformReads', 0) for f in frames),
+            'uniformIndex': slow, 'maxUniformWaitMs': waits.get(slow),
             'gpuSamples': len(gpu), 'gpuIndex': peak, 'maxGpuMs': gpu.get(peak)}
 
 
@@ -517,6 +521,9 @@ def measure(browser, base, args):
                             timings['maxDrawMs'] = max(times)
                             print(f"  {len(times)} completed software draws, slowest {max(times):.1f} ms", file=sys.stderr)
                         worst = row['slowest'] = breakdown(row)
+                        if worst['phaseUniformReads']:
+                            print(f"  {worst['phaseUniformReads']} uniform lookups inside draws, slowest "
+                                  f"{worst['maxUniformWaitMs']:.1f} ms at frame index {worst['uniformIndex']}", file=sys.stderr)
                         if worst['gpuSamples']:
                             timings['maxGpuMs'] = worst['maxGpuMs']
                             print(f"  Slowest measured GPU render {worst['maxGpuMs']:.1f} ms "

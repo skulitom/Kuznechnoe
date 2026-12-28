@@ -208,6 +208,12 @@ class TestHitches(unittest.TestCase):
         row = dict(gaps=[15, 44, 19], frames=[frame, dict(frame, render=33, gpu=24), frame])
         worst = profile.breakdown(row)
         self.assertEqual((worst['index'], worst['outside'], worst['gpuSamples']), (1, 5, 1))
+        self.assertEqual(worst['phaseUniformReads'], 0)
+        self.assertIsNone(worst['maxUniformWaitMs'])
+        row['frames'][0] = dict(frame, uniformReads=2, uniformWaitMs=2)
+        row['frames'][2] = dict(frame, uniformReads=1, uniformWaitMs=3.5)
+        worst = profile.breakdown(row)
+        self.assertEqual((worst['phaseUniformReads'], worst['maxUniformWaitMs'], worst['uniformIndex']), (3, 3.5, 2))
         row['frames'].pop()
         with self.assertRaises(ValueError):
             profile.breakdown(row)

@@ -25,6 +25,39 @@ function timer() {
   }
 }
 
+test('the benchmark times first shader lookups only inside renders and restores the context', async () => {
+  let t = 0, calls = 0
+  const program = {}
+  function read(p, key) {
+    assert.equal(this, gl)
+    assert.equal(p, program)
+    calls++
+    t += key === 1 ? 43 : 200
+    return 7
+  }
+  const gl = Object.assign(Object.create({ getProgramParameter: read }), { ACTIVE_UNIFORMS: 1, getExtension: () => null })
+  const profile = probe(gl, () => t)
+  const lookup = (key = 1) => assert.equal(gl.getProgramParameter(program, key), 7)
+  profile.begin(1)
+  lookup()
+  profile.updated()
+  profile.submit()
+  lookup(2)
+  lookup()
+  lookup()
+  profile.submitted({ calls: 1, triangles: 1 }, { width: 1, height: 1 })
+  lookup()
+  profile.end()
+  assert.equal(profile.sample(1).uniformReads, 2)
+  assert.equal(profile.sample(1).uniformWaitMs, 43)
+  profile.begin(2)
+  assert.equal(profile.sample(2).uniformReads, undefined)
+  await profile.close()
+  assert.equal(calls, 5)
+  assert.equal(gl.getProgramParameter, read)
+  assert.ok(!Object.hasOwn(gl, 'getProgramParameter'))
+})
+
 test('frame diagnostics keep update, preparation, submission and final work separate even when the picture rests', () => {
   let clock = 100
   const profile = probe({ getExtension: () => null }, () => clock)

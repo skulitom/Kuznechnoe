@@ -5,6 +5,16 @@ import { textureTransfers } from './sheetUpload.js'
 const limit = 250, capacity = 100
 const ms = value => Math.round(value * 10) / 10
 
+// Asking for the uniforms of an already linked program can wait for
+// earlier frames. Distinguish that lookup from checking compilation.
+function programQuery(gl, key) {
+  if (key === undefined) return
+  if (key === gl.ACTIVE_UNIFORMS) return 'ACTIVE_UNIFORMS'
+  if (key === gl.ACTIVE_ATTRIBUTES) return 'ACTIVE_ATTRIBUTES'
+  if (key === gl.LINK_STATUS) return 'LINK_STATUS'
+  if (key === 0x91b1) return 'COMPLETION_STATUS_KHR'
+}
+
 // Uploads can run before the first draw or between animation callbacks.
 // Observe existing calls on this context only, without querying the
 // driver. Record sizes without retaining the buffers or their contents.
@@ -19,7 +29,7 @@ function traceTransfers(gl, now, note) {
       const result = call.apply(this, args)
       const elapsed = now() - start
       if (name === 'bufferData') note(name, elapsed, typeof args[1] === 'number' ? args[1] : args[1]?.byteLength)
-      else if (elapsed > 8) note(name, elapsed)
+      else if (elapsed > 8) note(name, elapsed, undefined, name === 'getProgramParameter' && programQuery(gl, args[1]))
       return result
     }
     if (!Reflect.set(target, name, timed)) return
@@ -94,7 +104,7 @@ export function freezeLog(state, now = () => performance.now(), notify, inSettin
     viaPause = false
     serial++
   }
-  function transfer(call, elapsed, bytes) {
+  function transfer(call, elapsed, bytes, query) {
     const frame = current ?? previous
     if (!frame) return
     if (Number.isFinite(bytes)) frame.bufferBytes = (frame.bufferBytes ?? 0) + bytes
@@ -102,6 +112,8 @@ export function freezeLog(state, now = () => performance.now(), notify, inSettin
     const phase = !current ? 'outside' : current.updateMs == null ? 'update' :
       current.prepareMs == null ? 'prepare' : current.renderMs == null ? 'render' : 'finish'
     frame.slowCall = { call, phase, ms: ms(elapsed) }
+    if (query) frame.slowCall.query = query
+    if (Number.isFinite(bytes)) frame.slowCall.bytes = bytes
   }
   function record(frame, kind, duration) {
     if (duration < limit) return

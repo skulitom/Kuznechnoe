@@ -3,7 +3,20 @@
 (gl, now = () => performance.now()) => {
   const timer = gl.getExtension('EXT_disjoint_timer_query_webgl2')
   const queries = [], completions = []
-  let frame, started, last, stamp, pending
+  let frame, started, last, stamp, pending, drawing
+  // A linked shader can still wait for earlier GPU work when Three first
+  // asks for its uniforms. Count just those calls made while rendering.
+  const param = gl.getProgramParameter, own = Object.hasOwn(gl, 'getProgramParameter')
+  function timed(program, key) {
+    if (!drawing || key !== gl.ACTIVE_UNIFORMS) return param.call(this, program, key)
+    const start = now()
+    const value = param.call(this, program, key)
+    const elapsed = now() - start
+    frame.uniformReads = (frame.uniformReads ?? 0) + 1
+    frame.uniformWaitMs = Math.max(frame.uniformWaitMs ?? 0, elapsed)
+    return value
+  }
+  if (param) Reflect.set(gl, 'getProgramParameter', timed)
   if (timer) gl.getParameter(timer.GPU_DISJOINT_EXT) // clear an earlier disjoint
   function mark(name) {
     const end = now()
@@ -19,12 +32,14 @@
     updated() { mark('update') },
     submit() {
       mark('prepare')
+      drawing = true
       if (timer && queries.length < 512) {
         pending = gl.createQuery()
         if (pending) gl.beginQuery(timer.TIME_ELAPSED_EXT, pending)
       }
     },
     submitted(info, canvas) {
+      drawing = false
       if (pending) {
         gl.endQuery(timer.TIME_ELAPSED_EXT)
         queries.push([pending, frame])
@@ -48,6 +63,10 @@
       return frame
     },
     async close() {
+      if (gl.getProgramParameter === timed) {
+        if (own) gl.getProgramParameter = param
+        else delete gl.getProgramParameter
+      }
       if (completions.length) await Promise.all(completions)
       if (!timer) return
       // Results are read once, after the last measured interval. Unavailable
