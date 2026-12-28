@@ -72,7 +72,7 @@ import { Rope } from './ropeIcon.js'
 import { Disc } from './discIcon.js'
 import { discId, sledId } from './sledPlan.js'
 import { Sled } from './sledIcon.js'
-import { fish } from './fishPlan.js'
+import { fish, rodId } from './fishPlan.js'
 import { bareIce, byHoles } from './icePlan.js'
 import { outings } from './outings.js'
 import { feats } from './feats.js'
@@ -314,10 +314,10 @@ import { cookPlay } from './cooking.js'
 import { breakfastDishes, mealPrompt } from './teaPlan.js'
 import { teaPlay } from './teaPlay.js'
 import { recipes } from './cookPlan.js'
-import { food, foodCount, fromFire, isFood, isRest, roomFor, single } from './foodPlan.js'
+import { food, foodCount, fromFire, isFood, isRest, keeps, roomFor, single } from './foodPlan.js'
 import { partForecast } from './partForecast.js'
 import { isPart } from './partPlan.js'
-import { dryBurs, handful, isFind, mouthful } from './foragePlan.js'
+import { dryBurs, finds as wildItems, handful, isFind, mouthful } from './foragePlan.js'
 import { pickerBlocks } from './pickerPlan.js'
 import { instrumentLabel, instrumentTarget, readInstrument } from './instrumentPaper.js'
 import './instrumentPaper.css'
@@ -329,7 +329,9 @@ import { itemReactions } from './disturbance.js'
 import { seedPlay } from './seedPlay.js'
 import { Plantain } from './plantainIcon.js'
 import { Snowballs } from './snowmanIcon.js'
-import { gesturePicture } from './walkPictures.js'
+import { gesturePicture, thumbAction } from './walkPictures.js'
+import { walkPrompt, cookingPrompt, firePrompt, freightPrompt } from './walkPrompt.js'
+import { itemPicture } from './craftMaterials.js'
 import { lineText, lineWords, putLine, sign } from './lineSign.js'
 import { nudge } from './nudge.js'
 import { staffClothes } from './staffPlan.js'
@@ -385,7 +387,7 @@ import { english, toggleLanguage, t, tr, nameOf, labelOf, streetName } from './l
 import { places } from './places.js'
 import { sources, sphereViewer } from './photos.js'
 import { makeGallery } from './gallery.js'
-import { controlSheet } from './controls.js'
+import { controlDemos, controlSheet } from './controls.js'
 import { learn, learned } from './hints.js'
 import { badgeLine, foundLine, lessons, lineUp } from './lessons.js'
 import { mistiness } from './groundMist.js'
@@ -437,9 +439,10 @@ const bag = pocket(award, undefined, undefined, found, mySlot, recipesFound)
 // One hilltop can earn several things at once. They are told one after another.
 const lines = lineUp({
   read: () => lineText(el('status')),
-  write(what) {
+  write(what, lesson) {
     clearTimeout(toastTimer)
-    putLine(el('status'), what, icon)
+    const cue = lesson === 'walk' && lastHand() !== 'keys' ? 'stick' : lesson
+    showLine(what, cue)
   },
   // Nor does anybody read them in another tab.
   covered: () => document.hidden || modal.open || !!el('loading') || document.body.classList.contains('clean'),
@@ -469,7 +472,11 @@ function found(kind, id, count, goal) {
     phoneRings()
     return sign([badgeIcons.cats, ScanSearch], words())
   })
-  else lines.news(() => kind === 'missing' ? sign([badgeIcons.cats, House], words()) : sign([badgeIcons[kind]], words(), { count: count + ' / ' + goal }))
+  else lines.news(() => {
+    if (kind === 'missing') return sign([badgeIcons.cats, House], words())
+    const badge = itemPicture(id)
+    return sign(badge ? [] : [badgeIcons[kind]], words(), { badge, count: count + ' / ' + goal })
+  })
   if (id === 'Tishka' && (kind === 'poster' || kind === 'missing')) trailNews()
 }
 function trailNews(id, shared = false) {
@@ -629,6 +636,7 @@ const lastHand = () => padded ? 'pad' : finePointer() ? 'keys' : 'touch'
 const finder = makeFinder({ s, bag, friends: () => friends, level: (x, z) => player.surface(x, z) })
 const showFinder = finderDial(el('pocketSignal'), icon)
 const showBite = biteDisplay(el('biteCue'))
+const showOffer = walkPrompt(el('shopDoor').querySelector('span'), icon)
 const prompt = actionPrompt(s, offer, shelfOffer, id => !friends.drops.has(id))
 let player,
   releaseControls,
@@ -823,6 +831,7 @@ function settingsPage() {
         savePreference('labels', value)
       } else {
         tune(key, value)
+        if (key === 'calm') el('app').classList.toggle('quietCues', value)
         if (key === 'compass') showCompass()
       }
       n.setAttribute('aria-checked', String(value))
@@ -830,7 +839,11 @@ function settingsPage() {
   }
 }
 function help() {
-  dialog(controlSheet({ icon, touch: !finePointer(), mode: s.mode, pad: plugged(), tale: onFoot(), mapped: canMap() }), 'controls')
+  const activity = s.seat?.cycle ? 'roam' : s.swimming || s.food === rodId ? 'water' : s.climb ? 'climb' :
+    s.ride || s.hasSnowball ? 'winter' : friends?.others.length ? 'company' : story() ? 'walk' : 'roam'
+  dialog(controlSheet({ icon, touch: !finePointer(), mode: s.mode, pad: plugged(), activePad: padded, activity,
+    tale: onFoot(), mapped: canMap() }), 'controls')
+  controlDemos(modal)
 }
 const gallery = makeGallery({ dialog, btn, el })
 function pageLanguage() {
@@ -917,7 +930,8 @@ function toggleLaser() {
     if (heldItem(s)) putInHand(null)
     s.laserOn = true
     friends.stopWave()
-    tell(tr('Укажите на землю рядом с кошкой. Shift+F — убрать.', 'Point at the ground near a cat. Shift+F to stow.'))
+    tell(tr('Укажите на землю рядом с кошкой.', 'Point at the ground near a cat.') +
+      (lastHand() === 'keys' ? tr(' Shift+F — убрать.', ' Shift+F to stow.') : ''), 3300, 'laser')
     dirty = true
   }
   ambience.forage('clink', s, .35)
@@ -1315,10 +1329,11 @@ function thumbs() {
 }
 function syncJump() {
   const button = el('jump'), low = el('duck'), swim = paddling(), grasped = button.dataset.grasp = grasp(), down = keys.has('touchCrouch')
-  button.textContent = s.stuck && s.poleGrade === 2 ? tr('Выбраться', 'Push free') : swim ? tr('Быстрее', 'Faster') : s.hang ? tr('Вверх', 'Pull up') : grasped ? tr('Рывок', 'Leap') : tr('Прыжок', 'Jump')
+  const high = s.stuck && s.poleGrade === 2 ? 'free' : swim ? 'fast' : s.hang ? 'pull' : grasped ? 'leap' : 'jump'
+  const posture = s.hang || grasped ? 'release' : s.swimming ? down ? 'surface' : 'dive' : down ? 'stand' : 'crouch'
+  thumbAction(button, high)
   button.classList.toggle('swim', swim)
-  low.textContent = s.hang || grasped ? tr('Слезть', 'Let go') : s.swimming ? down ? tr('Всплыть', 'Come up') : tr('Нырнуть', 'Dive')
-    : down ? tr('Встать', 'Stand') : tr('Присесть', 'Crouch')
+  thumbAction(low, posture)
   low.classList.toggle('held', down)
   syncJump.shown = thumbs()
   if (!s.swimming) keys.delete('swimFast')
@@ -2349,8 +2364,7 @@ function syncThrow() {
   el('inspectHeld').toggleAttribute('hidden', !canInspect(s) || underMe() || finePointer())
   const button = el('throw'), force = tosses?.charging ? .06 + .94 * tosses.force : 0, cast = fishing?.line.stage === 'swing' && .06 + .94 * fishing.line.force
   button.toggleAttribute('hidden', s.mode !== 'walk' || underMe() || !!s.tapes || !tosses?.inHand())
-  const verb = s.food === deckId ? tr('Поставить', 'Put down') : tr('Бросить', 'Throw')
-  if (button.textContent !== verb) button.classList.toggle('long', (button.textContent = verb).length > 7)
+  if (!button.hidden) thumbAction(button, s.food === deckId ? 'place' : 'throw')
   el('leaf').toggleAttribute('hidden', s.mode !== 'walk' || s.tapes?.stage !== 'look' || finePointer())
   // Beside a friend or a bench the big button is for them.
   el('mixtape').toggleAttribute('hidden', s.mode !== 'walk' || !!s.tapes || finePointer() || !music?.more())
@@ -3077,12 +3091,8 @@ function interact(expected) {
     syncJump()
     el('status').hidden = true
     if (s.seat?.cycle) hint('cycle', lastHand() === 'keys'
-      ? tr('W — ехать · A/D — поворот · S — тормоз · ЛКМ — звонок · E — слезть',
-        'W pedal · A/D steer · S brake · Click to ring · E park')
-      : lastHand() === 'pad' ? tr('Левый стик — ехать и рулить · RT — звонок · X — слезть',
-        'Left stick to pedal and steer · RT to ring · X to park')
-        : tr('Джойстик — ехать и рулить · Назад — тормоз · Коснитесь экрана для звонка',
-          'Stick to pedal and steer · Pull back to brake · Tap to ring'), 5500, 2)
+      ? tr('W — ехать · S — тормоз', 'W pedal · S brake')
+      : tr('Стик вперёд — ехать, назад — тормоз', 'Stick forward to pedal, back to brake'), 5500, 2)
     return
   }
   if (kind === 'strand') return strands.fire(what)
@@ -3538,7 +3548,7 @@ function syncDoor() {
   const site = is('strand'), pair = is('shoes'), garment = is('garment')
   if (cycle) {
     const name = cycle === 'park' ? tr('Слезть с велосипеда', 'Park bicycle') : tr('Сесть на велосипед', 'Ride bicycle')
-    if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(Bike, 17) + name
+    showOffer(name, Bike)
   } else if (is('grandma')) {
     const act = is('grandma')
     const name = act === 'tea' ? tr('Чокнуться с бабушкой', 'Toast Grandma')
@@ -3546,28 +3556,28 @@ function syncDoor() {
       : act === 'help' ? tr('Попросить бабушку перевязать', 'Ask Grandma for a bandage')
       : act === 'sew' ? tr('Спросить бабушку про 7–20', 'Ask Grandma about 7–20')
       : tr('Поздороваться с бабушкой', 'Greet Grandma')
-    if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(act === 'tea' ? CupSoda : act === 'help' ? Bandage : HandHelping, 17) + name
+    showOffer(name, act === 'tea' ? CupSoda : act === 'help' ? Bandage : HandHelping)
   } else if (is('aidFriend')) {
     const name = is('aidFriend').act === 'ask' ? tr('Попросить о перевязке', 'Ask for a dressing') : tr('Перевязать друга', 'Bandage friend')
-    if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(Bandage, 17) + name
+    showOffer(name, Bandage)
   } else if (is('dressings')) {
     const name = tr('Взять бинты', 'Refill dressings')
-    if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(Bandage, 17) + name
+    showOffer(name, Bandage)
   } else if (is('hatch')) {
     const name = tr('Вытянуть талон', 'Pull brass ticket')
-    if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(HandHelping, 17) + name
+    showOffer(name, HandHelping)
   } else if (garment) {
     const item = garments[garment.id]
     const price = story() && !bag.ownsGarment(garment.id) ? ' · ' + money(item.price) : ''
     const name = tr('Примерить', 'Try on') + ' · ' + tr(...item.name) + price
-    if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(Shirt, 17) + name
+    showOffer(name, Shirt, { garment: garment.id })
   } else if (pair) {
     const wearing = pair.hat ? s.hat === pair.id : pair.layer ? bag.layer(pair.id) : s.shoes === pair.id
     const item = pair.hat ? hatNames[pair.id] : pair.id === 'coat' && s.lined ? linedName :
       pair.layer ? layerNames[pair.id] : shoeNames[pair.id]
     const name = (wearing ? tr('Снять', 'Take off') : tr('Примерить', 'Try on')) + ' · ' + tr(...item)
     const symbol = pair.hat ? PersonStanding : !pair.layer ? Footprints : pair.id === 'hands' ? Hand : PersonStanding
-    if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(symbol, 17) + name
+    showOffer(name, symbol, { garment: pair.id })
   } else if (site) {
     const bench = (site.act === 'survey' || site.act === 'fold') && workbench(s, walkEye)
     const fit = bench && !bag.fitted(bench) ? tr(' · I — доработка', ' · I to upgrade') : ''
@@ -3581,39 +3591,38 @@ function syncDoor() {
       latch: tr('Отодвинуть засов', 'Pull the bolt'),
       fold: s.foldOn ? tr('Вернуть стул', 'Put the chair back') + fit : tr('Повернуть ручку', 'Turn the dial'),
     }[site.act]
-    if (button.querySelector('span').textContent !== name)
-      button.querySelector('span').innerHTML = icon(Hand, 17) + name
+    showOffer(name, Hand)
   } else if (lift) {
     const name = lift.act === 'train' ? tr('Прицепиться сзади', 'Hold on behind') : lift.act === 'behind' ? tr('Сесть сзади', 'Sit behind') : tr('Сесть на санки', 'Sit on the sled')
-    if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(lift.act === 'train' ? Disc : Sled, 17) + name
+    showOffer(name, lift.act === 'train' ? Disc : Sled)
   } else if (soothing) {
     const name = tr('Приложить подорожник', 'Lay the plantain leaf on')
-    if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(Plantain, 17) + name
+    showOffer(name, Plantain)
   } else if (paw) {
     const name = trailAction(paw.id)
-    if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(PawPrint, 17) + name
+    showOffer(name, PawPrint)
   } else if (strip) {
     const name = tr('Оторвать листочек', 'Tear off a strip')
-    if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(NotebookPen, 17) + name
+    showOffer(name, NotebookPen)
   } else if (tin) {
     const name = tr('Открыть коробку', 'Open the tin')
-    if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(NotebookPen, 17) + name
+    showOffer(name, NotebookPen)
   } else if (feeding) {
     const name = tr('Насыпать семечек', 'Scatter seeds')
-    if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(Bird, 17) + name
+    showOffer(name, Bird, { pose: 'seeds' })
   } else if (slippery) {
     const name = tr('Отпустить ', 'Let the ') + tr(fish[slippery].name[1], fish[slippery].name[2] + ' go')
-    if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(FishIcon, 17) + name
+    showOffer(name, FishIcon, { item: slippery })
   } else if (load) {
     const name = {
       release: tr('Отпустить', 'Let go'), feed: tr('Положить в костёр', 'Lay it on the fire'), log: tr('Поднять за конец', 'Lift one end'),
       car: tr('Толкать', 'Push'), stone: tr('Приподнять камень', 'Lift the stone'), climb: tr('Подняться', 'Climb up'),
       lower: tr('Спустить лестницу', 'Let the ladder down'), raise: tr('Убрать лестницу', 'Pull the ladder up'),
     }[load.act]
-    if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(HandHelping, 17) + name
+    showOffer(name, HandHelping)
   } else if (help) {
     const name = help.act === 'give' ? tr('Подать руку · ', 'Give a hand to ') + friends.nameOf(help.friend.slot) : help.act === 'take' ? tr('Взяться за руку', 'Take the hand') : tr('Убрать руку', 'Take your hand back')
-    if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(HandHelping, 17) + name
+    showOffer(name, HandHelping)
   } else if (pal || find) {
     const verb = find && (isRare(find.id) || isTape(find.id) || find.id === dialId || strandKind(find.id)) ? tr('Взять ', 'Take the ') + tr(...food(find.id).ask) : find ? { backpack: tr('Взять рюкзак', 'Take the backpack'), whistle: tr('Взять свисток', 'Take the whistle'), thermos: tr('Взять термос', 'Take the thermos'), [sledId]: tr('Взять санки', 'Take the sled'), [discId]: tr('Взять ледянку', 'Take the snow slider'), [mapperId]: tr('Взять прибор', 'Take the device') }[find.id]
       : pal.act === 'found' ? tr('Нашёл!', 'Found you!')
@@ -3622,59 +3631,58 @@ function syncDoor() {
         : pal.act === 'bur' ? tr('Снять репей', 'Pick off a bur') : pal.act === 'leaf' ? tr('Приложить подорожник · ', 'Plantain leaf for ') + friends.nameOf(pal.friend.slot)
         : pal.act === 'pour' ? tr('Налить чаю · ', 'Pour tea · ') + friends.nameOf(pal.friend.slot) : tr('Отдать ', 'Give ') + tr(...askFor(pal.k)) + ' · ' + friends.nameOf(pal.friend.slot)
     const name = find && story() && friends.others.length ? verb + tr(' · каждому', ' · one each') : verb
-    if (button.querySelector('span').textContent !== name)
-      button.querySelector('span').innerHTML = icon(isRare(find?.id) ? Rocket : isTape(find?.id) ? CassetteTape : find?.id === sledId ? Sled : find?.id === discId ? Disc : find?.id === 'backpack' ? Backpack : find?.id === 'whistle' ? Megaphone : find?.id === mapperId || find?.id === dialId || strandKind(find?.id) ? HandHelping : find || pal.act === 'pour' ? Coffee : pal.act === 'clink' ? CupSoda : pal.act === 'bur' ? Leaf : pal.act === 'leaf' ? Plantain : pal.act === 'five' || pal.act === 'found' ? Hand : HandHelping, 17) + name
+    showOffer(name, isRare(find?.id) ? Rocket : isTape(find?.id) ? CassetteTape : find?.id === sledId ? Sled : find?.id === discId ? Disc : find?.id === 'backpack' ? Backpack : find?.id === 'whistle' ? Megaphone : find?.id === mapperId || find?.id === dialId || strandKind(find?.id) ? HandHelping : find || pal.act === 'pour' ? Coffee : pal.act === 'clink' ? CupSoda : pal.act === 'bur' ? Leaf : pal.act === 'leaf' ? Plantain : pal.act === 'five' || pal.act === 'found' ? Hand : HandHelping, { item: find?.id || pal?.k })
   } else if (is('slip') || is('claim') || is('tune') || is('railway')) {
     const name = is('railway') ? railwayLabel(here.what, bag) : claimLabel(here.kind, s.claimStage, here.what, bag, s.paper)
-    if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(NotebookPen, 17) + name
+    showOffer(name, NotebookPen)
   } else if (is('anomaly')) {
     const name = traceLabel(here.what, s.loopMask)
-    if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(NotebookPen, 17) + name
+    showOffer(name, NotebookPen)
   } else if (is('samovar') || is('teaLift')) {
     const name = is('teaLift') ? teaLiftLabel(here.act) : samovarLabel(here.act)
-    if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(Coffee, 17) + name
+    showOffer(name, Coffee)
   } else if (is('siding')) {
     const name = sidingLabel(here)
-    if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(Hand, 17) + name
+    showOffer(name, Hand, freightPrompt(here))
   } else if (is('carbonDoor') || is('coachGlass') || is('loadHatch')) {
     const name = is('loadHatch') ? hatchLabel(here.act) : is('coachGlass') ? coachLabel(here.act) : carbonLabel(here)
-    if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(Hand, 17) + name
+    showOffer(name, Hand)
   } else if (is('calendar')) {
     const name = here.what === 'train' ? trainLabel() : tr('Оторвать листок календаря', 'Tear off the page')
-    if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(NotebookPen, 17) + name
+    showOffer(name, NotebookPen)
   } else if (is('thread')) {
     const name = tr('Взять ', 'Take ') + tr(...askFor(here.what))
-    if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(HandHelping, 17) + name
+    showOffer(name, HandHelping, { item: here.what })
   } else if (is('banknote')) {
     const name = tr('Поднять ', 'Pick up ') + money(here.what.value)
-    if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(Banknote, 17) + name
+    showOffer(name, Banknote)
   } else if (is('token')) {
     const name = friends.others.length ? tr('Взять свой жетон', 'Take your token · one each')
       : tr('Взять шахтёрский жетон', 'Take the mine token')
-    if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(HandHelping, 17) + name
+    showOffer(name, HandHelping)
   } else if (is('writerRadio')) {
     const name = tr('Осмотреть приёмник', 'Inspect the radio')
-    if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(Hand, 17) + name
+    showOffer(name, Hand)
   } else if (is('sketch')) {
     const name = here.what.scribble ? tr('Прочитать надпись', 'Read scribble') : tr('Прочитать записку', 'Read note')
-    if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(NotebookPen, 17) + name
+    showOffer(name, NotebookPen)
   } else if (is('quarry')) {
     const name = worksLabel(is('quarry'), s.discoveries, bag)
-    if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(NotebookPen, 17) + name
+    showOffer(name, NotebookPen)
   } else if (is('instrument')) {
     const name = instrumentLabel(here.what)
-    if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(Scan, 17) + name
+    showOffer(name, Scan)
   } else if (is('feeder')) {
     const name = quarryStage(s.discoveries, bag) === 'meter' ? worksLabel('meter') : feederLabel(is('feeder'))
-    if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(Zap, 17) + name
+    showOffer(name, Zap)
   } else if (is('shift') || is('parcel')) {
     const shift = is('shift')
     const name = !shift ? tr('Пункт сбора', 'Collection point')
       : tr('Подключить баки', 'Activate bins')
-    if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(Trash2, 17) + name
+    showOffer(name, Trash2)
   } else if (bin) {
     const count = tosses.empties(), name = count > 1 ? tr('Выбросить пустое · ', 'Bin the empties · ') + count : tr('Выбросить', 'Put in the bin')
-    if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(Trash2, 17) + name
+    showOffer(name, Trash2)
   } else if (plant || burs) {
     const name = burs ? tr('Снять репьи · ', 'Pull off burs · ') + burs : plant.kind === 'part' ? tr('Взять ', 'Take the ') + tr(...food(plant.food).ask) +
       (story() && friends.others.length ? tr(' · каждому', ' · one each') : '') : plant.food ? tr('Сорвать ', 'Pick a ') + tr(...food(plant.food).ask) : {
@@ -3682,8 +3690,7 @@ function syncDoor() {
       raspberry: tr('Сорвать малину', 'Pick a raspberry'), dandelion: tr('Сорвать одуванчик', 'Pick a dandelion'), plantain: tr('Сорвать подорожник', 'Pick a plantain leaf'),
       burdock: tr('Оторвать репьи', 'Pull off burs'), branch: tr('Поднять палку', 'Pick up a stick'),
     }[plant.kind]
-    if (button.querySelector('span').textContent !== name)
-      button.querySelector('span').innerHTML = icon({ strawberry: Cherry, raspberry: Cherry, lingonberry: Cherry, blueberry: Grape, dandelion: Flower, plantain: Plantain, branch: FlameKindling, mushroom: Mushroom, apple: Apple, part: isPart(plant?.food) ? CircuitBoard : BottleWine }[plant?.kind] ?? Leaf, 17) + name
+    showOffer(name, { strawberry: Cherry, raspberry: Cherry, lingonberry: Cherry, blueberry: Grape, dandelion: Flower, plantain: Plantain, branch: FlameKindling, mushroom: Mushroom, apple: Apple, part: isPart(plant?.food) ? CircuitBoard : BottleWine }[plant?.kind] ?? Leaf, { item: burs ? 'burs' : plant.food || wildItems[plant.kind] })
   } else if (hearth) {
     const { act, count, need, id } = hearth
     const name = act === 'lay' ? tr('Сложить костёр', 'Build a campfire')
@@ -3691,22 +3698,17 @@ function syncDoor() {
         : act === 'light' ? tr('Разжечь костёр', 'Light the campfire')
           : act === 'skewer' ? id === 'fire-bread' ? tr('Насадить хлеб на палку', 'Put bread on a stick') : id === 'fire-mushroom' ? tr('Насадить гриб на палку', 'Put a mushroom on a stick') : id === 'fire-fish' || id === 'fire-chunks' ? tr('Насадить рыбу на палку', 'Put the fish on a stick') : tr('Насадить сосиску на палку', 'Put a sausage on a stick')
             : act === 'bury' ? tr('Закопать картошку в угли', 'Bury the potato in the coals') : tr('Достать картошку', 'Take out a potato')
-    if (button.querySelector('span').textContent !== name)
-      button.querySelector('span').innerHTML = icon(act === 'light' ? Flame : FlameKindling, 17) + name
+    showOffer(name, act === 'light' ? Flame : FlameKindling, firePrompt(hearth, s.food))
   } else if (ware) {
     const name = tr('Купить ', 'Buy ') + tr(...food(ware.id).ask), price = money(ware.price)
-    if (button.dataset.ware !== ware.id + price) {
-      const label = button.querySelector('span'), tag = document.createElement('b')
-      label.innerHTML = icon(ShoppingBasket, 17)
-      tag.textContent = price
-      label.append(name + ' ', tag)
-      button.dataset.ware = ware.id + price
-    }
+    const portions = food(ware.id).portions - keeps(ware.id)
+    const quantity = portions > 1 ? tr(' · порций ' + portions, ' · ' + portions + ' servings') : ''
+    showOffer(name + quantity, ShoppingBasket, { item: ware.id, price })
+    if (button.dataset.ware !== ware.id + price) button.dataset.ware = ware.id + price
   } else if (dish) {
     const name = dish.missing ? tr('Нужны продукты · Открыть рецепты', 'Missing ingredients · Open recipes') :
       dish.ready ? tr('Взять ', 'Take ') + tr(...food(dish.dish).ask) : tr(...recipes.get(dish.dish).ask)
-    if (button.querySelector('span').textContent !== name)
-      button.querySelector('span').innerHTML = icon(CookingPot, 17) + name
+    showOffer(name, CookingPot, cookingPrompt(dish))
   } else if (cuppa) {
     const { act, who } = cuppa
     const own = cuppa.breakfast && s.tea.settings
@@ -3717,14 +3719,14 @@ function syncDoor() {
           : act === 'wait' ? ''
             : who?.me ? tr('Налить себе чаю', 'Pour yourself some tea')
               : who ? tr('Налить чаю · ', 'Pour tea for ') + friends.nameOf(who.slot) : tr('Налить стакан чая', 'Pour a glass of tea')
-    if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(Coffee, 17) + name
+    showOffer(name, Coffee, { item: cuppa.breakfast?.id || (act === 'take' ? 'home-tea' : null) })
   } else if (build) {
     const { act, n, piece } = build
     const name = act === 'in' ? tr('Залезть внутрь', 'Crawl in')
       : act === 'home' ? tr('Вернуть на диван', 'Put it back on the sofa')
         : act === 'lift' ? s.fort.list[n].at === 'home' ? tr('Снять подушку с дивана', 'Take the cushion off') : tr('Взять подушку', 'Take the cushion')
           : piece.at === 'up' ? tr('Поставить', 'Stand it up') : piece.at === 'roof' ? tr('Положить сверху', 'Lay it across') : tr('Положить', 'Lay it down')
-    if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(act === 'in' ? Tent : Sofa, 17) + name
+    showOffer(name, act === 'in' ? Tent : Sofa, { pose: piece && act !== 'in' && act !== 'lift' ? 'place' : null })
   } else if (lump) {
     const { act, part, help } = lump, dressed = act === 'wear' || act === 'bare'
     const name = tr(...dressed ? {
@@ -3733,14 +3735,14 @@ function syncDoor() {
       hat: [['Надеть на голову', 'Put it on its head'], ['Снять с головы', 'Take it off its head']],
     }[part][act === 'wear' ? 0 : 1] : { start: ['Катить ком', 'Roll a big snowball'], roll: help ? ['Помочь катить', 'Help push'] : ['Катить ком', 'Roll it'], drop: ['Отпустить ком', 'Let go of it'],
       top: ['Поставить сверху', 'Lift it on top'], off: ['Снять верхний ком', 'Take the top one off'], fix: ['Поправить голову', 'Straighten the head'] }[act])
-    if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(Snowflake, 17) + name
+    showOffer(name, Snowflake, { pose: dressed ? part : 'snow', item: part === 'arms' ? 'sticks' : null })
   } else if (tape) {
     const { act } = tape, title = cassettes[tape.tape]?.title, called = title && tr(`«${title[0]}»`, `“${title[1]}”`)
     const name = act === 'chosen' || act === 'insert' ? tr('Вставить ', 'Put in ') + called : act === 'tape' ? tr('Взять кассету ', 'Take ') + called
       : act === 'fit' ? tr('Вставить ', 'Put in the ') + tr(...food(tape.piece).ask) : act === 'unfit' ? tr('Вынуть ', 'Take out the ') + tr(...food(tape.piece).ask)
       : act === 'take' ? tr('Взять ', 'Take the ') + tr(...(toolOf(deckId, s.deck.fit) ?? food(deckId)).ask) : act === 'choose' ? tr('Выбрать кассету', 'Choose a cassette')
         : act === 'stop' ? tr('Остановить кассету', 'Stop the tape') : tr('Включить кассету', 'Play the tape')
-    if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(act === 'stop' ? Square : act === 'play' ? Play : act === 'take' ? BoomBox : act === 'fit' || act === 'unfit' ? CircuitBoard : CassetteTape, 17) + name
+    showOffer(name, act === 'stop' ? Square : act === 'play' ? Play : act === 'take' ? BoomBox : act === 'fit' || act === 'unfit' ? CircuitBoard : CassetteTape, { item: tape.piece })
   } else if (fixture) {
     const { act, index, open } = fixture, store = kitchenStores[index]
     const name = act === 'gate' ? open ? tr('Закрыть калитку', 'Close gate') : tr('Открыть калитку', 'Open gate')
@@ -3751,48 +3753,47 @@ function syncDoor() {
       : act === 'take' ? tr('Взять ', 'Take the ') + tr(...food(store.item).ask)
       : store.hinge ? act === 'open' ? tr('Открыть шкафчик', 'Open cupboard') : tr('Закрыть шкафчик', 'Close cupboard')
       : act === 'open' ? tr('Выдвинуть ящик', 'Open drawer') : tr('Задвинуть ящик', 'Close drawer')
-    if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(Hand, 17) + name
+    showOffer(name, Hand, { item: act === 'take' ? store.item : null })
   } else if (wet) {
     const { act, tap } = wet
     const name = act === 'flush' ? tr('Смыть', 'Flush') : act === 'bathe' ? tr('Встать под душ', 'Take a shower')
       : tap === 'shower' ? act === 'on' ? tr('Включить душ', 'Turn on the shower') : tr('Выключить душ', 'Turn off the shower')
         : act === 'on' ? tr('Открыть кран', 'Turn on the tap') : tr('Закрыть кран', 'Turn off the tap')
-    if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(act === 'flush' ? Toilet : tap === 'basin' || tap === 'sink' ? Droplets : ShowerHead, 17) + name
+    showOffer(name, act === 'flush' ? Toilet : tap === 'basin' || tap === 'sink' ? Droplets : ShowerHead)
   } else if (light) {
     const name = light.flame ? light.on ? tr('Задуть свечу', 'Blow out the candle') : tr('Зажечь свечу', 'Light the candle')
       : light.on ? tr('Выключить свет', 'Turn off the light') : tr('Включить свет', 'Turn on the light')
-    if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(light.flame ? Flame : Lightbulb, 17) + name
+    showOffer(name, light.flame ? Flame : Lightbulb)
   } else if (duty) {
     const hat = duty.act.startsWith('do') && helmets[duty.n - 1]
     const name = { lift: tr('Снять трубку', 'Lift the handset'), dial: tr('Набрать номер', 'Dial a number'), hang: tr('Положить трубку', 'Hang up'),
       light: tr('Включить свет', 'Turn on the light'), dark: tr('Выключить свет', 'Turn off the light'), don: hat && tr(`Надеть ${hat.ru} каску`, `Put on the ${hat.en} helmet`), doff: tr('Повесить каску', 'Hang the helmet up') }[duty.act]
-    if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(hat ? HardHat : 'light dark'.includes(duty.act) ? Lightbulb : duty.act === 'hang' ? PhoneOff : Phone, 17) + name
+    showOffer(name, hat ? HardHat : 'light dark'.includes(duty.act) ? Lightbulb : duty.act === 'hang' ? PhoneOff : Phone)
   } else if (rope) {
     const name = { tie: tr('Привязать верёвку', 'Tie the rope'), untie: tr('Снять верёвку', 'Take the rope'), up: tr('Лезть по верёвке', 'Climb the rope'), down: tr('Спуститься по верёвке', 'Go down the rope') }[rope.act]
-    if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(Rope, 17) + name
+    showOffer(name, Rope, { pose: rope.act })
   } else if (belay) {
     const who = belay.friend ? friends.nameOf(belay.friend.slot) : ''
     const name = { belay: tr('Страховать · ', 'Belay ') + who, tie: tr('Привязаться · держит ', 'Tie in · held by ') + who, untie: tr('Отвязаться', 'Untie'), rest: tr('Отпустить верёвку', 'Let go of the rope') }[belay.act]
-    if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(Rope, 17) + name
+    showOffer(name, Rope, { pose: belay.act === 'rest' ? 'release' : belay.act })
   } else if (bar) {
     const name = s.hang ? tr('Подтянуться', 'Pull up') + (bar.count ? ' · ' + bar.count : '') : tr('Повиснуть', 'Hang on')
-    if (button.querySelector('span').textContent !== name)
-      button.querySelector('span').innerHTML = icon(BicepsFlexed, 17) + name
+    showOffer(name, BicepsFlexed, { pose: s.hang ? 'pull' : 'jump' })
   } else if (edge) {
     const name = tr('Слезть', 'Climb down')
-    if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(Mountain, 17) + name
+    showOffer(name, Mountain)
   } else if (snowy) {
     const name = tr('Упасть в снег', 'Fall back in the snow')
-    if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(Snowflake, 17) + name
+    showOffer(name, Snowflake)
   } else if (bed) {
     const name = story() ? tr('Спать до утра', 'Sleep until morning') : tr('Спать до утра', 'Sleep until morning')
-    if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(MoonStar, 17) + name
+    showOffer(name, MoonStar)
   } else if (cat || beast || seat || secret) {
-    const name = secret ? tr('Нажать на знак', 'Press the mark') : beast ? world.animals.friendly(beast) && !meals?.treat(likesOf(beast.kind)) ? tr('Погладить ' + creatures[beast.kind].ru, 'Pet ' + creatures[beast.kind].en) : tr('Угостить ' + creatures[beast.kind].ru, 'Feed ' + creatures[beast.kind].en) : cat ? meals?.treat() ? tr('Угостить ' + cat.ru, 'Give ' + cat.name + ' some') : tr('Погладить ' + cat.ru, 'Pet ' + cat.name)
+    const treat = cat ? meals?.treat() : beast ? meals?.treat(likesOf(beast.kind)) : null
+    const name = secret ? tr('Нажать на знак', 'Press the mark') : beast ? world.animals.friendly(beast) && !treat ? tr('Погладить ' + creatures[beast.kind].ru, 'Pet ' + creatures[beast.kind].en) : tr('Угостить ' + creatures[beast.kind].ru, 'Feed ' + creatures[beast.kind].en) : cat ? treat ? tr('Угостить ' + cat.ru, 'Give ' + cat.name + ' some') : tr('Погладить ' + cat.ru, 'Pet ' + cat.name)
       : s.seat ? s.seat.tub ? tr('Выйти из ванны', 'Step out of the bath') : s.seat.lying ? tr('Встать', 'Get up') : tr('Встать', 'Stand up')
         : seat.lying ? tr('Прилечь', 'Lie down') : tr('Сесть', 'Sit down')
-    if (button.querySelector('span').textContent !== name)
-      button.querySelector('span').innerHTML = icon(secret ? CircleDot : cat || beast ? PawPrint : s.seat ? PersonStanding : seat.lying ? BedSingle : Armchair, 17) + name
+    showOffer(name, secret ? CircleDot : cat || beast ? PawPrint : s.seat ? PersonStanding : seat.lying ? BedSingle : Armchair, { item: treat, pose: (cat || beast) && !treat ? 'pet' : null })
   } else if (action) {
     const name =
       action === 'rockets' ? tr('Взять ракету', 'Take rocket') :
@@ -3812,8 +3813,8 @@ function syncDoor() {
       action === 'openWindow' ? tr('Открыть окно', 'Open window') :
       action === 'closeWindow' ? tr('Закрыть окно', 'Close window') :
       action === 'open' ? tr('Открыть дверь', 'Open door') : tr('Закрыть дверь', 'Close door')
-    const label = button.querySelector('span')
-    if (label.textContent !== name) label.textContent = name
+    const item = action === 'pickup' ? friends.drops.get(pickup).k : sunPacks.includes(action) ? action : null
+    showOffer(name, null, { item })
   }
   return cat
 }
@@ -4425,7 +4426,7 @@ function navigate(groundStep, preview) {
   inspectButton.innerHTML = icon(Scan, 23)
   inspectButton.setAttribute('aria-label', tr('Осмотреть', 'Inspect'))
   inspectButton.onclick = examine
-  phone = makePhone({ modal, bag, s, icon, preview, handoff: () => handoff, releaseMouse: cursor.release, inspectItem: inspector.open, craft, toggleLaser, toggleViewer, flaskAction, finder, atGrocer, returnContainers, sellFish, reduced, aid, returnTo, handleCopy, rideInParcel, toggleFlashlight, flashlightButton, bins: () => collectionBins,
+  phone = makePhone({ modal, bag, s, icon, preview, handoff: () => handoff, releaseMouse: cursor.release, inspectItem: inspector.open, craft, toggleLaser, toggleViewer, flaskAction, finder, atGrocer, returnContainers, sellFish, reduced, aid, returnTo, travelBlock: () => blockedInBag || returnBlocked(), handleCopy, rideInParcel, toggleFlashlight, flashlightButton, bins: () => collectionBins,
     gearChanged(sound) {
       if (s.apparel && !inPocket(bag, s.apparel)) putInHand(null, 'stow')
       if (sound) ambience.forage(sound, s, sound === 'rip' ? .32 : 1)
@@ -6011,6 +6012,14 @@ async function start(resumeView) {
     }
     if (!waking) input(dt)
     lines.step(dt)
+    const status = el('status')
+    if (!status.hidden && status.dataset.cue) {
+      const cue = status.dataset.cue
+      if (cue === 'bike' && (!s.seat?.cycle || Math.abs(s.seat.cycle.speed) > 1) ||
+        cue === 'climb' && (!s.climb || s.climb.lift > .3) ||
+        cue === 'cast' && fishing.line.stage !== 'ready' ||
+        cue === 'reel' && (fishing.line.stage !== 'playing' || fishing.line.winding)) status.hidden = true
+    }
     back.sync()
     watchComputer()
     if (simulate(dt, time, now, redraw.lastFrame)) dirty = true
@@ -6346,6 +6355,7 @@ let closeTips
 function begin(interrupted) {
   if (interrupted?.sky) Object.assign(s, interrupted.sky)
   reduced = tuning.calm || matchMedia('(prefers-reduced-motion: reduce)').matches
+  el('app').classList.toggle('quietCues', tuning.calm)
   closeTips = tipReader(el('tip'))
   start(interrupted?.view).catch(failed)
 }

@@ -1,0 +1,88 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { controlSheet } from '../src/controls.js'
+import { gameGuide } from '../src/gameGuide.js'
+import { toggleLanguage } from '../src/language.js'
+import { oldNames } from '../src/screenPlan.js'
+import { gesturePicture, thumbAction } from '../src/walkPictures.js'
+import { walkPrompt, cookingPrompt, firePrompt, freightPrompt } from '../src/walkPrompt.js'
+
+test('a steady action keeps its picture and a different item changes it even under the same verb', () => {
+  let picture, words, paints = 0
+  const show = walkPrompt({
+    set innerHTML(value) { picture = value; paints++ },
+    append(name) { words = name },
+  }, () => 'generic')
+  const name = 'Give · Alex <3'
+  show(name, null, { item: 'bely' })
+  assert.match(picture, /bagArt/)
+  assert.ok(!picture.includes('Alex'))
+  assert.equal(words, name)
+  const first = picture
+  show(name, null, { item: 'bely' })
+  assert.equal(paints, 1)
+  show(name, null, { item: 'lisichka' })
+  assert.equal(paints, 2)
+  assert.notEqual(first, picture)
+  show('Open door', null)
+  assert.equal(picture, '')
+  show('Take', 'hand', { item: 'unknown' })
+  assert.equal(picture, 'generic')
+})
+
+test('preparation, completion and missing ingredients have separate signs', () => {
+  const dish = 'home-mushrooms'
+  const cook = cookingPrompt({ dish, from: 'lisichka' })
+  assert.equal(cook.item, 'lisichka')
+  assert.equal(cook.result, dish)
+  assert.ok(cookingPrompt({ dish, ready: true }).mark)
+  assert.equal(cookingPrompt({ dish, missing: true }).mark, undefined)
+  const fire = firePrompt({ act: 'skewer', id: 'fire-fish' }, 'okun')
+  assert.match(gesturePicture(fire.pose), /<svg/)
+  assert.notEqual(firePrompt({ act: 'dig' }).mark, firePrompt({ act: 'bury' }).mark)
+})
+
+test('freight wagons, calling, boarding, leaving and the lever are distinct', () => {
+  const outward = freightPrompt({ act: 'board', what: 1 })
+  const back = freightPrompt({ act: 'board', what: -1 })
+  assert.notEqual(gesturePicture(outward.pose), gesturePicture(back.pose))
+  const directions = [outward, back, freightPrompt({ act: 'down', what: 1 }), freightPrompt({ act: 'ring', what: 1 })]
+  assert.equal(new Set(directions.map(cue => cue.mark)).size, 4)
+  assert.equal(freightPrompt({ act: 'print', what: 'lever' }).pose, 'lever')
+})
+
+test('each thumb action keeps its local verb beside a different pose', t => {
+  const poses = 'jump leap crouch stand dive surface fast free pull release throw place'.split(' ')
+  assert.equal(new Set(poses.map(gesturePicture)).size, poses.length)
+  const button = { dataset: {}, classList: { toggle() {} }, append(label) { this.textContent = label } }
+  thumbAction(button, 'jump')
+  assert.equal(button.textContent, 'Прыжок')
+  toggleLanguage()
+  t.after(toggleLanguage)
+  thumbAction(button, 'jump')
+  assert.equal(button.textContent, 'Jump')
+  thumbAction(button, 'release')
+  assert.equal(button.textContent, 'Let go')
+  assert.match(button.innerHTML, /aria-hidden="true"/)
+})
+
+test('Things to try opens the relevant pictured activity and keeps the other notes folded', () => {
+  for (const touch of [true, false]) {
+    const sheet = controlSheet({ icon: () => '', mode: 'walk', touch, tale: true, mapped: false, activity: 'climb' })
+    assert.match(sheet, /data-activity="climb" aria-pressed="true"/)
+    assert.equal(sheet.match(/data-activity=/g).length, 8)
+    assert.equal(sheet.match(/<li>/g).length, 37)
+    assert.equal(sheet.match(/<section [^>]+ hidden>/g).length, 7)
+    assert.match(sheet, /class="controlDemo"/)
+    if (touch) assert.doesNotMatch(sheet, /<kbd>|Shift|WASD/)
+  }
+})
+
+test('each study game has its own action, task and destination drawing', () => {
+  const strips = oldNames.map(gameGuide)
+  assert.equal(new Set(strips).size, oldNames.length)
+  for (const strip of strips) {
+    assert.match(strip, /aria-hidden="true"/)
+    assert.doesNotMatch(strip, /undefined|NaN|<text/)
+  }
+})

@@ -1,3 +1,5 @@
+import { tr } from './language.js'
+
 // Small signs for the walk, its first lessons and the controls sheet. The
 // adjacent verb carries the meaning, even when the picture cannot move.
 const mint = '#8ae4d4', sun = '#ffcd73', paper = '#f6f4df', dark = '#163033'
@@ -61,3 +63,18 @@ const signs = {
   laser: stroke('M4 28 14 18', mint, 5) + stroke('M15 17 25 7', '#ff8062', 1.5) + dot(26, 6, 4, '#ff8062'),
 }
 export const gesturePicture = id => signs[id] ? `<svg class="walkPicture" aria-hidden="true" viewBox="0 0 32 32" width="28" height="28" fill="none" stroke-linejoin="round" stroke-linecap="round">${signs[id]}</svg>` : ''
+
+const thumbNames = {
+  free: ['Выбраться', 'Push free'], fast: ['Быстрее', 'Faster'], pull: ['Вверх', 'Pull up'],
+  leap: ['Рывок', 'Leap'], jump: ['Прыжок', 'Jump'], release: ['Слезть', 'Let go'], surface: ['Всплыть', 'Come up'],
+  dive: ['Нырнуть', 'Dive'], stand: ['Встать', 'Stand'], crouch: ['Присесть', 'Crouch'],
+  throw: ['Бросить', 'Throw'], place: ['Поставить', 'Put down'],
+}
+export function thumbAction(button, pose) {
+  const verb = tr(...thumbNames[pose])
+  if (button.dataset.pose === pose && button.textContent === verb) return
+  button.dataset.pose = pose
+  button.innerHTML = gesturePicture(pose)
+  button.append(verb)
+  button.classList.toggle('long', verb.length > 8)
+}

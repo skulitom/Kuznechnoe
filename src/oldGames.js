@@ -2,6 +2,7 @@ import { longRoad, roofTops } from './gameRoads.js'
 import { rooms, screen } from './gameRooms.js'
 import { squads, tile, across, down } from './gameSquads.js'
 import { make } from './desktopIcons.js'
+import { gameGuide } from './gameGuide.js'
 import { tr } from './language.js'
 
 // The games that everybody had on such a computer. The names are those of the
@@ -68,7 +69,11 @@ export function play(os, id, name) {
     wake()
     canvas.focus({ preventScroll: true })
   }
-  const explain = () => os.ask({ title: name, icon: id, text: help, quiet: true }).then(() => canvas.focus({ preventScroll: true }))
+  const explain = () => {
+    const diagram = make('div', 'pcGameGuide')
+    diagram.innerHTML = gameGuide(id)
+    return os.ask({ title: name, icon: id, text: help, diagram, quiet: true }).then(() => canvas.focus({ preventScroll: true }))
+  }
   os.menubar(w, [[tr('Игра', 'Game'), () => [
     [tr('Новая игра', 'New game'), again],
     [tr('Как играть', 'How to play'), explain],

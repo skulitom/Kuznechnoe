@@ -175,11 +175,11 @@ export function desktop({ sound, hearing, toggleSound, leave, changed, reduced, 
   }
 
   // A question in the middle of the screen. Resolves to the chosen answer.
-  function ask({ title, text, icon = 'info', input, buttons = [['ok', 'OK']], quiet }) {
+  function ask({ title, text, diagram, icon = 'info', input, buttons = [['ok', 'OK']], quiet }) {
     return new Promise(done => {
       closeMenus()
       if (!quiet) sound('notice')
-      const block = make('div', 'pcBlock'), w = open({ name: title, icon, width: 330, height: 128 + 15 * Math.ceil(text.length / 44) + (input === undefined ? 0 : 26), plain: true, fixed: true })
+      const block = make('div', 'pcBlock'), w = open({ name: title, icon, width: 330, height: 128 + (diagram ? 60 : 0) + 15 * Math.ceil(text.length / 44) + (input === undefined ? 0 : 26), plain: true, fixed: true })
       const row = make('div', 'pcAsk'), words = make('p', '', text), answers = make('div', 'pcAnswers')
       let field
       const finish = value => {
@@ -189,7 +189,10 @@ export function desktop({ sound, hearing, toggleSound, leave, changed, reduced, 
         w.close(true)
         done(input === undefined ? value : value === 'ok' ? field.value : null)
       }
-      row.append(image(icon, 32), words)
+      if (diagram) {
+        row.classList.add('illustrated')
+        row.append(diagram, words)
+      } else row.append(image(icon, 32), words)
       w.body.append(row)
       if (input !== undefined) {
         field = make('input')

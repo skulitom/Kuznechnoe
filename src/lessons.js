@@ -13,7 +13,7 @@ export function lineUp({ read, write, covered = () => false }) {
   const queue = []
   let now = null, rest = 0
   function put(say, stay, lesson) {
-    write(say())
+    write(say(), lesson)
     now = { say, stay, lesson, text: read(), seen: 0 }
   }
   function clear() {
@@ -29,7 +29,7 @@ export function lineUp({ read, write, covered = () => false }) {
     // Somebody plays on with something else, and a lesson on show has to suit it.
     reword() {
       if (!now?.lesson || read() !== now.text) return
-      write(now.say())
+      write(now.say(), now.lesson)
       now.text = read()
     },
     get lesson() { return now?.lesson ?? null },
@@ -74,10 +74,10 @@ const words = {
   walk: {
     get keys() {
       const [ru, en] = story() ? ['меню', 'menu'] : ['курсор', 'cursor']
-      return ['WASD — идти · Shift — бежать · Пробел — прыжок · Esc — ' + ru, 'WASD walk · Shift run · Space jump · Esc ' + en]
+      return ['WASD — идти · Esc — ' + ru, 'WASD walk · Esc ' + en]
     },
-    touch: ['Джойстик — идти, до упора — бежать', 'Stick to walk, all the way to run'],
-    pad: ['Левый стик — идти, нажать на него — бежать · A — прыжок', 'Left stick to walk, press it to run · A to jump'],
+    touch: ['Джойстик — идти', 'Stick to walk'],
+    pad: ['Левый стик — идти', 'Left stick to walk'],
   },
   pull: {
     keys: ['Пробел — залезть', 'Space to climb up'],

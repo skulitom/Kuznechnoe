@@ -2689,3 +2689,153 @@ dialog.preferences {
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
 }
+
+/* The same gesture is used on the button, in a lesson and in Controls. */
+.walkPicture { flex: none; pointer-events: none; overflow: visible }
+#status[data-cue]:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 14px;
+}
+#status.sign .bagArt {
+  width: 30px;
+  height: 30px;
+}
+#tip .walkPicture {
+  width: 33px;
+  height: 33px;
+  margin: -4px 8px -6px 0;
+  vertical-align: middle;
+}
+#shopDoor {
+  width: max-content;
+  max-width: min(100vw - 32px, 460px);
+  white-space: normal;
+  text-align: left;
+  line-height: 1.25;
+}
+#shopDoor > span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+#shopDoor svg, #shopDoor kbd {
+  flex: none;
+  pointer-events: none;
+}
+#shopDoor :is(.bagArt, .garmentArt) {
+  width: 30px;
+  height: 30px;
+}
+#shopDoor svg + svg {
+  margin-left: -3px;
+}
+#shopDoor span:has(> svg + svg + svg) svg.bagArt {
+  width: 26px;
+  height: 26px;
+}
+:is(#jump, #duck, #throw)[data-pose] {
+  flex-direction: column;
+  line-height: 1.1;
+  font-size: 11px;
+  gap: 2px;
+}
+:is(#jump, #duck, #throw)[data-pose].long { font-size: 10px }
+:is(#jump, #duck, #throw) .walkPicture {
+  width: 23px;
+  height: 23px;
+  filter: drop-shadow(0 1px 2px #04202566);
+}
+#duck.held .walkPicture { filter: brightness(.28) }
+#jump[data-grasp='still'] .walkPicture { opacity: .5 }
+@media (pointer: coarse) {
+  #shopDoor:not(.buy) { padding: 7px 14px }
+}
+@media (prefers-reduced-motion: no-preference) {
+  #app:not(.quietCues) :is(#status, #tip, .controlDemo) .walkPicture g {
+    animation: showGesture .82s ease-in-out both;
+  }
+  #app:not(.quietCues) #status.sign:has(.bagArt) b { animation: confirmFind .22s ease-out }
+  #app:not(.quietCues) :is(#jump, #duck, #throw):active .walkPicture { transform: scale(.87) }
+  .walkPicture .demo-rise { --go: translateY(5px) }
+  .walkPicture .demo-sink { --go: translateY(-5px) }
+  .walkPicture .demo-slide { --go: translateX(-5px) }
+  .walkPicture .demo-press { --go: translateY(-3px) }
+}
+@keyframes showGesture {
+  0%, 20% { transform: var(--go, none) }
+  75%, 100% { transform: none }
+}
+@keyframes confirmFind {
+  from { transform: translateY(3px); opacity: .35 }
+}
+
+/* Activities use the same silhouettes as the bag. The rest of the reference
+   stays in its usual sections for keyboard and screen-reader users. */
+.activityKeys {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+.activityKeys button,
+.controlDemo {
+  padding: 5px 8px;
+  min-height: 44px;
+  font-size: 12px;
+  line-height: 1.25;
+  border-radius: 10px;
+  background: #ffffff0c;
+  border: 1px solid transparent;
+  white-space: normal;
+  gap: 6px;
+}
+.activityKeys button:is([aria-pressed='true'], :hover),
+.controlDemo:hover {
+  background: #65ddbb20;
+  border-color: #8ae4d495;
+}
+.activityKeys button[aria-pressed='true'] {
+  color: #97efdc;
+  font-weight: 720;
+  box-shadow: inset 0 -2px #8ae4d4;
+}
+.activityKeys svg {
+  flex: none;
+  width: 30px;
+  height: 30px;
+}
+.controlGuide section {
+  margin-top: 10px;
+  border-radius: 14px;
+  padding: 12px;
+  background: #021b2066;
+}
+.controlGuide ul { margin-block: 10px 0 }
+.controlGuide li::marker { color: #8ae4d4 }
+.gestureKeys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-bottom: 10px;
+}
+.controlDemo .walkPicture { width: 25px; height: 25px }
+.controlDemo svg:last-child { flex: none; color: #8ae4d4 }
+@media (max-width: 600px) {
+  .activityKeys button, .gestureKeys button {
+    flex-direction: column;
+    padding: 6px 2px;
+    gap: 4px;
+    font-size: 11.5px;
+    overflow-wrap: anywhere;
+  }
+  .gestureKeys button {
+    flex: 1 1 70px;
+    position: relative;
+  }
+  .gestureKeys button svg:last-child {
+    position: absolute;
+    top: 6px;
+    right: 5px;
+  }
+}

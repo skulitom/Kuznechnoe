@@ -1,4 +1,6 @@
-import { Footprints, Box, Map as MapIcon, Sparkles, Hand, ChevronDown, Gamepad2 } from 'lucide'
+import { Footprints, Box, Map as MapIcon, Sparkles, Hand, ChevronDown, Gamepad2, RotateCcw } from 'lucide'
+import { gesturePicture } from './walkPictures.js'
+import { itemPicture } from './craftMaterials.js'
 import { tr } from './language.js'
 
 // One glance per row. Doors, tills and seats have a prompt of their own, and
@@ -7,7 +9,7 @@ const keys = (list) => list.split(' ').map((k) => `<kbd>${k}</kbd>`).join('')
 const rows = (list) =>
   `<dl>${list.map(([how, what]) => `<div><dt>${how}</dt><dd>${what}</dd></div>`).join('')}</dl>`
 
-export function controlSheet({ icon, touch, mode, pad = false, tale = false, mapped = true }) {
+export function controlSheet({ icon, touch, mode, pad = false, tale = false, mapped = true, activity = 'roam', activePad = false }) {
   const click = tr('ЛКМ', 'Click'), wheel = tr('Колесо', 'Wheel'), space = tr('Пробел', 'Space')
   const walk = touch
     ? [
@@ -121,67 +123,110 @@ export function controlSheet({ icon, touch, mode, pad = false, tale = false, map
         [keys('Menu'), tr('меню', 'menu')],
       ]
     : []
-  const ideas = [
-    ...tale ? [
-      tr('В одиночку инвентарь ставит время на паузу. С друзьями часы общие и продолжают идти.',
-        'Inventory pauses the clock when you’re alone. With friends the clock keeps running for everyone.'),
-      tr('Чтобы поспать, лягте на кровать или выберите «Уснуть» в меню. Если вы вместе, друзья должны согласиться.',
-        'Lie down on a bed or choose Sleep in the menu. When playing together, everyone must agree.'),
-      tr('Заметили что-то интересное? Освободите руку и укажите друзьям на находку.',
-        'Spotted something? Free up a hand to point it out to friends.'),
-      tr('Надетые вещи освобождают место в рюкзаке. Нажмите «Эффекты», чтобы увидеть в зеркальце травмы и бонусы снаряжения.',
-        'Equipping an item frees up bag space. Select Status effects to see injuries and gear bonuses in the pocket mirror.'),
-      tr('Сначала остановите кровь. Перекус поможет восстановить силы на ходу, а домашний чай или горячее блюдо подействуют дольше.',
-        'Stop the bleeding first. A snack helps you recover as you walk. Tea from home or a cooked meal lasts longer.'),
-    ] : [],
-    touch || pad
-      ? tr('Сядьте на велосипед у «Солнышка». Стик вперёд — крутить педали, вбок — рулить, назад — тормозить. Ещё раз назад — откатиться.',
-        'Ride a bicycle outside Solnishko. Push the stick forward to pedal, sideways to steer or back to brake. Pull back again to reverse.')
-      : tr('У «Солнышка» нажмите E у велосипеда, чтобы сесть или слезть. W — крутить педали, Shift — быстрее, A/D — рулить, S — тормозить, ещё раз S — откатиться. ЛКМ — звонок.',
-        'Press E by a bicycle outside Solnishko to ride or park. W pedals, Shift goes faster, A/D steer and S brakes. Press S again to reverse. Click to ring the bell.'),
-    tr('Зайдите в озеро, чтобы поплыть. Зимой по льду можно ходить, но он скользкий.', 'Walk into a lake to swim. In winter you can cross the ice, but it is slippery.'),
-    tr('Ракеты, огни, петарды и хлопушки бесплатно лежат на втором этаже «Солнышка».', 'Rockets, sparklers, firecrackers and party poppers are free upstairs at Solnishko.'),
-    tr('В лесу, у скал и на окраинах спрятаны пять видов редких ракет. Нашли одну? Дождитесь темноты и позовите друзей.', 'Five kinds of rare rockets are hidden in the woods, by the rocks and on the edge of town. When you find one, wait for dark and call your friends.') +
-      (tale ? '' : tr(' Утром она снова будет на месте.', ' It returns the next morning.')),
-    tr('В магазинах можно купить еду и напитки: посмотрите на полку, потом съешьте или выпейте покупку где угодно.', 'You can buy food and drinks in the shops: look at a shelf, then eat or drink wherever you like.'),
-    tr('Крупу, пельмени, чай и овощи приготовьте на плите в квартире: дом Новостроек, 4. Колбасой и рыбой угостите кошку.', 'Cook grains, pelmeni, tea and vegetables on the stove in the flat at 4 Novostroyek. Share sausage and fish with a cat.'),
-    tr('Купите пакет семечек и насыпьте горсть у магазина или во дворе: слетятся голуби. Стойте спокойно, и их станет больше. Семечки можно и погрызть самому.', 'Buy a packet of sunflower seeds and scatter a handful by a shop or in a courtyard, and the pigeons will come. Stand still and more of them join in. You can eat the seeds yourself, too.'),
-    tr('В той же квартире работают телевизор и компьютер: порисуйте или сыграйте в «Сапёра».', 'The TV and the computer in the same flat both work: draw a picture or play Minesweeper.'),
-    tale ? tr('Если у прибора пустое гнездо, возьмите подходящую деталь в руку и попробуйте её вставить.',
-      'If a device has an empty socket, hold a matching part and try fitting it.')
-    : tr('Радиодетали валяются у мусорных баков. Некоторые подходят к другим вещам, и вместе получается новый инструмент: возьмите деталь в руку и попробуйте вставить.', 'Radio parts lie about by the bins. Some of them fit other things, and the two become a new tool: hold a part and try to put it in.'),
-    tr('Всё, что в руке, можно бросить другу: он поднимет.', 'Whatever is in your hand can be thrown to a friend, who can pick it up.'),
-    tr('На пляже Окунёвки есть турник: повисните и подтягивайтесь. Сделайте шаг, чтобы отпустить.', 'There are pull-up bars on Okunovka beach. Hang on and pull yourself up, then take a step to let go.'),
-    tr('Зимой посмотрите на рыхлый снег у ног, чтобы слепить снежок.', 'In winter, look down at loose snow in a drift to make a snowball.'),
-    tr('Из снежка можно скатать ком, а из трёх комов — снеговика. Руки ему сделайте из палок, нос из моркови, глаза из репьёв. Большой ком поднимут только двое.', 'Roll a snowball along the ground until it is big, and stack three of those into a snowman. Use sticks for arms, a carrot for the nose and burs for the eyes. It takes two people to lift a big one.'),
-    tr('Ледянку можно купить в «Вулкане» или найти зимой на горке. Нажмите, чтобы сесть, и ещё раз, чтобы оттолкнуться: ' + (touch ? 'стик в сторону — поворачивать, назад — тормозить' : 'A и D — поворачивать, S — тормозить') + '. Подойдите сзади к другу, чтобы прицепиться паровозиком или разогнать его. А где-то на окраине прячутся настоящие санки.', 'Vulkan sells a snow slider, and in winter some lie on the hills. ' + (touch ? 'Tap to sit down and tap again to push off: steer with the stick and pull it back to brake' : 'Click to sit down and click again to push off: A and D steer, S brakes') + '. Walk up behind a friend to hold on in a train or to give them a push. And somewhere on the edge of town a real sled is waiting to be found.'),
-    tr('Летом поспевают ягоды: черника по всему лесу под соснами и ёлками, земляника на опушках, малина у лесных дорожек. Осенью краснеет брусника. На лужайках одуванчики, у сараев лопух. На Юбилейной и Пионерской стоят яблони: нижние яблоки достанете с земли, за верхними подпрыгните или встаньте другу на плечи.', 'Berries ripen in summer: blueberries all over the forest under the pines and firs, strawberries at wood edges, raspberries by forest paths. Lingonberries turn red in autumn. Dandelions grow on lawns and burdock by the sheds. There are apple trees on Yubileynaya and Pionerskaya: pick the low apples from the ground, and jump or stand on a friend’s shoulders for the rest.'),
-    tr('У заборов, сараев и канав стоит крапива, она жжётся. Сорвите у тропинки лист подорожника и приложите к руке, как в детстве. Можно приложить и другу.', 'Nettles grow by the fences, sheds and ditches, and they sting. Pick a plantain leaf beside a path and lay it on your hand, as children do. You can lay one on a friend too.'),
-    tr('Летом и осенью в лесу растут грибы, осенью их больше: белые, подосиновики, лисички, маслята. Пожарьте их на кухне или на палке у костра. Красный мухомор редкий и ядовитый, им можно только любоваться.', 'Mushrooms grow in the woods in summer and autumn, most of all in autumn: ceps, chanterelles, slippery jacks. Fry them in the kitchen or on a stick over a campfire. The red fly agaric is rare and poisonous, so just admire it.'),
-    tr('Удочку продают в «Вулкане» и «Эвересте». На берегу озера забросьте её и следите за поплавком: чаще всего клюёт щука. Зимой ловят со льда, лунки уже есть: у пляжа Окунёвки, на пруду у Зелёной улицы и ниже дороги к церкви. Рыбу можно отпустить или поджарить на костре.', 'Vulkan and Everest sell a fishing rod. Cast from the shore of a lake and watch the float: pike are the most common catch. In winter fish through the holes in the ice: off Okunovka beach, on the pond by Zelyonaya Street and below the road to the church. Let the fish go, or roast it over a campfire.'),
-    tr('В лесу лежат упавшие деревья, валуны и пни: через них можно перешагнуть, залезть на них или присесть отдохнуть. Кое-где дерево упало через ручей, и по нему можно перейти.', 'Fallen trees, boulders and stumps lie in the forest: step over them, climb on top or sit down for a rest. Here and there a tree has fallen across a brook, and you can cross on it.'),
-    tr('На скалы забираются по уступам: прыгните к полке, на которой можно встать, и руки подтянут вас. Голую стенку не взять: ищите обход, повесьте верёвку или встаньте другу на плечи.', 'Rocks are climbed by their ledges: jump at one with room to stand and your hands pull you up. Nobody gets up a bare wall, so look for a way round, hang a rope or stand on a friend’s shoulders.'),
-    tr('На любое дерево в лесу можно залезть. Начните с ёлки: у неё ветки почти от земли. Кольцо у прицела — сила рук, на удобной ветке она возвращается.', 'Any tree in the forest can be climbed. Begin with a spruce: its branches start almost at the ground. The ring round the crosshair is the strength in your arms, and a good branch gives it back.'),
-    tr('По лестнице на вышке связи можно подняться на самый верх, оттуда виден весь посёлок. Ещё одна ведёт вверх внутри старой водонапорной башни за школой.', 'A ladder leads to the top of the radio mast, where you can see the whole town. Another one climbs up inside the old water tower behind the school.'),
-    tr('На штабеле плит, грузовике или ларьке можно стоять. У железной дороги и на подстанции держитесь подальше от проводов. Ток бьёт и через воздух.',
-      'You can stand on a stack of slabs, a lorry or a stall. Keep clear of overhead wires by the railway and at the substation. Electricity can arc through the air.'),
-    tr('В «Вулкане» продают верёвку с узлами. Встаньте с ней у края скалы: она привяжется к дереву за спиной, и по ней слезут и залезут все. ' + (touch ? 'Спускаться быстрее — стик до упора.' : 'Спускаться быстрее с Shift.'), 'Vulkan sells a knotted rope. Stand at the edge of a rock with it: it is tied to a tree behind you, and everybody can climb down and up. ' + (touch ? 'Push the stick all the way to go down faster.' : 'Hold Shift to go down faster.')),
-    tr('Посмотри на друга и ' + (touch ? 'коснись «Отдать»' : 'нажми E') + ', чтобы передать предмет в руке. В инвентаре выбери «Передать»' + (tale ? ' или нажми на баланс, чтобы передать рубли.' : '.'),
-      'Face a friend and ' + (touch ? 'tap Give' : 'press E') + ' to hand over what you’re holding. In your inventory, choose Give on an item' + (tale ? ' or tap your balance to give roubles.' : '.')),
-    tr('Друг не может залезть на последний уступ? Посмотрите на него сверху и подайте руку.', 'A friend can’t get up the last ledge? Look down at them from the top and give them a hand.'),
-    tr('С верхней страховкой не страшно сорваться. Повесьте верёвку, встаньте в шаге от неё и возьмите её в руки, а друг внизу привяжется и полезет по ней.', 'With a rope from above a fall is nothing to fear. Hang one up, stand a pace beside it and take hold of it. Then a friend ties in below and climbs up on it.'),
-    tr('На двенадцати вершинах сложены туры из камней, в каждом коробка с тетрадью. Откройте, прочитайте и распишитесь.', 'Twelve tops carry a cairn with a tin and a notebook in it. Open it, read and sign.') +
-      (mapped ? tr(' На карте они отмечены треугольниками.', ' The map marks them with triangles.') : ''),
-    tr('В посёлке спрятаны три баллончика краски.', 'Three cans of spray paint are hidden around town.'),
-    ...tale ? [] : [
-      tr('Всё, что вы сдвинули, положили или построили, останется на месте и в следующий раз. Захотите вернуть всё как было — лягте на кровать в квартире и поспите до утра или выберите «Вернуть всё на места» в меню.', 'Whatever you have moved, put down or built is still there the next time you come. To put everything back, lie down on a bed in the flat and sleep until morning, or choose Put everything back in the menu.'),
-      tr('В меню погоды есть «Новый год» с ёлкой и салютом.', 'The season menu has a New Year event with a tree and fireworks.'),
-    ],
-    tr('Кошки, секреты и подсказки к ним — в телефоне.', 'Cats, secrets and their clues are in your phone.'),
-    tr('Кнопка «Вместе» приглашает на прогулку до трёх друзей.', 'Together invites up to three friends on your walk.'),
-    ...mapped ? [tr('Карта общая, и на ней можно рисовать, каждый своим цветом. Отметьте, где встретиться, проведите дорогу, обведите хорошую скалу.', 'The map is shared, and everybody can draw on it in their own colour. Mark where to meet, draw the way there, circle a good rock.')] : [],
-    tr('В настройках можно изменить скорость взгляда, поле зрения, громкость и имя, которое видят друзья. Геймпад тоже работает.', 'Settings change how fast you look around, the field of view, the volume and the name friends see. A gamepad works too.'),
+  const topics = [
+    ['roam', tr('В пути', 'Outdoors'), 'bike', 'bike', [
+      touch || pad
+        ? tr('Сядьте на велосипед у «Солнышка». Стик вперёд — крутить педали, вбок — рулить, назад — тормозить. Ещё раз назад — откатиться.',
+          'Ride a bicycle outside Solnishko. Push the stick forward to pedal, sideways to steer or back to brake. Pull back again to reverse.')
+        : tr('У «Солнышка» нажмите E у велосипеда, чтобы сесть или слезть. W — крутить педали, Shift — быстрее, A/D — рулить, S — тормозить, ещё раз S — откатиться. ЛКМ — звонок.',
+          'Press E by a bicycle outside Solnishko to ride or park. W pedals, Shift goes faster, A/D steer and S brakes. Press S again to reverse. Click to ring the bell.'),
+      tr('На пляже Окунёвки есть турник: повисните и подтягивайтесь. Сделайте шаг, чтобы отпустить.', 'There are pull-up bars on Okunovka beach. Hang on and pull yourself up, then take a step to let go.'),
+      tr('В посёлке спрятаны три баллончика краски.', 'Three cans of spray paint are hidden around town.'),
+      tr('В настройках можно изменить скорость взгляда, поле зрения, громкость и имя, которое видят друзья. Геймпад тоже работает.', 'Settings change how fast you look around, the field of view, the volume and the name friends see. A gamepad works too.'),
+    ]],
+    ['home', tr('Дома', 'At home'), 'home-tea', 'tap', [
+      tr('В магазинах можно купить еду и напитки: посмотрите на полку, потом съешьте или выпейте покупку где угодно.', 'You can buy food and drinks in the shops: look at a shelf, then eat or drink wherever you like.'),
+      tr('Крупу, пельмени, чай и овощи приготовьте на плите в квартире: дом Новостроек, 4. Колбасой и рыбой угостите кошку.', 'Cook grains, pelmeni, tea and vegetables on the stove in the flat at 4 Novostroyek. Share sausage and fish with a cat.'),
+      tr('В той же квартире работают телевизор и компьютер: порисуйте или сыграйте в «Сапёра».', 'The TV and the computer in the same flat both work: draw a picture or play Minesweeper.'),
+      tale ? tr('Если у прибора пустое гнездо, возьмите подходящую деталь в руку и попробуйте её вставить.',
+        'If a device has an empty socket, hold a matching part and try fitting it.')
+      : tr('Радиодетали валяются у мусорных баков. Некоторые подходят к другим вещам, и вместе получается новый инструмент: возьмите деталь в руку и попробуйте вставить.', 'Radio parts lie about by the bins. Some of them fit other things, and the two become a new tool: hold a part and try to put it in.'),
+      ...tale ? [] : [
+        tr('Всё, что вы сдвинули, положили или построили, останется на месте и в следующий раз. Захотите вернуть всё как было — лягте на кровать в квартире и поспите до утра или выберите «Вернуть всё на места» в меню.', 'Whatever you have moved, put down or built is still there the next time you come. To put everything back, lie down on a bed in the flat and sleep until morning, or choose Put everything back in the menu.'),
+        tr('В меню погоды есть «Новый год» с ёлкой и салютом.', 'The season menu has a New Year event with a tree and fireworks.'),
+      ],
+    ]],
+    ['walk', tr('Прогулка', 'Walk'), 'walk', 'walk', [
+      ...tale ? [
+        tr('В одиночку инвентарь ставит время на паузу. С друзьями часы общие и продолжают идти.',
+          'Inventory pauses the clock when you’re alone. With friends the clock keeps running for everyone.'),
+        tr('Чтобы поспать, лягте на кровать или выберите «Уснуть» в меню. Если вы вместе, друзья должны согласиться.',
+          'Lie down on a bed or choose Sleep in the menu. When playing together, everyone must agree.'),
+        tr('Заметили что-то интересное? Освободите руку и укажите друзьям на находку.',
+          'Spotted something? Free up a hand to point it out to friends.'),
+        tr('Надетые вещи освобождают место в рюкзаке. Нажмите «Эффекты», чтобы увидеть в зеркальце травмы и бонусы снаряжения.',
+          'Equipping an item frees up bag space. Select Status effects to see injuries and gear bonuses in the pocket mirror.'),
+        tr('Сначала остановите кровь. Перекус поможет восстановить силы на ходу, а домашний чай или горячее блюдо подействуют дольше.',
+          'Stop the bleeding first. A snack helps you recover as you walk. Tea from home or a cooked meal lasts longer.'),
+      ] : [],
+      tr('Кошки, секреты и подсказки к ним — в телефоне.', 'Cats, secrets and their clues are in your phone.'),
+    ]],
+    ['wild', tr('В лесу', 'Woods'), 'lisichka', 'jump', [
+      tr('Летом поспевают ягоды: черника по всему лесу под соснами и ёлками, земляника на опушках, малина у лесных дорожек. Осенью краснеет брусника. На лужайках одуванчики, у сараев лопух. На Юбилейной и Пионерской стоят яблони: нижние яблоки достанете с земли, за верхними подпрыгните или встаньте другу на плечи.', 'Berries ripen in summer: blueberries all over the forest under the pines and firs, strawberries at wood edges, raspberries by forest paths. Lingonberries turn red in autumn. Dandelions grow on lawns and burdock by the sheds. There are apple trees on Yubileynaya and Pionerskaya: pick the low apples from the ground, and jump or stand on a friend’s shoulders for the rest.'),
+      tr('У заборов, сараев и канав стоит крапива, она жжётся. Сорвите у тропинки лист подорожника и приложите к руке, как в детстве. Можно приложить и другу.', 'Nettles grow by the fences, sheds and ditches, and they sting. Pick a plantain leaf beside a path and lay it on your hand, as children do. You can lay one on a friend too.'),
+      tr('Летом и осенью в лесу растут грибы, осенью их больше: белые, подосиновики, лисички, маслята. Пожарьте их на кухне или на палке у костра. Красный мухомор редкий и ядовитый, им можно только любоваться.', 'Mushrooms grow in the woods in summer and autumn, most of all in autumn: ceps, chanterelles, slippery jacks. Fry them in the kitchen or on a stick over a campfire. The red fly agaric is rare and poisonous, so just admire it.'),
+      tr('В лесу лежат упавшие деревья, валуны и пни: через них можно перешагнуть, залезть на них или присесть отдохнуть. Кое-где дерево упало через ручей, и по нему можно перейти.', 'Fallen trees, boulders and stumps lie in the forest: step over them, climb on top or sit down for a rest. Here and there a tree has fallen across a brook, and you can cross on it.'),
+    ]],
+    ['water', tr('У воды', 'Fishing'), 'udochka', 'cast', [
+      tr('Удочку продают в «Вулкане» и «Эвересте». На берегу озера забросьте её и следите за поплавком: чаще всего клюёт щука. Зимой ловят со льда, лунки уже есть: у пляжа Окунёвки, на пруду у Зелёной улицы и ниже дороги к церкви. Рыбу можно отпустить или поджарить на костре.', 'Vulkan and Everest sell a fishing rod. Cast from the shore of a lake and watch the float: pike are the most common catch. In winter fish through the holes in the ice: off Okunovka beach, on the pond by Zelyonaya Street and below the road to the church. Let the fish go, or roast it over a campfire.'),
+      tr('Зайдите в озеро, чтобы поплыть. Зимой по льду можно ходить, но он скользкий.', 'Walk into a lake to swim. In winter you can cross the ice, but it is slippery.'),
+    ]],
+    ['climb', tr('Высота', 'Climbing'), 'verevka', 'climb', [
+      tr('На скалы забираются по уступам: прыгните к полке, на которой можно встать, и руки подтянут вас. Голую стенку не взять: ищите обход, повесьте верёвку или встаньте другу на плечи.', 'Rocks are climbed by their ledges: jump at one with room to stand and your hands pull you up. Nobody gets up a bare wall, so look for a way round, hang a rope or stand on a friend’s shoulders.'),
+      tr('На любое дерево в лесу можно залезть. Начните с ёлки: у неё ветки почти от земли. Кольцо у прицела — сила рук, на удобной ветке она возвращается.', 'Any tree in the forest can be climbed. Begin with a spruce: its branches start almost at the ground. The ring round the crosshair is the strength in your arms, and a good branch gives it back.'),
+      tr('По лестнице на вышке связи можно подняться на самый верх, оттуда виден весь посёлок. Ещё одна ведёт вверх внутри старой водонапорной башни за школой.', 'A ladder leads to the top of the radio mast, where you can see the whole town. Another one climbs up inside the old water tower behind the school.'),
+      tr('На штабеле плит, грузовике или ларьке можно стоять. У железной дороги и на подстанции держитесь подальше от проводов. Ток бьёт и через воздух.',
+        'You can stand on a stack of slabs, a lorry or a stall. Keep clear of overhead wires by the railway and at the substation. Electricity can arc through the air.'),
+      tr('В «Вулкане» продают верёвку с узлами. Встаньте с ней у края скалы: она привяжется к дереву за спиной, и по ней слезут и залезут все. ' + (touch ? 'Спускаться быстрее — стик до упора.' : 'Спускаться быстрее с Shift.'), 'Vulkan sells a knotted rope. Stand at the edge of a rock with it: it is tied to a tree behind you, and everybody can climb down and up. ' + (touch ? 'Push the stick all the way to go down faster.' : 'Hold Shift to go down faster.')),
+      tr('На двенадцати вершинах сложены туры из камней, в каждом коробка с тетрадью. Откройте, прочитайте и распишитесь.', 'Twelve tops carry a cairn with a tin and a notebook in it. Open it, read and sign.') +
+        (mapped ? tr(' На карте они отмечены треугольниками.', ' The map marks them with triangles.') : ''),
+    ]],
+    ['winter', tr('Снег', 'Snow'), 'ledyanka', 'crouch', [
+      tr('Зимой посмотрите на рыхлый снег у ног, чтобы слепить снежок.', 'In winter, look down at loose snow in a drift to make a snowball.'),
+      tr('Из снежка можно скатать ком, а из трёх комов — снеговика. Руки ему сделайте из палок, нос из моркови, глаза из репьёв. Большой ком поднимут только двое.', 'Roll a snowball along the ground until it is big, and stack three of those into a snowman. Use sticks for arms, a carrot for the nose and burs for the eyes. It takes two people to lift a big one.'),
+      tr('Ледянку можно купить в «Вулкане» или найти зимой на горке. Нажмите, чтобы сесть, и ещё раз, чтобы оттолкнуться: ' + (touch ? 'стик в сторону — поворачивать, назад — тормозить' : 'A и D — поворачивать, S — тормозить') + '. Подойдите сзади к другу, чтобы прицепиться паровозиком или разогнать его. А где-то на окраине прячутся настоящие санки.', 'Vulkan sells a snow slider, and in winter some lie on the hills. ' + (touch ? 'Tap to sit down and tap again to push off: steer with the stick and pull it back to brake' : 'Click to sit down and click again to push off: A and D steer, S brakes') + '. Walk up behind a friend to hold on in a train or to give them a push. And somewhere on the edge of town a real sled is waiting to be found.'),
+    ]],
+    ['company', tr('Друзья', 'Friends'), 'sparklers', 'throw', [
+      tr('Кнопка «Вместе» приглашает на прогулку до трёх друзей.', 'Together invites up to three friends on your walk.'),
+      tr('Всё, что в руке, можно бросить другу: он поднимет.', 'Whatever is in your hand can be thrown to a friend, who can pick it up.'),
+      tr('Посмотри на друга и ' + (touch ? 'коснись «Отдать»' : 'нажми E') + ', чтобы передать предмет в руке. В инвентаре выбери «Передать»' + (tale ? ' или нажми на баланс, чтобы передать рубли.' : '.'),
+        'Face a friend and ' + (touch ? 'tap Give' : 'press E') + ' to hand over what you’re holding. In your inventory, choose Give on an item' + (tale ? ' or tap your balance to give roubles.' : '.')),
+      tr('Друг не может залезть на последний уступ? Посмотрите на него сверху и подайте руку.', 'A friend can’t get up the last ledge? Look down at them from the top and give them a hand.'),
+      tr('С верхней страховкой не страшно сорваться. Повесьте верёвку, встаньте в шаге от неё и возьмите её в руки, а друг внизу привяжется и полезет по ней.', 'With a rope from above a fall is nothing to fear. Hang one up, stand a pace beside it and take hold of it. Then a friend ties in below and climbs up on it.'),
+      tr('Купите пакет семечек и насыпьте горсть у магазина или во дворе: слетятся голуби. Стойте спокойно, и их станет больше. Семечки можно и погрызть самому.', 'Buy a packet of sunflower seeds and scatter a handful by a shop or in a courtyard, and the pigeons will come. Stand still and more of them join in. You can eat the seeds yourself, too.'),
+      tr('Ракеты, огни, петарды и хлопушки бесплатно лежат на втором этаже «Солнышка».', 'Rockets, sparklers, firecrackers and party poppers are free upstairs at Solnishko.'),
+      tr('В лесу, у скал и на окраинах спрятаны пять видов редких ракет. Нашли одну? Дождитесь темноты и позовите друзей.', 'Five kinds of rare rockets are hidden in the woods, by the rocks and on the edge of town. When you find one, wait for dark and call your friends.') +
+        (tale ? '' : tr(' Утром она снова будет на месте.', ' It returns the next morning.')),
+      ...mapped ? [tr('Карта общая, и на ней можно рисовать, каждый своим цветом. Отметьте, где встретиться, проведите дорогу, обведите хорошую скалу.', 'The map is shared, and everybody can draw on it in their own colour. Mark where to meet, draw the way there, circle a good rock.')] : [],
+    ]],
   ]
+  // Each button shows one short action. Keep the full reference below it.
+  const hand = activePad && pad ? 'pad' : touch ? 'touch' : 'keys'
+  const moves = {
+    bike: [tr('Педали', 'Pedal'), 'W', tr('Стик вперёд', 'Stick up')],
+    walk: [tr('Идти', 'Walk'), 'WASD', tr('Стик', 'Stick')],
+    jump: [tr('Прыжок', 'Jump'), space, 'A'],
+    crouch: [tr('Присесть', 'Crouch'), 'C', 'B'],
+    climb: [tr('Лезть', 'Climb'), 'W', tr('Стик вперёд', 'Stick up')],
+    cast: [tr('Заброс', 'Cast'), click, 'RT'],
+    throw: [tr('Бросить', 'Throw'), tr('ПКМ', 'Right-click'), 'LT'],
+    tap: [tr('Действие', 'Use'), click, 'RT'],
+    hold: [tr('Удерживать', 'Hold'), click, 'RT'],
+  }
+  function demo(pose) {
+    const [verb, key, stick] = moves[pose]
+    const input = hand === 'keys' ? keys(key) : hand === 'pad' ? stick : pose === 'bike' || pose === 'climb' ? stick : ''
+    const shown = pose === 'walk' && hand !== 'keys' ? 'stick' : pose
+    return `<button type="button" class="controlDemo" title="${tr('Повторить показ', 'Replay gesture')}">
+      ${gesturePicture(shown)}${input}${verb}${icon(RotateCcw, 13)}</button>`
+  }
+  topics.sort(([a], [b]) => (b === activity) - (a === activity))
+  const buttons = topics.map(([id, title, art], i) =>
+    `<button type="button" data-activity="${id}" aria-pressed="${i === 0}" aria-controls="tips-${id}">${itemPicture(art) || gesturePicture(art)}${title}</button>`)
+  const panels = topics.map(([id, title, , pose, ideas], i) =>
+    `<section id="tips-${id}" aria-label="${title}"${i ? ' hidden' : ''}>${demo(pose)}<ul>${ideas.map(note => `<li>${note}</li>`).join('')}</ul></section>`)
+  const guide = `<div class="controlGuide"><div class="activityKeys">${buttons.join('')}</div>${panels.join('')}</div>`
+  const demos = `<div class="gestureKeys">${demo('walk')}${demo('jump')}${demo('hold')}</div>`
   // Keep the current view first. Other controls and ideas are there when asked for.
   const sections = [
     ['walk', Footprints, tr('Прогулка', 'Walk'), walk],
@@ -195,7 +240,25 @@ export function controlSheet({ icon, touch, mode, pad = false, tale = false, map
     `<details${open ? ' open' : ''}><summary>${icon(shape, 18)}${title}${icon(ChevronDown, 16)}</summary>${body}</details>`
   const sheet = sections.filter(([, , , list]) => list.length)
     .sort(([a], [b]) => (b === current) - (a === current))
-    .map(([id, shape, title, list]) => part(shape, title, rows(list), id === current))
-  sheet.push(part(Sparkles, tr('Чем заняться', 'Things to try'), '<ul>' + ideas.map(i => `<li>${i}</li>`).join('') + '</ul>'))
+    .map(([id, shape, title, list]) => part(shape, title, (id === 'walk' ? demos : '') + rows(list), id === current))
+  sheet.push(part(Sparkles, tr('Чем заняться', 'Things to try'), guide))
   return `<h2>${tr('Управление', 'Controls')}</h2><div class="sheet">${sheet.join('')}</div>`
+}
+
+export function controlDemos(modal) {
+  const sheet = modal.querySelector('.sheet')
+  sheet.onclick = event => {
+    const button = event.target.closest('[data-activity], .controlDemo')
+    if (!button) return
+    const chosen = button.dataset.activity
+    if (!chosen) {
+      for (const animation of button.querySelector('.walkPicture').getAnimations({ subtree: true })) {
+        animation.currentTime = 0
+        animation.play()
+      }
+      return
+    }
+    for (const b of sheet.querySelectorAll('[data-activity]')) b.setAttribute('aria-pressed', String(b === button))
+    for (const panel of sheet.querySelectorAll('.controlGuide section')) panel.hidden = panel.id !== 'tips-' + chosen
+  }
 }

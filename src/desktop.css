@@ -1017,3 +1017,16 @@ dialog.computer #dismiss:hover {
   font-size: 12px;
   line-height: 1.2;
 }
+
+.pcAsk.illustrated {
+  flex-direction: column;
+  gap: 8px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.pcGameGuide {
+  background: #1d2f46;
+  border: 2px inset #deebf6;
+  align-self: stretch;
+}
+.pcGameGuide svg { display: block; width: 100% }
