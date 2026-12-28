@@ -8,6 +8,8 @@ import { diaryView } from './catDiary.js'
 import { recipeBox } from './recipeBox.js'
 import { beaconView, finderView, organizerView } from './fieldTools.js'
 import { flaskOptions } from './flask.js'
+import { story } from './gameMode.js'
+import { tishkaSeen } from './tishkaCase.js'
 import { tr } from './language.js'
 import { sketchPairs } from './summitRiddles.js'
 
@@ -187,15 +189,18 @@ export function craftBook(s, bag, icon, reading, bearing, inside, finder, fresh 
     </article>`
   }
   const known = available.filter(bag.knowsRecipe)
-  const drawings = Object.keys(sketchPairs).filter(id => !bag.knowsRecipe(id)).length
-  const missingCat = !bag.knowsRecipe('signal')
+  const drawings = Object.entries(sketchPairs).filter(([id, pair]) => !bag.knowsRecipe(id) &&
+    (!story() || pair.some(top => bag.solvedSketch(top) || bag.signed.has(top)))).length
+  const missingCat = !bag.knowsRecipe('signal') && (!story() || tishkaSeen(bag))
   const hidden = drawings + Number(missingCat)
   const hints = hidden ? `<details class="craftHints">
-    <summary>${icon(NotebookPen, 15)}${tr('Тайные рецепты', 'Hidden recipes')} · ${hidden}</summary>
-    ${drawings ? `<p>${tr('Осмотрите пустую упаковку и попробуйте соединить её с другой. Или ищите листки в тетрадях на вершинах. Две половины рисунка откроют рецепт.',
+    <summary>${icon(NotebookPen, 15)}${story() ? tr('Наброски', 'Sketches') : tr('Тайные рецепты', 'Hidden recipes')} · ${hidden}</summary>
+    ${drawings ? `<p>${story() ? tr('На листке из коробки видны продавленные линии.', 'There are dents in the slip from the tin.') :
+      tr('Осмотрите пустую упаковку и попробуйте соединить её с другой. Или ищите листки в тетрадях на вершинах. Две половины рисунка откроют рецепт.',
       'Inspect an empty container and try combining it with another. Or follow pencil marks in the summit notebooks. Two halves of a sketch reveal a recipe.')}</p>
     <button data-app="summits">${icon(FlagTriangleRight, 15)}${tr('Вершины', 'Summits')}</button>` : ''}
-    ${missingCat ? `<p data-cat-lead>${tr('На крыльце дома 4 по улице Новостроек остались следы лап. Куда они ведут? Загляните в «Кошки → Пропавшие».',
+    ${missingCat ? `<p data-cat-lead>${story() ? tr('Кошки → Пропавшие · Тишка', 'Cats → Missing · Tishka') :
+      tr('На крыльце дома 4 по улице Новостроек остались следы лап. Куда они ведут? Загляните в «Кошки → Пропавшие».',
       'Pawprints on the porch at 4 Novostroyek. Where do they lead? Check Cats → Missing as you go.')}</p>` : ''}
   </details>` : ''
   const others = known.filter(id => !pins.includes(id)).sort((a, b) => fresh.has(b) - fresh.has(a))

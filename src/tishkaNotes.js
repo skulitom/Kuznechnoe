@@ -1,6 +1,6 @@
 import { tr } from './language.js'
 import { craftArt } from './craftArt.js'
-import { canAnswerTishka, trailBit } from './tishkaCase.js'
+import { canAnswerTishka, tishkaSeen, trailBit } from './tishkaCase.js'
 
 const clues = {
   prints: {
@@ -30,7 +30,7 @@ export function nextTrailLead(bag) {
 }
 
 export function tishkaNote(bag) {
-  if (!bag.tishkaTrail && !bag.heard.has('Tishka') && !bag.petted.has('Tishka')) return ''
+  if (!tishkaSeen(bag)) return ''
   const title = tr('По следам Тишки', 'On Tishka’s trail')
   if (bag.knowsRecipe('signal')) return `<details class="catCase" data-tishka ${bag.craftGrade('signal') ? '' : 'open'}>
     <summary><b>${tr('Записка от хозяйки Тишки', 'A note from Tishka’s owner')}</b></summary>

@@ -151,6 +151,7 @@ import {
 } from 'lucide'
 import { albumCats as cats, cats as streetCats, visitors, outNow } from './cats.js'
 import { signalRange } from './catSignal.js'
+import { tishkaSeen } from './tishkaCase.js'
 import { tishkaNote } from './tishkaNotes.js'
 import { catLandmark, catTrack } from './catTrack.js'
 import './catTrack.css'
@@ -462,7 +463,7 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
       }).join('')}`
   }
   function catAlbum() {
-    const pending = !bag.knowsRecipe('signal') && (bag.tishkaTrail || bag.heard.has('Tishka') || bag.petted.has('Tishka'))
+    const pending = !bag.knowsRecipe('signal') && tishkaSeen(bag)
     catTab ??= pending ? 'hiders' : visitors.some(cat => outNow(cat, s)) ? 'visitors' : 'locals'
     const guests = catTab === 'visitors', hidden = catTab === 'hiders'
     const range = catTab === 'locals' && signalRange(bag.craftGrade('signal'))

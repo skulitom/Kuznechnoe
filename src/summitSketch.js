@@ -12,6 +12,7 @@ const partner = id => sketchPairs[sketchProject[id]].find(top => top !== id)
 export function sketchLead(id, bag) {
   if (!Object.hasOwn(sketches, id) || bag.knowsRecipe(sketchProject[id])) return ''
   const other = partner(id)
+  if (story() && !bag.solvedSketch(id) && !bag.solvedSketch(other) && !bag.signed.has(id)) return ''
   const words = bag.solvedSketch(id) ? tr('Половина рисунка', 'Half a sketch') + ' → ' + tr(...topOf(other).name) :
     bag.solvedSketch(other) ? tr('Вторая половина рисунка', 'Matching half of a sketch') : tr('Пометка карандашом', 'Pencil mark')
   return `<br><strong class="sketchLead">✎ ${words}</strong>`

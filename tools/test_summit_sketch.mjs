@@ -225,3 +225,21 @@ test('Tuesday hides the answer lists and gives the pencil a name in both languag
   }
   play('explore')
 })
+
+test('the workshop and summit list have no pencil or cat leads until something turns up', () => {
+  const { bag } = kit('tuesday')
+  const page = () => craftBook(s, bag, icon)
+  assert.doesNotMatch(page(), /data-app="summits"|data-cat-lead|class="craftHints"/)
+  for (const id of Object.keys(sketches)) assert.equal(sketchLead(id, bag), '')
+  const school = graphite('school')
+  for (const [, x, y] of impressions.school) school.stroke(x, y)
+  assert.ok(bag.keepSketch('school', school))
+  assert.match(page(), /data-app="summits"/)
+  assert.ok(sketchLead('school', bag) && sketchLead('okunovka', bag))
+  assert.equal(sketchLead('church', bag), '')
+  assert.doesNotMatch(page(), /data-cat-lead/)
+  assert.ok(bag.followTishka(2))
+  assert.match(page(), /data-cat-lead/)
+  assert.doesNotMatch(page(), /Pawprints on the porch|на крыльце дома 4/i)
+  play('explore')
+})
