@@ -28,6 +28,7 @@ export function shareWalk(href, s) {
   shareConditions(url.searchParams, s)
   // A place can be visited by someone who doesn't play the story.
   url.searchParams.delete('game')
+  url.searchParams.delete('crew')
   url.hash = 'walk=' + fields.join(',')
   return { coordinates, text: url.href }
 }
@@ -35,15 +36,18 @@ export function shareWalk(href, s) {
 // Used both to prepare the first view and to open the link once the town is ready.
 export function readWalkLink(hash) {
   if (!hash.startsWith('#walk=')) return
-  const values = hash.slice(6).split(',').map(Number)
-  if (values.length < 3 || values.length > 6 || !values.every(Number.isFinite)) return
+  const fields = hash.slice(6).split(',')
+  if (fields.length < 3 || fields.length > 6 || fields.some(field => !field.trim())) return
+  const values = fields.map(Number)
+  if (!values.every(Number.isFinite)) return
   const [lat, lon, heading, tilt, angle, floor] = values
+  if (Math.abs(lat) > 90 || Math.abs(lon) > 180) return
   const x = (lon - east) * metresLon, z = (north - lat) * metresLat
   const stairs = inStairs(x, z)
   // Field six counts treads from one. At Solnishko, 2 means upstairs.
   if (floor != null && floor !== 2 && !(stairs && Number.isInteger(floor) && floor >= 1 && floor <= lastStep + 1)) return
   return {
-    x, z, yaw: -heading * Math.PI / 180,
+    x, z, yaw: -(heading % 360) * Math.PI / 180,
     upper: floor === 2 && inSunShop(x, z), stairStep: stairs ? (floor ?? 1) - 1 : 0,
     pitch: tilt == null ? undefined : Math.max(-1.5, Math.min(1.5, tilt * Math.PI / 180)),
     fov: angle == null ? undefined : Math.max(12, Math.min(73, angle)),

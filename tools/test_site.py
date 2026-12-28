@@ -131,6 +131,13 @@ def key(key):
     p.keyboard.press(key)
 
 
+def held_key(key):
+    # A second down without a release is a keyboard auto-repeat.
+    p.keyboard.down(key)
+    p.keyboard.down(key)
+    p.keyboard.up(key)
+
+
 def usual_lens():
     """A walk always starts with the widest view. Only binoculars bring things closer."""
     size = p.viewport_size
@@ -1359,6 +1366,10 @@ with sync_playwright() as pw:
         if p.locator('#app.software').count():
             assert p.locator('#murk').evaluate('e => getComputedStyle(e).backdropFilter') == 'none'
         assert state()["mode"] == "aerial"
+        held_key('h')
+        assert p.locator('body.clean').count()
+        key('h')
+        assert not p.locator('body.clean').count()
         assert p.locator("[data-mode=photo]").count() == 0
         assert p.locator('html').get_attribute('lang') == 'ru' and 'lang=' not in p.url
         assert p.locator('link[rel=canonical]').get_attribute('href').endswith('/Kuznechnoe/')
@@ -1617,6 +1628,11 @@ with sync_playwright() as pw:
         click("#dismiss")
         click("#close")
         click("#route")
+        click('[data-stop="1"]')
+        held_key('Space')
+        assert state()['playing']
+        held_key('Space')
+        assert not state()['playing']
         click('[data-stop="1"]')
         click("#perspective")
         shot("power")

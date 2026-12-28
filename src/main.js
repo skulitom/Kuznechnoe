@@ -4209,13 +4209,14 @@ function dock() {
     updateWalkInfo()
     if (!finePointer()) el('where').onclick = () =>
       el('where').setAttribute('aria-expanded', String(bar.classList.toggle('open')))
-    el('copySpot').onclick = async () => {
+    const button = el('copySpot')
+    button.onclick = async () => {
       const { coordinates, text } = shareWalk(location.href, s)
       const offline = location.protocol === 'file:'
       try {
         await navigator.clipboard.writeText(text)
         // The button ticks it off. Its name says so to those who have the page read out.
-        const button = el('copySpot')
+        if (!button.isConnected) return
         button.innerHTML = icon(Check)
         button.ariaLabel = t(offline ? 'Coordinates copied' : 'Walk link copied')
         setTimeout(() => {
@@ -4224,6 +4225,8 @@ function dock() {
           button.ariaLabel = button.title
         }, 1800)
       } catch {
+        // Permission can arrive after a change of view or a new walk.
+        if (!button.isConnected) return
         el('geo').textContent = coordinates
         el('geo').className = 'spot'
         // They stand there picked out, ready for a copy by hand.
@@ -5370,6 +5373,7 @@ function navigate(groundStep, preview) {
       return
     }
     if (k === 'h') {
+      if (e.repeat) return
       const bare = document.body.classList.toggle('clean'), line = el('status')
       dirty = true
       if (line.classList.contains('alone')) line.hidden = true
@@ -5390,7 +5394,7 @@ function navigate(groundStep, preview) {
     }
     if (route && k === ' ') {
       e.preventDefault()
-      el('play').click()
+      if (!e.repeat) el('play').click()
       return
     }
     if (e.target.tagName === 'INPUT' || route) return
@@ -6293,6 +6297,9 @@ async function start(resumeView, intent, lobby) {
     // An invitation is answered in bed, too.
     if (onFoot() && !location.hash.startsWith('#walk=')) inOwnBed(!location.hash && !hadGroup())
     openLocation()
+    // An incomplete walk link or a point outside town left us above the
+    // landscape. The story has no aerial controls to start a walk from here.
+    if (onFoot() && s.mode === 'aerial') inOwnBed(true)
     if (keepMap && world && guide.selected && !guide.selected.lines) visit(guide.selected)
   }
   friends.resume(intent)

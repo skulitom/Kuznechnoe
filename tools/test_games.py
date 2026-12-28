@@ -1,6 +1,6 @@
 """The two games in a real browser: the switch in the menu, a morning in bed, saves of their own, old links,
 and a friend who comes into the game of whoever invites. Build the game first, or give its address.
-Choose a single case with --title, --alone or --friends."""
+Choose a single case with --title, --alone, --links or --friends."""
 from pathlib import Path
 from urllib.parse import urlsplit
 import json
@@ -299,6 +299,38 @@ def alone(pw):
     print('Alone passed', flush=True)
 
 
+def links(pw):
+    """A partial link needs a safe start. Clipboard permission may arrive a walk later."""
+    b, c = browser(pw)
+    try:
+        c.add_init_script("""Object.defineProperty(navigator, 'clipboard', {value: {
+            writeText: text => new Promise((resolve, reject) => {
+                window.copied = text
+                window.finishCopy = resolve
+                window.denyCopy = reject
+            })
+        }})""")
+        p = visit(c, '?lang=en&game=tuesday&crew=aabbcc113355#walk=61.12,29.')
+        start = state(p)
+        assert start['mode'] == 'walk' and start['seated']
+        for lens, finish in [(58, 'finishCopy'), (60, 'denyCopy')]:
+            p.evaluate("n => { location.hash = 'walk=61.124382,29.88147,90,5,' + n }", lens)
+            until(p, f's.verticalFov === {lens}')
+            p.click('#copySpot')
+            link = p.evaluate('window.copied')
+            assert '#walk=' in link and 'crew=' not in link and 'game=' not in link, link
+            p.evaluate("n => { location.hash = 'walk=61.124382,29.88147,45,5,' + n }", lens + 1)
+            until(p, f's.verticalFov === {lens + 1}')
+            button = p.locator('#copySpot')
+            label = button.get_attribute('aria-label')
+            p.evaluate(f'window.{finish}()')
+            assert button.get_attribute('aria-label') == label
+            assert not p.evaluate('getSelection().toString()')
+        print('Walk links and delayed clipboard responses passed.', flush=True)
+    finally:
+        b.close()
+
+
 def friends(pw):
     (b1, c1), (b2, c2) = browser(pw), browser(pw)
     host = visit(c1, '?lang=en&game=tuesday')
@@ -339,7 +371,7 @@ def friends(pw):
 
 
 with sync_playwright() as pw:
-    cases = (title, alone, friends)
+    cases = (title, alone, links, friends)
     only = [part for part in cases if '--' + part.__name__ in sys.argv]
     for part in only or cases:
         part(pw)
