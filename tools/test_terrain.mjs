@@ -17,8 +17,8 @@ test('texture coordinates give the shader town metres from the south-west corner
   }
 })
 
-function tile(cut = false) {
-  const plane = new T.PlaneGeometry(400, 400, n, n).rotateX(-Math.PI / 2)
+function tile(cut = false, rows = n) {
+  const plane = new T.PlaneGeometry(400, 400, n, rows).rotateX(-Math.PI / 2)
   const { position, normal, uv } = plane.attributes, faces = plane.index.array
   // The first square belongs to a separate bank on a cut tile.
   return {
@@ -90,6 +90,21 @@ test('a cut tile and its off-centre bank switch together at the far threshold', 
   view(bank, 1150)
   bank.onAfterRender()
   assert.equal(part.drawRange.count, 3, 'leave the one-triangle warm-up alone')
+})
+
+test('tiles without infill can share one zero mask even when a stream adds corners', () => {
+  const plain = tile(), cut = tile(true, n + 1), local = tile()
+  local.fill = new Uint8Array(local.position.length / 3 * 4)
+  local.fill[3] = 255
+  const { meshes } = lay(plain, cut, local)
+  const [first, second, bank, meadow] = meshes.map(mesh => mesh.geometry.attributes.fillDepth)
+  assert.equal(first, second)
+  assert.equal(second, bank)
+  assert.equal(second.count, cut.position.length / 3)
+  assert.ok(second.normalized)
+  assert.ok(second.array.every(v => v === 0))
+  assert.equal(meadow.array, local.fill)
+  assert.equal(meadow.getW(0), 1)
 })
 
 test('a bank and its tile share their corners and the same grove bytes, with or without a worker', () => {

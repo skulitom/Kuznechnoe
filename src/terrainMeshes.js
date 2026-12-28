@@ -9,22 +9,24 @@ export function terrainMeshes(scene, dim, grounds, uses, software = false) {
   const { n, points: corners } = tileGrid(dim)
   const fine = new T.Uint16BufferAttribute(gridFaces(n), 1)
   const { middle, coarse } = terrainLevels(n)
-  // Most tiles have neither infill nor banks. Share their zeros on the CPU and GPU.
-  const blank = new T.BufferAttribute(new Uint8Array(4 * corners), 4, true)
   const dry = new T.BufferAttribute(new Float32Array(corners), 1)
   const boxOf = ([x, y, z, u, v, w]) => new T.Box3(new T.Vector3(x, y, z), new T.Vector3(u, v, w))
   const laid = []
   // Lay the tiles once their shapes are known. See groundTiles.js.
   function lay(shapes) {
+    // Most tiles have no local trails or infill. A cut bank can add many
+    // corners. Size the shared zeros for the largest tile that needs them.
+    let empty = 0
+    for (const shape of shapes) if (!shape.fill) empty = Math.max(empty, shape.position.length / 3)
+    const blank = new T.BufferAttribute(new Uint8Array(4 * empty), 4, true)
     shapes.forEach((shape, i) => {
       const row = Math.floor(i / tilesAcross), col = i % tilesAcross
       const g = new T.BufferGeometry()
-      const points = shape.position.length / 3
       g.setAttribute('position', new T.BufferAttribute(shape.position, 3))
       g.setAttribute('normal', new T.BufferAttribute(shape.normal, 3))
       g.setAttribute('uv', new T.BufferAttribute(shape.uv, 2))
       g.setAttribute('wet', shape.wet ? new T.BufferAttribute(shape.wet, 1) : dry)
-      g.setAttribute('fillDepth', shape.fill || points !== blank.count ? new T.BufferAttribute(shape.fill ?? new Uint8Array(points * 4), 4, true) : blank)
+      g.setAttribute('fillDepth', shape.fill ? new T.BufferAttribute(shape.fill, 4, true) : blank)
       const near = shape.index ? new T.BufferAttribute(shape.index, 1) : fine
       g.setIndex(near)
       if (shape.rooms) remember(g, shape.rooms)
