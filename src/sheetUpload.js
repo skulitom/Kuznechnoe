@@ -1,9 +1,16 @@
+// A later strip bypasses the outer WebGL wrapper. Keep its actual upload
+// calls together so an opt-in freeze recording can time those too.
+const transfers = new WeakMap()
+export const textureTransfers = gl => transfers.get(gl) ?? gl
+
 // The browser turns a painted sheet upside down for the graphics card one
 // pixel at a time, and the walk waits for it. Reading the sheet, swapping its
 // rows and sending the bytes gives the card exactly the same picture in a
 // quarter of the time.
 export function quickSheets(gl, read = readable) {
-  const send = gl.texSubImage2D.bind(gl), bind = gl.bindTexture.bind(gl), blur = gl.generateMipmap.bind(gl), drop = gl.deleteTexture.bind(gl)
+  const write = { texSubImage2D: gl.texSubImage2D.bind(gl), generateMipmap: gl.generateMipmap.bind(gl) }
+  transfers.set(gl, write)
+  const bind = gl.bindTexture.bind(gl), drop = gl.deleteTexture.bind(gl)
   const halfway = new Map()
   let honest, opened = null
   // A way to send some rows of a sheet, counted from the bottom, if there is one.
@@ -14,7 +21,7 @@ export function quickSheets(gl, read = readable) {
     if (typeof ImageBitmap !== 'undefined' && sheet instanceof ImageBitmap) return opened && ((from, count) => {
       gl.pixelStorei(gl.UNPACK_SKIP_ROWS, from)
       try {
-        send(gl.TEXTURE_2D, 0, 0, from, width, count, format, type, sheet)
+        write.texSubImage2D(gl.TEXTURE_2D, 0, 0, from, width, count, format, type, sheet)
       } finally {
         gl.pixelStorei(gl.UNPACK_SKIP_ROWS, 0)
       }
@@ -27,7 +34,7 @@ export function quickSheets(gl, read = readable) {
       const kept = [gl.UNPACK_FLIP_Y_WEBGL, gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL].filter(key => gl.getParameter(key))
       for (const key of kept) gl.pixelStorei(key, false)
       try {
-        send(gl.TEXTURE_2D, 0, 0, from, width, count, format, type, new Uint8Array(picture.data.buffer))
+        write.texSubImage2D(gl.TEXTURE_2D, 0, 0, from, width, count, format, type, new Uint8Array(picture.data.buffer))
       } finally {
         for (const key of kept) gl.pixelStorei(key, true)
       }
@@ -40,7 +47,7 @@ export function quickSheets(gl, read = readable) {
     sheet.sent += count
     if (sheet.sent === sheet.height) {
       halfway.delete(texture)
-      if (sheet.blurred) blur(gl.TEXTURE_2D)
+      if (sheet.blurred) write.generateMipmap(gl.TEXTURE_2D)
       arrived(sheet.picture)
     }
     bind(gl.TEXTURE_2D, before)
@@ -48,7 +55,7 @@ export function quickSheets(gl, read = readable) {
   gl.texSubImage2D = (...args) => {
     const [target, level, x, y, format, type, sheet] = args
     const rows = args.length === 7 && target === gl.TEXTURE_2D && !level && !x && !y && rowsOf(sheet, format, type)
-    if (!rows) return send(...args)
+    if (!rows) return write.texSubImage2D(...args)
     const { width, height } = sheet
     // The smaller copies of a sheet that cannot be halved evenly would be rounded in another way.
     if (!opened || width * height <= 2 * portion || width % 8 || height % 8) return rows(0, height)
@@ -59,7 +66,7 @@ export function quickSheets(gl, read = readable) {
   gl.generateMipmap = target => {
     const sheet = opened?.texture && target === gl.TEXTURE_2D && halfway.get(gl.getParameter(gl.TEXTURE_BINDING_2D))
     if (sheet) sheet.blurred = true
-    else blur(target)
+    else write.generateMipmap(target)
   }
   // Something draws with a sheet that is still on its way. It gets the rest at once.
   gl.bindTexture = (target, texture) => {

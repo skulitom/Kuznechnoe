@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { freezeLog } from '../src/freezeLog.js'
 import { gameLoop } from '../src/gameLoop.js'
+import { quickSheets, sendSheet } from '../src/sheetUpload.js'
 
 function setup() {
   let time = 0
@@ -129,6 +130,77 @@ test('the recorder distinguishes a stall within a draw and keeps only anonymous 
     ms: 6430, pass: 'screen', held: true, instanced: false, newProgram: true, newTexture: true,
   })
   assert.ok(!JSON.stringify(row).includes('private'))
+})
+
+test('slow WebGL calls are timed only while recording, including a sheet sent between frames', t => {
+  const { log, advance, paint } = setup()
+  const oldBitmap = globalThis.ImageBitmap
+  globalThis.ImageBitmap = class { width = 1024; height = 768 }
+  t.after(() => {
+    if (oldBitmap) globalThis.ImageBitmap = oldBitmap
+    else delete globalThis.ImageBitmap
+  })
+  const texture = {}, sheet = new ImageBitmap()
+  const inherited = {
+    getProgramParameter(program, key) {
+      assert.equal(this, gl)
+      advance(310)
+      return key
+    },
+  }
+  const gl = Object.assign(Object.create(inherited), {
+    TEXTURE_2D: 1, RGBA: 2, UNSIGNED_BYTE: 3, getParameter: () => texture,
+    pixelStorei() {}, bindTexture() {}, deleteTexture() {}, generateMipmap() {},
+    texSubImage2D() { advance(13000) },
+    getQueryParameter() { advance(411); return true },
+    bufferData() { advance(15) },
+  })
+  quickSheets(gl)
+  const renderer = {
+    info: { programs: [], memory: { textures: 0 } }, shadowMap: {}, getContext: () => gl,
+    initTexture(image) { gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, image) },
+  }
+  const buffer = gl.bufferData, sheets = gl.texSubImage2D
+  function draw(f) {
+    const p = log.active
+    p.begin()
+    p.updated()
+    p.submit()
+    const restore = p.trace(renderer)
+    f?.()
+    restore()
+    p.submitted({ calls: 1, triangles: 1 }, { width: 1, height: 1 })
+    p.end()
+  }
+  log.ready(false)
+  log.set(true)
+  draw(() => {
+    assert.equal(gl.getProgramParameter({ name: 'private' }, 123), 123)
+    gl.bufferData(1, new Float32Array(100))
+    gl.bufferData(1, 500)
+  })
+  draw()
+  const steps = sendSheet(renderer, sheet)
+  assert.equal(steps.next().done, false)
+  paint()
+  const [compile, strip] = log.report().events
+  assert.deepEqual(compile.slowCall, { call: 'getProgramParameter', phase: 'render', ms: 310 })
+  assert.equal(compile.bufferBytes, 900)
+  assert.equal(strip.bufferBytes, undefined)
+  assert.deepEqual(strip.slowCall, { call: 'texSubImage2D', phase: 'outside', ms: 13000 })
+  draw(() => assert.equal(gl.getQueryParameter(), true))
+  paint()
+  assert.deepEqual(log.report().events.at(-1).slowCall, { call: 'getQueryParameter', phase: 'render', ms: 411 })
+  assert.ok(!JSON.stringify(log.report()).includes('private'))
+  log.reset()
+  assert.equal(gl.bufferData, buffer)
+  assert.equal(gl.texSubImage2D, sheets)
+  assert.ok(!Object.hasOwn(gl, 'getProgramParameter'))
+  draw()
+  assert.notEqual(gl.bufferData, buffer)
+  log.set(false)
+  assert.equal(gl.bufferData, buffer)
+  assert.equal(gl.getProgramParameter, inherited.getProgramParameter)
 })
 
 test('a paused or hidden game and the external benchmark break the interval', () => {

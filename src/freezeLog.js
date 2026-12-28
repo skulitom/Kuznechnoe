@@ -1,7 +1,43 @@
+import { textureTransfers } from './sheetUpload.js'
+
 // Times use the wall clock. The simulation caps steps at 100 ms and
 // would otherwise hide the very pauses we want to measure.
 const limit = 250, capacity = 100
 const ms = value => Math.round(value * 10) / 10
+
+// Uploads can run before the first draw or between animation callbacks.
+// Observe existing calls on this context only, without querying the
+// driver. Record sizes without retaining the buffers or their contents.
+function traceTransfers(gl, now, note) {
+  const restore = []
+  function watch(target, name) {
+    const call = target[name]
+    if (typeof call !== 'function') return
+    const own = Object.hasOwn(target, name)
+    function timed(...args) {
+      const start = now()
+      const result = call.apply(this, args)
+      const elapsed = now() - start
+      if (name === 'bufferData') note(name, elapsed, typeof args[1] === 'number' ? args[1] : args[1]?.byteLength)
+      else if (elapsed > 8) note(name, elapsed)
+      return result
+    }
+    if (!Reflect.set(target, name, timed)) return
+    restore.push(() => {
+      if (target[name] !== timed) return
+      if (own) target[name] = call
+      else delete target[name]
+    })
+  }
+  if (gl) {
+    for (const name of [
+      'getParameter', 'getQueryParameter', 'getProgramParameter', 'getUniformLocation',
+      'bufferData', 'bufferSubData', 'texStorage2D', 'texImage2D', 'readPixels',
+    ]) watch(gl, name)
+    for (const name of ['texSubImage2D', 'generateMipmap']) watch(textureTransfers(gl), name)
+  }
+  return () => { for (const undo of restore) undo() }
+}
 
 // Keep measurements inside the render call. A slow draw can be waiting
 // for work from earlier in the frame, so report where the wait was seen.
@@ -37,10 +73,21 @@ function traceDraws(renderer, frame, now) {
 
 export function freezeLog(state, now = () => performance.now(), notify) {
   const entries = []
-  let enabled = false, renderer, start, current, previous, serial = 0, total = 0
+  let enabled = false, renderer, start, current, previous, stopTracing, serial = 0, total = 0
   function reset() {
+    stopTracing?.()
+    stopTracing = undefined
     current = previous = null
     serial++
+  }
+  function transfer(call, elapsed, bytes) {
+    const frame = current ?? previous
+    if (!frame) return
+    if (Number.isFinite(bytes)) frame.bufferBytes = (frame.bufferBytes ?? 0) + bytes
+    if (elapsed <= (frame.slowCall?.ms ?? 8)) return
+    const phase = !current ? 'outside' : current.updateMs == null ? 'update' :
+      current.prepareMs == null ? 'prepare' : current.renderMs == null ? 'render' : 'finish'
+    frame.slowCall = { call, phase, ms: ms(elapsed) }
   }
   function record(frame, kind, duration) {
     if (duration < limit) return
@@ -68,7 +115,10 @@ export function freezeLog(state, now = () => performance.now(), notify) {
       current.watch = !!features?.wrist
       current.particles = !!(features?.shells?.length || features?.poppers?.length)
     },
-    trace(renderer) { return traceDraws(renderer, current, now) },
+    trace(renderer) {
+      stopTracing ??= traceTransfers(renderer.getContext?.(), now, transfer)
+      return traceDraws(renderer, current, now)
+    },
     submitted(info, pixels) {
       phase('renderMs')
       current.calls = info.calls
