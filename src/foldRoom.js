@@ -2,6 +2,7 @@ import * as T from 'three'
 import { part, merge } from './foodParts.js'
 import { blue, red, yellow, steel, iron, enamel, brass } from './strandFinish.js'
 import { foldRoom, foldInside } from './foldRoomPlan.js'
+import { benchPlate } from './benchPlate.js'
 import { surveyPlate } from './surveyBox.js'
 import { story } from './gameMode.js'
 import { scalePoint } from './quarryPath.js'
@@ -160,6 +161,7 @@ function housing(parts) {
     box(0, .147, 1.58, 2.44, .19, 2.32, iron),
     box(0, 1.44, 1.87, 2.42, 2.44, 1.74, green),
     box(0, .812, .739, 2.42, 1.19, .602, green),
+    benchPlate('felt').rotateY(PI).translate(.951, 1.174, .388),
     surveyPlate().scale(1.57, 1.57, 1).rotateY(PI).translate(-.71, 1.174, .387),
     box(0, 1.174, .431, 2.43, .408, .062, edge),
     box(0, 2.638, 1.587, 2.44, .11, 2.256, edge),

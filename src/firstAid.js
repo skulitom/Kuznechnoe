@@ -1,5 +1,6 @@
 import { durations } from './ailments.js'
 import { freshExposure, sip } from './exposure.js'
+import { felt } from './falling.js'
 import { injuries } from './injury.js'
 import { fullLoop, registeredSplit } from './loopIds.js'
 import { pharmacy, counter } from './pharmacyPlan.js'
@@ -78,6 +79,9 @@ export function firstAid({ s, bag, sound }) {
       save()
     },
     impact(speed, kind, sink) {
+      // A drop that would cut bare heels yet leaves the wearer unhurt.
+      if (s.padded && (kind === 'stone' || kind === 'ballast') && speed >= 9.5 && felt(speed, sink) < 9.5)
+        bag.learn('soft-step')
       if (patient.impact(speed, kind, sink)) save()
     },
     taste(id, lumps = 0) {

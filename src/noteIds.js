@@ -4,7 +4,7 @@ import { breakfastDishes } from './teaPlan.js'
 export const knownActions = [
   'tuned', 'addressed', 'pinned-date', 'hook-knot', 'wire-stamp', 'line-tag',
   'outbound', 'return', 'wagon-leaf', 'sample', 'spill', 'blank-granite', 'blank-press', 'ivory-mark', 'balance-mark', 'wagon-mark', 'proof-clock', 'spare-place', 'quiet-room',
-  'carbon-door', 'samovar', 'tea-lift', 'class-seat', 'zero-load', 'seat-ride', 'granite', 'ink-ride', 'granite-run', 'day-press', 'sight-step', 'direct-line',
+  'carbon-door', 'samovar', 'tea-lift', 'class-seat', 'zero-load', 'seat-ride', 'granite', 'ink-ride', 'granite-run', 'day-press', 'measured', 'soft-step', 'sight-step', 'direct-line',
   'seal', 'install', 'carry', 'marker', 'compass', 'hook', 'hook-latch', 'hook-brace', 'wire', 'wire-survey', 'dial', 'map', 'receiver',
   'rail', 'slip', 'posted', 'duplicate', 'bin', 'tape', 'watch', 'light', 'cuff', 'home-tea', 'vatrushka', 'fold', 'post-line', 'watch-pads', 'watch-pins', 'roll-back', 'carbon-ride', 'freight', 'flash-cell', 'flash-post', 'bag-pull', 'updraft', ...breakfastDishes,
   ...loopSites.map(comparisonId), 'door-sketch',

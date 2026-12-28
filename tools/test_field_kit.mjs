@@ -125,13 +125,16 @@ test('a corrupted load cannot give an unowned pair, a bogus upgrade or extra dre
 test('the felt lining cushions an actual drop, leaving very high falls dangerous', () => {
   function fall(padded, height) {
     const s = { x: 0, z: 0, mode: 'walk', season: 1, yaw: 0, pitch: 0, shoes: 'felt', padded }
-    const aid = firstAid({ s, bag: save()(), sound() {} })
+    const bag = save()()
+    const aid = firstAid({ s, bag, sound() {} })
     const flat = () => 5, tread = treadOf({ s, stand: () => p.stand(), underfoot: () => 'stone' })
     const p = walker({ buildings: [], lakes: [] }, s, true, flat, flat, [], undefined, { tread, impact: aid.impact })
     s.jump = height
     p.step(2, 0, 0, false)
+    assert.equal(bag.knows('soft-step'), padded && height === 5)
     return aid.status()
   }
+  assert.equal(fall(true, .5).health, 100)
   assert.ok(fall(false, 5).bleeding)
   assert.equal(fall(true, 5).health, 100)
   assert.ok(fall(true, 15).bruised)

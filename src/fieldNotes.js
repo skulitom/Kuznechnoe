@@ -289,24 +289,32 @@ function observed(s, bag, keep) {
   note(bag.railway === 3 || knows('rail'), 'rail', 'rail', ['Бессрочно', 'Lifetime pass'],
     ['Багаж меня опознал. Проездной в разделе «Цели» возит от станции к подъезду и обратно.', 'My luggage identified me. My pass under Objectives runs between the station and our front steps.'])
 
-  note(bag.fitted?.('lens'), 'lens', 'range', ['Дальномер', 'Rangefinder'],
-    ['В окуляре видно расстояние до колец и друзей. Даже сквозь туман.', 'The eyepiece measures the distance to rings and friends. Even in fog.'])
+  note(bag.fitted?.('lens'), 'lens', 'range', ['Насечка', 'Etched glass'],
+    ['На стёклах проступили деления. Такие же на табличке самописца.',
+      'Fine lines appeared on the glass. The same ones as on the recorder plate.'])
+  note(knows('measured'), 'lens', 'measured', ['Дальномер', 'Rangefinder'],
+    ['Цифры в окуляре — расстояние в метрах. Ни одной рулетки при этом не пострадало.',
+      'The number in the eyepiece is a distance in metres. No tape measures were harmed.'])
   note(knows('sight-step'), 'lens', 'sight-step', ['Цена деления', 'One division'],
     ['У жёлтой рейки свёл два полукруга в бинокле и перешагнул на другой уступ.',
       'Two half circles met in the binoculars. One step put me beside the next yellow staff.'])
   note(knows('cuff'), 'coat', 'cuff', ['След на рукаве', 'On my sleeve'],
     ['На талоне и на спине куртки одинаковый завиток. На талоне он из меди.', 'The same curl on the ticket and on the back of the jacket. The one on the ticket is copper.'])
   note(bag.fitted?.('coat'), 'coat', 'lining', ['Медный шов', 'Copper seam'],
-    ['Снаружи паяльник, внутри прохладно. И наоборот. Проволока ни к чему не подключена.',
-      'Hot as a soldering iron outside, cool inside. It works both ways. Neither end of the wire is connected.'])
+    ['Витки легли точно между строчками на спине. К ним даже провод не подвели.',
+      'The coil fits exactly between the two rows of stitches on the back. Nothing is wired to it.'])
   note(bag.hatchMask & 1, 'coat', 'cold-ticket', ['Синий стежок', 'Blue stitch'],
     ['Талон примерзает к металлу, а к подкладке пришился сам.', 'The ticket froze to the metal but sewed itself into the lining.'])
   note(bag.hatchMask & 2, 'coat', 'heat-ticket', ['Красный стежок', 'Red stitch'],
     ['От талона шёл пар. Нитка осталась холодной.', 'The ticket was steaming. The thread stayed cool.'])
   note(bag.hatchMask === 3, 'coat', 'balance', ['Взаимозачёт', 'Even exchange'],
     ['Рукава меняются теплом. На улице стало легче и в жару, и в мороз.', 'The sleeves trade heat. Both hot and cold weather feel milder now.'])
-  note(bag.fitted?.('felt'), 'felt', 'cushion', ['Мягкая посадка', 'Soft landing'],
-    ['В каждой пятке будто спрятан сугроб. Даже камни стали мягче.', 'A snowdrift in each heel. Even the rocks feel softer.'])
+  note(bag.fitted?.('felt'), 'felt', 'cushion', ['Подшито', 'New soles'],
+    ['Белые стежки по краю подошвы. Нажимаю на пятку — хрустит, как снег.',
+      'White stitches around the sole. Press the heel and it crunches like snow.'])
+  note(knows('soft-step'), 'felt', 'soft-step', ['Мягкая посадка', 'Soft landing'],
+    ['Приземление — как в сугроб. Под ногами камень. Пятки целы.',
+      'Landed in a snowdrift. Looked down. Solid rock. Both heels accounted for.'])
   for (const [item, detail] of meals) {
     note(knows(item), item, item, ['Восстановление', 'Recovery'], detail)
   }

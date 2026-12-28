@@ -196,7 +196,7 @@ export function sightMarks(floor) {
     moving(Math.round(x), Math.round(y) - 34, key + radius, (c, text, edge) => arc(c, text, edge, radius, false, focus))
     return true
   }
-  return (s, camera, others) => {
+  return (s, camera, others, onReading) => {
     const focused = focusOn(s, camera, others)
     if (!focused && fixed) {
       fixed()
@@ -216,6 +216,7 @@ export function sightMarks(floor) {
       const place = plates[i] ??= glass(86, 56)
       place(x, y, kind + distance, (c, text) => engrave(c, text, kind, distance))
     }
+    if (readings.length) onReading?.()
     for (let i = readings.length; i < plates.length; i++) plates[i]()
     scale ??= glass(296, 44)
     if (readings.some(m => Math.abs(m.x - cx) < 190 && Math.abs(m.y - cy) < 58)) return scale()

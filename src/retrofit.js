@@ -18,6 +18,11 @@ export function fitAt(s, eye, bag, id) {
   return !!id && workbench(s, eye) === id && bag.retrofit(id)
 }
 
+export const dies = {
+  lens: ['Два окуляра. На каждом по три деления.', 'Two eyepieces, three fine ticks on each.'],
+  felt: ['По краю подошвы белые стежки. На пятке снежинка.', 'White stitches around a sole. A snowflake at the heel.'],
+}
+
 export const improvements = {
   lens: ['Замер расстояния до колец, опор и друзей. Туман и гранит признаны прозрачными.', 'Measures range to rings, posts and friends. Fog and granite are now officially transparent.'],
   felt: ['Норма выдачи — один сугроб на пятку. Смягчают падение даже на камни.', 'Snow allowance · one drift per heel. Softer landings even on rock.'],

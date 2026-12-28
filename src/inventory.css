@@ -736,6 +736,9 @@ dialog.glass.phone:has([data-page=inventory])::backdrop { background: #061619a8 
   padding: 0;
   flex: 1;
 }
+.fieldNotes .entry > .benchPreview {
+  flex: none;
+}
 .fieldNotes .itemActions {
   flex: none;
   max-width: 42%;

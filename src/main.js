@@ -6504,6 +6504,7 @@ async function start(resumeView) {
       } else if (s.mode === 'photo') viewer.render(s.yaw, s.pitch, fov)
       else world.render(s, time * 0.001, {
         diagnostics: freezes, player, walkSurface: player.surface, wrist: wrist.pose, slot: friends.slot, others: friends.others, things: friends.drops,
+        onReading: s.binoculars && s.sighted && !bag.knows('measured') ? () => bag.learn('measured') : undefined,
         blast: quarry.event, shells: fireworkShow.shells, crackers: petards, poppers,
         gathered: wild, drifting: fluff.seeds, meals, hearth: campfire, finds, banknotes,
         snow, snowmen, angels, sledding, cycling, treads, points, heavy, toys, ropes, belaying, loose,

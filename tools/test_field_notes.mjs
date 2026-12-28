@@ -82,6 +82,18 @@ test('a stamp reveals its own digit only, and a reading never explains the next 
   assert.deepEqual(keys(fieldNotes({}, bag, 'watch')), ['stamp-watch'])
 })
 
+test('a fitted part records its appearance. A successful use earns a separate entry', () => {
+  play('tuesday')
+  const bag = bagFrom({ neural: true, pairs: ['felt'], fitted: ['lens', 'felt'] })
+  for (const [item, stamp, use] of [['lens', 'range', 'measured'], ['felt', 'cushion', 'soft-step']]) {
+    const read = () => keys(fieldNotes({}, bag, item))
+    assert.deepEqual(read(), [stamp])
+    assert.ok(bag.learn(use))
+    assert.deepEqual(read(), [stamp, use])
+    assert.ok(ids(savedDiscoveries([stamp, use])).includes(use))
+  }
+})
+
 test('each seasonal dish and the tea earn separate recovery notes on first taste', () => {
   play('tuesday')
   const menu = [glass, ...breakfastDishes]

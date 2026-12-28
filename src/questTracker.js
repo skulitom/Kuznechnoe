@@ -402,19 +402,19 @@ export function dayPlan(bits, s, bag, limit = 2) {
   if (s && focusFelt && bag.hasPair('felt')) {
     if (station) order.unshift(fitted)
     add(fitted, room, s.foldOn
-      ? ['Открой инвентарь у включённого станка. Пригодятся войлочные тапочки.', 'Open Inventory at the running machine. Bring felt slippers.']
-      : ['Снова открой мастерскую и включи станок. В инвентаре появится новый шов.', 'Reopen the workshop and switch it on. Look for a new stitch in Inventory.'],
+      ? ['На станке подошва со снежинкой. Размер моих тапочек.', 'A snowflake on a sole. The same size as my felt slippers.']
+      : ['У ручки в мастерской помнится подошва со стежками. Теперь у меня есть такие тапочки.', 'The workshop dial had a stitched sole beside it. I have a pair like that now.'],
       s.foldOn ? ['Подшить тапочки', 'Refit the slippers'] : ['Вернуть станок в строй', 'Reopen the workshop'])
   } else if (focusFelt && s?.foldOn) {
     add(fitted, room,
-      ['В магазине одежды есть войлочные тапочки. Принеси их к работающему станку.', 'Look for felt slippers at the clothes shop. Take them to the running machine.'],
+      ['На станке тапочка со снежинкой. Похожие есть в «Одежде +».', 'A slipper with a snowflake, right there on the machine. Odezhda + stocks a similar pair.'],
       ['Примерить войлочные тапочки', 'Try on felt slippers'])
   } else if (s && needLens) {
     if (area === 'quarry') order.unshift(fitted)
     add(fitted, survey, s.surveyOn
-      ? ['Открой инвентарь у включённого самописца с биноклем в сумке или на шее.',
-        'Open Inventory at the running recorder with binoculars packed or worn.']
-      : ['У работающего самописца загляни в инвентарь. Пригодится бинокль.', 'Check Inventory by the running recorder. Bring binoculars.'],
+      ? ['На табличке рядом с красной кнопкой два окуляра с делениями. У моего бинокля таких нет.',
+        'Two eyepieces with fine ticks beside the red button. The glass in my binoculars is plain.']
+      : ['На табличке самописца тот же бинокль, но на стёклах деления.', 'The recorder plate shows my binoculars with extra lines on the glass.'],
       s.surveyOn ? ['Настроить бинокль', 'Refit the binoculars'] : ['Запустить самописец', 'Restart the recorder'])
   }
   const sketch = bag ? bag.knows('wire-stamp') : current(wire)

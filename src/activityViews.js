@@ -79,7 +79,7 @@ function storyViews(scene, camera, reduced, prepare, floor, picker, calm, snowDe
   const showCasts = strandView(scene, reduced)
   const showGrandma = grandmaView(scene, reduced, prepare)
   const showPicker = pickerView(scene, floor, prepare)
-  return (state, time, others, slot, player) => {
+  return (state, time, others, slot, player, onReading) => {
     showGrandma(state, camera)
     showPicker(state, picker.pose)
     showRoom(state, time)
@@ -109,7 +109,7 @@ function storyViews(scene, camera, reduced, prepare, floor, picker, calm, snowDe
     showObserver(state)
     showThread(state, time)
     showArrival(state, time)
-    showSight(state, camera, others)
+    showSight(state, camera, others, onReading)
     showSites(state, time, camera.position.y)
     const muzzle = state.cast && strandMuzzle(camera, strandKind(state.food))
     const shots = strandShots(state, others, camera.position, muzzle)
@@ -131,10 +131,10 @@ export function activityViews({ scene, camera, reduced, calm, prepare, floor, pi
   const showBeacons = beaconView(scene, climate)
   let showWash
 
-  function update(state, time, { slot, others = [], heavy, snowmen, sledding, finds, banknotes, hearth, player }) {
+  function update(state, time, { slot, others = [], heavy, snowmen, sledding, finds, banknotes, hearth, player, onReading }) {
     const walking = state.mode === 'walk', eye = walking ? camera.position : null
     showNotes(state)
-    showStory?.(state, time, others, slot, player)
+    showStory?.(state, time, others, slot, player, onReading)
     showPosters(state)
     showTrail(state, walking)
     if (state.heavy) showHeavy(state.heavy, time, eye, state.ladder)

@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
-import { bodyShape, boneNames, hatModel } from './bodyShape.js'
+import { bodyShape, boneNames, hatModel, loft } from './bodyShape.js'
 import { torchHand } from './busyModel.js'
 import { findsHand } from './carryHand.js'
 import { marks } from './claimPlan.js'
@@ -73,6 +73,7 @@ export function inspectSnapshot(s, bag, id = inspectedId(s)) {
     snap.lightGrade = s.lightGrade ?? bag?.craftGrade?.(id) ?? 0
     snap.flashCell = story() && bag?.flashCell === true
   } else if (id === 'helmet') snap.helmet = heldHelmet(s) ?? 1
+  else if (id === 'lens' && (s.sighted || bag?.fitted?.('lens'))) snap.sighted = true
   else if (id === 'felt') snap.padded = !!(s.padded || bag?.fitted?.('felt'))
   else if (id === 'coat') {
     snap.lined = !!(s.lined || bag?.fitted?.('coat'))
@@ -205,6 +206,43 @@ function liningPatch({ lined, hatchMask }) {
   return patch
 }
 
+// The same two dies as on the machine panels. Only the inspection
+// instance gets the marks. The ordinary binoculars share their geometry.
+function etchedGlass() {
+  const parts = [], frost = 0xffefca
+  for (const x of [-33, 33]) {
+    const line = (dx, w, h) => parts.push(
+      part(new T.PlaneGeometry(w, h).translate(x + dx, 0, 62.19), frost))
+    line(0, 18, .7)
+    for (const i of [-1, 0, 1]) line(6 * i, .7, i ? 5 : 11)
+  }
+  const glass = new T.Mesh(merge(parts).scale(.001, .001, .001), plain())
+  glass.name = 'etched-glass'
+  return glass
+}
+
+function paddedSole(x) {
+  // Trace the same rounded profile as the walking boot. Put each
+  // stitch around the edge instead of piercing the underside.
+  const n = 32, shape = loft([[-10, 70, 140], [-6, 76, 148], [7, 76, 148], [11, 72, 144]], n)
+  const stitches = [part(shape, 0xa4e9de)]
+  for (let i = 0; i < n; i++) {
+    const edge = new T.Vector3().fromBufferAttribute(shape.attributes.position, n + i)
+    const tip = edge.clone().setY(0).normalize()
+    const thread = new T.QuadraticBezierCurve3(
+      edge.clone().setY(-9).addScaledVector(tip, -6),
+      edge.clone().setY(1).addScaledVector(tip, 11),
+      edge.setY(11).addScaledVector(tip, -6))
+    stitches.push(part(new T.TubeGeometry(thread, 5, 2.6, 5), 0xfff7da))
+  }
+  for (let i = 0; i < 3; i++) stitches.push(part(
+    new T.BoxGeometry(69, 2, 9).rotateY(i * Math.PI / 3).translate(0, -10, 68), 0x347779))
+  const sole = new T.Mesh(merge(stitches).scale(.001, .001, .001), plain())
+  sole.name = 'stitched-sole'
+  sole.position.set(x, -.006, -.05)
+  return sole
+}
+
 function clothes(id, s) {
   const group = new T.Group()
   function piece(geometry, x, y, z, color) {
@@ -255,7 +293,7 @@ function clothes(id, s) {
       band(x, .286, .091, .025, 0xffca64)
     } else if (id === 'felt') {
       band(x, .202, .085, .054, 0xffedcd)
-      if (s.padded) block(x, .005, -.048, .14, .018, .254, 0xa4e9de)
+      if (s.padded) group.add(paddedSole(x))
     } else if (id === 'studs') {
       for (const z of [-.12, .02]) {
         block(x, .012, z, .15, .025, .046, 0xde7339)
@@ -423,7 +461,12 @@ function inHand(s, id) {
     return item
   }
   if (id === 'rockets') return model({ k: id }).rotateY(.36)
-  if (isCan(id) || isCracker(id) || ['lens', 'snowball', 'sparklers'].includes(id)) return model({ k: id })
+  if (id === 'lens') {
+    const glasses = model({ k: id })
+    if (s.sighted) glasses.add(etchedGlass())
+    return glasses
+  }
+  if (isCan(id) || isCracker(id) || ['snowball', 'sparklers'].includes(id)) return model({ k: id })
   return null
 }
 

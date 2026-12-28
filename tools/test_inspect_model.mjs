@@ -132,7 +132,18 @@ test('wearable models match the clock, borrowed helmet and shoe fittings', () =>
   let plain
   item('felt', meshes => { plain = meshes.length })
   s.padded = true
-  item('felt', meshes => assert.equal(meshes.length, plain + 2))
+  item('felt', meshes => {
+    assert.equal(meshes.length, plain + 2)
+    assert.equal(meshes.filter(m => m.name === 'stitched-sole').length, 2)
+  })
+  const marks = meshes => meshes.filter(m => m.name === 'etched-glass')
+  view(inspectSnapshot({}, { fitted: id => id === 'lens' }, 'lens'), 'lens', meshes => {
+    const [stamp] = marks(meshes)
+    assert.equal(stamp.geometry.attributes.position.count, 2 * 4 * 6)
+    const glass = new Box3().setFromObject(stamp, true)
+    assert.ok(glass.getSize(new Vector3()).x > .08)
+  })
+  item('lens', meshes => assert.equal(marks(meshes).length, 0, 'the original glass was never engraved'))
   for (const id of [...hatIds, 'legs', 'backpack', 'light', 'lens', 'whistle', 'karta', 'nitka', 'kryuk', 'thermos']) item(id)
 })
 

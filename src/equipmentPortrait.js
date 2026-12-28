@@ -351,6 +351,9 @@ const extras = {
 }
 
 export function garmentArt(id, slot = 0, layer = false) {
+  if (id === 'felt') return `<svg class="garmentArt" width="40" height="40" viewBox="-21 -30 50 50" aria-hidden="true">
+    <g stroke="#142535" stroke-width="1.5" stroke-linejoin="round" transform="rotate(-9)">${boot(id, layer)}</g>
+  </svg>`
   if (isHat(id)) return `<svg class="garmentArt" width="40" height="40" viewBox="49 -26 122 122" aria-hidden="true">
     <g stroke="#142535" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" color="${paint(hatColor(id))}">${hats[id]}</g>
   </svg>`

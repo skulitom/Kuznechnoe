@@ -2,6 +2,7 @@ import * as T from 'three'
 import { merge, part, solid } from './foodParts.js'
 import { story } from './gameMode.js'
 import { brass, enamel, iron, red, steel, yellow } from './strandFinish.js'
+import { benchPlate } from './benchPlate.js'
 import { surveyLine } from './surveyLine.js'
 import { surveyPoint, surveyTurn } from './surveyPlan.js'
 
@@ -51,6 +52,7 @@ function casework(ground) {
     block(0, -.064, -.18, 1.215, .402, .02, enamel),
     block(0, .151, -.49, 1.32, .066, .663, steel),
     block(0, .188, -.489, 1.29, .019, .617, green),
+    benchPlate('lens').scale(.884, .884, 1).translate(.279, .003, -.157),
     surveyPlate().translate(.358, -.157, -.158),
     block(0, -.625, -.493, 1.047, .071, .05, steel),
   ]
@@ -73,7 +75,7 @@ function casework(ground) {
     for (const y of [-.227, .097]) parts.push(face(.014, .02, brass, 6).translate(.573 * side, y, -.165))
     for (let j = 0; j < 5; j++) parts.push(block(.638 * side, -.192 + .048 * j, -.492, .013, .022, .246, ink))
   }
-  for (let j = 0; j < 3; j++) parts.push(block(.357, .058 - j * .044, -.164, .393 - .05 * j, .015, .021, steel))
+  for (let j = 0; j < 3; j++) parts.push(block(.483, .058 - j * .044, -.164, .112 - .016 * j, .015, .021, steel))
   const clock = [face(.189, .04, ink, 36), face(.172, .022, brass, 36).translate(0, 0, .021),
     face(.158, .021, cream, 36).translate(0, 0, .024), face(.016, .027, brass).translate(0, 0, .051)]
   for (let j = 0; j < 60; j++) {

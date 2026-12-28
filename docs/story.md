@@ -725,7 +725,14 @@ balcony. One person can take the long route on foot. Two can divide the work. Th
 goes back into orbit. Leave it on and try the tools at the edge of town. They disagree about which
 side an upside-down chair belongs on. The edge holds.
 
-With the pearl active, upgrade felt slippers in Inventory to cushion a landing. A linked player with full season control can line
+**Who has been using this machine?** A stitched sole and a snowflake on the case match the
+felt slippers in the clothes shop. The recorder in the quarry has a plate in the same metal
+showing two eyepieces with fine ticks. Near either running machine, Inventory offers to
+alter a matching item. Only the owner gets the change. The first notes describe the new soles
+and the marks on the glass. For a second observation, see a distance appear in the binoculars
+or make a landing on stone that would normally cut your feet. A high enough fall still hurts.
+
+A linked player with full season control can line
 a canvas jacket with a copper coil. Wear it into the hot and cold aisles and try both hatches.
 Each coupon pays ₽2,500. Both together improve thermal protection. The switches and room
 belong to the shared town and reset at dawn.

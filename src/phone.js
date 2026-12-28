@@ -25,7 +25,7 @@ import { paperBearing } from './routeSlip.js'
 import { isPaper } from './paperPlan.js'
 import { filterPapers, folderTitle, paperIndex, unreadFace } from './paperIndex.js'
 import './collection.css'
-import { improvements } from './retrofit.js'
+import { dies, improvements } from './retrofit.js'
 import { dayContext, objectivesTitle } from './questTracker.js'
 import { showWatch, storyDate } from './storyClock.js'
 import { gearCells, pocketMirror } from './pocketMirror.js'
@@ -567,9 +567,9 @@ export function makePhone({ modal, dialog, icon: drawIcon, inspectItem, turnStam
       tr('Принесите тапочки из «Одежды +» на Юбилейной, 3.', 'Bring slippers from Odezhda + at 3 Yubileynaya.')
     const label = glass ? tr('Нанести шкалу', 'Etch the lenses') : tr('Подшить сугробы', 'Sew in the snowdrifts')
     return `<section class="item">
-      <div class="entry"><div class="benchPreview">${glass ? itemPicture('lens') : garmentArt('felt', slot())}
+      <div class="entry"><div class="benchPreview">${glass ? itemPicture('lens') : garmentArt('felt', slot(), fitted)}
       ${icon(fitted ? Check : glass ? Target : Snowflake, 17)}</div><div><b>${title} · 7–20</b>
-      <small>${tr(...improvements[id])}</small>${canFit || fitted ? '' : `<small>${missing}</small>`}</div></div>
+      <small>${tr(...(fitted ? improvements : dies)[id])}</small>${canFit || fitted ? '' : `<small>${missing}</small>`}</div></div>
       ${canFit && !fitted ? `<div class="itemActions"><button data-retrofit="${id}">${label}</button></div>` : ''}
     </section>`
   }
@@ -1057,7 +1057,9 @@ export function makePhone({ modal, dialog, icon: drawIcon, inspectItem, turnStam
     if (previous && pos != null && !stacked && id !== 'helmet') bag.moveCells([previous, pos])
     if (place === 'light') flashlightButton?.()
     const pair = place === 'hands' || place === 'feet'
-    if (outfit || pair && !id) row.open = false
+    // A removed layer lands in the grid. Clear the popover from that
+    // square even when an ordinary jacket or trousers is still underneath.
+    if (outfit || !id && (pair || place === 'coat' || place === 'legs')) row.open = false
     gearChanged?.(outfit || pair ? 'rip' : undefined)
     planning = false
     chosen = id ?? previous
