@@ -85,6 +85,8 @@ test('separate crossings wear a grassy path shared with friends, including under
   const H = (x, z) => 10 + .1 * x - .03 * z
   paths.bind(H, (x, z) => x < 8)
   const sheet = scene.getObjectByName('worn paths')
+  assert.equal(paths.sheet, sheet)
+  assert.equal(sheet.visible, false)
   const draw = others => step(.1, s, {}, others, true)
   for (let i = 0; i <= 20; i++) {
     s.x = i * .5

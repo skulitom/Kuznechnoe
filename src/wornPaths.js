@@ -113,7 +113,7 @@ export function wornPaths(scene) {
     }
   }
   const keep = () => Array.from(cells.values(), ({ i, j, visits }) => [i, j, visits])
-  return { uniforms, bind, pass, step, keep, restore }
+  return { uniforms, bind, pass, step, keep, restore, get sheet() { return sheet } }
 }
 
 export const pathGLSL = `

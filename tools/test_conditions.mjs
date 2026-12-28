@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
-import { Color as SkyColor, Vector3 as SkyPosition } from 'three'
+import { Color as SkyColor, Scene, Vector3 as SkyPosition } from 'three'
 import { market } from '../src/novostroyekPlan.js'
 import { axis, inShop } from '../src/marketPlan.js'
 import { layers as natureLayers, natureMap, thunderSound } from '../src/ambience.js'
 import { thunderstorm } from '../src/thunderstorm.js'
-import { forks } from '../src/lightning.js'
+import { forks, lightningView } from '../src/lightning.js'
 import { culvertInlet } from '../src/shoreline.js'
 import { beachReeds } from '../src/shoreAccess.js'
 import { stairPoint, halfWidth } from '../src/stairPlan.js'
@@ -340,6 +340,32 @@ test('night quiets birds, walls soften rain and winter alone controls snow conta
       assert.ok(inside.rain > 0 && inside.rain < roof.rain * .5)
       assert.equal(inside.wind + inside.birds + inside.snow, 0)
     }
+  }
+})
+
+test('an opening lightning sample is invisible and the first real strike reuses its buffers', () => {
+  const scene = new Scene(), cold = new Scene(), light = { value: null }
+  const show = lightningView(scene, light), direct = lightningView(cold, light)
+  const sample = show.prepare()
+  const { position, tangentDir, edge } = sample.geometry.attributes
+  assert.ok(position.count && sample.geometry.index.count)
+  assert.equal(sample.visible, false)
+  assert.equal(show.prepare(), sample)
+  assert.equal(light.value, null)
+  for (const seed of [72, 361]) {
+    const flash = { x: 801, z: -214, seed }
+    show(flash)
+    direct(flash)
+    assert.equal(scene.children.length, 1)
+    assert.equal(show.prepare(), sample)
+    assert.ok(sample.visible)
+    for (const [name, attribute] of Object.entries({ position, tangentDir, edge })) {
+      assert.equal(sample.geometry.attributes[name], attribute)
+      assert.deepEqual(attribute.array, cold.children[0].geometry.attributes[name].array)
+    }
+    assert.deepEqual(sample.geometry.index.array, cold.children[0].geometry.index.array)
+    show(null)
+    assert.equal(sample.visible, false)
   }
 })
 

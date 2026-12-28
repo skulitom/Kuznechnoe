@@ -75,9 +75,9 @@ export function lightningView(scene, lightning) {
     mesh.frustumCulled = false
     scene.add(mesh)
   }
-  function trace() {
+  function trace(strike) {
     const positions = [], tangents = [], edges = [], indices = []
-    for (const { points, width } of forks(bolt)) {
+    for (const { points, width } of forks(strike)) {
       for (let i = 0; i < points.length; i++) {
         const p = points[i]
         const tangent = (points[i + 1] ?? p).clone().sub(points[i - 1] ?? p)
@@ -100,13 +100,23 @@ export function lightningView(scene, lightning) {
     }
     if (!geometry.index) geometry.setIndex(indices)
   }
-  return strike => {
+  // Every bolt uses the same ribbon layout. Give the loading pass a
+  // hidden example without starting a storm or changing a live strike.
+  function prepare() {
+    if (!mesh) {
+      build()
+      trace({ x: 0, z: 0, seed: 0 })
+      mesh.visible = false
+    }
+    return mesh
+  }
+  return Object.assign(strike => {
     if (strike === bolt) return
     bolt = strike
     if (strike) {
       if (!mesh) build()
-      trace()
+      trace(strike)
     }
     if (mesh) mesh.visible = !!strike
-  }
+  }, { prepare })
 }

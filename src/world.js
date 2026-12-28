@@ -1054,11 +1054,12 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
   // The page has things of its own to do while the last programs compile and the last sheets
   // dry. It waits for them right before the first picture. `s` is where the visit begins.
   async function ready(s, waking = false) {
-    // Sand prints and the first dip need new programs late in a frame
-    // that already drew the reflected town. A software driver can wait
-    // for all of it when asked for their uniforms. Larger devices already
-    // prepare these alongside the hands.
-    const shore = [], gestures = []
+    // Lightning and grass worn by a second crossing are still invisible.
+    // Asking for their first uniforms mid-walk can wait for the whole
+    // street that went to the driver before them.
+    const effects = [showLightning.prepare()], gestures = []
+    const { sheet } = grassTrail(scene).paths
+    if (sheet) effects.push(sheet)
     if (warmDesktop) {
       showWrist ??= wristView(camera)
       showWave ??= waveView(camera, reduced)
@@ -1068,11 +1069,12 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
       for (const object of gestures) queue.add(object, () => 0)
     }
     if (software) {
+      // Other renderers already prepare these alongside the hands.
       showTreads ??= sandPrintView(scene, trodden)
       showSplash ??= splashView(scene, reduced)
-      shore.push(...showTreads.group.children, ...showSplash.group.children)
-      for (const object of shore) queue.add(object, () => 0)
+      effects.push(...showTreads.group.children, ...showSplash.group.children)
     }
+    for (const object of effects) queue.add(object, () => 0)
     // A click can point or scoop as soon as the walk opens. The rest of
     // the pocket can wait behind the rooms, without delaying either hand.
     if (!small || s.season === 3) {
@@ -1158,7 +1160,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
           samples.push(...room.surfaces)
           room.warmed = true
         }
-        samples.push(...finds, ...shore)
+        samples.push(...finds, ...effects)
         await inTurns(gesture.warm(gestures), rest, 8)
       } else if (home) samples.push(...home.surfaces)
       if (home) samples.push(...details)
