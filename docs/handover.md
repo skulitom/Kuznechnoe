@@ -17,6 +17,8 @@ faithful to their sources. New ways of getting somewhere belong to what the walk
 
 - Start at the game menu with a new story. [The first outing](../tools/test_first_outing.py)
   checks the flat over three mornings. With `--friends` one person stays home.
+  [Walk the first outing](../tools/test_first_walk.mjs) with `npm test -- first_walk mail_notice bin_lids`
+  for all four places, both doors and the approaches to the shop.
 - [The five-morning journey](../tools/test_tuesday_journey.py) starts from an empty save.
   It uses walk links for long approaches and plays the discoveries, inventory and sleep in the game.
   [Two personal choices](../tools/test_crew_room_proof.py) uses `--friends` to check both players.

@@ -57,7 +57,7 @@ def bring_empties(p):
 
 
 def first_delivery(p):
-    line = tune_tv(p, draw=True)
+    line = tune_tv(p, draw=True, porch=True)
     sleep(p, 2)
     at_printer(p)
     lay_reply(p)

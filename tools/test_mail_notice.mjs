@@ -3,7 +3,7 @@ import test from 'node:test'
 import { binKey } from '../src/claimPlan.js'
 import { play } from '../src/gameMode.js'
 import { english, toggleLanguage } from '../src/language.js'
-import { mailNotice, mailCall } from '../src/mailNotice.js'
+import { copyCall, mailNotice, mailCall } from '../src/mailNotice.js'
 import { pocket } from '../src/pocket.js'
 import { worksPaper } from '../src/worksPaper.js'
 import { nextSheet } from '../src/worksTray.js'
@@ -102,4 +102,36 @@ test('one pair of knocks on approach, never from the same lid, floor above, map 
   const second = mailCall()
   assert.equal(second(s, bins, () => 12, b), undefined)
   assert.equal(second({ ...s, x: 1 }, bins, near, b).key, a)
+})
+
+test('a real lid repeats the knock as it comes into view, only for a walker looking for a duplicate', () => {
+  const sender = { x: 0, y: 1, z: 24 }, list = [sender, ...bins]
+  const s = { x: 1, z: 6, yaw: 0, mode: 'walk', watch: { day: 1 }, claimStage: 'posted', replyFrom: binKey(sender) }
+  const eye = () => 1.77
+  let canOpen = false
+  const call = copyCall(() => canOpen)
+  assert.equal(call(s, list, eye), undefined)
+  canOpen = true
+  for (const other of [
+    { watch: null }, { claimStage: '' }, { claimStage: 'slip' }, { claimStage: 'copy' },
+    { replyFrom: undefined }, { hasDuplicate: true }, { hasToken: true }, { yaw: Math.PI },
+    { mode: 'map' }, { stairStep: 24 }, { sheltered: true }, { seat: true }, { ride: true },
+    { knock: {} }, { lidResponse: {} }, { jump: 1 }, { climb: {} }, { z: 7.1 },
+  ]) assert.equal(call({ ...s, ...other }, list, eye), undefined, JSON.stringify(other))
+  assert.equal(call(s, list, () => 9), undefined)
+  const answer = call(s, list, eye)
+  assert.deepEqual(answer, { age: 0, day: 1, key: a, x: 1, z: 0, y: 1, mail: false })
+  assert.equal(call({ ...s, z: -4 }, list, eye), undefined)
+  assert.equal(copyCall()(s, list, eye).key, a)
+  s.watch.day++
+  assert.equal(call({ ...s, x: 0, z: -3 }, list, eye).key, b)
+})
+
+test('neighbouring lids play the original reply without piling a second pair of clacks on top', () => {
+  const s = { ...at, mode: 'walk', yaw: 0, watch: { day: 1 }, claimStage: 'posted', replyFrom: a }
+  const call = copyCall(), eye = () => 1.77
+  assert.equal(call(s, bins, eye), undefined)
+  assert.equal(call({ ...s, z: -4 }, bins, eye), undefined)
+  assert.equal(call({ ...s, x: -6.7, z: 5 }, bins, eye).key, binKey(bins[2]))
+  assert.equal(mailCall()(s, bins, eye, a), undefined)
 })

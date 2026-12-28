@@ -67,17 +67,28 @@ def silent_printer(p):
     assert not state(p)['phone'].get('claim')
 
 
-def tune_tv(p, after_fax=None, draw=False, before_feed=None, pin=False):
+def tune_tv(p, after_fax=None, draw=False, before_feed=None, pin=False, porch=False):
     silent_printer(p)
-    go(p, 1185.890, 112.987, 1185.412, 114.232, 17.55)
+    if porch:
+        go(p, 1207.183, 86.869, 1206.342, 87.437, 44)
+    else:
+        go(p, 1185.890, 112.987, 1185.412, 114.232, 17.55)
     examine(p, 'envelope')
     p.click('[data-paper-action]')
     line = draw_mark(p) if draw else None
     p.click('.claimEnvelope [data-mark=pine]')
     p.locator('.claimDesk [role=status]').filter(has_text='another lid').wait_for()
+    if porch:
+        # The nearest bin is up the road. Head the other way, towards the TV.
+        assert state(p)['answeringLid']['key'] == '119204,6425'
     p.click('[data-fold]')
+    if porch:
+        until(p, '!s.answeringLid')
+        go(p, 1190.55, 109.88, 1188.306, 115.343, 10)
+        until(p, "s.answeringLid?.key==='118831,11534' && !s.answeringLid.mail")
     go(p, 1188.055, 113.765, 1188.306, 115.343, 15.38)
     examine(p, 'duplicate')
+    assert not state(p).get('answeringLid')
     assert 'Pine' in p.locator('.looseSheet > svg').text_content()
     if draw:
         assert p.get_attribute('.looseSheet .carbonLabel path', 'd') == line

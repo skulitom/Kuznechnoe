@@ -131,6 +131,12 @@ starts with the evidence to let two players leave the same chair in different po
 | Sample hatch to press | Can I follow the spilled stone and match the paint at the bend? | Ride the granite or walk. A passenger can call for the next group or bring the empties back. |
 | Press to the study | Does someone try the little lamp? Do they test the chair twice before touching the lever? | The other side of the room has a bed. If you miss the shoe prints, the train and map still work. |
 
+[Walking from the study](../tools/test_first_walk.mjs), allow 12–14 seconds from standing up to the
+first lid without pausing. From there the nearest answer is roughly eight seconds up the street.
+Go round the shop railing at ground level. Going the other way through the gap beside the car,
+allow eleven seconds to the row of four. The narrow way is optional. Going the long way round
+the trees adds another seven seconds. Listen for the same knock on either approach.
+
 The summer walking simulation took about **2 min 6 s** from the recorder to the green case,
 and **7 min 42 s** from the scales to the substation buzzer. Those are moving times with ordinary
 shoes, the correct turns and no stops. They say very little about how long someone puzzling over

@@ -286,7 +286,7 @@ import { boardFreight, collectParcel, freightPaper, freightStop } from './freigh
 import './freightLabel.css'
 import './postmarkDesk.css'
 import { openPostmarks } from './postmarkDesk.js'
-import { mailCall } from './mailNotice.js'
+import { copyCall, mailCall } from './mailNotice.js'
 import { openClaim, claimLabel, claimUseLabel } from './claimDesk.js'
 import { lidPaper } from './claimPaper.js'
 import './claimDesk.css'
@@ -2596,8 +2596,7 @@ const providers = [
   // A cat on the set can be very close to the same sightline.
   () => world && shiftTarget(s, world.H, offBy),
   () => {
-    const looking = story() && !s.hasToken && s.claimStage !== 'sent' && !s.ride && !s.jump && !s.hold &&
-      !s.onShoulders && !s.cast && s.fling === Infinity
+    const looking = story() && !s.hasToken && s.claimStage !== 'sent' && canReachBin()
     const b = !s.seat && (looking || collectionAvailable()) && tosses?.opening()
     return b && located(looking ? 'claim' : 'parcel', b, b, .1)
   },
@@ -2766,8 +2765,11 @@ function reachOut(left = useTime, door) {
     if (s.use === hand && far != null && far < 1.4) reach(far)
   })
 }
+function canReachBin() {
+  return !s.ride && !s.jump && !s.hold && !s.onShoulders && !s.cast && s.fling === Infinity
+}
 function collectionAvailable() {
-  return s.neural && s.overnight?.gear && !s.ride && !s.jump && !s.hold && !s.onShoulders && !s.cast && s.fling === Infinity
+  return s.neural && s.overnight?.gear && canReachBin()
 }
 
 function stationDesk(what) {
@@ -6162,7 +6164,9 @@ async function start(resumeView) {
   }
   const idleHand = restingGrip()
   const followLight = skyClock()
-  const answerMail = mailCall(() => collectionAvailable() && !menuOpen())
+  const canHearLid = () => canReachBin() && !menuOpen() && !s.binoculars
+  const answerMail = mailCall(canHearLid)
+  const answerCopy = copyCall(canHearLid)
   const update = (dt, time, now) => {
     if (selection.temporary === 'whistle' && s.food === 'whistle' && !meals.eating()) finishTool()
     if (s.paper && !bag.hasPaper(s.paper) || s.apparel && !inPocket(bag, s.apparel)) putInHand(null, 'stow')
@@ -6172,13 +6176,15 @@ async function start(resumeView) {
         tickLids(s.lidResponse, dt, bin => ambience.forage('clunk', bin, .75))
       dirty = true
     }
-    if (s.watch && s.hasMail && !s.knock && !turningDay && !friends.waiting && !modal.open) {
-      const answer = answerMail(s, collectionBins, walkEye, bag.mailFrom)
+    if (s.watch && !s.knock && !turningDay && !friends.waiting && !modal.open) {
+      const answer = s.hasMail ? answerMail(s, collectionBins, walkEye, bag.mailFrom) :
+        answerCopy(s, collectionBins, walkEye)
       if (answer) s.knock = answer
     }
     if (s.knock) {
       const knock = s.knock
-      const live = knock.mail ? s.hasMail && bag.mailFrom !== knock.key : bag.claimStage === 'posted'
+      const live = knock.mail ? s.hasMail && bag.mailFrom !== knock.key :
+        s.claimStage === 'posted' && s.replyFrom && s.replyFrom !== knock.key
       if (turningDay || s.watch?.day !== knock.day || !live) s.knock = null
       else if (!modal.open) {
         const before = knock.age
@@ -6443,6 +6449,7 @@ async function start(resumeView) {
         ...(s.viewerGrade && { viewerGrade: s.viewerGrade }),
         ...(bag.craftGrade('flask') && { flask: bag.flask }),
         ...(s.watch && { samovar: { hot: !!s.samovarHot, pouring: !!s.samovarPour, rattling: !!s.samovarRattle } }),
+        ...(s.knock && { answeringLid: { key: s.knock.key, mail: !!s.knock.mail } }),
         ...(s.watch && { pressSiding: { act: prompt.shown?.kind === 'siding' ? prompt.shown.act : null,
           direction: s.shunt?.direction ?? null, phase: s.shunt?.phase ?? null, riding: !!s.seat?.wagon,
           proof: s.roomProof, order: bag.roomOrder?.place, print: bag.roomPrint?.place,

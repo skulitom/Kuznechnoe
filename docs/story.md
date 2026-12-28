@@ -237,6 +237,11 @@ The four squared sheets elsewhere offer a tracing. Only the dated sketch counts 
    question. A pencil is tied to the bin. With the envelope in hand, use **Mark and send** at
    the lid or from Inspect there. Choose a moon, a pine or a fish. Draw something crooked beside it
    if you like. A knock comes from somewhere else.
+
+   Come down the lane and turn the wrong way. As another lid comes into view it kicks twice.
+   The second kick lifts a piece of paper with your mark. Walk on if you like. Every lid except
+   the one you used can answer. The paper stays visible if you missed the sound. Once a morning
+   is enough for the knock.
 2. **The duplicate.** Try a different lid. Look at the copy and see every wobble. A paw print
    marks the folded corner. Turn it over. There's Vintik on top of a television, the row of bins
    and the Solnishko stamp. Only seeing this side puts the sketch in Objectives. Anyone who
