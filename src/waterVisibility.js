@@ -6,16 +6,22 @@ export const spareView = 1.25
 // The water shader projects a world point through the matrix saved with
 // its last texture. Between small steps the ripples can use that pair
 // again. Limit the error in lens space, and always catch up when stopped.
-export function reuseReflection(last, camera, age) {
-  if (age < 0 || age >= 0.065) return false
+export function reuseReflection(last, camera, age, clearance = 0, fov = camera.fov) {
+  // Far inland the same step moves the reflected landscape through
+  // a much smaller angle. Still refresh for a zoom, a large turn,
+  // or after half a second, even if the player has stopped.
+  const distant = clearance >= 64 && camera.fov >= 50
+  if (age < 0 || age >= (distant ? .5 : .065)) return false
+  if (fov !== camera.fov && (!distant || Math.abs(fov - camera.fov) > 1)) return false
   const a = last.elements, b = camera.matrixWorld.elements
   const { elements: p } = camera.projectionMatrix
   const lens = Math.max(1, p[5])
-  if (Math.abs(a[13] - b[13]) * lens > 0.07 ||
-      ((a[12] - b[12]) ** 2 + (a[14] - b[14]) ** 2) * lens ** 2 > 0.48 ** 2) return false
+  const step = distant ? Math.min(3, clearance * .02) : .48
+  if (Math.abs(a[13] - b[13]) * lens > (distant ? step * .1 : .07) ||
+      ((a[12] - b[12]) ** 2 + (a[14] - b[14]) ** 2) * lens ** 2 > step ** 2) return false
   // All four corners of the view must still fall inside the picture, with
   // room for the ripples to bend it.
-  const edge = spareView * 0.96
+  const edge = spareView * .96 * (fov === camera.fov ? 1 : Math.tan(fov * Math.PI / 360) * p[5])
   for (let i = 0; i < 4; i++) {
     const u = (i & 1 ? 1 : -1) / p[0], v = (i & 2 ? 1 : -1) / p[5]
     const x = b[0] * u + b[4] * v - b[8], y = b[1] * u + b[5] * v - b[9], z = b[2] * u + b[6] * v - b[10]

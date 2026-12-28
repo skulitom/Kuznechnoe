@@ -1946,6 +1946,30 @@ test('water reuses short steps and small turns only until the next climb, zoom o
   assert.equal(step(0.15), false)
 })
 
+test('a distant mirror tolerates a longer stride within the old projection', () => {
+  const camera = new T.PerspectiveCamera(56, 2.1)
+  const last = camera.matrixWorld.clone()
+  camera.position.set(1.25, .065, .4)
+  camera.rotation.y = .03
+  camera.updateMatrixWorld()
+  const reuse = (distance, age = .39, fov = 56) => reuseReflection(last, camera, age, distance, fov)
+  assert.equal(reuse(170), true)
+  assert.equal(reuse(40), false)
+  assert.equal(reuse(170, .5), false)
+  assert.equal(reuse(170, .1, 55.7), true, 'small changes from walking')
+  assert.equal(reuse(170, .1, 52), false, 'a zoom refreshes the view')
+  camera.rotation.y = .25
+  camera.updateMatrixWorld()
+  assert.equal(reuse(170), false)
+  camera.rotation.y = 0
+  camera.position.y = .35
+  camera.updateMatrixWorld()
+  assert.equal(reuse(170), false)
+  camera.position.set(2, 0, 0)
+  camera.updateMatrixWorld()
+  assert.equal(reuse(170), false)
+})
+
 test('frozen lakes skip the reflected scene and the first thawed frame draws it again', () => {
   const scene = new T.Scene(), camera = new T.PerspectiveCamera()
   camera.position.y = 30
@@ -2080,10 +2104,10 @@ test('software walking fades to reflected sky inland and draws a fresh shoreline
   assert.deepEqual(draw(wet, false), [10, 1], 'hardware draws the reflected waterline')
 })
 
-test('a cached courtyard mirror cannot lend its water pixels to the next visit upstairs', () => {
+function mirrorDraws(lakes = []) {
   const scene = new T.Scene(), camera = new T.PerspectiveCamera(73, 16 / 9)
   const streams = { lines: [], nearest() {} }
-  const lake = water(scene, [], null, { value: new T.Vector3() }, false, streams, {}, null,
+  const lake = water(scene, lakes, null, { value: new T.Vector3() }, false, streams, {}, null,
     { value: new T.Vector4() }, camera, { value: new T.Matrix4() }, { value: new T.Vector3() })
   const [mirror] = lake.mirrors
   scene.updateMatrixWorld()
@@ -2098,15 +2122,47 @@ test('a cached courtyard mirror cannot lend its water pixels to the next visit u
     xr: {}, shadowMap: {}, state: { buffers: { depth: { setMask() {} } } },
     render() { draws++ },
   }
-  const draw = (inside, visible) => {
+  function render(visible = true, delta = 1) {
     seen = visible
-    if (inside) camera.position.set(1218, 24, 97.175)
-    else camera.position.set(1203.2, 20, 88.2)
+    camera.updateProjectionMatrix()
     camera.updateMatrixWorld()
-    lake.tick(++time, { mode: 'walk', ...camera.position })
+    time += delta
+    lake.tick(time, { mode: 'walk', ...camera.position })
     mirror.onBeforeRender(renderer, scene, camera)
     mirror.onAfterRender(renderer)
     return draws
+  }
+  return { camera, lake, render }
+}
+
+test('walking past distant water reuses the view through head bob but respects changes in light and lens', () => {
+  const { camera, lake, render } = mirrorDraws([[12, [[-60, -180], [60, -180], [60, -280], [-60, -280]], []]])
+  camera.position.set(0, 25, 0)
+  camera.fov = 56
+  assert.equal(render(), 1)
+  for (let i = 0; i < 4; i++) {
+    camera.position.x += .3
+    camera.position.y = 25 + .05 * Math.cos(i)
+    camera.fov = 56 + .2 * Math.sin(i)
+    assert.equal(render(true, .1), 1)
+  }
+  assert.equal(render(true, .12), 2, 'settle at the new position')
+  lake.relight()
+  assert.equal(render(true, .01), 3)
+  camera.near = .07
+  assert.equal(render(true, .01), 4)
+  camera.rotation.y = 1
+  assert.equal(render(true, .01), 5)
+  lake.refresh()
+  assert.equal(render(true, .01), 6)
+})
+
+test('a cached courtyard mirror cannot lend its water pixels to the next visit upstairs', () => {
+  const { camera, render } = mirrorDraws()
+  const draw = (inside, visible) => {
+    if (inside) camera.position.set(1218, 24, 97.175)
+    else camera.position.set(1203.2, 20, 88.2)
+    return render(visible)
   }
   assert.equal(draw(false, true), 1)
   for (let i = 0; i < 3; i++) {

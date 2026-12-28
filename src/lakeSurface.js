@@ -90,7 +90,8 @@ export function water(scene, lakes, shore, season, small, streams, overcast, tra
       const inland = walking && level == null && (!pond || pond.distance > 32)
       const visible = visibility.needsMirror(gl, camera, playerLevel != null || river, inland)
       const reuse = walking && playerLevel == null && lastPlane === dy && !relight &&
-        sameLens && reuseReflection(last, camera, now - lastTime)
+        lastNear === camera.near && lastAspect === camera.aspect &&
+        reuseReflection(last, camera, now - lastTime, inland ? pond?.clearance : 0, lastFov)
       if ((lastFov || inland && lastTime !== -Infinity) && (!visible || reuse)) {
         visibility.begin(gl)
         return

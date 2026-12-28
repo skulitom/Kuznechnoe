@@ -149,6 +149,15 @@ test('the mirror finds the pond beside the walker', () => {
   assert.ok(find(-1500, 30, 0).distance > 12)
 })
 
+test('the lake chosen for the reflection cannot conceal a smaller shore nearby', () => {
+  const large = [12, [[100, -1000], [2100, -1000], [2100, 1000], [100, 1000]]]
+  const small = [10, [[8, 0], [9, 0], [9, 1], [8, 1]]]
+  const find = pondFinder([large, small])
+  assert.deepEqual(find(0, 18, 0), { level: 12, distance: 100, clearance: 4 })
+  assert.equal(find(1, 18, 0).clearance, 4, 'includes the cached step and bank extension')
+  assert.equal(pondFinder([large])(0, 18, 0).clearance, 96)
+})
+
 test('boulders lie at the water’s edge, clear of the roads and of each other', () => {
   const blocks = pondBlocks(town.lakes, blocked)
   assert.ok(blocks.length > 400 && blocks.length < 1200, `${blocks.length}`)

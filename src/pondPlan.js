@@ -315,10 +315,13 @@ export function pondFinder(levels) {
   return (x, y, z) => {
     if (hypot(x - lastX, y - lastY, z - lastZ) < 1.2) return last
     lastX = x; lastY = y; lastZ = z; last = null
-    let best = Infinity
+    let best = Infinity, clearance = Infinity
     for (const { level, ring, box: [x0, z0, x1, z1], size } of ponds) {
-      if (level > y - .1) continue
       const apart = hypot(max(x0 - x, 0, x - x1), max(z0 - z, 0, z - z1))
+      // A big distant lake can win the mirror even beside a small
+      // pond. Use every bounding box to rule out nearby water.
+      clearance = min(clearance, apart)
+      if (level > y - .1) continue
       if ((apart + 8) / size >= best) continue
       let inside = false, d2 = Infinity
       for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
@@ -330,6 +333,8 @@ export function pondFinder(levels) {
       const distance = inside ? 0 : sqrt(d2), score = (distance + 8) / size
       if (score < best) { best = score; last = { level, distance } }
     }
+    // Reserve the 1.2 m cache radius and the 2.6 m bank extension.
+    if (last) last.clearance = max(0, clearance - 4)
     return last
   }
 }
