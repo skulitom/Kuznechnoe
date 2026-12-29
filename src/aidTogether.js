@@ -14,11 +14,12 @@ const { abs, atan2, cos, hypot, max, sin } = Math
 // Hold it through that whole window and allow two seconds for the reply.
 const requestTime = 6, reserveTime = requestTime + 2
 
-export function aidTogether({ s, player, aid, friends, send }) {
+export function aidTogether({ s, player, aid, friends, send, visit = slot => slot }) {
   const requests = new Map(), receipts = new Map()
   let asked, pending
-  const note = (slot, token, left) => ({ slot, token, left, until: performance.now() + 1000 * left })
-  const live = entry => entry && entry.left > 0 && performance.now() < entry.until
+  // A new walker can inherit a slot while the old request is still on screen.
+  const note = (slot, token, left) => ({ slot, visit: visit(slot), token, left, until: performance.now() + 1000 * left })
+  const live = entry => entry && entry.visit === visit(entry.slot) && entry.left > 0 && performance.now() < entry.until
   const same = (entry, slot, token) => live(entry) && entry.slot === slot && entry.token === token
   const near = slot => friends().find(p => p.slot === slot)
   function close(friend) {
@@ -42,7 +43,8 @@ export function aidTogether({ s, player, aid, friends, send }) {
       const off = max(0, abs(atan2(sin(angle), cos(angle))) - .2 / hypot(dx, dz))
       if (off > .25 || best && best.off <= off || !close(friend)) continue
       const at = { x: friend.x, y: friend.y + 1.12, z: friend.z }
-      best = { kind: 'aidFriend', what: { act, friend }, at, off }
+      const subject = act === 'dress' ? request : visit(friend.slot)
+      best = { kind: 'aidFriend', what: { act, friend, subject }, intent: act, subject, at, off }
     }
     return best
   }
@@ -52,7 +54,7 @@ export function aidTogether({ s, player, aid, friends, send }) {
   }
   function use(what) {
     const current = target()?.what
-    if (!current || current.act !== what?.act || current.friend.slot !== what.friend?.slot) return false
+    if (!current || current.act !== what?.act || current.friend.slot !== what.friend?.slot || current.subject !== what.subject) return false
     const slot = current.friend.slot
     if (current.act === 'ask') {
       asked = note(slot, ticket(), requestTime)
@@ -74,6 +76,7 @@ export function aidTogether({ s, player, aid, friends, send }) {
     if (!story() || !Number.isInteger(slot) || !readAid('aid ' + what + ' ' + slot + ' ' + token)) return false
     if (what === 'ask') {
       if (same(pending, slot, token) || same(receipts.get(slot), slot, token) || !close(near(slot))) return false
+      if (same(requests.get(slot), slot, token)) return true
       if (!aid.status().dressings || pending) return send('miss', slot, token)
       requests.set(slot, note(slot, token, requestTime))
       return true
@@ -113,7 +116,7 @@ export function aidTogether({ s, player, aid, friends, send }) {
       changed = true
     }
     if (asked && (expired(asked) || !aid.status().bleeding || !close(near(asked.slot)))) {
-      send('miss', asked.slot, asked.token)
+      if (asked.visit === visit(asked.slot)) send('miss', asked.slot, asked.token)
       asked = null
       changed = true
     }

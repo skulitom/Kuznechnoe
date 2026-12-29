@@ -4,6 +4,7 @@ import test from 'node:test'
 import { aidTogether, readAid } from '../src/aidTogether.js'
 import { firstAid } from '../src/firstAid.js'
 import { play } from '../src/gameMode.js'
+import { actionPrompt } from '../src/offers.js'
 import { invitation, position, walkParty } from '../src/walkParty.js'
 
 test.beforeEach(() => play('tuesday'))
@@ -23,8 +24,9 @@ function pair(supply = 2) {
       return true
     }
     const friends = () => people.filter(p => p.s !== s && !p.s.offline).map(p => p.s)
-    const care = aidTogether({ s, player, friends, send, aid })
-    people.push({ s, aid, care, bag, player, act: () => care.use(care.target()?.what) })
+    const visit = slot => people.find(p => p.s.slot === slot)?.visit
+    const care = aidTogether({ s, player, friends, send, aid, visit })
+    people.push({ s, aid, care, bag, player, visit: {}, act: () => care.use(care.target()?.what) })
   }
   const [patient, helper] = people
   patient.aid.impact(10, 'stone')
@@ -62,6 +64,69 @@ test('both walkers choose, the helper pays only once and neither bag receives an
   assert.equal(helper.aid.status().dressings, 1)
   assert.equal(helper.bag.care.dressings, 1)
   assert.equal(queue.length, 0)
+})
+
+test('a press to ask for aid stays with the same visitor across repaints and slot changes', () => {
+  for (const slot of [1, 2]) {
+    const { patient, helper, queue } = pair()
+    const prompt = actionPrompt(patient.s, patient.care.target)
+    const pressed = prompt.update(0)
+    helper.s.x += .04
+    assert.equal(prompt.action()?.what.friend, helper.s)
+    helper.s = { ...helper.s, slot }
+    helper.visit = {}
+    assert.equal(prompt.action(), undefined)
+    assert.ok(prompt.update(200))
+    assert.equal(prompt.action(undefined, pressed), undefined)
+    assert.equal(patient.care.use(pressed.what), false)
+    assert.deepEqual(queue, [])
+  }
+})
+
+test('a replacement visitor cannot inherit a request or a retry', () => {
+  for (const started of [false, true]) {
+    const { patient, helper, deliver, queue } = pair(1)
+    assert.ok(patient.act() && deliver())
+    if (started) {
+      assert.ok(helper.act())
+      queue.shift()
+    }
+    patient.visit = {}
+    assert.equal(helper.care.target(), undefined)
+    helper.care.step(1.2)
+    assert.equal(helper.care.pending, false)
+    assert.equal(helper.aid.status().dressings, 1)
+    assert.deepEqual(queue, [])
+  }
+})
+
+test('the new helper in a reused slot gets no cancellation or late dressing from the old visit', () => {
+  const { patient, helper, queue, deliver } = pair()
+  assert.ok(patient.act() && deliver() && helper.act())
+  const late = queue.shift()
+  helper.visit = {}
+  assert.equal(deliver(late), false)
+  assert.ok(patient.care.step(.1))
+  assert.deepEqual(queue, [])
+  assert.ok(patient.aid.status().bleeding)
+  assert.ok(patient.act())
+})
+
+test('a second aid request needs a fresh press even from the same visitor', () => {
+  const { patient, helper, queue, deliver } = pair(1)
+  const prompt = actionPrompt(helper.s, helper.care.target)
+  assert.ok(patient.act())
+  const original = queue[0]
+  assert.ok(deliver())
+  const pressed = prompt.update(0)
+  assert.ok(deliver(original))
+  assert.equal(prompt.action(undefined, pressed)?.what.friend, patient.s)
+  assert.ok(helper.care.receive('ask', patient.s, token))
+  assert.equal(prompt.action(), undefined)
+  assert.equal(helper.care.use(pressed.what), false)
+  assert.deepEqual(queue, [])
+  assert.ok(helper.act())
+  assert.equal(queue[0].id, token)
 })
 
 test('a lost receipt can be repeated without treating a second wound or spending twice', () => {

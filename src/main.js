@@ -6296,7 +6296,7 @@ async function start(resumeView, intent, lobby) {
       else dirty = true
     },
   })
-  care = aid && aidTogether({ s, player, aid, friends: () => friends.awake, send: friends.aid })
+  care = aid && aidTogether({ s, player, aid, friends: () => friends.awake, send: friends.aid, visit: friends.visit })
   handoff = handoffPlay({ s, player, bag, friends, tosses, pickedUp,
     approach: friend => pals.approach(friend),
     poured: () => ambience.forage('pour', s),
