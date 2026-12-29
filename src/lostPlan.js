@@ -1,5 +1,5 @@
 import { camps, logsAt } from './firePlan.js'
-import { foodCount, isDevice, left, roomFor, single } from './foodPlan.js'
+import { foodCount, isDevice, isRest, left, roomFor, single } from './foodPlan.js'
 import { handful, isFind } from './foragePlan.js'
 import { carried } from './items.js'
 import { isPaper } from './paperPlan.js'
@@ -49,11 +49,11 @@ export const lost = [
 ]
 
 // The pouch adds to the walker's own pockets, even without a backpack.
-// Everything empty counts as one thing, and so do
-// all the mushrooms, all the fish, all the radio parts and all the rare rockets. The cassette player
+// Empties always fit and share one stack in the inventory and on the bar.
+// All mushrooms, fish, radio parts and rare rockets each share a pocket. The cassette player
 // has a handle, the map and forecast have clips, and cassettes hardly take any room.
 // Handheld devices take a regular pocket. Older saves above capacity keep everything.
-const light = id => id === 'snowball' || id === deckId || id === mapperId || id === dialId || isTape(id) || isPaper(id)
+const light = id => id === 'snowball' || id === deckId || id === mapperId || id === dialId || isTape(id) || isPaper(id) || isRest(id)
 function pocketSpace(bag) {
   const grade = bag.craftGrade?.('pouch')
   return 20 + (grade === 2 ? 5 : grade === 1 ? 2 : 0)

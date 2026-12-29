@@ -23,46 +23,24 @@ function visit(t, data = {}, game = 'tuesday') {
   return { bag, load, s, groceries }
 }
 
-test('the first empty needs one pocket, shared with other empties even in transit', t => {
+test('empties share a visible stack without taking a pocket, even in transit', t => {
   const { s, bag, load, groceries } = visit(t)
   groceries(space(bag))
   const { food: id, packKey } = kitchenCarton
   const meals = foodPlay({ s, bag, fits: id => fits(s, bag, id) })
-  assert.equal(meals.stow(id, packKey), false)
-  assert.equal(load().swept(packKey), false)
-  bag.eatFood(foodIds[0], bag.portions(foodIds[0]))
-  const release = bag.reserve('rest-buratino')
   assert.ok(meals.stow(id, packKey))
+  assert.ok(load().swept(packKey))
+  const release = bag.reserve('rest-buratino')
+  assert.equal(kinds(s, bag).length, space(bag))
   release()
   bag.buyFood('rest-buratino')
   assert.ok(fits(s, bag, 'rest-alenka'))
+  assert.ok(!fits(s, bag, foodIds[20]))
   assert.equal(kinds(s, bag).length, space(bag))
+  const wrappers = quickItems(s, bag).filter(item => item.slot === 'rests')
+  assert.equal(wrappers.length, 1)
+  assert.equal(wrappers[0].items.length, 2)
   assert.equal(load().portions(id), 1)
-})
-
-test('eating, sharing and strewing cannot squeeze the first wrapper beside a second bag of seeds', t => {
-  const { s, bag, load, groceries } = visit(t, { food: { semechki: 7 } })
-  const likes = new Set(['semechki'])
-  groceries(space(bag) - 1)
-  Object.assign(s, { mode: 'walk', food: 'semechki' })
-  const meals = foodPlay({ s, bag, player: {}, fits: id => fits(s, bag, id),
-    hold(id) { s.food = id; meals.held() } })
-  meals.held()
-  assert.ok(!meals.press())
-  assert.deepEqual(meals.snacks(likes), [])
-  meals.spend(likes)
-  assert.equal(bag.portions('semechki'), 7)
-  bag.eatFood(foodIds[0], bag.portions(foodIds[0]))
-  assert.ok(meals.press())
-  const release = bag.reserve('sticks')
-  meals.step(5)
-  assert.equal(load().portions('semechki'), 7)
-  assert.ok(!meals.eating() && !s.mealMore)
-  release()
-  assert.equal(meals.share(likes), 'semechki')
-  assert.equal(bag.portions('rest-semechki'), 1)
-  assert.equal(load().portions('semechki'), 6)
-  assert.equal(kinds(s, bag).length, space(bag))
 })
 
 function folding(t, pages) {

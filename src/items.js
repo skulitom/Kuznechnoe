@@ -272,7 +272,7 @@ export function carried(s, bag, settle = true) {
         : tr('Красный огонёк у клавиш. Рядом ещё один глазок, зелёный.', 'A red light by the keys. A second eye in green.') } })
   }
   // Preserve the identity of each empty, including bottles of different
-  // drinks. Capacity and key assignment still count just the one slot.
+  // drinks. They share one shortcut and take no ordinary pocket space.
   for (const id of bag.rests()) {
     const n = bag.amount(id), empty = food(id)
     all.push({ id, held: s.food === id, food: true, rest: 1, portions: 1, count: n > 1 ? n : null,
