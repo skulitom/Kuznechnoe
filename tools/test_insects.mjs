@@ -7,6 +7,7 @@ import { betweenHouses, flowerHeads } from '../src/flowerHeads.js'
 import { abroad, bees, butterflies, flying, mostBees, mostButterflies, pick } from '../src/insectPlan.js'
 import { insects, range } from '../src/insects.js'
 import { beeGeometry, butterflyGeometry, insectView } from '../src/insectView.js'
+import { programKind } from '../src/warmUp.js'
 import { kinds } from '../src/wildPlants.js'
 
 const { hypot, sin, cos } = Math
@@ -170,6 +171,23 @@ test('no way leads through a house', () => {
   assert.equal(clear(-2, -1, 12, -1), true)
   assert.equal(clear(99, 103, 105, 101), false)
   assert.equal(clear(50, 50, 55, 50), true)
+})
+
+test('the first daylight after a dark meadow reuses all three hidden insect programs', () => {
+  const scene = new T.Scene(), show = insectView(scene), camera = new T.PerspectiveCamera()
+  const samples = show.prepare()
+  assert.equal(samples.length, 3)
+  assert.equal(new Set(samples.map(m => m.material)).size, 3)
+  assert.ok(samples.every(m => !m.visible && !m.count))
+  camera.position.y = 2
+  camera.rotation.x = -Math.PI / 2
+  show(meadow().life.list, camera)
+  for (const mesh of scene.children[0].children) {
+    assert.ok(samples.some(m => m.material === mesh.material && programKind(m) === programKind(mesh)))
+  }
+  assert.ok(samples.some(m => m.visible))
+  show([], camera)
+  assert.ok(samples.every(m => !m.visible && !m.count))
 })
 
 test('they have their real size up close and vanish from view with the list', () => {

@@ -114,7 +114,7 @@ export async function wildlifeScene({
     wildlife: { fox, snakes, insects, dragonflies, glowworms, crickets, birds, animals },
     showWildlife,
     prepareWildlife(withGlowworms) {
-      const samples = showAnimals.prepare()
+      const samples = [...showAnimals.prepare(), ...showInsects.prepare()]
       if (withGlowworms) samples.push(...showGlowworms.prepare())
       return samples
     },

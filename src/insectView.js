@@ -417,7 +417,7 @@ export function insectView(scene) {
     mesh.setMatrixAt(mesh.count, matrix)
     mesh.pose.setXYZ(mesh.count++, flap, fold, tone)
   }
-  return (list, camera) => {
+  function draw(list, camera) {
     const eye = camera.position, slope = list.length ? viewSlope(camera, forward) : 0
     for (const mesh of all) mesh.count = 0
     for (const b of list) {
@@ -436,4 +436,7 @@ export function insectView(scene) {
       if (mesh.visible) mesh.instanceMatrix.needsUpdate = mesh.pose.needsUpdate = true
     }
   }
+  // A return to daylight can bring them all out at once. One butterfly,
+  // one bee and the transparent wings cover every species.
+  return Object.assign(draw, { prepare: () => [meshes[butterflies[0].id], meshes[bees[0].id], fans] })
 }
