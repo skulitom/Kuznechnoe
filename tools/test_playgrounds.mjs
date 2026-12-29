@@ -175,3 +175,36 @@ test('stepping off during the forward stroke keeps the direction of travel', () 
   a.yard.leave()
   assert.ok(Math.abs(turn(a.s.yaw - yaw)) < 1e-6)
 })
+
+test('an unattended control cannot keep a swing pumping, or override an active passenger', () => {
+  const a = visitor(0, 'roundabout', 0), b = visitor(1, 'roundabout', 2)
+  a.use('sit')
+  a.step(-1)
+  b.see(a)
+  b.use('join')
+  b.others[0].busy = 'away'
+  for (let i = 0; i < 140; i++) b.step(0, -1)
+  assert.ok(b.s.seat.play.v < -1)
+  const swing = visitor(0, 'street'), friend = visitor(1, 'street')
+  swing.use('sit')
+  for (let i = 0; i < 300; i++) swing.step(-1)
+  friend.see(swing)
+  friend.others[0].busy = 'away'
+  for (let i = 0; i < 3900; i++) friend.step()
+  assert.equal(friend.angles.street, 0)
+})
+
+test('the mechanism makes one sound per stroke, once down the chute and none at rest', () => {
+  for (const [key, cue] of [['hillLeft', 'chainSwing'], ['seesaw', 'rockBoard'], ['roundabout', 'turnHub'], ['tower', 'downSlide']]) {
+    const a = visitor(0, key)
+    a.use(key === 'tower' ? 'slide' : 'sit')
+    if (key === 'hillLeft' || key === 'roundabout') {
+      for (let j = 0; j < 90; j++) a.step()
+      assert.deepEqual(a.events, ['sit'])
+    }
+    for (let j = 0; j < 430; j++) a.step(-1)
+    const n = a.events.filter(name => name === cue).length
+    assert.ok(n > 0 && n < 11, `${key} made ${n} sounds`)
+    if (key === 'tower') assert.equal(n, 1)
+  }
+})

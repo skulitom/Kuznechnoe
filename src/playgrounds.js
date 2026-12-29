@@ -1,10 +1,28 @@
-import { advanceRide, deckTime, freshMotion, pointOn, rides, rideView, seatAt, shove, slideTime, turn } from './ridePlan.js'
+import { advanceRide, chuteTime, deckTime, freshMotion, pointOn, rides, rideView, seatAt, shove, slideTime, turn } from './ridePlan.js'
 
 const { sin, cos, abs, hypot, atan2, PI } = Math
 const keys = Object.keys(rides)
 const latest = p => p.told ?? p
 const gap = (a, b) => hypot(a.x - b.x, a.z - b.z)
 const same = (a, b) => a?.key === b.key && a.seat === b.seat
+
+// Listen to the axle once, however many people share it. Ignore tiny
+// reversals from settling or network corrections near the turning point.
+function listen(m, kind, q, v, dt, sound) {
+  m.quiet = Math.max(0, (m.quiet ?? 0) - dt)
+  if (m.quiet || q === m.q) return
+  let cue
+  if (kind === 'slide') {
+    if (q < chuteTime && m.q >= chuteTime) cue = 'downSlide'
+  } else if (kind === 'roundabout') {
+    if (abs(m.v) > .25 && cos(2 * m.q) * cos(2 * q) <= 0) cue = 'turnHub'
+  } else if (kind === 'swing') {
+    if (v * m.v < 0 && abs(m.q) > .16) cue = 'chainSwing'
+  } else if (abs(m.q) > .161 && v * m.v < 0) cue = 'rockBoard'
+  if (!cue) return
+  m.quiet = .55
+  sound(cue, seatAt({ key: m.key, seat: 0, q: m.q }))
+}
 
 // Treat a pair of swings as two independent rides. On shared equipment
 // everyone simulates all inputs. The lowest occupied player slot supplies
@@ -154,9 +172,9 @@ export function playgrounds({ s, player, H, hinges, friends = () => [], slot = (
     Object.assign(s.seat, at)
   }
 
-  function claim(p, who) {
+  function claim(p, who, away) {
     const m = motion(p.key), old = m.riders[p.seat]
-    if (!old || who < old.slot) m.riders[p.seat] = { play: p, slot: who }
+    if (!old || who < old.slot) m.riders[p.seat] = { play: p, slot: who, away }
   }
   function step(dt, right = 0, back = 0) {
     const mine = s.seat?.play, others = friends()
@@ -169,7 +187,7 @@ export function playgrounds({ s, player, H, hinges, friends = () => [], slot = (
     for (const m of moving.values()) m.riders.length = m.inputs.length = 0
     for (const p of others) {
       const { play } = latest(p)
-      if (play) claim(play, p.slot)
+      if (play) claim(play, p.slot, p.busy === 'away')
     }
     if (mine) {
       const { kind } = rides[mine.key]
@@ -179,7 +197,7 @@ export function playgrounds({ s, player, H, hinges, friends = () => [], slot = (
       tap = Math.max(0, tap - dt)
       if (input !== mine.input) changed = true
       mine.input = input
-      claim(mine, slot())
+      claim(mine, slot(), s.busy === 'away')
       if (moving.get(mine.key).riders[mine.seat].slot !== slot()) {
         leave()
         blocked()
@@ -200,13 +218,15 @@ export function playgrounds({ s, player, H, hinges, friends = () => [], slot = (
     for (const [key, m] of moving) {
       const ride = rides[key]
       let first
-      for (const rider of m.riders) if (rider && (!first || rider.slot < first.slot)) first = rider
-      if (ride.track && !first) {
+      // Keep a temporarily absent rider's weight, not a held control
+      // or a frozen correction that would fight the other players.
+      for (const rider of m.riders) if (rider && !rider.away && (!first || rider.slot < first.slot)) first = rider
+      if (ride.track && !m.riders.length) {
         moving.delete(key)
         continue
       }
-      m.riders.forEach(({ play }, i) => { m.inputs[i] = play.input })
-      const { q, v } = m, remote = first && first.slot !== slot() && first.play
+      m.riders.forEach(({ play, away }, i) => { m.inputs[i] = away ? 0 : play.input })
+      const remote = first && first.slot !== slot() && first.play
       if (remote && remote !== m.source) {
         m.aim = { ...remote }
         if (!m.source && m.lead == null) {
@@ -216,6 +236,7 @@ export function playgrounds({ s, player, H, hinges, friends = () => [], slot = (
       }
       m.source = remote
       m.lead = first?.slot
+      const { q, v } = m
       advanceRide(m, dt, m.inputs)
       if (remote) {
         // Predict both boards between updates. Ease in the latest correction
@@ -226,6 +247,7 @@ export function playgrounds({ s, player, H, hinges, friends = () => [], slot = (
         m.q = ride.kind === 'roundabout' ? turn(m.q + turn(delta) * blend) : m.q + delta * blend
         m.v += (m.aim.v - m.v) * blend
       }
+      listen(m, ride.kind, q, v, dt, sound)
       hinges?.get(key)?.(m.q)
       if (m.q !== q || m.v !== v) changed = true
       if (s.seat?.play?.key === key) {

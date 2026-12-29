@@ -637,6 +637,38 @@ recipes.curtain = { level: .054, reach: 8, seconds: .94, paint(w, r) {
     strike(w, rate, r, { at, level: .026 + .033 * r(), modes: [[1460, 1, 100], [3220, .38, 150]] })
   }
 } }
+// Short playground sounds, local to the mechanism. The motion of the
+// equipment supplies their rhythm, including when a friend is riding.
+recipes.chainSwing = { level: .043, reach: 13, seconds: .36, paint(w, r) {
+  creak(w, rate, r, { at: .018, length: .236, from: 58, to: 167, hertz: [441, 1230, 2670], level: .43 })
+  for (const at of [.004, .039, .216])
+    strike(w, rate, r, { at, level: .15, modes: [[1094, .41, 71], [2390, .63, 44], [3920, .34, 65]] })
+} }
+recipes.rockBoard = { level: .059, reach: 11, seconds: .28, paint(w, r) {
+  creak(w, rate, r, { at: .003, length: .14, from: 154, to: 69, hertz: [225, 624, 1420], level: .3 })
+  strike(w, rate, r, { at: .086, level: .52, soft: .006, modes: [[113, .93, 29], [271, .72, 33], [755, .38, 62]] })
+  strike(w, rate, r, { at: .128, level: .19, modes: [[517, .41, 54], [1840, .38, 69]] })
+} }
+recipes.turnHub = { level: .032, reach: 10, seconds: .4, paint(w, r) {
+  puff(w, rate, r, { at: .006, attack: .046, decay: 9, length: .36, hertz: 326, q: 1.1, level: .67, rough: .84 })
+  for (const at of [.028, .063])
+    strike(w, rate, r, { at, level: .29, modes: [[230, .85, 23], [680, .35, 37], [1471, .18, 31]] })
+} }
+recipes.downSlide = { level: .058, reach: 11, seconds: 1.15, paint(w, r) {
+  // Trouser legs sliding quicker as the chute steepens.
+  for (let i = 0; i < 6; i++) {
+    const at = .008 + i * (.164 - .005 * i)
+    puff(w, rate, r, { at, attack: .136, decay: 6, length: .43, hertz: 531 + 225 * i,
+      q: .6, level: .25 + .08 * i, rough: .52 })
+  }
+} }
+recipes.packSand = { level: .064, reach: 7, seconds: .54, paint(w, r) {
+  grains(w, rate, r, { at: .002, length: .21, count: 109, low: 820, high: 4340, level: .16, decay: 320 })
+  for (const at of [.19, .32]) {
+    puff(w, rate, r, { at, attack: .012, decay: 22, length: .19, hertz: 414, q: .7, level: .6, rough: .48 })
+    grains(w, rate, r, { at, length: .114, count: 45, low: 712, high: 2860, level: .16, decay: 460 })
+  }
+} }
 export const forageSounds = Object.keys(recipes)
 
 function* forageSamples(context, kind) {

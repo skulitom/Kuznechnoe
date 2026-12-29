@@ -6016,7 +6016,9 @@ async function start(resumeView, intent, lobby) {
   treads = sandPrints(s, player, groundAt)
   sledding = sledPlay({ s, player, reduced, indoors, friends: company, slot: mySlot, underfoot: groundAt,
     drawn: underPaws, sound: ambience.forage, puff: snow.puff, splash })
+  const playCues = { sit: 'rockBoard', land: 'thump', push: 'rustle' }
   playground = playgrounds({ s, player, H, hinges: world?.hinges, friends: company, slot: mySlot,
+    sound: (cue, at) => ambience.forage(playCues[cue] ?? cue, at, cue === 'land' ? .18 : .8),
     empty: () => putInHand(null),
     blocked: () => hint('seatTaken', tr('Здесь уже сидят', 'That seat is taken'), 2200, 2) })
   cycling = cyclePlay({ s, player, reduced, indoors, friends: company, slot: mySlot, underfoot: groundAt,
