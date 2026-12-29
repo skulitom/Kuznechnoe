@@ -285,10 +285,13 @@ class TestHitches(unittest.TestCase):
         self.assertNotIn('desktop/sprint/maxGpuMs', profile.compare(report, unavailable, None, 20))
 
     def test_renderer_check_rejects_hidden_and_software_devices(self):
-        for value in (None, '', 'Mesa llvmpipe', 'ANGLE (SwiftShader Device)', 'Microsoft Basic Render Driver'):
+        for value in (None, '', 'Mesa llvmpipe', 'ANGLE (SwiftShader Device)',
+                      'ANGLE (Microsoft, Microsoft Basic Render Driver Direct3D11, D3D11)',
+                      'softpipe', 'Mesa Lavapipe', 'Software Rasterizer'):
             with self.assertRaises(ValueError):
                 profile.check_gpu(value)
-        profile.check_gpu('ANGLE (NVIDIA, GeForce)')
+        for value in ('ANGLE (NVIDIA, GeForce RTX 4090, D3D11)', 'Intel Iris Xe Graphics', 'AMD Radeon'):
+            profile.check_gpu(value)
 
     def test_requiring_a_gpu_does_not_drain_the_queue_before_the_walk(self):
         browser = MagicMock()

@@ -5,7 +5,10 @@ import { skipHidden, skipStill } from './stillScene.js'
 
 function onCPU(gl) {
   const debug = gl?.getExtension('WEBGL_debug_renderer_info')
-  return !!debug && /swiftshader|llvmpipe/i.test(gl.getParameter(debug.UNMASKED_RENDERER_WEBGL))
+  // Windows can fall back to its Basic Render Driver even on a PC with
+  // a dedicated card. Match the software devices rejected by check_gpu.
+  const software = /llvmpipe|softpipe|swiftshader|software rasterizer|microsoft basic render|lavapipe/i
+  return !!debug && software.test(gl.getParameter(debug.UNMASKED_RENDERER_WEBGL))
 }
 
 // WebGL fixes multisampling when the context is created. Identify the

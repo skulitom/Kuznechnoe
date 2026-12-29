@@ -295,7 +295,14 @@ test('small touch screens continue to save memory by shrinking the drawing buffe
 })
 
 test('only known software renderers drop multisampling and the probe is released first', () => {
-  for (const [name, antialias] of [['ANGLE (Mesa, llvmpipe)', false], ['SwiftShader', false], ['NVIDIA', true], ['', true], [null, true]]) {
+  for (const [name, antialias] of [
+    ['ANGLE (Mesa, llvmpipe)', false], ['SwiftShader', false],
+    ['ANGLE (Microsoft, Microsoft Basic Render Driver Direct3D11 vs_5_0 ps_5_0, D3D11)', false],
+    ['softpipe', false], ['Mesa Lavapipe', false], ['Software Rasterizer', false],
+    ['ANGLE (NVIDIA, NVIDIA GeForce RTX 4090 Direct3D11, D3D11)', true],
+    ['ANGLE (Intel, Intel Iris Xe Graphics, D3D11)', true], ['AMD Radeon', true],
+    ['', true], [null, true],
+  ]) {
     let released = false
     const probe = { getContext(type, options) {
       assert.deepEqual([this.width, this.height, type, options.powerPreference], [1, 1, 'webgl2', 'high-performance'])
