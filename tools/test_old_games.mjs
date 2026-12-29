@@ -68,6 +68,64 @@ test('every crate, hopper and gate can be reached, and both walks can be finishe
   }
 })
 
+test('dropping or firing a barrel against the first wall leaves room to back out', () => {
+  for (const action of ['act', 'second']) for (const turn of [10, 12, 14]) {
+    const game = rooms('town', dice(5)), { me } = game
+    const step = (input, frames = 1) => {
+      for (let i = 0; i < frames; i++) game.step(1 / 60, input)
+    }
+    step({ x: -1 }, turn)
+    step({ second: true })
+    const barrel = game.held
+    assert.ok(barrel)
+    step({ y: 1 }, 190)
+    step({}, 45)
+    step({ [action]: true })
+    step({}, 60)
+    assert.ok(!game.held && !barrel.fly)
+    assert.ok(hypot(me.x - barrel.x, me.y - barrel.y) >= .5, 'the player has space')
+    for (const u of [-.2, .2]) for (const v of [-.2, .2])
+      assert.ok('.+'.includes(game.rows[floor(barrel.y + v)][floor(barrel.x + u)]), 'the barrel clears the wall')
+    const x = me.x, y = me.y
+    step({ y: -1 }, 60)
+    assert.ok(hypot(me.x - x, me.y - y) > 1, 'back out without picking up the barrel again')
+  }
+})
+
+test('the held barrel follows a tight turn around the first corner', () => {
+  const game = rooms('town', dice(5)), { me } = game
+  me.a = 0
+  game.step(1 / 60, { second: true })
+  const barrel = game.held
+  for (let i = 0; i < 112; i++) {
+    game.step(1 / 60, { x: i < 30 ? .936 : 0, y: 1 })
+    assert.equal(game.held, barrel)
+    if (i >= 30) assert.ok(hypot(me.x - barrel.x, me.y - barrel.y) < 1.2)
+  }
+  assert.ok(me.y > 5 && barrel.y > 5)
+})
+
+test('a barrel rolls clear of the gate, and stays on the tool if a corner is packed solid', () => {
+  const game = rooms('town', dice(5)), { me, things } = game
+  const gate = game.rows.findIndex(r => r.endsWith('G')), x = game.rows[gate].length - 2
+  const shot = { kind: 'barrel', x: x - .5, y: gate + .5, fly: { x: 11, y: 0 } }
+  things.push(shot)
+  for (let i = 0; i < 60; i++) game.step(1 / 60)
+  assert.ok(!shot.fly && (floor(shot.x) !== x || floor(shot.y) !== gate))
+
+  me.a = 0
+  game.step(1 / 60, { second: true })
+  const barrel = game.held
+  assert.ok(barrel)
+  Object.assign(me, { x: 1.27, y: 1.23, a: 3.77 })
+  Object.assign(barrel, { x: me.x, y: me.y })
+  for (const [x, y] of [[1.87, 1.97], [1.29, 2.13], [2.25, 1.29], [1.75, 1.47]])
+    things.push({ kind: 'barrel', x, y })
+  game.step(1 / 60, { act: true })
+  assert.equal(game.held, barrel)
+  assert.ok(!barrel.fly)
+})
+
 test('a player who is not careful loses the underground walk', () => {
   const game = rooms('lab', dice(5))
   game.me.health = 12

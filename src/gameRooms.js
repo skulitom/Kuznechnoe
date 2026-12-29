@@ -93,20 +93,40 @@ export function rooms(kind, random = Math.random) {
   const need = lab ? min(4, crates.filter(c => c.battery).length) : things.filter(t => t.kind === 'hopper').length
   const blocks = t => t.kind === 'crate' || t.kind === 'barrel' || t.kind === 'tank'
   const wall = (x, y) => solid(rows[floor(y)]?.[floor(x)] ?? '#')
-  function free(x, y, r, but) {
+  function open(x, y, r) {
     for (const [a, b] of [[-r, -r], [r, -r], [-r, r], [r, r]]) if (wall(x + a, y + b)) return false
-    return !things.some(t => t !== but && t !== held && !t.fly && blocks(t) && hypot(t.x - x, t.y - y) < r + 0.28)
+    return true
+  }
+  function free(x, y, r, but) {
+    return open(x, y, r) && !things.some(t => t !== but && t !== held && !t.fly && blocks(t) && hypot(t.x - x, t.y - y) < r + 0.28)
   }
   function move(o, dx, dy, r = thick) {
+    const fits = o === held ? open : free
     const n = Math.ceil(hypot(dx, dy) / 0.15) || 1
     let moved = true
     for (let i = 0; i < n; i++) {
-      if (free(o.x + dx / n, o.y, r, o)) o.x += dx / n
+      if (fits(o.x + dx / n, o.y, r, o)) o.x += dx / n
       else moved = false
-      if (free(o.x, o.y + dy / n, r, o)) o.y += dy / n
+      if (fits(o.x, o.y + dy / n, r, o)) o.y += dy / n
       else moved = false
     }
     return moved
+  }
+  // The tool can hold a barrel right against us at a wall. Let it roll
+  // aside on release. The single square at the gate must stay open too.
+  function settle(t) {
+    const clear = (x, y) => rows[floor(y)]?.[floor(x) + 1] !== 'G' &&
+      hypot(me.x - x, me.y - y) >= thick + .28 && free(x, y, .2, t)
+    if (clear(t.x, t.y)) return true
+    const from = hypot(me.x - t.x, me.y - t.y) < thick + .28 ? me : t
+    for (const d of [.6, .9, 1.2]) for (let k = 0; k < 16; k++) {
+      const a = me.a + (k % 2 ? -1 : 1) * Math.ceil(k / 2) * PI / 8
+      const x = from.x + d * cos(a), y = from.y + d * sin(a)
+      if (!clear(x, y) || cast(rows, from.x, from.y, cos(a), sin(a)).away < d) continue
+      Object.assign(t, { x, y })
+      return true
+    }
+    return false
   }
   const sees = (a, b) => {
     const d = hypot(b.x - a.x, b.y - a.y) || 1e-6
@@ -158,14 +178,18 @@ export function rooms(kind, random = Math.random) {
       }
     } else {
       if (second) {
-        if (held) Object.assign(held, { fly: null }), held = null
-        else held = ahead(5, 0.18, t => t.kind === 'barrel' && !t.fly) ?? null
+        if (held) {
+          if (settle(held)) held = null
+        } else held = ahead(5, 0.18, t => t.kind === 'barrel' && !t.fly) ?? null
       }
       if (held) {
         // It comes to the tool and hangs in front of it.
         const far = min(0.85, cast(rows, me.x, me.y, cos(me.a), sin(me.a)).away - 0.25), pull = min(1, dt * 9)
-        held.x += (me.x + cos(me.a) * far - held.x) * pull
-        held.y += (me.y + sin(me.a) * far - held.y) * pull
+        // Lift over the other barrels. At a corner pull it in close
+        // before reaching past the wall again.
+        const dx = (me.x + cos(me.a) * far - held.x) * pull, dy = (me.y + sin(me.a) * far - held.y) * pull
+        if (open(held.x + dx, held.y + dy, .2)) move(held, dx, dy, .2)
+        else move(held, (me.x - held.x) * pull, (me.y - held.y) * pull, .2)
         if (act) {
           held.fly = { x: cos(me.a) * 11, y: sin(me.a) * 11 }
           me.swing = 0.25
@@ -179,16 +203,13 @@ export function rooms(kind, random = Math.random) {
           const hit = things.find(o => o.kind === 'hopper' && hypot(o.x - t.x, o.y - t.y) < 0.5)
           if (hit) knock(hit)
           const x = t.x + t.fly.x * dt / n, y = t.y + t.fly.y * dt / n
-          if (wall(x, y) || hypot(t.fly.x, t.fly.y) < 1) t.fly = null
+          if (!free(x, y, .2, t) || hypot(t.fly.x, t.fly.y) < 1) t.fly = null
           else Object.assign(t, { x, y })
           if (t.fly) t.fly = { x: t.fly.x * (1 - 1.1 * dt / n), y: t.fly.y * (1 - 1.1 * dt / n) }
         }
-        // Whatever stops against a wall rolls back a little.
-        if (!t.fly && !free(t.x, t.y, 0.2, t)) for (const [a, b] of [[0.3, 0], [-0.3, 0], [0, 0.3], [0, -0.3]]) if (free(t.x + a, t.y + b, 0.2, t)) {
-          t.x += a
-          t.y += b
-          break
-        }
+        // Against a packed corner the shot can stop at our feet with
+        // nowhere to roll. Keep it on the tool so we can try another way.
+        if (!t.fly && !settle(t) && !held && hypot(me.x - t.x, me.y - t.y) < thick + .28) held = t
       }
     }
     for (const t of things.filter(t => t.kind === 'hopper')) {
