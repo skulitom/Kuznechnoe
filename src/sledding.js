@@ -125,14 +125,15 @@ export function sledPlay({ s, player, friends = () => [], slot = () => 0, indoor
   }
 
   // The two ends can both be on open ground with a fence between them.
-  function clear(at, far) {
-    const y = player.surface(s.x, s.z), steps = max(1, Math.ceil(far / .15))
+  function clear(at, far, y = player.surface(s.x, s.z)) {
+    const steps = max(1, Math.ceil(far / .15))
     for (let i = 1; i <= steps; i++) {
       const t = i / steps
       if (player.sled.stops(s.x + (at.x - s.x) * t, s.z + (at.z - s.z) * t, y + (at.y - y) * t)) return false
     }
     return true
   }
+  const hitch = front => trail({ x: s.x, z: s.z, vx: 0, vz: 0 }, front, .1)
   // A friend's sled with room behind them, right here and no faster than your legs.
   function target(pocketDisc = false) {
     if (!free()) return
@@ -146,6 +147,10 @@ export function sledPlay({ s, player, friends = () => [], slot = () => 0, indoor
       const dx = at.x - s.x, dz = at.z - s.z, far = hypot(dx, dz)
       if (far > least || far > .7 && (-dx * sin(s.yaw) - dz * cos(s.yaw)) < .55 * far) continue
       if (!clear(at, far)) continue
+      // A rider approaching from the side can reach the driver even
+      // when the back seat, or the disc at arm's length, is in a wall.
+      const place = act === 'train' ? { ...hitch(at), y: at.y } : riderAt(p.slot)
+      if (!clear(place, hypot(place.x - s.x, place.z - s.z))) continue
       least = far
       best = { slot: p.slot, act, far }
     }
@@ -164,7 +169,7 @@ export function sledPlay({ s, player, friends = () => [], slot = () => 0, indoor
     let at
     if (disc) {
       const front = spotOf(lead)
-      tail = trail({ x: s.x, z: s.z, vx: 0, vz: 0 }, front, .1)
+      tail = hitch(front)
       // Start at the speed of the person in front, even after a long step into reach.
       tail.vx = tail.wx = front.wx ?? front.vx ?? 0
       tail.vz = tail.wz = front.wz ?? front.vz ?? 0
@@ -302,7 +307,7 @@ export function sledPlay({ s, player, friends = () => [], slot = () => 0, indoor
   }
   function hang(dt, right, back, pull) {
     const spot = spotOf(lead), before = tail
-    if (!spot) return !!letGo()
+    if (!spot || hypot(spot.x - s.x, spot.z - s.z) > 7) return !!letGo()
     tail = trail(tail, spot, dt)
     // Swinging round, the last one is faster than the first, but not by a lot.
     const most = 1.4 * hypot(spot.vx ?? 0, spot.vz ?? 0) + 1.5, fast = hypot(tail.wx, tail.wz)
@@ -310,11 +315,13 @@ export function sledPlay({ s, player, friends = () => [], slot = () => 0, indoor
     const speed = min(fast, most), at = { ...tail, ...lies(tail, spot.y) }
     // Something in the way, or a turn too sharp for the arms. One late picture or message is not a turn.
     strain = abs(tail.bent) > whip && speed > 5 ? strain + min(dt, .06) : 0
-    if (hypot(spot.x - s.x, spot.z - s.z) > 7 || player.sled.stops(at.x, at.z, at.y) || strain > .16) {
-      if (player.sled.stops(at.x, at.z, at.y)) tail = { ...before, yaw: tail.yaw }
+    const far = hypot(at.x - s.x, at.z - s.z)
+    if (!clear(at, far, seat.y)) {
+      tail = before
       return !!letGo()
     }
-    const moved = hypot(at.x - s.x, at.z - s.z) > .001 || abs(at.y - seat.y) > .001 || abs(wrap(at.yaw - seat.yaw)) > .001
+    if (strain > .16) return !!letGo()
+    const moved = far > .001 || abs(at.y - seat.y) > .001 || abs(wrap(at.yaw - seat.yaw)) > .001
     settle(at)
     Object.assign(s.ride, { tip: at.tip, bank: at.bank, speed, skid: min(1, abs(sin(tail.bent)) * speed / 5) })
     return help(dt, right, back, pull, speed) || moved
@@ -327,7 +334,10 @@ export function sledPlay({ s, player, friends = () => [], slot = () => 0, indoor
     // Thrown off together. The news of it can come a moment after the stop.
     rushed = max(s.ride.speed, rushed - 6 * dt)
     const thrown = p?.sweep != null && rushed > 2.5
-    if (thrown || taken || !at || hypot(at.x - s.x, at.z - s.z) > 7) {
+    // A late position can be a whole fence away. Get off at the last
+    // clear position before moving the rider or their exit.
+    const far = at ? hypot(at.x - s.x, at.z - s.z) : Infinity
+    if (thrown || taken || far > 7 || far > .001 && !clear(at, far, seat.y)) {
       if (thrown) tumble(rushed, seat.yaw)
       else {
         player.toggleSeat()
@@ -335,10 +345,11 @@ export function sledPlay({ s, player, friends = () => [], slot = () => 0, indoor
       }
       return true
     }
-    const moved = hypot(at.x - s.x, at.z - s.z) > .001 || abs(at.y - seat.y) > .001 || abs(wrap(at.yaw - seat.yaw)) > .001
+    const moved = far > .001 || abs(at.y - seat.y) > .001 || abs(wrap(at.yaw - seat.yaw)) > .001
     settle(at)
-    // With its end in a wall there is still room to stand up in the middle.
-    if (player.sled.stops(at.x, at.z, at.y)) {
+    // An obstacle can appear behind an already seated passenger.
+    // Keep the exit in the middle of the stationary sled in that case.
+    if (far <= .001 && player.sled.stops(at.x, at.z, at.y)) {
       const { x, z } = placeOf(lead)
       Object.assign(seat.exit, { x, z })
     }

@@ -468,6 +468,44 @@ test('a wall between friends blocks joining a sled, even if it appears after the
   assert.ok(!b.s.seat && !b.s.ride)
 })
 
+test('boarding from the side needs room where the passenger will sit', () => {
+  for (const make of [sledId, discId]) {
+    const game = hill(2, 0), [a, b] = game.everybody
+    a.s.food = make
+    a.play.press()
+    Object.assign(b.s, { x: 1.4, z: 0, yaw: PI / 2, food: make === discId ? discId : null })
+    game.run(.2)
+    const offer = b.play.target()
+    assert.equal(offer.act, make === discId ? 'train' : 'behind')
+    // Both players are on the open side. Only the seat is in the wall.
+    b.player.sled.stops = (x, z) => z > .08
+    assert.equal(b.play.target(), undefined)
+    assert.equal(b.play.join(offer), false)
+    assert.ok(!b.s.ride && !b.s.seat)
+  }
+})
+
+test('a late position cannot pull a passenger or a trailing disc across a fence', () => {
+  for (const make of [sledId, discId]) {
+    const game = hill(2, 0), [a, b] = game.everybody
+    a.s.food = make
+    a.play.press()
+    Object.assign(b.s, { x: 0, z: 1.4, food: make === discId ? discId : null })
+    game.run(.2)
+    assert.ok(b.play.join())
+    game.run(.3)
+    const before = b.s.z
+    b.player.sled.stops = (x, z) => z <= -.13 && z >= -.5
+    a.s.z = -6.1
+    game.tell()
+    b.play.step(.04)
+    b.play.drive(.04, 0, 0)
+    assert.equal(b.s.z, before)
+    if (make === discId) assert.ok(b.s.ride.own)
+    else assert.ok(!b.s.ride && !b.s.seat)
+  }
+})
+
 test('joining and letting go in one frame cannot launch a stationary disc', () => {
   const game = hill(2, 0), [a, b] = game.everybody
   a.s.food = discId
