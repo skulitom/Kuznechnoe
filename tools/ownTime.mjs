@@ -6,7 +6,7 @@ import { afterEach, beforeEach, test as nodeTest } from 'node:test'
 
 export function ownTime() {
   const { setImmediate } = globalThis, timers = new Set(), origin = Date.now()
-  let now = origin, number = 0, sealing = 0, running = null, wake = null
+  let now = origin, number = 0, sealing = 0, idle, running = null, wake = null
   Date.now = () => now
   performance.now = () => now - origin
   // As in Node, a wait is at least one whole millisecond.
@@ -25,15 +25,19 @@ export function ownTime() {
   for (const name of ['digest', 'importKey', 'encrypt', 'decrypt']) {
     const work = subtle[name].bind(subtle)
     subtle[name] = (...what) => {
-      sealing++
-      return work(...what).finally(() => sealing--)
+      if (sealing++ === 0) idle = Promise.withResolvers()
+      return work(...what).finally(() => { if (--sealing === 0) idle.resolve() })
     }
   }
 
   async function run(mine) {
     while (running === mine) {
-      do await new Promise(done => setImmediate(done))
-      while (sealing)
+      // Wait for the whole batch instead of polling it on every turn.
+      // Give its callbacks a turn to start more work before advancing time.
+      do {
+        if (sealing) await idle.promise
+        await new Promise(done => setImmediate(done))
+      } while (sealing)
       if (running !== mine) return
       let next = null
       for (const timer of timers) if (!next || timer.at < next.at || (timer.at === next.at && timer.n < next.n)) next = timer
