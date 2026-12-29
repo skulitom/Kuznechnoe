@@ -22,6 +22,68 @@ function visit(t, data = {}, game = 'tuesday') {
   return { bag, load, s, groceries }
 }
 
+function folding(t, pages) {
+  const { s, bag, load, groceries } = visit(t, { food: { tetrad: pages } })
+  Object.assign(s, { mode: 'walk', food: 'tetrad' })
+  let refused = 0
+  const meals = foodPlay({ s, bag, player: {}, fits: id => fits(s, bag, id),
+    refuse() { refused++ },
+    hold(id) { s.food = id; meals.held() } })
+  meals.held()
+  return { s, bag, load, groceries, meals, refused: () => refused }
+}
+
+test('a paper plane needs a pocket unless it replaces the last page or joins a stack', t => {
+  for (const [pages, planes, allowed] of [[2, 0, false], [1, 0, true], [2, 1, true]]) {
+    const { s, bag, load, groceries, meals, refused } = folding(t, pages)
+    if (planes) bag.buyFood('samolyotik')
+    groceries(space(bag) - 1 - planes)
+    assert.equal(kinds(s, bag).length, space(bag))
+    meals.press()
+    meals.step(5)
+    meals.step(5)
+    assert.equal(refused(), Number(!allowed))
+    assert.equal(bag.portions('samolyotik'), planes + Number(allowed))
+    assert.equal(load().portions('tetrad'), pages - Number(allowed))
+    assert.equal(s.mealMore, false)
+    assert.ok(kinds(s, bag).length <= space(bag))
+  }
+})
+
+test('a last page cannot free a pocket twice or overflow a saved stack of planes', t => {
+  const { bag, groceries, meals } = folding(t, 1)
+  groceries(space(bag) - 1)
+  const release = bag.reserve('tetrad', 12)
+  assert.ok(!meals.press())
+  release()
+  assert.ok(meals.press())
+  meals.step(5)
+  assert.equal(bag.portions('samolyotik'), 1)
+
+  const old = folding(t, 1)
+  old.bag.buyFood('samolyotik', roomFor)
+  old.meals.press()
+  old.meals.step(5)
+  assert.equal(old.bag.portions('tetrad'), 1)
+  assert.equal(old.bag.portions('samolyotik'), roomFor)
+  assert.equal(old.load().portions('tetrad'), 1)
+})
+
+test('a fold checks the packet limit again when a pickup starts during the animation', t => {
+  const { bag, meals } = folding(t, 2)
+  bag.buyFood('alenka', food('alenka').portions * (roomFor - 2))
+  assert.ok(meals.press())
+  const release = bag.reserve('buratino', food('buratino').portions)
+  meals.step(5)
+  assert.equal(foodCount(bag), roomFor)
+  assert.equal(bag.portions('tetrad'), 2)
+  release()
+  assert.ok(meals.press())
+  meals.step(5)
+  assert.equal(foodCount(bag), roomFor)
+  assert.equal(bag.portions('samolyotik'), 1)
+})
+
 test('a rope in transit keeps the last pocket and cannot be collected or handed over twice', t => {
   for (const outcome of ['yes gone 1', 'no', 'leave', 'all', 'adopt']) {
     const { s, bag, load, groceries } = visit(t)

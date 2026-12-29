@@ -5876,7 +5876,7 @@ async function start(resumeView, intent, lobby) {
     world.residents.whistle(who)
     world.cats.whistle(who === s ? undefined : who.slot)
   }
-  meals = foodPlay({ s, player, bag, fits: room,
+  meals = foodPlay({ s, player, bag, fits: room, refuse,
     blow() {
       whistle(s)
       friends.sign('whistle')

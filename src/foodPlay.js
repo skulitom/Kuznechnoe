@@ -12,7 +12,7 @@ const crunchy = id => crisp.has(id) || /^(chips|snack|hanging)-/.test(id) || /^s
 // Buying what is under the crosshair in a shop, and eating it wherever you
 // like. `s.food` is in the hand, with `s.foodLeft` goes left in this one. A
 // press is one go, and holding on carries on to the last bite in the bag.
-export function foodPlay({ s, player, bag, inside, hold, sound = () => {}, tasted = () => {}, after = () => null, aim = aimedWare, fits = () => true, blow = () => {}, pop = () => {} }) {
+export function foodPlay({ s, player, bag, inside, hold, sound = () => {}, tasted = () => {}, after = () => null, aim = aimedWare, fits = () => true, refuse = () => {}, blow = () => {}, pop = () => {} }) {
   let bought = 0, spent = 0, goes = 0
   let finishing = false, ready = 0, afterSugar = false, nextPack = null
   s.food ??= null
@@ -63,8 +63,20 @@ export function foodPlay({ s, player, bag, inside, hold, sound = () => {}, taste
     s.mealRound = 0
     s.foodLeft = s.food ? left(s.food, bag.portions(s.food)) : 0
   }
+  // Finishing one notebook frees a packet. Only finishing the whole
+  // stack frees its pocket. A pickup can start while the page is folding.
+  function canFold() {
+    const pages = bag.portions('tetrad') + (bag.incoming?.get('tetrad') ?? 0)
+    const planes = bag.portions('samolyotik') + (bag.incoming?.get('samolyotik') ?? 0)
+    if (planes < roomFor && (pages === 1 || fits('samolyotik')) &&
+        (left('tetrad', pages) === 1 || foodCount(bag) < roomFor)) return true
+    s.mealMore = false
+    refuse()
+    return false
+  }
   function use() {
     if (!s.food || !edible(s.food) || eating() || busy() || !(s.foodLeft > keeps(s.food)) || s.fling < Infinity || s.strewing < strewTime) return
+    if (s.food === 'tetrad' && !canFold()) return
     // Keep a quick tap while the other hand still has the sugar. Lifting
     // the glass too early would hide the cube before it fell in.
     afterSugar = s.food === 'home-tea' && !!s.tea?.addingSugar
@@ -171,7 +183,7 @@ export function foodPlay({ s, player, bag, inside, hold, sound = () => {}, taste
       if (s.mealAge >= mealTime.fold) {
         s.mealAge = Infinity
         s.mealMore = false
-        if (bag.usePortion(id)) hold('samolyotik')
+        if (canFold() && bag.usePortion(id)) hold('samolyotik')
       }
       return true
     }
