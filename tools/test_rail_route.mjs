@@ -2,8 +2,10 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { PerspectiveCamera, Scene, Vector3 } from 'three'
 import { freightTraffic, placeTrain } from '../src/freight.js'
-import { atmosphere } from '../src/atmosphere.js'
+import { atmosphere, outdoorMaterials } from '../src/atmosphere.js'
+import { sceneOutput } from '../src/sceneOutput.js'
 import { throughTrainModel, freightLength } from '../src/throughTrainModel.js'
+import { programKind } from '../src/warmUp.js'
 import { terrain as H, town, visitor } from './land.mjs'
 import { gate, levelCrossing, trackPosition } from '../src/levelCrossing.js'
 import { places } from '../src/places.js'
@@ -195,6 +197,57 @@ test('the first freight approaches the walker and keeps moving across changes of
   assert.equal(later.direction, -1)
   assert.ok(Math.abs(first.head - later.head - 280) < .001)
   assert.equal(fixture().run({ ...walk, yaw: 0 }, 1).cargo, 'gravel')
+})
+
+test('both trains cross the fade distance with the materials and wheel programs prepared during loading', () => {
+  for (const yaw of [0, -Math.PI]) {
+    const scene = new Scene(), climate = atmosphere(), ready = new Set()
+    const crossing = { update() {}, blocked: () => false }
+    const weather = outdoorMaterials(climate, true)
+    const train = freightTraffic(scene, { route, crossing }, material => {
+      weather.prepare(material)
+      ready.add(material)
+    }, climate)
+    const output = sceneOutput({}, weather.prepare, weather.variant)
+    output.attach(scene)
+    const samples = train.prepare(output.prepare)
+    assert.equal(scene.children.length, 0, 'no train on the line during preparation')
+    const glow = samples.find(o => o.isPoints)
+    const types = samples.filter(o => o.isMesh).map(o => ({
+      material: o.material, key: o.material.customProgramCacheKey(), kind: programKind(o),
+      transparent: o.material.transparent, version: o.material.version,
+    }))
+    assert.equal(types.length, 6)
+    assert.equal(ready.size, 4)
+    climate.dusk.value = 1
+    const s = { ...walk, yaw }
+    for (let i = 0; i < 180; i++) train.step(s, .1)
+    const { x, z } = train.status()
+    const seen = new Set()
+    for (const distance of [100, 1280, 1300, 100]) {
+      train.draw(observer(x + distance, z))
+      scene.traverseVisible(o => {
+        if (o.isPoints) {
+          assert.equal(o.material.vertexShader, glow.material.vertexShader)
+          assert.equal(o.material.fragmentShader, glow.material.fragmentShader)
+          assert.equal(o.material.customProgramCacheKey(), glow.material.customProgramCacheKey())
+          seen.add(glow)
+        }
+        if (!o.isMesh) return
+        const m = o.material
+        const sample = types.find(a => a.material === m && a.kind === programKind(o))
+        assert.ok(sample && ready.has(m))
+        assert.equal(m.customProgramCacheKey(), sample.key)
+        assert.equal(sample.transparent, distance > 1100)
+        assert.equal(m.transparent, sample.transparent)
+        assert.equal(m.version, sample.version)
+        assert.ok(m.forceSinglePass)
+        assert.ok(m.transparent ? m.opacity > 0 && m.opacity < 1 : m.opacity === 1)
+        seen.add(sample)
+      })
+    }
+    assert.equal(seen.size, 7)
+  }
 })
 
 test('the searchlight follows each leading cab, lights the track at night and leaves the fire lights alone', () => {

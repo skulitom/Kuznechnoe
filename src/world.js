@@ -1076,6 +1076,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     // Asking for their first uniforms mid-walk can wait for the whole
     // street that went to the driver before them.
     const effects = [showLightning.prepare(), ...prepareWildlife(warmMist)], gestures = [], actions = []
+    if (freight?.prepare) effects.push(...freight.prepare(output.prepare))
     const { sheet } = grassTrail(scene).paths
     if (sheet) effects.push(sheet)
     if (!coarse) {

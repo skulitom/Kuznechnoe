@@ -393,14 +393,18 @@ function tailDisc({ box, rod }) {
   rod([-6.618, 1.41, 1.107], [-6.626, 1.41, 1.107], .118, 0xef4231, 16)
 }
 
-// Distances measured from the rail crowns. The M62 with jaw-type trucks
-// has 8.60 m between pivots and a 4.20 m wheelbase on each truck.
-// See the technical table at ru.wikipedia.org/wiki/М62_(тепловоз).
-export function throughTrainModel(direction = 1) {
-  const north = direction < 0, wagon = north ? emptyGondola : gravelWagon
+export function trainPaint() {
   const enamel = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide })
   const light = new T.MeshLambertMaterial({ color: 0xffe8b6, emissive: 0xffcf83, emissiveIntensity: 1.26 })
   light.userData.cabin = true
+  return { enamel, light }
+}
+
+// Distances measured from the rail crowns. The M62 with jaw-type trucks
+// has 8.60 m between pivots and a 4.20 m wheelbase on each truck.
+// See the technical table at ru.wikipedia.org/wiki/М62_(тепловоз).
+export function throughTrainModel(direction = 1, { enamel, light } = trainPaint()) {
+  const north = direction < 0, wagon = north ? emptyGondola : gravelWagon
   const matrix = new T.Matrix4()
   function gear(axles, radius) {
     const frame = suspension(axles, radius), wheels = wheelset(radius)

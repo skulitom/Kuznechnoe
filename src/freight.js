@@ -1,7 +1,7 @@
-import { Frustum, Group, MathUtils, Matrix4, Quaternion, Sphere, Vector3 } from 'three'
+import { Frustum, Group, InstancedMesh, MathUtils, Matrix4, Mesh, Quaternion, Sphere, Vector3 } from 'three'
 import { story } from './gameMode.js'
 import { gravelDeparture as departure, morningCollection as ordinaryFrom } from './storyClock.js'
-import { throughTrainModel, freightLength } from './throughTrainModel.js'
+import { throughTrainModel, freightLength, metalwork, trainPaint } from './throughTrainModel.js'
 import { locomotiveLight } from './locomotiveLight.js'
 import { halt, stationLimit, stopMark, wagonPlace } from './pressTrain.js'
 
@@ -294,17 +294,41 @@ export function freightTraffic(scene, { route, crossing, entrances }, prepare, c
     return near.distance < 1.94 && ahead > -freightLength - .35 && ahead < 1 + 1.6 * speed
   }
 
-  function build() {
-    const cars = throughTrainModel(direction), group = new Group(), paint = new Set()
-    group.add(...cars)
-    group.traverse(o => { if (o.material) paint.add(o.material) })
-    for (const mat of paint) {
+  // Fading changes the program for both the body and the lights. Keep
+  // both sets ready even when the first glimpse is through a far window.
+  function finish(transparent) {
+    const paint = trainPaint()
+    for (const mat of [paint.enamel, paint.light]) {
       mat.forceSinglePass = true
+      mat.transparent = transparent
       prepare(mat)
     }
+    return paint
+  }
+  const solid = finish(false), fading = finish(true)
+  function samples(prepareOutput) {
+    // One piece of the same painted steel covers the hull, instanced
+    // wheels and lamps without building either train during loading.
+    const part = metalwork(), group = new Group()
+    part.box(0, 0, 0, 1, 1, 1, 0xffffff)
+    const shape = part.finish()
+    for (const { enamel, light } of [solid, fading]) {
+      group.add(new Mesh(shape, enamel), new InstancedMesh(shape, enamel, 1), new Mesh(shape, light))
+    }
+    for (const mesh of group.children) mesh.receiveShadow = true
+    if (climate) locomotiveLight(group, climate)
+    // The samples never join the scene. Give them the same colour
+    // conversion that the scene adds to each arriving train.
+    for (const { material } of group.children) prepareOutput(material)
+    return group.children
+  }
+
+  function build() {
+    const cars = throughTrainModel(direction, solid), group = new Group()
+    group.add(...cars)
     const light = climate && locomotiveLight(cars[0], climate)
     scene.add(group)
-    const service = { group, cars, paint, light }
+    const service = { group, cars, paint: solid, light }
     services.set(direction, service)
     return service
   }
@@ -323,15 +347,17 @@ export function freightTraffic(scene, { route, crossing, entrances }, prepare, c
     if (active) active.group.visible = false
     if (layover > 0 || !opacity) return
     active = services.get(direction) ?? build()
-    const { group, cars, paint, light } = active
+    const { group, cars, light } = active
     group.visible = true
-    for (const mat of paint) {
-      if (mat.transparent !== (opacity < 1)) {
-        mat.transparent = opacity < 1
-        mat.needsUpdate = true
-      }
-      mat.opacity = opacity
+    const paint = opacity < 1 ? fading : solid
+    if (active.paint !== paint) {
+      group.traverse(o => {
+        if (o.material === active.paint.enamel) o.material = paint.enamel
+        else if (o.material === active.paint.light) o.material = paint.light
+      })
+      active.paint = paint
     }
+    paint.enamel.opacity = paint.light.opacity = opacity
     placeTrain(cars, route, head, direction)
     light?.(camera, opacity)
   }
@@ -354,5 +380,5 @@ export function freightTraffic(scene, { route, crossing, entrances }, prepare, c
   function perch(slot) {
     if (service) return wagonPlace(route, head, direction, slot)
   }
-  return { step, draw, blocked, status, nearby, perch }
+  return { step, draw, blocked, status, nearby, perch, prepare: samples }
 }
