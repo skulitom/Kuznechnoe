@@ -9,6 +9,26 @@ export function stick(x = 0, y = 0, bend = 1) {
   const out = Math.min(1, (size - rest) / (1 - rest)) ** bend / size
   return [x * out, y * out]
 }
+
+// Left and right change a focused value. Up and down stay available to
+// leave the field. A missing recipient is a prompt, never a destination.
+export function adjustField(field, by) {
+  if (field.disabled || !by) return false
+  if (field.type === 'range') {
+    by < 0 ? field.stepDown() : field.stepUp()
+    field.dispatchEvent(new Event('input', { bubbles: true }))
+  } else if (field.tagName === 'SELECT') {
+    const choices = [...field.options].filter(o => o.value && !o.disabled)
+    const at = choices.findIndex(o => o.value === field.value)
+    const next = at < 0 ? choices.at(by < 0 ? -1 : 0) : choices[at + by]
+    if (next) {
+      field.value = next.value
+      field.dispatchEvent(new Event('change', { bubbles: true }))
+    }
+  } else return false
+  return true
+}
+
 // An embedded game may expose the API but block it by Permissions Policy.
 // Treat that as a disconnect and avoid triggering a violation every frame.
 function standardPads(read = () => navigator.getGamepads?.() ?? []) {

@@ -64,7 +64,7 @@ import { treadOf, wetnessOf } from './tread.js'
 import { onRink } from './centralPlan.js'
 import { actionPrompt, choose, focusPosition, sameOffer, tappedOffer } from './offers.js'
 import { warePosition } from './wares.js'
-import { gamepad, plugged } from './gamepad.js'
+import { adjustField, gamepad, plugged } from './gamepad.js'
 import { WalkKeys } from './walkKeys.js'
 import { walkKeyboard } from './walkKeyboard.js'
 import { wristGlance } from './wristGlance.js'
@@ -5527,7 +5527,7 @@ function navigate(groundStep, preview) {
   }
   // In a panel the D-pad goes from button to button by where they are on the screen.
   function focusOn(box, dx = 0, dy = 0) {
-    const all = [...box.querySelectorAll('button:not(:disabled), a[href], input, summary, .placing [role=button]')].filter(n => n.checkVisibility())
+    const all = [...box.querySelectorAll('button:enabled, a[href], input:enabled, select:enabled, summary, .placing [role=button]')].filter(n => n.checkVisibility())
     const from = all.find(n => n === document.activeElement)
     const middle = n => {
       const b = n.getBoundingClientRect()
@@ -5577,10 +5577,8 @@ function navigate(groundStep, preview) {
     }
     if (box) {
       const at = document.activeElement
-      if (way?.[0] && at?.type === 'range' && box.contains(at)) {
-        way[0] < 0 ? at.stepDown() : at.stepUp()
-        at.dispatchEvent(new Event('input', { bubbles: true }))
-      } else if (way) focusOn(box, ...way)
+      if (way?.[0] && box.contains(at) && adjustField(at, way[0])) return
+      if (way) focusOn(box, ...way)
       else if (b === 'a') box.contains(document.activeElement) && document.activeElement.click()
       else if (b === 'b') modal.open ? phone.back() || modal.close() : closeMenus()
       return

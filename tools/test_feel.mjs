@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { gamepad, plugged, stick } from '../src/gamepad.js'
+import { adjustField, gamepad, plugged, stick } from '../src/gamepad.js'
 import { mouseLook, walkLens } from '../src/mouseLook.js'
 import { firm } from '../src/tread.js'
 import { eyeHeight, walker } from '../src/walk.js'
@@ -102,6 +102,42 @@ test('stopping cancels a pending step and losing focus cancels all input', () =>
 })
 
 const pad = more => ({ index: 0, connected: true, mapping: 'standard', axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })), ...more })
+
+test('the D-pad picks a gift recipient without moving onto a preset or selecting the placeholder', () => {
+  const chosen = []
+  const field = {
+    tagName: 'SELECT', value: '', options: ['', '0', '2', '1'].map(value => ({ value })),
+    dispatchEvent(event) {
+      assert.equal(event.type, 'change')
+      assert.ok(event.bubbles)
+      chosen.push(this.value)
+    },
+  }
+  for (const by of [1, 1, 1, 1, -1]) assert.equal(adjustField(field, by), true)
+  assert.deepEqual(chosen, ['0', '2', '1', '2'])
+  // A departure has reset the selection. Either direction can start again.
+  field.options.splice(2, 1)
+  field.value = ''
+  for (const by of [-1, -1, -1]) adjustField(field, by)
+  assert.deepEqual(chosen.slice(4), ['1', '0'])
+  field.disabled = true
+  assert.equal(adjustField(field, 1), false)
+  assert.equal(field.value, '0')
+})
+
+test('a horizontal pad press still adjusts a slider and leaves ordinary buttons to navigation', () => {
+  const changes = []
+  const range = {
+    type: 'range', value: 5,
+    stepDown() { this.value-- },
+    stepUp() { this.value++ },
+    dispatchEvent(event) { changes.push([event.type, this.value]) },
+  }
+  assert.equal(adjustField(range, -1), true)
+  assert.equal(adjustField(range, 1), true)
+  assert.deepEqual(changes, [['input', 4], ['input', 5]])
+  assert.equal(adjustField({ tagName: 'BUTTON' }, 1), false)
+})
 
 test('a worn stick rests in the middle, and the way out is even', () => {
   assert.deepEqual(stick(.1, -.1), [0, 0])
