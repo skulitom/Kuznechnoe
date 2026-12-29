@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { frameBudget } from './frameBudget.js'
+import { frameBudget, slowStep } from './frameBudget.js'
 import { quickSheets } from './sheetUpload.js'
 import { skipHidden, skipStill } from './stillScene.js'
 
@@ -133,13 +133,13 @@ export function frameSizing({ renderer, camera, software, small, sharpest, resol
         // A run (above the usual 3.8 m/s walk), or about 86 degrees/s.
         fast = consecutive && (distance > .0045 * ms || angle > .0015 * ms)
       }
-      // The resolution budget ignores very long gaps in case the tab was
-      // hidden. Several in a row while moving are good evidence the card
-      // cannot draw the town twice. Only restore reflections after a
-      // sustained run of smooth steps or turns.
+      // Several long gaps while moving are good evidence the card
+      // cannot keep up. Only restore reflections after a sustained
+      // run of smooth steps or turns.
+      const delayed = walk && consecutive && slowStep(ms)
       if (!small) {
         if (slowSteps < stallFrames) {
-          slowSteps = walk && consecutive && ms >= 250 && ms < 10000 ? slowSteps + 1 : 0
+          slowSteps = delayed ? slowSteps + 1 : 0
         } else if (walk && consecutive) {
           smoothSteps = ms > 0 && ms < 64 ? smoothSteps + 1 : 0
           if (smoothSteps === 90) slowSteps = smoothSteps = 0
@@ -151,7 +151,7 @@ export function frameSizing({ renderer, camera, software, small, sharpest, resol
       lastYaw = yaw
       lastPitch = pitch
       lastTime = frameTime
-      if (budget.frame(consecutive, frameTime, fast)) {
+      if (budget.frame(consecutive, frameTime, fast, delayed && slowSteps >= stallFrames)) {
         if (small) resize()
         else fitView()
       }

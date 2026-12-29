@@ -175,6 +175,43 @@ test('isolated delays, jumps and idle intervals leave desktop water alone', t =>
     view.draw(state, i % 12 ? 34 : 6486)
     assert.equal(view.slow, false)
   }
+  assert.deepEqual(view.sizes, [])
+})
+
+test('when every step stalls, try the existing minimum and restore full detail at rest', t => {
+  for (const [ratio, floor] of [[1, .7], [1.5, .75]]) {
+    const view = display(t, { ratio })
+    const state = { mode: 'walk', x: 0, z: 0, yaw: 0, pitch: 0 }
+    for (const [step, quicker] of [[.2, 1600], [-.2, 170], [.2, 1600]]) {
+      const start = view.sizes.length
+      let at = 0
+      for (let i = 0; i < 24; i++) {
+        state.x += step
+        // The first two full-size frames are still queued. One more
+        // expensive frame should not outweigh nine faster ones.
+        if (view.sizes.length > start) at++
+        view.draw(state, at <= 2 ? 2200 : at === 8 ? 2500 : quicker)
+      }
+      assert.deepEqual(view.sizes.slice(start), [floor])
+      view.draw(state, 500)
+      assert.deepEqual(view.sizes.slice(start), [floor, ratio])
+      assert.equal(view.canvas.style.transform, '')
+    }
+    assert.deepEqual(view.buffers, [])
+  }
+})
+
+test('restore sharpness if a smaller view does not speed up the turn', t => {
+  for (const ratio of [1, .6]) {
+    const view = display(t, { ratio })
+    const state = { mode: 'walk', x: 0, z: 0, yaw: 0, pitch: 0 }
+    for (let i = 0; i < 80; i++) {
+      state.yaw += .1
+      view.draw(state, i === 5 ? 3200 : 800)
+    }
+    assert.deepEqual(view.sizes, ratio === 1 ? [.7, 1] : [])
+    assert.deepEqual(view.buffers, [])
+  }
 })
 
 test('touch and software keep their own rendering policies', t => {
@@ -186,6 +223,7 @@ test('touch and software keep their own rendering policies', t => {
       view.draw(state, 300)
     }
     assert.equal(view.slow, false)
+    assert.deepEqual(view.sizes, [])
   }
 })
 

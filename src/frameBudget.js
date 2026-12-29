@@ -116,6 +116,9 @@ export function walkPicture() {
   return { drawn, uncover, clear }
 }
 
+// A longer interval can be a suspended tab, even in the middle of a turn.
+export const slowStep = ms => ms >= 250 && ms < 10000
+
 // Lower the drawing resolution on a graphics chip that cannot keep up, and
 // raise it again when there is room. Only an unbroken run of drawn animation
 // frames says anything about speed. A still view is redrawn less often.
@@ -130,11 +133,12 @@ export function frameBudget(top, { slow = 24, quick = 18, sample = 24, rest = 40
     retry = Math.min(rest * 4, retry * 2)
   }
   // Returns true when the canvas has to change size.
-  function frame(consecutive, now, fast = false) {
+  function frame(consecutive, now, fast = false, delayedStep = false) {
     const gap = last == null ? 0 : now - last
     last = now
-    // A long gap is loading, a hidden tab or a menu, not a slow frame.
-    if (!consecutive || gap <= 0 || gap > 400) {
+    // Ignore isolated waits for a menu or hidden tab. A desktop walk
+    // can also take more than 400 ms on every step.
+    if (!consecutive || gap <= 0 || gap > 400 && !delayedStep) {
       times.length = streak = slowTicks = 0
       // Let brief pauses in a turn pass without resizing the canvas.
       if ((trial || ratio < top) && now - lastDraw >= 350) {
@@ -150,7 +154,7 @@ export function frameBudget(top, { slow = 24, quick = 18, sample = 24, rest = 40
       return false
     }
     lastDraw = now
-    if (++streak < 5) return false
+    if (++streak < 5 && !delayedStep) return false
     // Count slower ticks within this sample. A reversal often slows
     // for one tick. A long gap still rules out a short trial.
     if (gap > 100) slowTicks = 2
@@ -160,10 +164,16 @@ export function frameBudget(top, { slow = 24, quick = 18, sample = 24, rest = 40
     // warrant a small trial. Judge it over the same number of frames.
     const sustained = slowTicks === 0 || (slowTicks === 1 && times.length >= 12)
     const short = sustained && !pause && (trial ? trial.motion : ratio === top)
-    if (times.length < (short ? Math.min(12, sample) : sample)) return false
-    // Missing every fourth refresh feels jerky even with a good median. Look
-    // at the 80th percentile so one or two long tasks still don't count.
-    const typical = times.sort((a, b) => a - b)[Math.floor(.8 * times.length)]
+    // Below four frames a second a full sample can take a minute.
+    // If the walk stays slow even with lighter water, try the minimum.
+    // Judge the result over twelve frames even if it helps immediately.
+    const stalled = trial ? trial.stalled : delayedStep && times.length >= 5 && times.every(slowStep)
+    const count = stalled && !trial ? 5 : stalled || short ? 12 : sample
+    if (times.length < Math.min(count, sample)) return false
+    // Use the median for a stalled walk. A few full-size pictures can
+    // still be queued. During ordinary motion the 80th percentile catches
+    // one missed refresh in four even with a smooth median.
+    const typical = times.sort((a, b) => a - b)[Math.floor((stalled ? .5 : .8) * times.length)]
     times.length = slowTicks = 0
     if (trial) {
       const { from, cost } = trial
@@ -194,10 +204,10 @@ export function frameBudget(top, { slow = 24, quick = 18, sample = 24, rest = 40
     }
     if (typical > slow && ratio > floor + 0.01) {
       const motion = short && ratio === top
-      trial = { from: ratio, cost: typical, motion }
-      if (motion) early = true
+      trial = { from: ratio, cost: typical, motion, stalled }
+      if (motion || stalled) early = true
       const scale = motion ? .9 : Math.min(.9, Math.max(.7, Math.sqrt(slow / typical)))
-      ratio = Math.max(floor, ratio * scale)
+      ratio = stalled ? floor : Math.max(floor, ratio * scale)
       calm = 0
       return true
     }
