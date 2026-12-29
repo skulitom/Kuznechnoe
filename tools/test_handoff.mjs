@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict'
-import { food } from '../src/foodPlan.js'
+import { food, roomFor } from '../src/foodPlan.js'
+import { foodPlay } from '../src/foodPlay.js'
+import { rodId } from '../src/fishPlan.js'
+import { fits } from '../src/lostPlan.js'
 import { play } from '../src/gameMode.js'
 import { handoffPlay, readGift, withinHands } from '../src/handoff.js'
 import { palPlay } from '../src/pals.js'
@@ -324,6 +327,51 @@ test('payment rolls back on explicit rejection after walking away, losing the co
     assert.equal(a.load().roubles, 1250, why)
     assert.equal(b.load().roubles, 1250, why)
     assert.deepEqual(a.gestures, [])
+  }
+})
+
+test('a shelf cannot charge for a replacement while a refused gift can still come back', () => {
+  for (const [id, packs] of [[rodId, 1], ['alenka', roomFor]]) {
+    const { a, b, deliver, finish } = pair()
+    const { s, player, bag } = a, { portions, price } = food(id)
+    const shop = foodPlay({ s, player, bag, hold() {}, fits: k => fits(s, bag, k) })
+    bag.buyFood(id, packs * portions)
+    assert.ok(a.exchange.give(1, id))
+    deliver()
+    deliver()
+    assert.equal(bag.portions(id), (packs - 1) * portions)
+    assert.equal(shop.buy({ ware: { id, price } }), 'full')
+    b.s.x += 5
+    finish()
+    assert.equal(bag.incoming.size, 0)
+    assert.equal(bag.portions(id), packs * portions)
+    assert.equal(a.load().portions(id), bag.portions(id))
+    assert.equal(a.load().roubles, 1250)
+  }
+})
+
+test('a pending gift holds only its remaining portions until the receipt or final timeout', () => {
+  for (const result of ['done', 'unknown', 'offline']) {
+    const { a, b, deliver, finish } = pair()
+    a.now = b.now = 0
+    a.bag.buyFood('alenka', 3)
+    assert.ok(a.exchange.give(1, 'alenka'))
+    deliver()
+    if (result === 'offline') a.offline = true
+    deliver()
+    if (result !== 'offline') {
+      a.now = 9000
+      a.exchange.step()
+      assert.equal(a.bag.incoming.get('alenka'), 3)
+      if (result === 'done') finish()
+      else {
+        a.now = 91000
+        a.exchange.step()
+      }
+    }
+    assert.equal(a.bag.incoming.size, 0)
+    assert.equal(a.bag.portions('alenka'), result === 'offline' ? 3 : 0)
+    assert.equal(b.bag.portions('alenka'), result === 'done' ? 3 : 0)
   }
 })
 

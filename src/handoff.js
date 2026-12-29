@@ -112,7 +112,13 @@ export function handoffPlay({ s, player, bag, friends, tosses, pickedUp, changed
     // Only packed hats can be given away. Keep the sender's cell local
     // in case the friend moves away before the delivery arrives.
     if (isHat(item.k)) offer.hatCell = { key: bag.slotFor(item.k), pos: bag.position(item.k) }
-    if (!tea) return tosses.handOver(item)
+    if (!tea) {
+      if (!tosses.handOver(item)) return false
+      // A refused gift comes back. Keep the space it just freed until
+      // the receipt, including the limit of one rod, rope or slider.
+      offer.release = tosses.reserve(item)
+      return true
+    }
     if (!canPour(tea === 'pocket') || !bag.pourTea()) return false
     if (s.food === 'thermos') s.foodLeft = bag.portions('thermos')
     return true
@@ -133,6 +139,7 @@ export function handoffPlay({ s, player, bag, friends, tosses, pickedUp, changed
   }
   function settle(result) {
     const { slot, item, tea, hatCell, paid, waiting, visit: intended } = outgoing
+    outgoing.release?.()
     outgoing = null
     if (result === 'done') {
       // A late receipt can arrive across town, or after a slot changed hands.
