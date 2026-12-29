@@ -4,6 +4,8 @@ import { apply, blocks, canLift, carriedAt, cushionBox, dens, flatAt, fresh, hel
 
 const { sin, cos, hypot, abs, atan2 } = Math
 const at3 = ([x, y, d]) => spot([x, d], y), floor = spot([0, 0]).y
+const seats = homes.filter(h => !h.back).map(h => at3(h.at))
+const seatedOn = (p, at) => abs((p.y ?? at.y) - at.y) < .4 && hypot(p.x - at.x, p.z - at.z) < .6
 
 // Building a house out of the big sofa cushions, alone or together. Each person carries one at a
 // time. The host has the last word, so that two people never pull at the same one.
@@ -66,8 +68,16 @@ export function fortPlay({ s, player, offBy, friends = () => [], slot = () => 0,
     }
     return best
   }
-  // Somebody sits on that part of the sofa.
-  const sitter = i => friends().some(p => p.seatYaw != null && hypot(p.x - at3(homes[i % 3].at).x, p.z - at3(homes[i % 3].at).z) < 0.6)
+  // Check both the cushion and its back against the latest seat, even
+  // while the person is still being drawn on the way to it.
+  function sitter(i) {
+    const at = seats[i % seats.length]
+    if (s.seat && seatedOn(s.seat, at)) return true
+    return friends().some(friend => {
+      const p = friend.told ?? friend
+      return p.seatYaw != null && seatedOn(p, at)
+    })
+  }
   const near = () => fort.list.some((_, i) => far(at3(pose(fort.list, i).at)) < 2.4)
 
   // Heard where it lands, or where it was.
@@ -77,6 +87,7 @@ export function fortPlay({ s, player, offBy, friends = () => [], slot = () => 0,
   }
   function perform(what, by) {
     const { act, n } = what, before = pose(fort.list, n)
+    if (act === 'lift' && fort.list[n].at === 'home' && sitter(n)) return false
     if (!apply(fort.list, what, by)) return false
     send(writeFort(fort.list))
     thump(act === 'lift' ? before : pose(fort.list, n), act)
@@ -131,8 +142,9 @@ export function fortPlay({ s, player, offBy, friends = () => [], slot = () => 0,
       const here = new Set([slot(), ...friends().map(p => p.slot)])
       list.forEach((p, i) => { if (p.at === 'held' && !here.has(p.by)) perform({ act: 'home', n: i }, p.by) })
     }
-    // The roof over my head has been taken away.
+    // The roof over my head, or the seat I just chose, was taken away.
     if (s.seat?.den != null && list[s.seat.den].at !== 'roof') player.toggleSeat(friends())
+    else if (s.seat && s.stairStep === flatStep && seats.some((at, i) => list[i].at !== 'home' && seatedOn(s.seat, at))) player.toggleSeat(friends())
     if (mine() < 0) fort.ghost = null
     return s.stairStep === flatStep && (settling > 0 || n >= 0 || list.some(p => p.at === 'held'))
   }

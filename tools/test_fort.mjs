@@ -200,6 +200,32 @@ test('friends build together and the host decides', () => {
   assert.ok(!host.play.requested('put 3 u1550,4500,2', spot([1.55, 3.45]), 1), 'not twice')
 })
 
+test('a late lift cannot take a cushion in use by the host or another guest', () => {
+  const mates = [], { s, play } = builder({ mates })
+  const near = spot([0.8, 5.4]), seated = { ...spot([-0.145, 5.77], .5), seatYaw: 0 }
+  s.seat = { ...seated, exit: near }
+  assert.equal(play.requested('lift 3', near, 1), false)
+  s.seat = null
+  mates.push({ slot: 2, ...near, told: seated })
+  assert.equal(play.requested('lift 3', near, 1), false, 'use the latest seat even during the sitting animation')
+  assert.equal(play.requested('lift 4', near, 1), true, 'the adjoining cushion is free')
+  mates[0].told = { ...seated, y: seated.y - 3 }
+  assert.equal(play.requested('lift 3', near, 3), true)
+})
+
+test('a late seat yields when the cushion under it has already been taken', () => {
+  const { s, play } = builder({ slot: 1, guest: () => true })
+  const exit = spot([.8, 5.4])
+  s.seat = { ...spot([-.145, 5.77], .5), yaw: 0, exit }
+  play.match('h h h c0 h h')
+  play.step(.05)
+  assert.ok(s.seat, 'taking away the back alone still leaves the seat')
+  play.match('c2 h h c0 h h')
+  play.step(.05)
+  assert.equal(s.seat, null)
+  assert.deepEqual([s.x, s.z], [exit.x, exit.z])
+})
+
 test('nobody sits where the seat has gone', () => {
   const s = { ...spot([1.2, 5]), stairStep: flatStep }, all = restingPlaces(s).couches
   s.fort = { list: fresh() }
