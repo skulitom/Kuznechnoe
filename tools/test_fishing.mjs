@@ -152,6 +152,17 @@ test('a cast lands on deep enough water, further the longer the button is held',
   assert.ok(openWater(lake, 0, -40) && !openWater(pond, 0, -6))
 })
 
+test('a thin fence blocks a cast both at the bank and beyond the nearest water', () => {
+  const me = { x: 0, z: 0, yaw: 0, y: 0 }
+  const fence = far => ({ waterAt: lake, wallAt: (x, y, z) => Math.abs(z + far) <= .03 })
+  for (const force of [0, .5, 1]) {
+    assert.equal(castAt(me, force, fence(.71)), undefined)
+    assert.equal(castAt(me, force, fence(1.375)), undefined)
+    const at = castAt(me, force, fence(3.175))
+    assert.ok(at.far > 2.9 && at.far < 3.175)
+  }
+})
+
 test('a float lands beside a footbridge and never under it', () => {
   const bridge = (x, z) => z < -5 && z > -10, t = angler({ surface: (x, z) => bridge(x, z) ? .5 : lake(x, z)?.level ?? 0 })
   for (const held of [0, .2, .4, .6, .9, 1.3]) {

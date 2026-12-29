@@ -62,6 +62,7 @@ test('no arrival beyond an obstruction, on ice or on an occupied platform', () =
   const from = { ...s }
   for (const changes of [
     { start: () => ({ error: 'wall' }) }, { wallAt: () => true }, { blockedAt: () => true },
+    { wallAt: (x, y, z) => Math.abs(Math.hypot(x - top.x, z - top.z) - .995) <= .03 },
     { stand: () => ({ ice: true }) }, { surface: () => datum }, { waterAt: () => ({ depth: .2 }) },
   ]) assert.equal(freightLanding(top, { ...player, ...changes }), undefined)
   const occupied = []

@@ -1,4 +1,5 @@
 import { story } from './gameMode.js'
+import { clearLine } from './clearLine.js'
 
 // Only an explicit request and its receipt travel. Neither the wound
 // nor the contents of either bag are part of the ordinary pose.
@@ -24,13 +25,10 @@ export function aidTogether({ s, player, aid, friends, send }) {
     if (!friend || s.mode !== 'walk' || s.hid || s.swimming || s.ride || s.seat || s.jump || player.climbing || s.onShoulders ||
         friend.hid || friend.swimming || friend.ride != null || friend.seatYaw != null || friend.jumping ||
         friend.climbing || friend.onShoulders || friend.busy === 'away') return false
-    const { x, y, z } = friend.told ?? friend, dx = x - s.x, dz = z - s.z, far = hypot(dx, dz)
+    const to = friend.told ?? friend, far = hypot(to.x - s.x, to.z - s.z)
     if (!(far >= .15 && far <= 2.5)) return false
     const feet = player.surface(s.x, s.z)
-    if (!(abs(y - feet) <= 1)) return false
-    for (let u = .12 / far; u < 1; u += .12 / far)
-      if (player.snowBlocked(s.x + dx * u, feet + 1 + (y - feet) * u, s.z + dz * u)) return false
-    return true
+    return abs(to.y - feet) <= 1 && clearLine(player.snowBlocked, s, to, feet + 1, to.y + 1)
   }
   function target() {
     if (!story() || pending || abs(s.pitch) > 1.1) return

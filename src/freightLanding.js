@@ -1,11 +1,12 @@
 import { indoors } from './ambience.js'
+import { clearLine } from './clearLine.js'
 
 // Start at the outside edge of arm’s reach. Four friends can then fit on
 // the same half of the circle, even beside an entrance or a platform edge.
 export function freightLanding(bin, player, others = []) {
   if (!bin || ![bin.x, bin.y, bin.z].every(Number.isFinite)) return
   for (const reach of [1.8, 1.4, 1.05]) {
-    spot: for (let i = 0; i < 32; i++) {
+    for (let i = 0; i < 32; i++) {
       const yaw = i * Math.PI / 16
       const dx = Math.sin(yaw), dz = Math.cos(yaw)
       const x = bin.x + reach * dx, z = bin.z + reach * dz
@@ -18,9 +19,8 @@ export function freightLanding(bin, player, others = []) {
       const flat = (a, b) => !player.waterAt(a, b) && Math.abs(player.surface(a, b) - feet) < .23
       if (!flat(x - .32, z) || !flat(x + .32, z) || !flat(x, z - .32) || !flat(x, z + .32)) continue
       // Keep the lid in view, including in a row of large skips.
-      for (let d = reach - .15; d > bin.r + .3; d -= .15) {
-        if (player.wallAt(bin.x + d * dx, bin.y + d * drop / reach, bin.z + d * dz)) continue spot
-      }
+      const rim = bin.r + .3, edge = { x: bin.x + rim * dx, z: bin.z + rim * dz }
+      if (!clearLine(player.wallAt, edge, { x, z }, bin.y + rim * drop / reach, feet + 1.77)) continue
       return { x, z, yaw, pitch: Math.atan2(drop, reach), stairStep: 0 }
     }
   }

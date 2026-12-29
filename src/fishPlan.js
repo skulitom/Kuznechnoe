@@ -1,3 +1,5 @@
+import { clearLine } from './clearLine.js'
+
 // The rules of fishing: what lives in the lakes round Kuznechnoe, how long it
 // takes to bite, what the float does then, and how a fish is brought in.
 const { hypot, sin, cos, abs, min, max, floor, round, PI } = Math
@@ -41,11 +43,17 @@ export const longest = 21, steepest = 7
 // `edge` is the last of the water on the way back.
 export function castAt({ x, z, yaw, y }, force, { waterAt, wallAt = () => false }) {
   const dx = -sin(yaw), dz = -cos(yaw), aim = reachOf(force)
-  let best
+  // Check fences between depth samples, including the first metre from the bank.
+  const previous = { x, z }
+  let best, height = y + 1.4
   for (let far = 1; far <= furthest + 1; far += .15) {
     if (best && far - aim >= abs(best.far - aim)) break
     const a = x + dx * far, b = z + dz * far, water = waterAt(a, b)
-    if (wallAt(a, water ? max(y, water.level) + 1.2 : y + 1.4, b)) break
+    const next = water ? max(y, water.level) + 1.2 : y + 1.4
+    if (wallAt(a, next, b) || !clearLine(wallAt, previous, { x: a, z: b }, height, next)) break
+    previous.x = a
+    previous.z = b
+    height = next
     if (!water || water.depth < .22 || y - water.level > steepest || water.level - y > 1.2) continue
     if (!best || abs(far - aim) < abs(best.far - aim)) best = { x: a, z: b, far, level: water.level }
   }

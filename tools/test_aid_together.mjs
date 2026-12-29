@@ -158,6 +158,20 @@ test('nobody can be treated from across a wall or without a live request', () =>
   assert.equal(patient.aid.status().bleeding, true)
 })
 
+test('a thin closed gate stops an aid request and a dressing already on its way', () => {
+  const { patient, helper, deliver } = pair(1)
+  let closed = true
+  patient.player.snowBlocked = helper.player.snowBlocked = (x, y, z) => closed && Math.abs(z + .54) <= .03
+  assert.equal(patient.care.target(), undefined)
+  closed = false
+  assert.ok(patient.act() && deliver() && helper.act())
+  closed = true
+  assert.ok(deliver() && deliver())
+  assert.equal(patient.aid.status().bleeding, true)
+  assert.equal(helper.aid.status().dressings, 1)
+  assert.equal(helper.care.pending, false)
+})
+
 test('an empty bag, canceled walk or missing reply does not cost a dressing', () => {
   const empty = pair(0)
   assert.ok(empty.patient.act() && empty.deliver() && empty.deliver())
