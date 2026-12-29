@@ -258,6 +258,21 @@ test('mown strips have only flat plants, and the nettles are left alone', () => 
   }
 })
 
+test('a diagonal road can cover every sample square centre and still leave two planted corners', () => {
+  const diagonal = [[west - 30, west + 46], [west + 46, west - 30]]
+  function corners(width) {
+    const field = lay({ roads: [[diagonal, width, false, '']] })
+    return grown(field, west, west, west + side, west + side)
+      .map(({ x, z }) => (x + z - 2 * middle) / Math.SQRT2)
+  }
+  // The most distant two-metre square centres are only 7√2 metres away.
+  const offsets = corners(21)
+  assert.ok(offsets.some(d => d < -10.5))
+  assert.ok(offsets.some(d => d > 10.5))
+  assert.ok(offsets.every(d => abs(d) > 10.5))
+  assert.deepEqual(corners(24), [])
+})
+
 test('the belts stay cheap where most of them come together, and are worked out in small steps', () => {
   const faces = new Map(kinds.map(name => [name, plantShape(name).index.count / 3]))
   for (const [x, z, most] of [[382, 674, 1100], [260, 314, 900], [1085, 190, 500], [-620, -1230, 600], [-100, -160, 600], [752, 1058, 900], [114, 461, 1700], [552, -728, 2200]]) {

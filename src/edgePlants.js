@@ -103,18 +103,15 @@ export function edgePlants({ roads, rails = [], soil, clear, house, woods, kind,
   const ways = roadIndex(roads.filter(([line, , , , , stairs]) => !stairs && !underHill(line)))
   const tracks = roadIndex(rails.filter(([, platform]) => !platform).map(([line]) => [line, 3, 1, '']))
   // The sort of each road, and how far its edge is from the middle. Two streets are paved wider than the map says.
-  const known = new Map()
-  function sortOf(s) {
-    let sort = known.get(s)
-    if (sort) return sort
+  function roadEdge(s) {
     const { width, dirt, name, line } = s
     const more = name === 'Приозерское шоссе' && width === 6.05 ? .37 : name === 'Привокзальная улица' && line.some(([, z]) => z > 1030) ? .355 : 0
-    known.set(s, sort = {
-      name: width < 2.2 ? 'path' : dirt ? width < 3.4 ? 'track' : 'gravel' : width < 3.4 ? 'path' : 'asphalt', half: width / 2 + more,
+    return {
+      ...s,
+      surface: width < 2.2 ? 'path' : dirt ? width < 3.4 ? 'track' : 'gravel' : width < 3.4 ? 'path' : 'asphalt', half: width / 2 + more,
       // The rounded corners lie as high above the soil as the road, the sheet of a footpath is thinner.
       top: width < 2 ? .055 : width < 5 ? .07 : .087, rise: width < 2 ? .033 : 0,
-    })
-    return sort
+    }
   }
   // Wheels round off the inside of a turn. The radius of a corner between two roads, whose edges look at a place from
   // directions that are `c` apart as a cosine, much as src/roadCorners.js and src/pathJunctions.js draw it.
@@ -138,23 +135,27 @@ export function edgePlants({ roads, rails = [], soil, clear, house, woods, kind,
     edge.gap = 9
     edge.s = undefined
     for (const way of here) {
-      const off = reach(x, z, way), gap = off - sortOf(way).half
+      const off = reach(x, z, way), gap = off - way.half
+      // One covering road is enough to rule out this point.
+      if (gap < 0) {
+        edge.gap = gap
+        return edge
+      }
       if (gap < edge.gap) edge.gap = gap, edge.s = way, edge.u = (x - foot[0]) / off, edge.v = (z - foot[1]) / off
     }
     const { gap, s, u, v } = edge
-    if (!s || gap < 0) return edge
-    const sort = sortOf(s)
-    edge.rise = sort.rise
+    if (!s) return edge
+    edge.rise = s.rise
     for (const way of here) {
       if (way.line === s.line) continue
-      const off = reach(x, z, way), other = off - sortOf(way).half, p = (x - foot[0]) / off, q = (z - foot[1]) / off, c = u * p + v * q
+      const off = reach(x, z, way), other = off - way.half, p = (x - foot[0]) / off, q = (z - foot[1]) / off, c = u * p + v * q
       if (other > 7.5 || abs(c) > .95) continue
       const r = sweep(s, way, c), a = r - gap, b = r - other
       if (a < c * b || b < c * a || a <= 0 || b <= 0) continue
       const left = r - sqrt((a * a + b * b - 2 * c * a * b) / (1 - c * c))
       if (left >= edge.gap) continue
       const e = (a - c * b) * u + (b - c * a) * p, f = (a - c * b) * v + (b - c * a) * q, l = hypot(e, f)
-      Object.assign(edge, { gap: left, u: e / l, v: f / l, rise: max(sort.top, sortOf(way).top) })
+      Object.assign(edge, { gap: left, u: e / l, v: f / l, rise: max(s.top, way.top) })
     }
     return edge
   }
@@ -166,7 +167,11 @@ export function edgePlants({ roads, rails = [], soil, clear, house, woods, kind,
 
   return function* (i, j) {
     const x0 = i * side, z0 = j * side, herbs = [], blooms = [], done = { herbs, blooms }
-    const near = around(ways, x0, z0), lines = around(tracks, x0, z0)
+    // No point of a plot is farther from its centre than half a diagonal.
+    // Carry the road widths and surfaces through the finer sampling below.
+    const centreX = x0 + side / 2, centreZ = z0 + side / 2, corner = .71 * side
+    const near = around(ways, x0, z0).map(roadEdge).filter(s => reach(centreX, centreZ, s) - s.half < 7.5 + corner)
+    const lines = around(tracks, x0, z0).filter(s => reach(centreX, centreZ, s) < 7 + corner)
     if (!near.length && !lines.length) return done
     const nettles = nettleStands.filter(([x, z]) => abs(x - x0 - side / 2) < side && abs(z - z0 - side / 2) < side)
     const stinging = (x, z) => nettles.some(([a, b, turn = 0, long = 1.6, deep = .55]) => {
@@ -253,10 +258,24 @@ export function edgePlants({ roads, rails = [], soil, clear, house, woods, kind,
 
     for (let a = 0; a < cells; a++) {
       yield
-      for (let b = 0; b < cells; b++) {
+      square: for (let b = 0; b < cells; b++) {
         const cx = x0 + step * (a + .5), cz = z0 + step * (b + .5), far = .71 * step
-        const here = near.filter(s => reach(cx, cz, s) - sortOf(s).half < 7.5 + far), rail = lines.filter(s => reach(cx, cz, s) < 7 + far)
-        if (!rail.length && !here.some(s => reach(cx, cz, s) - sortOf(s).half < 3.2 + far)) continue
+        // The distance to any segment changes by at most the distance
+        // to the corner. Some squares are entirely on the road or track.
+        const here = [], rail = []
+        let close = false
+        for (const s of near) {
+          const gap = reach(cx, cz, s) - s.half
+          if (gap < -far) continue square
+          if (gap < 7.5 + far) here.push(s)
+          if (gap < 3.2 + far) close = true
+        }
+        for (const s of lines) {
+          const gap = reach(cx, cz, s)
+          if (gap + far < bank[0]) continue square
+          if (gap < 7 + far) rail.push(s)
+        }
+        if (!rail.length && !close) continue
         for (let n = 0; n < fine * fine; n++) {
           const g = x0 + step * a + step / fine * (floor(n / fine)), h = z0 + step * b + step / fine * (n % fine)
           const x = g + step / fine * hash(g, h, 501), z = h + step / fine * hash(g, h, 502)
@@ -270,14 +289,14 @@ export function edgePlants({ roads, rails = [], soil, clear, house, woods, kind,
           }
           // The ballast stays bare, and so does the ground between two tracks.
           if (track < bank[0]) continue
-          const sort = s && sortOf(s), dark = s && gap < 3.2 && house(x, z) > 40 && shaded(x, z) + .5 * (wave(3, 600)(x, z) - .5) > .5
-          const limits = sort && (dark ? shady : open)[sort.name]
-          const uneven = .5 + wave(5, 303)(x, z)
+          const dark = s && gap < 3.2 && house(x, z) > 40 && shaded(x, z) + .5 * (wave(3, 600)(x, z) - .5) > .5
+          const limits = s && (dark ? shady : open)[s.surface]
           if (track < bank[2] && !(limits && gap < limits[1])) {
             if (rail.some(line => reach(x, z, line) + track < 7 && (x - foot[0]) * e + (z - foot[1]) * f < 0)) continue
             const belt = track < bank[1] ? 0 : 1
             const hawk = belt && (hypot(x - 114, z - 461) < 40 || wave(14, 610)(x, z) + .08 * (hash(x, z, 503) - .5) > .75)
             const mix = hawk ? mixes.hawkweed : mixes.bank[belt], many = hawk ? thick.hawkweed : thick.bank[belt]
+            const uneven = .5 + wave(5, 303)(x, z)
             if (hash(x, z, 503) < many * uneven * share) {
               const name = choose(mix, 6 + belt + hawk, x, z)
               plant(name, mix[name], x, z, e / track, f / track, track - 2.3)
@@ -286,23 +305,22 @@ export function edgePlants({ roads, rails = [], soil, clear, house, woods, kind,
             continue
           }
           // The borders between the belts waver a little.
-          if (!limits || gap < limits[0]) continue
-          const last = limits[limits.length - 1], at = gap + .3 * (wave(1.7, 304)(x, z) - .5) * (limits[1] - limits[0])
-          if (gap >= last) continue
+          if (!limits || gap < limits[0] || gap >= limits[limits.length - 1]) continue
+          const at = gap + .3 * (wave(1.7, 304)(x, z) - .5) * (limits[1] - limits[0])
           let belt = 0
           while (belt < limits.length - 2 && at >= limits[belt + 1]) belt++
           const neat = tidy(x, z)
           if (neat && belt > 1) continue
-          const group = dark ? 'shady' : 'open', mix = neat ? mixes.tidy[belt] : mixes[group][sort.name][belt]
+          const group = dark ? 'shady' : 'open', mix = neat ? mixes.tidy[belt] : mixes[group][s.surface][belt]
           const grown = .5 + wave(5, 300 + belt)(x, z)
-          if (hash(x, z, 503) < thick[group][sort.name][belt] * grown * share * (neat ? .5 : 1)) {
+          if (hash(x, z, 503) < thick[group][s.surface][belt] * grown * share * (neat ? .5 : 1)) {
             const name = choose(mix, belt + (dark ? 20 : 0), x, z)
             if (plant(name, mix[name], x, z, u, v, gap, edge.rise) && dark && name === 'clover') for (let n = 0; n < 2; n++) {
               const a = 6.283 * hash(x, z, 533 + n), far = .1 + .16 * hash(x, z, 535 + n)
               plant('zigzag', zigzag, x + far * Math.cos(a), z + far * Math.sin(a), u, v, gap, edge.rise)
             }
           }
-          if (!neat) single(singles[group][sort.name], limits, x, z, u, v, gap, edge.rise)
+          if (!neat) single(singles[group][s.surface], limits, x, z, u, v, gap, edge.rise)
         }
         if (b === 3) yield
       }
