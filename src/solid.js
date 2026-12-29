@@ -61,22 +61,32 @@ export function solidThings() {
     remove(id)
     b.id = id
     boxes.set(id, b)
-    each(b, k => { squares.has(k) ? squares.get(k).push(b) : squares.set(k, [b]) })
     changes++
+    each(b, k => {
+      const square = squares.get(k)
+      if (square) {
+        square.boxes.push(b)
+        square.version = changes
+      } else squares.set(k, { boxes: [b], version: changes })
+    })
   }
   function remove(id) {
     const b = boxes.get(id)
     if (!b) return
     boxes.delete(id)
-    each(b, k => {
-      const rest = squares.get(k).filter(o => o !== b)
-      if (rest.length) squares.set(k, rest)
-      else squares.delete(k)
-    })
     changes++
+    each(b, k => {
+      const square = squares.get(k)
+      if (square.boxes.length === 1) squares.delete(k)
+      else {
+        square.boxes = square.boxes.filter(o => o !== b)
+        square.version = changes
+      }
+    })
     return b
   }
-  const near = (x, z) => squares.get(key(cell(x), cell(z))) ?? []
+  const squareAt = (x, z) => squares.get(key(cell(x), cell(z)))
+  const near = (x, z) => squareAt(x, z)?.boxes ?? []
   function box(k, { x, y, z, a = 0 }) {
     const { high, u, v } = sizeOf(k)
     return { x, y, z, top: y + high, u, v, s: sin(a), c: cos(a), a, round: round.has(k), k }
@@ -117,6 +127,8 @@ export function solidThings() {
   const lies = b => !b.base && !(b.of && (b.of.age < b.of.time || b.of.asked && b.of.age - b.of.asked < 2)), lift = b => b.of?.lift ?? 0
   return {
     box, add, remove, rest, get: id => boxes.get(id), has: id => boxes.has(id), ids: () => boxes.keys(), get changes() { return changes },
+    // Include every box whose edge can reach the feet, even across a cell boundary.
+    changesAt: (x, z) => squareAt(x, z)?.version,
     // The highest thing over a point that is not above `below`, for something small that falls on it.
     top(x, z, below) {
       let y = none
@@ -205,14 +217,17 @@ function through(b, x, y, z, dx, dy, dz) {
 // Everything that can be moved, for whoever walks there. The parts come as functions, because some of
 // them begin later than the walk.
 export function movables({ s, lying, heavy, fort, snowmen }) {
-  let ticks = 0, was = false
+  let ticks = 0, was = false, last
   return {
     // Changes when the feet have to look again at what carries them.
     get changes() {
       const ball = snowmen()?.footing(s.x, s.z, Infinity) > none
-      if (ball || was) ticks++
+      // A distant pickup or a passing car in another street leaves the ground here alone.
+      const now = lying()?.changesAt(s.x, s.z)
+      if (ball || was || last !== now) ticks++
+      last = now
       was = ball
-      return ticks + (lying()?.changes ?? 0)
+      return ticks
     },
     footing: (x, z, below) => max(lying()?.footing(x, z, below) ?? none, snowmen()?.footing(x, z, below) ?? none),
     // `low` is what the feet get over.

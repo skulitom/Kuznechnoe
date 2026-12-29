@@ -247,6 +247,31 @@ function walk(items = [], { state = {}, ceiling, more = {} } = {}) {
 }
 const tower = (n, at = {}) => Array.from({ length: n }, (_, i) => ({ k: 'kirpich', y: .125 * i, ...at }))
 
+test('only changes around the feet wake a walker at rest, including across square boundaries', () => {
+  const { player, lay, solid, feet, go } = walk([], { state: { x: -.02, z: 1.52 } })
+  const step = () => player.step(1 / 60, 0, 0, false)
+  go(.5)
+  assert.equal(step(), false)
+  const far = lay({ k: 'kirpich', x: 40 })
+  assert.equal(step(), false, 'a brick dropped in another street')
+  const base = lay({ k: 'kirpich', x: .01, z: 1.49 })
+  assert.equal(step(), true)
+  go(.5)
+  assert.equal(feet(), .125)
+  solid.remove(far)
+  assert.equal(step(), false, 'a distant pickup while standing on a brick')
+  const top = lay({ k: 'kirpich', x: .01, z: 1.49, y: .125 })
+  go(.5)
+  assert.equal(feet(), .25)
+  solid.remove(top)
+  go(.5)
+  assert.equal(feet(), .125)
+  solid.remove(base)
+  go(.5)
+  assert.equal(feet(), 0)
+  assert.equal(step(), false)
+})
+
 test('feet go up on low things and down again', () => {
   const { s, go, feet } = walk([{ k: 'sanki', z: -1, a: Math.PI / 2 }])
   let high = 0
