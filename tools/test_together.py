@@ -236,8 +236,22 @@ def refresh_walk():
         guest.locator('button[data-mode=map]').tap()
         until(host, "Math.abs(t.players[0].x-1088.6)<1")
         before = [state(p) for p in pages]
+        # Start another round while stationary, so losing the number on
+        # reload would make an earlier find count again.
+        guest.locator('#together').tap()
+        for hiding in (True, False, True):
+            guest.locator('#hide').tap()
+            until(host, "!!t.players[0].hid===" + str(hiding).lower())
+        guest.locator('#dismiss').tap()
+        round_id = state(host)['together']['players'][0]['hideRound']
+        assert round_id > 1
         reload(guest)
         unmoved(before)
+        until(host, f"t.players[0]?.hideRound==={round_id}")
+        guest.locator('#together').tap()
+        guest.locator('#hide').tap()
+        guest.locator('#dismiss').tap()
+        until(host, "!t.players[0].hid")
         print('Guest refresh passed', flush=True)
         reload(host)
         unmoved(before)
