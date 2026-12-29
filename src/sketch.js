@@ -56,6 +56,7 @@ export function sketchMap({ s, chart, icon, bar, reduced, mouse, padded, friends
         }
         const written = JSON.stringify(next)
         browser.localStorage[file] = written
+        if (hand?.id || hand?.rubbed.length) hand.saved = true
         mark = next.mark
         // A combined file still contains strokes this window never saw.
         previous = mine
@@ -145,12 +146,14 @@ export function sketchMap({ s, chart, icon, bar, reduced, mouse, padded, friends
   // A second finger moves the map. What the first one has only just begun was not meant.
   function drop() {
     if (!hand) return
-    const { id, rubbed, at } = hand, done = id || rubbed.length
+    const { id, rubbed, at, saved } = hand, done = id || rubbed.length
     if (done && performance.now() - at > 350) return end()
     hand = null
     if (id) book.rub(id)
     rubbed.forEach(restore)
-    if (rubbed.length) save()
+    // The page may have saved this gesture just before it lost focus.
+    if (saved) unsaved = true
+    if (saved || rubbed.length) save()
   }
   function undo() {
     if (hand) return

@@ -123,6 +123,39 @@ test('two fingers never rub anything out, and a finger that the system takes awa
   assert.equal(p.lines, 2)
 })
 
+test('a save before touch cancellation does not leave a stray line on the next visit', t => {
+  const p = page(t, { mouse: false })
+  p.sketch.take('pen')
+  p.stroke(across, finger)
+  p.down(150, 150, finger)
+  p.move(250, 150, finger)
+  assert.equal(p.lines, 2)
+  // A hidden page can save before the controls let go.
+  assert.equal(p.sketch.save(), true)
+  p.cancel(finger)
+  assert.equal(p.lines, 1)
+  assert.equal(page(t, { kept: p.kept }).lines, 1)
+})
+
+test('a retried save during an abandoned erasure keeps the restored line', t => {
+  let blocked = true
+  const kept = new Proxy({}, { set(target, key, value) {
+    if (blocked) throw Error('storage busy')
+    return Reflect.set(target, key, value)
+  } })
+  const p = page(t, { kept, mouse: false })
+  p.stroke(across, right)
+  assert.equal(p.sketch.save(), false)
+  p.sketch.take('rubber')
+  p.down(350, 500, finger)
+  assert.equal(p.lines, 0)
+  blocked = false
+  assert.equal(p.sketch.save(), true)
+  p.down(600, 500, { ...finger, pointerId: 2 }, true)
+  assert.equal(p.lines, 1)
+  assert.equal(page(t, { kept }).lines, 1)
+})
+
 test('the map can be moved on under a pen that rests, and opens without a pen', t => {
   const p = page(t)
   p.sketch.take('pen')
