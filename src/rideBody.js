@@ -35,8 +35,11 @@ function climbFoot(ride, path, side, at) {
 export function rideGrip(play, side, out) {
   const ride = rides[play.key]
   if (ride.kind === 'swing') {
-    const z = play.key === 'street' ? -.011 : ride.grip === .276 ? -.042 : 0
-    return out.set(side * ride.grip, .41, z)
+    // Grip just above the shoulders. The two sloping hangers come
+    // closer to the axle as the hands move up the chain.
+    const h = .714, drop = ride.pivot - ride.height - h
+    const z = play.key === 'street' ? .05 * drop / 1.9 - ride.v : ride.grip === .276 ? -.055 * drop / 1.903 : 0
+    return out.set(side * ride.grip, h, z)
   }
   if (ride.kind === 'seesaw') return out.set(side * .152, .2875, -.347)
   if (ride.kind === 'roundabout') return out.set(side * .144, .332, -.386)
@@ -61,10 +64,10 @@ export function rideBody({ root, hips, chest, head, limbs, stand, reachFor }) {
     root.rotation.set(pitch, yaw, 0)
     hips.position.set(0, .108, 0)
     hips.rotation.set(0, 0, 0)
-    chest.position.set(0, 0, -.024)
+    chest.position.set(0, 0, swing ? -.073 : -.024)
     const kick = input === 1 ? clamp(.92 * v + .45 * q, -.44, 1) : 0
     const slope = path?.slope ?? 0
-    const tilt = swing ? -.58 * q + .16 * kick : board ? -.23 - .6 * pitch :
+    const tilt = swing ? -.245 - .26 * q + .093 * kick : board ? -.23 - .6 * pitch :
       path ? -.43 * path.climb + .33 * slope : -.17
     const lean = ride.kind === 'roundabout' ? -.059 * v : 0
     chest.rotation.set(tilt, 0, lean)
@@ -103,7 +106,11 @@ export function rideBody({ root, hips, chest, head, limbs, stand, reachFor }) {
         stand(limb, { x: side * .125, y: .216 - .609 + ankleHeight, z: -.314, yaw: -side * .16 }, .85, .26)
       }
       rideGrip(play, side, point).sub(hips.position).sub(chest.position).applyQuaternion(inverse)
-      reachFor(limb, point, pole.set(.65 * side, -1, .44), handDown)
+      // On a swing the elbows drop behind the chains even when the
+      // chest leans forward. Keep that direction in the seat's frame.
+      if (swing) pole.set(.235 * side, -1, .83).applyQuaternion(inverse)
+      else pole.set(.65 * side, -1, .44)
+      reachFor(limb, point, pole, handDown)
     }
   }
 }

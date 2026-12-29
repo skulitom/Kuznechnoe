@@ -112,8 +112,7 @@ export function playgrounds({ s, player, H, hinges, friends = () => [], slot = (
     empty()
     s.nudge = null
     tap = 0
-    const pitch = ride.track ? .26 : ride.kind === 'swing' ? .22 : .35
-    player.rest({ ...at, play, pitch, exit })
+    player.rest({ ...at, play, pitch: ride.pitch, exit })
     sound('sit', at)
     return true
   }

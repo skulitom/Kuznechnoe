@@ -11,14 +11,14 @@ const smooth = f => unit(f) ** 2 * (3 - 2 * unit(f))
 // The same names identify the moving batches in streetProps. Each swing
 // has its own axle, whereas the riders on a board must share one angle.
 const swingSeat = (site, u, pivot, height, grip, v = 0, lift = 0) =>
-  ({ kind: 'swing', site, count: 1, u, v, pivot, height, grip, lift, limit: .83, fastest: 2.16 })
-const slide = (site, track, lift = 0) => ({ kind: 'slide', site, track, lift, count: 1 })
+  ({ kind: 'swing', site, count: 1, u, v, pivot, height, grip, lift, pitch: .22, limit: .83, fastest: 2.16 })
+const slide = (site, track, lift = 0) => ({ kind: 'slide', site, track, lift, pitch: .26, count: 1 })
 const siteOf = plot => [...plot.xz, plot.angle]
 export const rides = {
   [hillSwing(-1)]: swingSeat(hillPlay.swing, -.92, 2.414, .5475, .276, 0, .015),
   [hillSwing(1)]: swingSeat(hillPlay.swing, .92, 2.414, .5475, .276, 0, .015),
-  seesaw: { kind: 'seesaw', site: hillPlay.seeSaw, count: 2, lift: .015, limit: .204, fastest: .84 },
-  roundabout: { kind: 'roundabout', site: hillPlay.roundabout, count: 4, lift: .015, limit: PI, fastest: 1.6 },
+  seesaw: { kind: 'seesaw', site: hillPlay.seeSaw, count: 2, lift: .015, back: .275, pitch: .225, limit: .204, fastest: .84 },
+  roundabout: { kind: 'roundabout', site: hillPlay.roundabout, count: 4, lift: .015, back: .15, pitch: .265, limit: PI, fastest: 1.6 },
   tower: slide(hillPlay.hut, hillSlide, .015),
   court: slide(courtPlay.slide, courtSlide),
   street: swingSeat(swing, 0, 2.4, .5025, .32, .05),
@@ -85,8 +85,11 @@ export const freshMotion = key => ({ key, q: 0, v: 0 })
 // even when looking sideways. Other seats need just a little clearance
 // for the forearms and knees in first person.
 export function rideView({ play, yaw }, reduced) {
-  const arc = !reduced && rides[play.key].kind === 'swing' ? play.q : 0
-  const back = .08 + .42 * sin(arc)
+  // On a shared seat, leave space for the opposite rider's face above
+  // and our own grip below, even at the bottom of the seesaw stroke.
+  const ride = rides[play.key]
+  const arc = !reduced && ride.kind === 'swing' ? play.q : 0
+  const back = (ride.back ?? .08) + .42 * sin(arc)
   return { dx: back * sin(yaw), dz: back * cos(yaw), dy: .23 * (cos(arc) - 1) }
 }
 
