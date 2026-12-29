@@ -750,6 +750,34 @@ test('a stick that may come back still counts towards a full bundle', () => {
   assert.equal(s.sticks, handful.sticks)
 })
 
+test('a pickup in flight can keep the last ingredient slot or bring a skewer already made', () => {
+  const { s, bag, fire, sticks } = camper()
+  sticks(2)
+  bag.buyFood('sosiski', 1)
+  const ready = bag.reserve(onStick.sosiski)
+  assert.equal(fire.skewer('sosiski'), false)
+  ready()
+  const rest = bag.reserve('sosiski')
+  const fill = space(bag) - kinds(s, bag).length
+  for (const id of foodIds.filter(id => id !== 'sosiski').slice(0, fill)) bag.buyFood(id)
+  assert.equal(kinds(s, bag).length, space(bag))
+  assert.equal(fitsSkewer(s, bag, 'sosiski'), false)
+  rest()
+  assert.equal(fitsSkewer(s, bag, 'sosiski'), true)
+})
+
+test('a partly opened pack on its way keeps its place in the shopping bag', () => {
+  const { s, bag, sticks } = camper()
+  sticks(1)
+  bag.buyFood('sosiski', 1)
+  bag.buyFood('alenka', (roomFor - 1) * food('alenka').portions)
+  const rest = bag.reserve('sosiski')
+  assert.equal(foodCount(bag), roomFor)
+  assert.equal(fitsSkewer(s, bag, 'sosiski'), false)
+  rest()
+  assert.equal(fitsSkewer(s, bag, 'sosiski'), true)
+})
+
 test('a last stick on a skewer frees no pocket while another may come back from the fire', () => {
   const { guest } = pair()
   const { s, bag, fire } = guest

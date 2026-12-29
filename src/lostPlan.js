@@ -13,7 +13,7 @@ import { angle, desk, heldHelmet, inDutyRoom, level, powerHouse, toggleHelmet } 
 import { slotOf } from './pocket.js'
 import { canChangeShoes, layerRack, shoeRack } from './shoes.js'
 import { packedApparel } from './apparel.js'
-import { isHat } from './hats.js'
+import { hatIds, isHat } from './hats.js'
 import { discId, isSled, sledId } from './sledPlan.js'
 import { deckId, isTape } from './tapeList.js'
 import { field, seats } from './stadiumPlan.js'
@@ -82,6 +82,7 @@ function stored(items, gear, bag) {
   })
   // Outstanding requests can share an existing stack just like a pickup.
   for (const [id] of bag.incoming ?? []) {
+    if (light(id)) continue
     const slot = slotOf(id)
     if (!seen.has(slot)) packed.push({ id, slot })
     seen.add(slot)
@@ -89,6 +90,13 @@ function stored(items, gear, bag) {
   return packed
 }
 export const kinds = (s, bag, items = carried(s, bag)) => stored(items, bag.wornTools(), bag).concat(packedGear(s, bag))
+
+// An incoming hat can go straight on a bare head. Only one can use
+// that spare place, even if two identical hats are lying side by side.
+export function headReserved(s, bag) {
+  return !s.helmet && !bag.hat && hatIds.some(id => bag.incoming?.has(id) && !bag.hats(id)) &&
+    kinds(s, bag, carried(s, bag, false)).length > space(bag)
+}
 
 export function changeClip(s, bag, place, id) {
   const items = carried(s, bag)
@@ -121,6 +129,7 @@ export function changeWear(s, bag, place, id) {
     if (id === 'helmet') return toggleHelmet(s)
     if (!stow && !isHat(id)) return false
     // Swapping the last hat in a stack frees a cell for the one coming off.
+    if (headReserved(s, bag) && (bag.hats(id) > 1 || bag.incoming.has(id))) return false
     if (bag.hat && (stow || bag.hats(id) > 1) && !fits(s, bag, bag.hat)) return false
     return bag.wearHat(id)
   }
@@ -190,10 +199,13 @@ export function collectRockets(s, bag, one) {
 // A skewer takes a slot, but using the last stick or the last food in a
 // slot frees one. Other mushroom or fish species still occupy their slot.
 export function fitsSkewer(s, bag, from) {
-  const n = bag.portions(from)
+  const n = bag.portions(from) + (bag.incoming?.get(from) ?? 0)
   if (left(from, n) > 1 && foodCount(bag) >= roomFor) return false
   if (s.sticks === 1 && !bag.incoming?.has('sticks')) return true
-  if (n === 1 && !bag.foods().some(id => id !== from && slotOf(id) === slotOf(from))) return true
+  if (n === 1) {
+    const others = [...bag.foods(), ...(bag.incoming?.keys() ?? [])]
+    if (!others.some(id => id !== from && slotOf(id) === slotOf(from))) return true
+  }
   return kinds(s, bag, carried(s, bag, false)).length < space(bag)
 }
 

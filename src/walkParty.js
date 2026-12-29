@@ -568,6 +568,7 @@ export function walkParty(game) {
     broadcast('taken ' + id + ' ' + slot, 0, true)
     if (!slot) game.onPickup?.(item)
     game.onItems?.()
+    return true
   }
   // What has already happened here, such as a door that was opened, is `sure`
   // to be told, even if the connection has to mend first.
@@ -617,13 +618,36 @@ export function walkParty(game) {
       }
     })
   }
+  // The ground has positive IDs, unconfirmed throws have negative ones,
+  // and only one rocket can be put down at a time. Keep these reservations
+  // off the items that travel to other walkers or to a saved town.
+  function reserve(r, id, item) {
+    const release = game.onReserve?.(item)
+    if (!release) return
+    // Earlier hosts say nothing when a pickup is out of reach.
+    const timer = id > 0 && !r.links.get(0)?.pickups ? setTimeout(() => free(r, id), 1500) : null
+    r.reserved.set(id, () => {
+      clearTimeout(timer)
+      release()
+    })
+  }
+  function free(r, id) {
+    r.reserved.get(id)?.()
+    r.reserved.delete(id)
+  }
+  function freeAll(r) {
+    for (const release of r.reserved.values()) release()
+    r.reserved.clear()
+  }
   function confirmThrow(item) {
     const done = item.confirmed
     delete item.confirmed
     done?.()
   }
   // Nobody answered for what had just left the hand.
-  function giveBack({ flying, placing }) {
+  function giveBack(r) {
+    freeAll(r)
+    const { flying, placing } = r
     for (const lost of flying) game.onReturn?.(lost)
     if (placing) game.onPickup?.({})
   }
@@ -632,6 +656,7 @@ export function walkParty(game) {
     const r = room
     room = null
     if (!r) return
+    freeAll(r)
     clearInterval(r.timer)
     clearTimeout(r.wait)
     // Whoever has not answered yet must not let me in any more.
@@ -783,6 +808,7 @@ export function walkParty(game) {
       // Somebody who had not joined yet still needs a place beside the host.
       back: !!before && (host || before.slot > 0), until: before ? Date.now() + patience : 0, ...before?.along })
     r.items = host ? local : new Map()
+    r.reserved = new Map()
     if (!host && Array.isArray(before?.things)) r.things = sharedGround(before.things)
     r.flying = []
     const active = () => room === r
@@ -887,6 +913,7 @@ export function walkParty(game) {
         return drop(link, 'heir')
       }
       // What the host never answered did not happen.
+      freeAll(r)
       if (r.placing) game.onPickup?.({})
       lead(next, faces, r.items, 700)
     }
@@ -1138,12 +1165,23 @@ export function walkParty(game) {
         if (host && link.ready && /^take [1-9]\d{0,9}$/.test(data)) {
           const id = Number(data.slice(5))
           const item = local.get(id), pose = JSON.parse(link.pose)
-          if (withinReach(item, pose) || (item?.k && item.age < item.time + 1 && passes(item, pose))) take(id, link.id)
+          const near = withinReach(item, pose) || item?.k && item.age < item.time + 1 && passes(item, pose)
+          if (near && take(id, link.id)) return
+          if (conn.metadata?.pickups === true) conn.send('missed ' + id)
           return
         }
         if (!host && link.ready) {
+          if (data === 'pickups') {
+            link.pickups = true
+            return
+          }
+          if (/^missed [1-9]\d{0,9}$/.test(data)) {
+            free(r, Number(data.slice(7)))
+            return
+          }
           if (r.placing && (data === 'placed' || data === 'returned')) {
             r.placing = false
+            free(r, 0)
             if (data === 'returned') game.onPickup?.({})
             return
           }
@@ -1154,6 +1192,7 @@ export function walkParty(game) {
           if (data.startsWith('home ')) return void game.onHome?.(data.slice(5))
           if (data === 'back') {
             const lost = r.flying.shift()
+            if (lost) free(r, -lost.s - 1)
             if (lost && r.items.delete(-lost.s - 1)) game.onReturn?.(lost)
             return
           }
@@ -1165,6 +1204,7 @@ export function walkParty(game) {
             const mine = thing.k && thing.by === number(r.slot) && r.flying[0]?.s === thing.s && r.flying.shift()
             if (mine) {
               r.items.delete(-mine.s - 1)
+              free(r, -mine.s - 1)
               confirmThrow(mine)
             }
             // A pending throw has only a temporary ID. At the limit the host can
@@ -1179,6 +1219,7 @@ export function walkParty(game) {
           const gone = taken && r.items.get(Number(taken[1]))
           if (gone) {
             r.items.delete(Number(taken[1]))
+            free(r, Number(taken[1]))
             if (Number(taken[2]) === r.slot) game.onPickup?.(gone)
             game.onItems?.()
             return
@@ -1680,6 +1721,7 @@ export function walkParty(game) {
           }
         }
         if (first && host) {
+          if (conn.metadata?.pickups === true) conn.send('pickups')
           for (const [id, text] of lying()) conn.send('item ' + id + ' ' + text)
           for (const news of game.fireNews?.() ?? []) conn.send('fire ' + news)
           for (const text of game.angelNews?.() ?? []) conn.send('angel ' + text)
@@ -1879,7 +1921,7 @@ export function walkParty(game) {
       r.started = Date.now()
       // Says who is coming back. The invite itself is checked afterwards.
       r.conn = peer.connect(pass.id, { serialization: 'raw', reliable: true, metadata: { me: r.me, slot: r.slot,
-        deedReceipts: true, snowReceipts: true, teaReceipts: true, ...(r.back && { face: number(r.slot) }) } })
+        deedReceipts: true, snowReceipts: true, teaReceipts: true, pickups: true, ...(r.back && { face: number(r.slot) }) } })
       old?.close()
       attach(r.conn, peer)
     }
@@ -2128,6 +2170,7 @@ export function walkParty(game) {
       if (!room || room.host) return put(point)
       if (room.placing || room.items.size >= capacity) return false
       room.placing = request('drop ' + JSON.stringify(point))
+      if (room.placing) reserve(room, 0, point)
       return room.placing
     },
     // Only the owner of the town adds windfalls. Never sweep another
@@ -2147,6 +2190,7 @@ export function walkParty(game) {
       if (confirmed) item.confirmed = confirmed
       room.flying.push(item)
       room.items.set(-item.s - 1, item)
+      reserve(room, -item.s - 1, item)
       game.onItems?.(item)
       return true
     },
@@ -2158,7 +2202,8 @@ export function walkParty(game) {
       if (!room || room.host) take(id, 0)
       else {
         const item = room.items.get(id)
-        if (item && canPickUp(item, number(room.slot))) request('take ' + id)
+        if (id > 0 && item && !room.reserved.has(id) && canPickUp(item, number(room.slot)) && request('take ' + id))
+          reserve(room, id, item)
       }
     },
     get schedulesBlasts() { return !room || room.host },

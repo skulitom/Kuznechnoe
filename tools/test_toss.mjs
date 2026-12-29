@@ -7,10 +7,11 @@ import { cans } from '../src/sprayPlan.js'
 import { crackerIds } from '../src/crackerPlan.js'
 import { findIds } from '../src/foragePlan.js'
 import { rodId } from '../src/fishPlan.js'
-import { food, foodIds, isRest, remainder, roomFor, staysInHand } from '../src/foodPlan.js'
+import { food, foodCount, foodIds, isRest, remainder, roomFor, staysInHand } from '../src/foodPlan.js'
 import { foodPlay } from '../src/foodPlay.js'
 import { play } from '../src/gameMode.js'
 import { nearbyThing } from '../src/fireworks.js'
+import { fits, headReserved, kinds, space } from '../src/lostPlan.js'
 import { cleanupBonus, pocket, recyclingRate } from '../src/pocket.js'
 import { snowPlay } from '../src/snowPlay.js'
 import { binAhead, bins, openings, urns } from '../src/bins.js'
@@ -220,6 +221,19 @@ const tops = list => ({ rooms: { touch(item, x, y, z, dx, dy, dz, long) {
   return best
 } } })
 const feet = t => ({ dropPoint: turn => ({ x: -Math.sin(t.yaw + turn) * .9, y: 0, z: -Math.cos(t.yaw + turn) * .9 }) })
+
+test('only one pending hat can use a bare head when all pockets are full', () => {
+  const { s, bag, toss } = thrower({}, open, undefined, [], { fits: id => fits(s, bag, id) })
+  bag.dropHat(bag.hat)
+  for (const id of foodIds.slice(0, space(bag) - kinds(s, bag).length)) bag.buyFood(id)
+  assert.ok(!toss.refuses({ k: 'cap' }))
+  const release = toss.reserve({ k: 'cap' })
+  assert.ok(headReserved(s, bag))
+  for (const k of ['cap', 'brim']) assert.equal(toss.refuses({ k }), 'bag')
+  release()
+  assert.ok(toss.collect({ k: 'cap' }).equipped)
+  assert.equal(kinds(s, bag).length, space(bag))
+})
 
 test('dropping a worn or packed hat leaves the hands alone and only spends a successful drop', () => {
   const t = thrower({}, { ...open, ...feet({ yaw: 0 }) }, undefined, [], { fits: () => false })
@@ -631,6 +645,10 @@ test('only what has come to rest within reach can be picked up', () => {
 test('a full hand or bag leaves it on the ground', () => {
   const { s, bag, toss } = thrower()
   for (let i = 0; i < roomFor; i++) bag.buyFood('alenka')
+  const release = toss.reserve({ k: 'rest-alenka', r: 1 })
+  assert.equal(foodCount(bag), roomFor)
+  assert.ok(!toss.refuses({ k: 'rest-baikal', r: 1 }))
+  release()
   assert.equal(toss.refuses({ k: 'pirozhok', r: 3 }), 'bag')
   assert.ok(!toss.refuses({ k: 'rockets' }))
   s.berries = 99
@@ -640,6 +658,27 @@ test('a full hand or bag leaves it on the ground', () => {
   assert.equal(toss.refuses({ k: id }), 'can')
   s.hasSnowball = true
   assert.equal(toss.refuses({ k: 'snowball' }), 'snowball')
+})
+
+test('a pending pickup or returned throw keeps its portions, stack and pocket free', () => {
+  const { s, bag, toss } = thrower()
+  bag.buyFood('alenka', (roomFor - 1) * food('alenka').portions)
+  const release = toss.reserve({ k: 'thermos', r: 3 })
+  assert.equal(bag.incoming.get('thermos'), 3)
+  assert.ok(!fits(s, bag, 'thermos'))
+  assert.equal(toss.refuses({ k: 'pirozhok', r: 1 }), 'bag')
+  release()
+  assert.ok(fits(s, bag, 'thermos'))
+  assert.ok(!toss.refuses({ k: 'pirozhok', r: 1 }))
+  s.berries = 96
+  const berries = toss.reserve({ k: 'berries', n: 3 })
+  assert.equal(toss.refuses({ k: 'berries' }), 'hand')
+  berries()
+  assert.ok(!toss.refuses({ k: 'berries' }))
+  const rocket = toss.reserve({})
+  assert.equal(bag.incoming.get('rockets'), 1)
+  rocket()
+  assert.equal(bag.incoming.size, 0)
 })
 
 test('every model lies on the ground', () => {

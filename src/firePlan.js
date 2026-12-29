@@ -91,7 +91,7 @@ export const isSkewer = id => skewers.includes(id)
 // Each kind of skewer has one browning value, so never overwrite another.
 export function skewerFor(s, bag, from) {
   const id = onStick[from]
-  if (id && s.sticks > 0 && bag.portions(from) > 0 && !bag.lent.has(from) && !bag.portions(id)) return id
+  if (id && s.sticks > 0 && bag.portions(from) > 0 && !bag.lent.has(from) && !bag.portions(id) && !bag.incoming?.has(id)) return id
 }
 // Browning runs from 0 to 1. Around the middle it is golden and best, and at
 // the end it is charcoal. Seconds from raw to burnt over a good flame.

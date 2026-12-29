@@ -19,12 +19,19 @@ function walk(t) {
   })
   return name => {
     const { Peer, Socket } = net.on(name)
-    const page = { picked: [] }
+    const page = { picked: [], reserved: new Set() }
     page.party = walkParty({
       makePeer: (id, pass, lead) => walkPeer(Peer, id, pass, { Socket, ...lead }),
       clock: Date.now, sample: () => standing, receive() {},
       changed(state, code) { page.state = state; if (code) page.code = code },
-      onPickup(item) { page.picked.push(item.k) },
+      onReserve(item) {
+        page.reserved.add(item)
+        return () => assert.ok(page.reserved.delete(item))
+      },
+      onPickup(item) {
+        assert.ok(!page.reserved.has(item))
+        page.picked.push(item.k)
+      },
     })
     pages.push(page)
     return page
@@ -54,7 +61,9 @@ test('a guest refreshing during a host outage keeps the shared ground through ta
   host.party.dropRocket(at)
   await until(() => guest.party.drops.size === 3, 9000)
   guest.party.pickUp(1)
+  assert.equal(guest.reserved.size, 1)
   await until(() => guest.picked.length === 1)
+  assert.equal(guest.reserved.size, 0)
   assert.deepEqual(guest.picked, ['leaves'])
   const shared = [...guest.party.drops]
   host.party.pause()
@@ -138,7 +147,9 @@ test('the new host confirms their last throw once when it becomes a shared drop'
   host.party.handOver()
   let refunds = 0
   assert.ok(guest.party.toss({ ...at, k: 'rest-baikal', b: 0, r: 1, s: 3 }, () => refunds++))
+  assert.equal(guest.reserved.size, 1)
   await until(() => guest.state === 'waiting')
+  assert.equal(guest.reserved.size, 0)
   assert.equal(guest.party.drops.get(1).k, 'rest-baikal')
   assert.equal(refunds, 1)
   assert.equal(guest.party.drops.get(1).confirmed, undefined)

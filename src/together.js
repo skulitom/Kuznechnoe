@@ -52,7 +52,7 @@ const inHand = p => p.food || heldItem(p)
 // Hanging, climbing and cooking come as lists and objects, new ones with every pose.
 const same = (a, b) => a === b || typeof a === 'object' && JSON.stringify(a) === JSON.stringify(b)
 
-export function together({ lobby, journal, bagSaved, keepSky, watch, world, s, player, ground, indoors = () => false, sketch, sledding = () => {}, ropes, belaying, dialog, modal, icon, tell, startHost, travel, reduced, points, invalidate, onConditions, onThrow, onPaint, nextPaint, onBlast, onLightning, darkness, onDark, onDawn = turn => turn(), onWake, onTown = () => {}, onRocket, onCracker, onSound, onSign, onAid, onHandoff, onShowHandoff, onBur, onStick, onBlow, onFeed, onPickup, onReturn, onThing, onSpark, onTV, onFire, fires, heavy, angels, summits, walked = () => null, onTrail, trailNow, tea, home = () => ({}), doing = () => null, onWords, chatCovered, onNear = () => {}, letGo, lockMouse }) {
+export function together({ lobby, journal, bagSaved, keepSky, watch, world, s, player, ground, indoors = () => false, sketch, sledding = () => {}, ropes, belaying, dialog, modal, icon, tell, startHost, travel, reduced, points, invalidate, onConditions, onThrow, onPaint, nextPaint, onBlast, onLightning, darkness, onDark, onDawn = turn => turn(), onWake, onTown = () => {}, onRocket, onCracker, onSound, onSign, onAid, onHandoff, onShowHandoff, onBur, onStick, onBlow, onFeed, onReserve, onPickup, onReturn, onThing, onSpark, onTV, onFire, fires, heavy, angels, summits, walked = () => null, onTrail, trailNow, tea, home = () => ({}), doing = () => null, onWords, chatCovered, onNear = () => {}, letGo, lockMouse }) {
   let mode = 'idle', pass, guestCode = '', host = false, last
   let waving = 0, reply = 0, alone
   // Friends who come back after a refresh are not announced one by one.
@@ -567,6 +567,7 @@ export function together({ lobby, journal, bagSaved, keepSky, watch, world, s, p
       onStick(bur, seed)
       invalidate()
     },
+    onReserve,
     onPickup,
     onReturn,
     onFire(text, pose, slot, tell) {

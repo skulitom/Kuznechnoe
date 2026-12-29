@@ -8,6 +8,7 @@ import { deckId } from './tapeList.js'
 import { handful, isFind, mouthful } from './foragePlan.js'
 import { heldItem } from './pocket.js'
 import { isHat } from './hats.js'
+import { headReserved } from './lostPlan.js'
 import { isCan } from './sprayPlan.js'
 import { isSkewer } from './firePlan.js'
 import { isCracker, throwTime as crackerTime } from './crackerPlan.js'
@@ -846,16 +847,22 @@ export function tossPlay({ s, player, bag, rooms, hold, recycled = () => {}, sto
   }
 
   // Why it cannot be picked up, if so.
-  function refuses({ k, n = 1 }) {
-    if (isHat(k) && !s.helmet && !bag.hat) return false
+  // A throw can still come back. The same amount has to fit when two
+  // different things are picked up before the host answers either request.
+  function reserve({ k = 'rockets', n = 1, r }) {
+    if (k === 'sparklers' && r) return
+    return bag.reserve(k, isFood(k) ? r : n)
+  }
+  function refuses({ k = 'rockets', n = 1 }) {
+    if (isHat(k) && !s.helmet && !bag.hat) return headReserved(s, bag) && !bag.hats(k) && 'bag'
     // One of each on a stick at a time.
-    if ((isSkewer(k) || single(k)) && bag.portions(k)) return 'hand'
+    if ((isSkewer(k) || single(k)) && (bag.portions(k) || bag.incoming?.has(k))) return 'hand'
     if (story() && isDevice(k) && !bag.neural) return 'unlinked'
     if (!fits(k)) return 'bag'
     if (isFind(k)) return s[k] + n + (bag.incoming?.get(k) ?? 0) > handful[k] && 'hand'
-    if (isFood(k) && !isDevice(k)) return foodCount(bag) >= roomFor && 'bag'
-    if (isCan(k)) return bag.cans.has(k) && 'can'
-    if (k === 'snowball') return s.hasSnowball && 'snowball'
+    if (isFood(k) && !isDevice(k) && !isRest(k)) return foodCount(bag) >= roomFor && 'bag'
+    if (isCan(k)) return (bag.cans.has(k) || bag.incoming?.has(k)) && 'can'
+    if (k === 'snowball') return (s.hasSnowball || bag.incoming?.has(k)) && 'snowball'
   }
   // Into the bag. Says what to hold, and what to show in the bar.
   function collect(thing, returned = false, required = false) {
@@ -903,7 +910,7 @@ export function tossPlay({ s, player, bag, rooms, hold, recycled = () => {}, sto
     return { item: k === 'rockets' ? 'rocket' : k === 'sparklers' ? 'sparkler' : k, gained: { [k]: n } }
   }
   return {
-    press, release, cancel, step, changed, refuses, give, gift, handOver, put, collect, inHand, bin, opening, looseEmpty, binOne, tidy, empties, top, aimed, solid,
+    press, release, cancel, step, changed, reserve, refuses, give, gift, handOver, put, collect, inHand, bin, opening, looseEmpty, binOne, tidy, empties, top, aimed, solid,
     get charging() { return held !== undefined },
     get usingItem() { return eating() },
     // Whatever is drawn is measured a little at a time, ahead of a throw and

@@ -169,6 +169,98 @@ test('friends stop waiting for a host who never returns', async t => {
   assert.equal(guest.party.active, false)
 })
 
+test('two guests reaching for one thing keep one place each until the host answers', async t => {
+  const holding = new Set(), got = []
+  const { wait, host, all: [, one, two] } = await group(t, 2, i => ({
+    onReserve(item) {
+      assert.equal(item.k, 'sticks')
+      assert.ok(!holding.has(i))
+      holding.add(i)
+      return () => assert.ok(holding.delete(i))
+    },
+    onPickup(item) {
+      assert.ok(!holding.has(i))
+      got.push([i, item.k])
+    },
+  }))
+  host.party.toss({ x: 10, y: 10, z: 0, k: 'sticks', s: 1 })
+  await wait(.2)
+  two.party.pickUp(1)
+  two.party.pickUp(1)
+  assert.deepEqual([...holding], [2])
+  await wait(.2)
+  assert.equal(holding.size, 0, 'out of reach')
+  assert.equal(two.party.drops.size, 1)
+  two.x = 10
+  await wait(.2)
+  one.party.pickUp(1)
+  two.party.pickUp(1)
+  assert.deepEqual([...holding], [1, 2])
+  await wait(.2)
+  assert.equal(holding.size, 0)
+  assert.deepEqual(got, [[1, 'sticks']])
+  assert.equal(two.party.drops.size, 0)
+})
+
+test('a late pickup stays reserved through a long pause while a silent older host lets go', async t => {
+  let held = 0
+  const { wait, host, all: [, guest] } = await group(t, 1, i => i ? {
+    onReserve() { held++; return () => held-- },
+  } : {})
+  host.party.toss({ x: 10, y: 10, z: 0, k: 'leaves', s: 1 })
+  await wait(.2)
+  const link = host.peer.links[0], send = link.send
+  let delayed
+  link.send = data => data.startsWith('taken ') ? delayed = data : send(data)
+  guest.party.pickUp(1)
+  await wait(4)
+  assert.equal(held, 1)
+  send(delayed)
+  await wait(.2)
+  assert.equal(held, 0)
+  guest.party.leave()
+  await wait(.2)
+  host.peer.on('connection', conn => { delete conn.metadata.pickups })
+  guest.party.start(host.code)
+  host.party.toss({ x: 25, y: 10, z: 0, k: 'leaves', s: 2 })
+  await wait(.5)
+  guest.party.pickUp(2)
+  await wait(.2)
+  assert.equal(held, 1)
+  await wait(2)
+  assert.equal(held, 0)
+  assert.ok(guest.party.drops.has(2))
+})
+
+test('unanswered throws, rockets and pickups release their places on a broken link', async t => {
+  const held = new Set(), returned = []
+  const { wait, host, all: [, guest] } = await group(t, 1, i => i && ({
+    onReserve({ k = 'rockets' }) {
+      held.add(k)
+      return () => assert.ok(held.delete(k))
+    },
+    onPickup(item) { returned.push(item.k ?? 'rockets') },
+    onReturn(item) { returned.push(item.k) },
+  }))
+  const at = { x: 10, y: 10, z: 0 }
+  host.party.toss({ ...at, k: 'leaves', s: 1 })
+  await wait(.2)
+  guest.party.toss({ ...at, k: 'sticks', s: 2 })
+  guest.party.toss({ ...at, y: 90, k: 'cap', s: 3 })
+  assert.deepEqual([...held], ['sticks', 'cap'])
+  await wait(.2)
+  assert.equal(held.size, 0)
+  assert.deepEqual(returned, ['cap'])
+  guest.peer.links[0].send = () => {}
+  guest.party.pickUp(1)
+  guest.party.dropRocket(at)
+  guest.party.toss({ ...at, k: 'sticks', s: 4 })
+  assert.deepEqual([...held], ['leaves', 'rockets', 'sticks'])
+  guest.peer.links[0].close()
+  assert.equal(held.size, 0)
+  assert.deepEqual(returned, ['cap', 'sticks', 'rockets'])
+})
+
 test('a dropped connection mends itself, and leaving stops the attempts', async t => {
   const { net, wait, host, all: [, guest] } = await group(t, 1)
   guest.peer.links[0].close()

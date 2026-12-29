@@ -427,7 +427,7 @@ export const sealed = (id, left) => left === foods.get(id).portions && !unwrappe
 export const roomFor = 99
 export function foodCount(bag) {
   let total = bag.foods().reduce((n, id) => isDevice(id) ? n : n + count(id, bag.portions(id)), 0)
-  for (const [id, n] of bag.incoming ?? []) if (foods.has(id) && !isDevice(id)) {
+  for (const [id, n] of bag.incoming ?? []) if (foods.has(id) && !isRest(id) && !isDevice(id)) {
     const have = bag.portions(id)
     total += count(id, have + n) - count(id, have)
   }

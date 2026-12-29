@@ -14,7 +14,7 @@ import { stackPress, stepAlong } from './stackInput.js'
 import { quickPicker } from './quickPicker.js'
 import { walkChoices } from './walkChoices.js'
 import { homeLabel, sinkOffer, stoveOffer, teaOffer } from './homeActions.js'
-import { changeWear, collectRockets, fits, fitsDecoration, fitsSkewer, lostPlay, tryOnPair } from './lostPlan.js'
+import { changeWear, collectRockets, fits, fitsDecoration, fitsSkewer, headReserved, lostPlay, tryOnPair } from './lostPlan.js'
 import { restingGrip } from './restingGrip.js'
 import { palPlay } from './pals.js'
 import { handoffPlay } from './handoff.js'
@@ -3349,7 +3349,7 @@ function interact(expected, picked) {
       const { id } = what
       if (s.helmet || shoeOffer(s, walkEye, offBy)?.what.id !== id) return
       const ok = bag.hat === id || bag.hats(id) ? changeWear(s, bag, 'head', bag.hat === id ? null : id)
-        : (!bag.hat || fits(s, bag, bag.hat)) && bag.tryHat(id)
+        : !headReserved(s, bag) && (!bag.hat || fits(s, bag, bag.hat)) && bag.tryHat(id)
       if (!ok) return refuse()
       friends.moved(true)
       ambience.forage('rip', s, .32)
@@ -3694,7 +3694,10 @@ function interact(expected, picked) {
     if (snowmen.use(what)) friends.moved()
   }
   else if (kind === 'lamp') toggleLamp(s, what.name)
-  else if (kind === 'duty') useHouse(s, what)
+  else if (kind === 'duty') {
+    if (what.act === 'don' && headReserved(s, bag)) return refuse()
+    useHouse(s, what)
+  }
   else if (kind === 'burs') takeOffBurs()
   else if (kind === 'seeds') {
     const pocket = s.food !== seedId
@@ -6190,6 +6193,7 @@ async function start(resumeView, intent, lobby) {
       ambience.forage('strew', shot, s.season === 3 ? .5 : 1)
       dirty = true
     },
+    onReserve: thing => tosses.reserve(thing),
     onPickup: pickedUp,
     // There was no room for it there.
     onReturn: thing => pickedUp(thing, true),
