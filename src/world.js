@@ -527,7 +527,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     all.set(near)
     all.set(more, near.length)
     return all
-  })
+  }, key => forestPlants.get(key))
   // The highest ground in a patch, and ten metres more for what grows on rocks.
   const summit = (i, j) => 10 + Math.max(...Array.from({ length: 25 }, (_, k) => H(16 * i + 4 * (k % 5), 16 * j + 4 * Math.floor(k / 5))))
   const wild = wildPlants(scene, lowPlants, season, overcast, breeze, small, atlas, summit)

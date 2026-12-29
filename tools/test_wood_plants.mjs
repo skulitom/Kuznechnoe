@@ -2,9 +2,10 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
+import * as T from 'three'
 import { surveyWoods } from '../src/mushroomPlan.js'
 import { atlasRows, tile } from '../src/plantAtlas.js'
-import { kinds, partPlants, plantShape } from '../src/wildPlants.js'
+import { kinds, onArrival, partPlants, plantShape, wildPlants } from '../src/wildPlants.js'
 import { drift, habits, woodPlants } from '../src/woodPlants.js'
 import { treeKinds } from '../src/treeKinds.js'
 import { floraRecords } from '../src/floraRecords.js'
@@ -119,6 +120,40 @@ test('they join the plants already there and leave room where they are told to',
   const [p] = rows.slice(1).filter(p => p.size > .2)
   partPlants(plants, p.x, p.z, .3)
   assert.ok(around(plants, 1500, 300, 0).find(q => q.x === p.x && q.z === p.z).size < .14)
+})
+
+test('the outer patches show trees without growing distant herbs, then add the herbs on approach', () => {
+  for (const [small, x, z] of [[true, 32.1, 32.1], [false, 48.1, 8]]) {
+    const pine = [x, 1, z, 1, kinds.indexOf('pine')], grass = [x, 1, z, .5, kinds.indexOf('grass')]
+    const patch = key(x, z), full = [], scene = new T.Scene()
+    const plants = onArrival(k => {
+      full.push(k)
+      if (k === patch) return [...pine, ...grass]
+    }, k => k === patch ? pine : undefined)
+    const stream = wildPlants(scene, plants, { value: new T.Vector3() }, { value: 0 }, { value: 0 }, small, null)
+    const see = name => scene.getObjectByName(name).visible
+    stream({ position: new T.Vector3(.1, 1, .1) })
+    assert.equal(full.length, small ? 21 : 25)
+    assert.ok(!full.includes(patch) && see('pine') && !see('grass'))
+    stream({ position: new T.Vector3(16, 1, .1) })
+    assert.ok(full.includes(patch) && see('pine') && see('grass'))
+    stream({ position: new T.Vector3(15, 1, .1) })
+    assert.ok(see('pine') && !see('grass'))
+    assert.equal(full.filter(k => k === patch).length, 1)
+  }
+})
+
+test('a clearing still shortens the trees and herbs when the first view is distant', () => {
+  const tree = [8, 1, 8, 1, kinds.indexOf('pine')]
+  for (const seen of [false, true]) {
+    const plants = onArrival(() => [...tree, 8, 1, 8, .5, kinds.indexOf('grass')], () => tree)
+    if (seen) assert.equal(plants.get(0, true), tree)
+    partPlants(plants, 8, 8, .3)
+    const rows = plants.get(0, true)
+    assert.equal(rows[3], .13)
+    assert.equal(rows[8], .13)
+    assert.equal(plants.get(0), rows)
+  }
 })
 
 test('the new plants have finite shapes of a modest size, drawn on their own pictures', () => {

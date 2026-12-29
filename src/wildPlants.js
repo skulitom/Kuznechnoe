@@ -505,11 +505,14 @@ export function plantPatches(plants, roads, walks, wet) {
 }
 
 // Patches of plants that `make(key)` sets out once somebody asks for them.
-export function onArrival(make) {
+export function onArrival(make, woods) {
   const made = new Map(), spots = new Map()
   return {
-    get(key) {
+    get(key, distant = false) {
       if (!made.has(key)) {
+        // A distant view can borrow the woodland rows. Leave the full patch
+        // for later, unless it already needs room for something on the ground.
+        if (distant && woods && !spots.has(key)) return woods(key)
         const rows = make(key)
         made.set(key, rows)
         for (const spot of spots.get(key) ?? []) keepLow(rows, ...spot)
@@ -846,6 +849,9 @@ export function wildPlants(scene, patches, season, overcast, breeze, small, atla
   // Stream one batch per plant, only when crossing a cell boundary. Keep
   // enough extra roots for the whole camera cell, including its corners.
   const farthest = Math.max(...groups.map((g) => g.range)), tiles = Math.ceil(farthest / 16)
+  // Field plants fade sooner than the woody kinds. Leave four metres
+  // for roots spilling over a verge or a plot boundary.
+  const fieldReach = (material.uniforms.detailRadius.value + 4) ** 2
   const centre = new T.Vector3(Infinity, Infinity, Infinity)
   const lastSeason = new T.Vector3(-1, -1, -1)
   return (camera) => {
@@ -870,7 +876,11 @@ export function wildPlants(scene, patches, season, overcast, breeze, small, atla
       for (let b = z - tiles; b <= z + tiles; b++) {
         // Flying over them, nobody sees them, and to set out a patch takes a few milliseconds.
         if (high(a, b) < y * 16 - farthest) continue
-        const rows = patches.get(a * 1000 + b)
+        // Measure from the whole camera cell so the patch lasts to its far corner.
+        const dx = Math.max(0, Math.abs(a - x) - 1) * 16
+        const dz = Math.max(0, Math.abs(b - z) - 1) * 16
+        const distant = dx * dx + dz * dz > fieldReach
+        const rows = patches.get(a * 1000 + b, distant)
         if (!rows) continue
         for (let i = 0; i < rows.length; i += 5) {
           const group = groups[rows[i + 4]]
