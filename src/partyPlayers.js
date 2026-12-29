@@ -16,5 +16,16 @@ export const markerColor = slot => ['#68d5ff', '#ffbd50', '#ffa1e4', '#70e5ac'][
 
 // Solo motion and interactions with a single partner use the same helpers.
 export const walkers = other => Array.isArray(other) ? other : other ? [other] : []
+const occupies = (p, x, z) => p.seatYaw != null && Math.hypot(x - p.x, z - p.z) <= .42
 export const seatTaken = (others, x, z) =>
-  walkers(others).some(p => p.seatYaw != null && Math.hypot(x - p.x, z - p.z) <= 0.42)
+  walkers(others).some(p => occupies(p.told ?? p, x, z))
+
+// The window and aisle places on the train are only half a metre apart.
+// Compare the actual seat, on the same floor, never a passing rider.
+export function lostSeat(seat, others, slot) {
+  return walkers(others).some(friend => {
+    const p = friend.told ?? friend
+    return friend.slot < slot && p.ride == null && !p.cycle && !p.play && !p.low &&
+      Math.abs(p.y - seat.y) < .32 && occupies(p, seat.x, seat.z)
+  })
+}

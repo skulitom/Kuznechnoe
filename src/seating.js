@@ -38,7 +38,8 @@ export function findSeat(rows, s, surface, blocked, other, nearby = []) {
     const yaw = (side > 0 ? PI : 0) - row.a
     const point = (v) => ({ x: row.x + u * c - v * t, z: row.z + u * t + v * c })
     const occupied = []
-    for (const p of walkers(other)) {
+    for (const friend of walkers(other)) {
+      const p = friend.told ?? friend
       if (p.seatYaw == null) continue
       const ox = p.x - row.x, oz = p.z - row.z
       if (abs(oz * c - ox * t) < 0.38) occupied.push(ox * c + oz * t)
@@ -89,7 +90,10 @@ export function findBed(rows, s, blocked, other) {
     }
     const { u, v, d } = from(s)
     if (d > range || u * sin(s.yaw) + v * cos(s.yaw) < 0.5 * d) continue
-    if (walkers(other).some(p => p.seatYaw != null && from(p).d < 0.6)) continue
+    if (walkers(other).some(friend => {
+      const p = friend.told ?? friend
+      return p.seatYaw != null && from(p).d < 0.6
+    })) continue
     const exit = exits.find(p => !blocked(p.x, p.z)) ?? { x: s.x, z: s.z }
     nearest = { ...head, y, yaw, lookYaw, eye, pitch: -0.1, lying: true, comfortable: true, exit }
     range = d

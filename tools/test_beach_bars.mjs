@@ -105,6 +105,21 @@ test('friends share the long slab without sitting in each other', () => {
   for (const [i, a] of places.entries()) for (const b of places.slice(i + 1)) assert.ok(Math.hypot(a[0] - b[0], a[1] - b[1]) > .5)
 })
 
+test('friends choosing the middle of the same slab together can get up and sit alongside', () => {
+  const row = slabSeats(H).find(r => r.width > 2.4)
+  const from = { x: row.x + Math.sin(row.a), z: row.z - Math.cos(row.a), yaw: -row.a + Math.PI }
+  const s = { mode: 'walk', season: 1, pitch: 0, ...from }, p = walker(town, s, true, H, H)
+  assert.ok(p.toggleSeat())
+  const first = { ...readPosition(JSON.stringify(position(s, p))), slot: 1 }
+  const arriving = { ...first, x: first.x + 3, told: first }
+  still(p, .1, [arriving], 2)
+  assert.ok(!s.seat && !p.start(s.x, s.z, 0).error)
+  Object.assign(s, from)
+  assert.ok(p.toggleSeat(arriving))
+  still(p, .1, [first], 2)
+  assert.ok(s.seat && Math.hypot(s.x - first.x, s.z - first.z) > .5)
+})
+
 test('simultaneous claims from opposite sides of the low bar leave one person on their feet', () => {
   const a = under(low), b = under(low, -1)
   const { x, z } = b.s

@@ -2368,6 +2368,30 @@ test('train seats face along the car, allow a friend and return to the aisle', (
   }
 })
 
+test('simultaneous claims on a train seat leave the other place in the pair usable', () => {
+  const { u } = coaches[0].rows[3]
+  const { s, p } = trainWalker(u, express.w)
+  const yaw = Math.PI - bearing
+  s.yaw = yaw
+  assert.ok(p.toggleSeat())
+  const first = { x: s.x, z: s.z, y: s.seat.y, seatYaw: s.seat.yaw, slot: 1 }
+  const tick = (other, slot = 3) => p.step(.03, 0, 0, false, undefined, false, [other], slot)
+  tick(first, 0)
+  tick({ ...first, y: first.y + 3 })
+  tick({ ...first, ride: 0 })
+  tick({ ...first, cycle: { index: 1 } })
+  tick({ ...first, play: { key: 'roundabout', seat: 1 } })
+  tick({ ...first, told: { ...first, seatYaw: undefined } })
+  assert.ok(s.seat)
+  const arriving = { ...first, x: first.x + 2, told: first }
+  assert.ok(tick(arriving))
+  assert.ok(!s.seat && !trainBlocked(s.x, s.z))
+  s.yaw = yaw
+  assert.ok(p.toggleSeat(arriving))
+  tick(first)
+  assert.ok(s.seat && Math.abs(Math.hypot(s.x - first.x, s.z - first.z) - .5) < .01)
+})
+
 test('the island, boarding shelter and platform approaches are open and the other trains are solid', () => {
   const player = walker(town, {}, true)
   for (const [u, w] of [

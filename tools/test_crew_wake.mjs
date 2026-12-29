@@ -43,6 +43,9 @@ test('all four walkers wake in the study and can get up in any order', t => {
     assert.ok(Math.abs(pose.y - floor - (pose.slot < 2 ? .5 : .04)) < .002)
     assert.ok(others.every(p => Math.hypot(p.x - pose.x, p.z - pose.z) > .45))
     assert.equal(occupiedBedding(s.seat, others), 15)
+    // A delayed pose from the last visit cannot evict a sleeper.
+    w.step(.05, 0, 0, false, undefined, false, [{ ...pose, slot: 0 }], pose.slot)
+    assert.ok(s.seat?.woken)
     assert.ok(w.toggleSeat())
     s.sleepers = occupiedBedding(s.seat, others)
     assert.equal(s.sleepers, 15 ^ (1 << pose.slot))

@@ -2,7 +2,7 @@ import { schoolId, stadiumLid, stadiumObstacles } from './stadiumPlan.js'
 import { yardGate } from './yardGate.js'
 import { mast, galleryRails } from './mastPlan.js'
 import { schoolFrontObstacles } from './schoolFrontPlan.js'
-import { seatTaken, walkers } from './partyPlayers.js'
+import { lostSeat, seatTaken, walkers } from './partyPlayers.js'
 import { sprintSpeed } from './resistance.js'
 import { armRecovery, climbingEffort, gripFactor } from './remedy.js'
 import { shopId as marketId, lid as marketLid, shopBlocked, shopCoords, doorPlanes, inShop } from './marketPlan.js'
@@ -1053,8 +1053,14 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       s.z = spot.z
     }))
   }
-  function toggleSeat(other, seat = s.seat ? null : seatAction(other)) {
-    if (seat === undefined) return false
+  function toggleSeat(other, seat) {
+    // Only a seat chosen here can be contested. Rides, falls and the
+    // places assigned to sleepers have their own rules.
+    if (seat === undefined && !s.seat) {
+      seat = seatAction(other)
+      if (!seat) return false
+      seat.chosen = true
+    }
     // Whoever has just fallen needs a moment.
     if (!seat && s.seat.wait > 0) return true
     const destination = seat || s.seat.exit
@@ -1741,6 +1747,10 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       changed = true
     }
     if (s.seat) {
+      if (slot && s.seat.chosen && lostSeat(s.seat, others, slot)) {
+        toggleSeat()
+        return true
+      }
       if (s.seat.wait > 0) {
         s.seat.wait -= dt
         return true
