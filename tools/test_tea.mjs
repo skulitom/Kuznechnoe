@@ -496,6 +496,30 @@ test('a slow tea reply keeps the space until acceptance, refusal, a new table or
   }
 })
 
+test('yesterday’s answer cannot clear or fill a second glass at the same seat', () => {
+  for (const reply of ['yes', 'no', 'all', 'disconnect']) {
+    const who = maker({ slot: 1, guest: () => true, ask: () => true })
+    const { tea, bag } = who
+    const table = fresh(), place = places.length - 1
+    table.cups[place] = full
+    const first = 'all ' + writeTea(table), yes = writeTea(fresh()) + ' 1 take ' + place
+    assert.ok(tea.match(first))
+    who.table(places[place])
+    assert.equal(tea.use(), 'take')
+    tea.dawn()
+    assert.equal(bag.incoming.size, 0)
+    if (reply === 'disconnect') tea.disconnect()
+    if (reply === 'all' || reply === 'disconnect') tea.match(first)
+    assert.equal(tea.use(), 'take')
+    if (reply === 'yes' || reply === 'no') tea.match(reply === 'yes' ? yes : 'no')
+    assert.equal(bag.portions(glass), 0)
+    assert.equal(bag.incoming.get(glass), full)
+    tea.match(yes)
+    assert.equal(bag.portions(glass), full)
+    assert.equal(bag.incoming.size, 0)
+  }
+})
+
 test('nobody reaches into the kitchen from outside it, or does what cannot be done', () => {
   const { people: [host, a] } = company(), far = { x: a.s.x, y: floor, z: a.s.z }
   a.kettle()

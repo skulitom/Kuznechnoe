@@ -18,6 +18,7 @@ export function snowmanPlay({ s, player, offBy, soft = () => true, open = () => 
   whole = () => true, spend = () => {}, give = () => {}, fits = () => true, reserve = () => {}, moved = () => {}, sound = () => {}, puff = () => {}, tell = () => {}, done = () => {}, reduced = false }) {
   // Visiting a friend's walk only swaps in what stands there.
   let own = [], shared = [], waiting = 0, owed, receipts = false, push, follow, beat = 0, known, revision = 0
+  let expired = 0
   const list = () => guest() ? shared : own
   const mine = () => s.season === 3 ? heldBy(list(), slot()) : undefined
   const place = h => h.at ?? h
@@ -269,9 +270,8 @@ export function snowmanPlay({ s, player, offBy, soft = () => true, open = () => 
     const release = receipts ? reserve(item, count) : null
     if (paid) spend(item, count)
     owed = {
-      id: h.id, part, expected: put ? deed.kind : part === 'arms' ? h.arms - 1 : 0,
+      id: h.id, part, expected: put ? deed.kind : part === 'arms' ? h.arms - 1 : 0, release,
       finish(ok) {
-        release?.()
         if (paid && !ok) give(item, count, true)
         if (ok && !put) give(item, count)
         if (ok && put && !paid) spend(item, count)
@@ -281,15 +281,25 @@ export function snowmanPlay({ s, player, offBy, soft = () => true, open = () => 
     finish(false)
     return false
   }
-  function finish(ok) {
+  function clearTrade() {
     const request = owed
     owed = undefined
     waiting = 0
-    request?.finish(ok)
+    request?.release?.()
+    return request
+  }
+  function finish(ok) {
+    clearTrade()?.finish(ok)
+  }
+  function dawn() {
+    // The snow is fresh. Free the pocket without paying for a decoration
+    // or letting the old receipt decide the next trade.
+    if (clearTrade() && receipts) expired++
   }
   function disconnect() {
     finish(false)
     receipts = false
+    expired = 0
   }
   function release() {
     const ball = mine()
@@ -490,13 +500,18 @@ export function snowmanPlay({ s, player, offBy, soft = () => true, open = () => 
   function match(text) {
     if (typeof text !== 'string') return false
     if (receipts && guest() && text === 'no') {
-      finish(false)
+      if (expired) expired--
+      else finish(false)
       return true
     }
     const first = guest() && text.startsWith('all ')
     const accepted = guest() && receipts && text.startsWith('yes ')
     const next = readList(first || accepted ? text.slice(4) : text)
     if (!next) return false
+    if (accepted && expired) {
+      expired--
+      return true
+    }
     if (!guest()) {
       // Back after a refresh. Nobody has hold of anything yet.
       own = next.map(h => ({ ...h, by: [-1, -1] }))
@@ -505,6 +520,7 @@ export function snowmanPlay({ s, player, offBy, soft = () => true, open = () => 
     if (first) {
       finish(false)
       receipts = true
+      expired = 0
     }
     const old = new Map(shared.map(h => [h.id, h]))
     shared = next
@@ -561,7 +577,7 @@ export function snowmanPlay({ s, player, offBy, soft = () => true, open = () => 
     return [-1, 1].map(side => ({ x: at.x + dx / d * out + side * across * dz / d, y, z: at.z + dz / d * out - side * across * dx / d }))
   }
   return {
-    target, options, use, steer, step, release, blocks, footing, requested, match, adopt, fresh, disconnect, struck, hit, hands, marks, spots,
+    target, options, use, steer, step, release, blocks, footing, requested, match, adopt, fresh, dawn, disconnect, struck, hit, hands, marks, spots,
     row: () => writeList(own),
     get list() { return s.season === 3 ? list() : [] },
     get rolling() { return !!mine() },

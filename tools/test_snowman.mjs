@@ -406,6 +406,35 @@ test('decoration receipts survive unrelated snow, long delays and losing the hos
   }
 })
 
+test('a late decoration cannot be paid back or decide a new trade after dawn', () => {
+  for (const put of [false, true]) for (const reply of ['yes', 'no', 'all', 'disconnect']) {
+    let held = 0
+    const { men, s } = walk({ guest: () => true, slot: () => 1, ask: () => true, reserve(id, n) {
+      held += n
+      return () => { held -= n }
+    } })
+    const row = eyes => writeList([heap({ z: -1.2, balls: [.4, .3], eyes })])
+    const first = 'all ' + row(put ? 0 : 1), yes = 'yes ' + row(put ? 1 : 0)
+    const act = put ? 'wear' : 'bare', deed = { act, part: 'eyes', id: 1, kind: 1, item: 'blueberries' }
+    assert.ok(men.match(first))
+    s.blueberries = put ? 2 : 0
+    assert.equal(men.use(deed), act)
+    men.dawn()
+    assert.equal(held, 0)
+    if (reply === 'disconnect') men.disconnect()
+    if (reply === 'all' || reply === 'disconnect') men.match(first)
+    assert.equal(s.blueberries, 0)
+    s.blueberries = put ? 2 : 0
+    assert.equal(men.use(deed), act)
+    if (reply === 'yes' || reply === 'no') men.match(reply === 'yes' ? yes : 'no')
+    assert.equal(held, 2)
+    assert.equal(s.blueberries, 0)
+    men.match(yes)
+    assert.equal(held, 0)
+    assert.equal(s.blueberries, put ? 0 : 2)
+  }
+})
+
 test('the host checks the exact material the guest tried to remove', () => {
   const host = walk()
   const [man] = place(host, heap({ z: -1.2, balls: [.4, .3], eyes: 2 }))

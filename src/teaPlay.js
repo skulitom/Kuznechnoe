@@ -52,7 +52,7 @@ export function teaPlay({ s, bag, hold, offBy, fits = () => true, sound = () => 
   let previous, previousDish, waiting = 0, last = clock(), day = s.watch?.day
   // A guest can still use the rest of their pockets while a glass is
   // on its way. Only the request for this place can receive that glass.
-  let taking, replies = false
+  let taking, replies = false, expired = 0
   function clearTake() {
     taking?.release?.()
     taking = undefined
@@ -61,6 +61,13 @@ export function teaPlay({ s, bag, hold, offBy, fits = () => true, sound = () => 
   function disconnect() {
     clearTake()
     replies = false
+    expired = 0
+  }
+  function dawn() {
+    // A second request can be for the very same seat. Consume the old
+    // reply in order without handing over a glass or clearing the new one.
+    if (taking && replies) expired++
+    clearTake()
   }
 
   const here = () => s.mode === 'walk' && !s.wave && !s.binoculars && s.stairStep === flatStep && flatRoom(s.x, s.z) === 'kitchen'
@@ -197,15 +204,23 @@ export function teaPlay({ s, bag, hold, offBy, fits = () => true, sound = () => 
   }
   function match(text) {
     if (guest() && text === 'no') {
-      clearTake()
+      if (expired) expired--
+      else clearTake()
       return true
     }
     const first = guest() && typeof text === 'string' && text.startsWith('all ')
     const news = readTea(first ? text.slice(4) : text)
     if (!news) return false
-    if (first) replies = true
+    if (first) {
+      replies = true
+      expired = 0
+    }
     if (news.done?.act === 'take') {
       const mine = news.done.by === slot()
+      if (mine && expired) {
+        expired--
+        return true
+      }
       if (mine && taking?.place !== news.done.place) return false
       if (mine || !replies && taking?.place === news.done.place) clearTake()
     }
@@ -290,7 +305,7 @@ export function teaPlay({ s, bag, hold, offBy, fits = () => true, sound = () => 
     if (gap > .5) step(gap)
   }
   return {
-    target, use, sip, requested, match, step, disconnect, row: () => writeTea(tea), fresh: reset,
+    target, use, sip, requested, match, step, disconnect, dawn, row: () => writeTea(tea), fresh: reset,
     atKettle: () => here() && !tea.act && waiting <= 0 && facingKettle(),
     status: () => {
       const found = target(), settings = tea.settings
