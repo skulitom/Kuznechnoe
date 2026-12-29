@@ -68,15 +68,24 @@ export function foodPlay({ s, player, bag, inside, hold, sound = () => {}, taste
   function canFold() {
     const pages = bag.portions('tetrad') + (bag.incoming?.get('tetrad') ?? 0)
     const planes = bag.portions('samolyotik') + (bag.incoming?.get('samolyotik') ?? 0)
-    if (planes < roomFor && (pages === 1 || fits('samolyotik')) &&
-        (left('tetrad', pages) === 1 || foodCount(bag) < roomFor)) return true
+    return planes < roomFor && (pages === 1 || fits('samolyotik')) &&
+      (left('tetrad', pages) === 1 || foodCount(bag) < roomFor)
+  }
+  const lastPortion = id => (id === s.food ? s.foodLeft : left(id, bag.portions(id))) === 1
+  // The first empty can take the pack's place unless another pack of
+  // the same kind is staying there or is on its way back.
+  function roomForEmpty(id) {
+    const empty = lastPortion(id) && remainder(id)
+    return !empty || bag.portions(id) === 1 && !bag.incoming?.has(id) || fits(empty)
+  }
+  function noRoom() {
     s.mealMore = false
+    s.mealAge = Infinity
     refuse()
-    return false
   }
   function use() {
     if (!s.food || !edible(s.food) || eating() || busy() || !(s.foodLeft > keeps(s.food)) || s.fling < Infinity || s.strewing < strewTime) return
-    if (s.food === 'tetrad' && !canFold()) return
+    if (s.food === 'tetrad' ? !canFold() : !roomForEmpty(s.food)) return noRoom()
     // Keep a quick tap while the other hand still has the sugar. Lifting
     // the glass too early would hide the cube before it fell in.
     afterSugar = s.food === 'home-tea' && !!s.tea?.addingSugar
@@ -112,7 +121,7 @@ export function foodPlay({ s, player, bag, inside, hold, sound = () => {}, taste
   // One mouthful for a cat, or for whoever has the other `likes`.
   const canShare = () => !eating() && !busy() && !(s.fling < Infinity)
   const treat = (likes = treats, id = s.food) => id && likes.has(id) && !bag.lent.has(id) &&
-    (id === s.food ? s.foodLeft : bag.portions(id)) && canShare() ? id : null
+    (id === s.food ? s.foodLeft : bag.portions(id)) && canShare() && roomForEmpty(id) ? id : null
   // Ask only about a species in reach. Looking for a treat never draws it
   // or makes the walker smell like food to the surrounding wildlife.
   function snacks(likes = treats) {
@@ -124,7 +133,7 @@ export function foodPlay({ s, player, bag, inside, hold, sound = () => {}, taste
   }
   function share(likes, picked) {
     const id = treat(likes, picked)
-    const last = id && (s.food === id ? s.foodLeft : left(id, bag.portions(id))) === 1
+    const last = id && lastPortion(id)
     if (!id || !bag.usePortion(id, last)) return
     if (s.food === id) {
       s.foodLeft--
@@ -167,6 +176,10 @@ export function foodPlay({ s, player, bag, inside, hold, sound = () => {}, taste
     const id = s.food, { way } = food(id), before = s.mealAge, loop = again[way]
     s.mealAge += dt
     const passed = at => before < at && s.mealAge >= at
+    if (passed(swallow[way]) && !roomForEmpty(id)) {
+      noRoom()
+      return true
+    }
     // A toy never runs out. Holding on goes on blowing or squirting.
     if (way === 'soap' || way === 'squirt') {
       const repeat = s.mealMore && passed(loop.at)
@@ -183,7 +196,8 @@ export function foodPlay({ s, player, bag, inside, hold, sound = () => {}, taste
       if (s.mealAge >= mealTime.fold) {
         s.mealAge = Infinity
         s.mealMore = false
-        if (canFold() && bag.usePortion(id)) hold('samolyotik')
+        if (!canFold()) noRoom()
+        else if (bag.usePortion(id)) hold('samolyotik')
       }
       return true
     }

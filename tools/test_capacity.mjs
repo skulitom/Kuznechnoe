@@ -40,6 +40,31 @@ test('the first empty needs one pocket, shared with other empties even in transi
   assert.equal(load().portions(id), 1)
 })
 
+test('eating, sharing and strewing cannot squeeze the first wrapper beside a second bag of seeds', t => {
+  const { s, bag, load, groceries } = visit(t, { food: { semechki: 7 } })
+  const likes = new Set(['semechki'])
+  groceries(space(bag) - 1)
+  Object.assign(s, { mode: 'walk', food: 'semechki' })
+  const meals = foodPlay({ s, bag, player: {}, fits: id => fits(s, bag, id),
+    hold(id) { s.food = id; meals.held() } })
+  meals.held()
+  assert.ok(!meals.press())
+  assert.deepEqual(meals.snacks(likes), [])
+  meals.spend(likes)
+  assert.equal(bag.portions('semechki'), 7)
+  bag.eatFood(foodIds[0], bag.portions(foodIds[0]))
+  assert.ok(meals.press())
+  const release = bag.reserve('sticks')
+  meals.step(5)
+  assert.equal(load().portions('semechki'), 7)
+  assert.ok(!meals.eating() && !s.mealMore)
+  release()
+  assert.equal(meals.share(likes), 'semechki')
+  assert.equal(bag.portions('rest-semechki'), 1)
+  assert.equal(load().portions('semechki'), 6)
+  assert.equal(kinds(s, bag).length, space(bag))
+})
+
 function folding(t, pages) {
   const { s, bag, load, groceries } = visit(t, { food: { tetrad: pages } })
   Object.assign(s, { mode: 'walk', food: 'tetrad' })
