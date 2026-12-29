@@ -142,7 +142,7 @@ const held = s => ({
   ...(s.food && { food: foodIds.indexOf(s.food), left: s.foodLeft, ...(isSkewer(s.food) && { toast: Math.round(20 * (s.toasts?.[s.food] ?? 0)), ...(s.roasting && { roasting: true }) }), ...(s.mealAge < mealTime[food(s.food).way] && { eating: true, ...(s.mealMore && { more: true }) }), ...(s.food === deckId && s.tapes && { eating: true }) }),
 })
 // The map camera can move far away while the walker stays put. Refresh
-// the same outfit fields on that last step, including any empty slots.
+// the outfit and actions that can change without taking another step.
 export function dressPosition(step, s) {
   function set(key, value) {
     if (value !== undefined) step[key] = value
@@ -157,6 +157,9 @@ export function dressPosition(step, s) {
   set('mapper', s.mapper ? true : undefined)
   set('dial', validDial(s.dial) ? s.dial : undefined)
   set('torch', s.flashlight ? true : undefined)
+  // A raised hand can come down and a belay can end while the map stays open.
+  set('up', s.offer || (s.tied ? 'tied' : undefined))
+  set('upTo', greetings.includes(s.offer) && s.offerTo != null ? s.offerTo : undefined)
   // The walker may start or stop hiding without leaving the map.
   set('hid', s.hid ? true : undefined)
   set('h', s.hid ? s.hideRound : undefined)
@@ -197,8 +200,6 @@ export function position(s, player) {
     ...(s.use && { use: writeUse(s.use) }),
     ...(story() && s.seat?.woken && s.seat.lying && { woken: true }),
     ...(s.cast && { cast: s.cast.map(round) }),
-    ...((s.offer || s.tied) && { up: s.offer ?? 'tied' }),
-    ...(greetings.includes(s.offer) && s.offerTo != null && { upTo: s.offerTo }),
     ...(s.hold && { hold: s.hold }),
     ...(s.pc && { pc: s.pc }),
     ...(soreness(s) && { sore: soreness(s) }),

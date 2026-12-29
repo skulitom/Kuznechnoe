@@ -14,7 +14,7 @@ const { writeRope } = await import('../src/ropePlan.js')
 const { ropeShape, ropeView, tautView } = await import('../src/ropeView.js')
 const { trailWalker } = await import('../src/trailWalker.js')
 const { walker } = await import('../src/walk.js')
-const { passOn, position, readPosition } = await import('../src/walkParty.js')
+const { dressPosition, passOn, position, readPosition } = await import('../src/walkParty.js')
 
 const { abs, cos, hypot, max, min, PI, sin } = Math
 const none = -Infinity
@@ -494,6 +494,22 @@ test('a third friend sees it all, and uses another rope', () => {
   assert.equal(hands.length, 2)
   for (const h of hands) near(h, { x: pose.x, y: pose.y + 1.35, z: pose.z }, .75)
   assert.equal(third.belay.hands({ ...low.pose(), slot: 1 }), null)
+})
+
+test('the climber sees the rope go slack when the friend above opens the map', () => {
+  const { top, low } = roped()
+  const last = position(top.s, top.player)
+  assert.equal(last.up, 'belay')
+  top.s.mode = 'map'
+  top.pose = () => readPosition(passOn(JSON.stringify(dressPosition(last, top.s))))
+  for (let i = 0; i < 40; i++) {
+    top.belay.step(.05)
+    low.belay.step(.05)
+  }
+  assert.equal(top.s.offer, null)
+  assert.equal(top.pose().up, undefined)
+  assert.equal(low.s.tied, null)
+  assert.deepEqual(low.belay.strung(), [])
 })
 
 test('nothing is left over when a walk ends, and nobody waits for ever', () => {

@@ -26,6 +26,19 @@ test('the hiding round follows a stationary walker on the map and through the ho
   assert.equal(step.h, undefined)
 })
 
+test('lowering a hand on the map clears both the gesture and its recipient without moving the walker', () => {
+  for (const offer of ['five', 'clink', 'hand']) {
+    const s = walker({ x: 12, offer, offerTo: 0 }), step = position(s, player)
+    assert.equal(step.up, offer)
+    if (offer !== 'hand') assert.equal(step.upTo, 0)
+    Object.assign(s, { mode: 'map', x: 430, offer: null, offerTo: null })
+    dressPosition(step, s)
+    assert.equal(step.x, 12)
+    assert.equal(step.up, undefined)
+    assert.equal(step.upTo, undefined)
+  }
+})
+
 test('a friend’s flashlight is seen from far away, brightest when it points this way', () => {
   const eye = { x: 0, z: 400 }, one = yaw => lamps([told(walker({ flashlight: true, yaw }))], eye)[0]
   const toward = one(Math.PI), away = one(0)
