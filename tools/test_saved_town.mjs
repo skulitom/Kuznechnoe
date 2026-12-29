@@ -678,6 +678,26 @@ test('one no is enough, whoever asked can take it back, and nobody is asked who 
   await until(() => all.every(p => p.mornings.length === 1))
 })
 
+test('a friend who arrives during the vote gets to keep the current morning', async () => {
+  const host = browser(0).open(), guest = browser(6).open(), third = browser(12).open(), link = await invite(host)
+  guest.join(link)
+  await reunited(host, guest)
+  host.use('baikal', 105)
+  assert.ok(host.friends.propose())
+  await until(() => guest.friends.question)
+  third.join(link)
+  const all = [host, guest, third]
+  await reunited(...all)
+  guest.friends.answer(true)
+  await until(() => third.friends.question || host.mornings.length)
+  assert.ok(third.friends.question)
+  assert.ok(guest.friends.question.answered)
+  third.friends.answer(false)
+  await until(() => all.every(p => !p.friends.question))
+  assert.ok(all.every(p => !p.mornings.length))
+  assert.ok(host.town().sun)
+})
+
 test('if the walk changes hands before it is dark, the morning does not come to a town that nobody asked about', async () => {
   const host = browser(0).open(), guest = browser(6).open()
   guest.use('sticks', 106)

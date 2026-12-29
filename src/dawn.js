@@ -4,10 +4,10 @@
 //
 // `present` are the numbers of the friends who are looking at their page, and `leads` says whether
 // this page answers for the town: alone, or as the host. `ask` sends a word to the host and `tell` one to
-// all friends. `told` hears how a question ended, and `begin` brings the morning.
+// all friends or just one late arrival. `told` hears how a question ended, and `begin` brings the morning.
 export const patience = 30
 
-export function dawnVote({ self, present, leads, ask, tell, told = () => {}, begin }) {
+export function dawnVote({ self, present, visit = n => n, leads, ask, tell, told = () => {}, begin }) {
   // Who asked, whose answer is still missing, and whether mine is.
   let open = null
   const mine = () => open?.by === self()
@@ -26,7 +26,9 @@ export function dawnVote({ self, present, leads, ask, tell, told = () => {}, beg
     if (open && !open.waiting.size) morning()
   }
   function start(by) {
-    open = { by, left: patience, answered: by === self(), waiting: new Set([self(), ...present()].filter(n => n !== by)) }
+    const here = present()
+    open = { by, left: patience, answered: by === self(), visits: new Map(here.map(n => [n, visit(n)])),
+      waiting: new Set([self(), ...here].filter(n => n !== by)) }
     if (open.waiting.size) tell('ask ' + by)
     settle()
   }
@@ -39,10 +41,32 @@ export function dawnVote({ self, present, leads, ask, tell, told = () => {}, beg
     tell('no ' + by)
     end('no', by)
   }
+  // The last reply can arrive between frames, just after somebody joined
+  // or took over a number. Only the same visitor can keep an earlier yes.
+  function updateVoters() {
+    const here = present()
+    if (!mine() && (!here.includes(open.by) || open.visits.get(open.by) !== visit(open.by))) {
+      refuse(open.by)
+      return false
+    }
+    for (const n of open.visits.keys()) if (!here.includes(n)) {
+      open.visits.delete(n)
+      open.waiting.delete(n)
+    }
+    for (const n of here) {
+      const current = visit(n)
+      if (open.visits.has(n) && open.visits.get(n) === current) continue
+      open.visits.set(n, current)
+      open.waiting.add(n)
+      tell('ask ' + open.by, n)
+    }
+    return true
+  }
   // What somebody on the walk says to the host, who may be that somebody.
   function said(word, by) {
-    if (word === 'no') return void (open && refuse(by))
     if (!open) return void (word === 'ask' && start(by))
+    if (!open.waiting || !updateVoters()) return
+    if (word === 'no') return refuse(by)
     // Asking for the same thing at the same moment is a yes as well.
     if (by === self()) open.answered = true
     open.waiting.delete(by)
@@ -86,10 +110,8 @@ export function dawnVote({ self, present, leads, ask, tell, told = () => {}, beg
       if (!leads()) return void (open.left <= 0 && end('late'))
       // A question that began on somebody else's walk.
       if (!open.waiting) return void (open = null)
-      const here = present()
-      for (const n of open.waiting) if (n !== self() && !here.includes(n)) open.waiting.delete(n)
-      if (!mine() && !here.includes(open.by)) refuse(open.by)
-      else if (open.left <= 0) {
+      if (!updateVoters()) return
+      if (open.left <= 0) {
         const [who] = open.waiting
         tell('late ' + who)
         end('late', who)

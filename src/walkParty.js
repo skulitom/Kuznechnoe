@@ -2165,8 +2165,10 @@ export function walkParty(game) {
       room.doorsAt = Date.now() + settled
     },
     askDawn: word => !!room && !room.host && request('dawn ' + word, true),
-    tellDawn(word) {
-      if (room?.host) broadcast('dawn ' + word, 0, true)
+    tellDawn(word, to) {
+      if (!room?.host) return
+      if (to === undefined) broadcast('dawn ' + word, 0, true)
+      else sendTo('dawn ' + word, to)
     },
     layOut(texts) {
       if (!Array.isArray(texts)) return

@@ -145,7 +145,8 @@ export function together({ lobby, journal, bagSaved, keepSky, watch, world, s, p
     return true
   }
   const morning = dawnVote({ self: () => party.slot, present: () => away ? [] : others.filter(p => p.busy !== 'away').map(p => p.slot), leads: () => party.schedulesBlasts,
-    ask: word => party.askDawn(word), tell: word => party.tellDawn(word), begin: beginDay,
+    visit: slot => visitors.get(slot)?.visit,
+    ask: word => party.askDawn(word), tell: (word, to) => party.tellDawn(word, to), begin: beginDay,
     told(how, who) {
       if (who !== party.slot) sign.refused(who === undefined ? '' : number(who), who === undefined ? '' : playerName(who))
     } })

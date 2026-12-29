@@ -17,9 +17,9 @@ function group(count) {
     me.vote = dawnVote({
       self: () => i, leads: () => i === 0, present: () => [...here].filter(n => n !== i),
       ask: word => me.line && (all[0].vote.heard(word, i), true),
-      tell(text) {
+      tell(text, to) {
         const [word, who] = text.split(' ')
-        for (const p of all.slice(1)) if (p.line) p.vote.heard(word, who === undefined ? undefined : +who)
+        for (const p of to === undefined ? all.slice(1) : [all[to]]) if (p.line) p.vote.heard(word, who === undefined ? undefined : +who)
       },
       told: (...news) => me.ends.push(news), begin: () => me.mornings++,
     })
@@ -80,6 +80,47 @@ test('a town is not put back while its host is out of reach', () => {
   one.line = false
   run(patience + 6)
   assert.deepEqual([one.ends, host.ends], [[['late', undefined, true]], [['late', 0, false]]])
+})
+
+test('an answer belongs to a visit, even if a number changes hands between frames', () => {
+  const visits = [{}, {}, {}], asked = []
+  let mornings = 0
+  const vote = dawnVote({
+    self: () => 0, present: () => [1, 2], visit: slot => visits[slot], leads: () => true,
+    tell: (word, to) => asked.push([word, to]), begin: () => mornings++,
+  })
+  vote.propose()
+  vote.heard('yes', 1)
+  visits[1] = {}
+  vote.heard('yes', 2)
+  assert.equal(mornings, 0)
+  vote.step(.1)
+  assert.deepEqual(asked, [['ask 0', undefined], ['ask 0', 1]])
+  vote.heard('no', 1)
+  assert.equal(vote.question, null)
+  vote.heard('ask', 2)
+  visits[2] = {}
+  vote.heard('yes', 1)
+  vote.answer(true)
+  assert.equal(mornings, 0)
+  assert.deepEqual(asked.at(-1), ['off 2', undefined])
+})
+
+test('only the returning player is asked again and the original deadline stands', () => {
+  const { all: [host, one, two, three], here, run, mornings } = group(4)
+  host.vote.propose()
+  one.vote.answer(true)
+  here.delete(2)
+  two.vote.forget()
+  run(patience - 1)
+  here.add(2)
+  run(.25)
+  assert.ok(one.vote.question.answered)
+  assert.equal(two.vote.question.answered, false)
+  three.vote.answer(true)
+  run(1)
+  assert.deepEqual(mornings(), [0, 0, 0, 0])
+  assert.deepEqual(host.ends, [['late', 2, true]])
 })
 
 for (const strict of [false, true]) test(`four hundred things reach whoever joins, ${strict ? 'through a server' : 'over a direct link'}`, async () => {
