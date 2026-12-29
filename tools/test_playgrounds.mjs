@@ -94,6 +94,10 @@ test('one push over a repeated relay makes one impulse on the right swing', () =
   c.use('sit')
   b.see(a, c)
   b.use('push')
+  // Do not replace Push with a high five or another seat for half a
+  // second between shoves, or allow rapid taps to multiply a shove.
+  assert.equal(b.yard.target().act, 'push')
+  assert.equal(b.yard.use(b.yard.target()), false)
   assert.equal(b.s.nudge.slot, a.slot)
   for (let i = 0; i < 60; i++) {
     a.see(b, c)

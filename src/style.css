@@ -2418,6 +2418,18 @@ dialog.gallery {
 #app:has(#shopDoor.seated) :is(#jump, #duck) {
   display: none;
 }
+/* Keep the other rider's face clear. The tip follows the action button
+   even on a phone where the controls sit above both thumbs. */
+#app[data-mode='walk'] #status.rideTip {
+  top: auto;
+  bottom: 166px;
+}
+@media (pointer: coarse) and (orientation: portrait) {
+  #app[data-mode='walk'] #status.rideTip { bottom: min(302px, 54vh) }
+}
+@supports (bottom: anchor(--action top)) {
+  #app[data-mode='walk'] #status.rideTip { bottom: calc(anchor(--action top, 158px) + 8px) }
+}
 #shopDoor.pet span, #shopDoor.bench span, #shopDoor.gather span, #shopDoor.buy span {
   display: flex;
   gap: 7px;

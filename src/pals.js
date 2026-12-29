@@ -24,7 +24,7 @@ function inReach(s, player, friend, reach = palReach) {
   if (!friend || s.mode !== 'walk' || s.hid || s.swimming || s.jump || s.onShoulders || player.climbing ||
       s.ride || s.seat?.lying || s.seat?.cycle || s.seat?.play || s.hang || s.sparkTime || s.crackerLit > 0 ||
       friend.hid || friend.swimming || friend.jumping || friend.onShoulders || friend.climbing ||
-      friend.ride != null || friend.lying || friend.cycle || friend.busy === 'away' || friend.busy === 'map') return false
+      friend.ride != null || friend.lying || friend.cycle || friend.play || friend.busy === 'away' || friend.busy === 'map') return false
   const { x, y, z } = friend.told ?? friend
   return hypot(x - s.x, z - s.z) <= reach && abs(y - player.surface(s.x, s.z)) <= 1.1
 }
@@ -72,7 +72,7 @@ export function palPlay({ s, player, bag, friends, slot = () => 0, visit = slot 
     let best, least = .3
     for (const p of friends()) {
       const dx = p.x - s.x, dz = p.z - s.z, far = hypot(dx, dz)
-      if (p.hid || far > palReach || far < .2 || abs(p.y - level()) > 1.1 || p.swimming || p.climbing || p.onShoulders) continue
+      if (p.hid || p.play || far > palReach || far < .2 || abs(p.y - level()) > 1.1 || p.swimming || p.climbing || p.onShoulders) continue
       // Anywhere from the knees up to the hat.
       const off = abs(Math.atan2(sin(Math.atan2(-dx, -dz) - s.yaw), cos(Math.atan2(-dx, -dz) - s.yaw))) - .18 / far
       if (off > least || s.pitch > .95 || s.pitch < -.5) continue

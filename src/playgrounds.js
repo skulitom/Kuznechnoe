@@ -79,7 +79,7 @@ export function playgrounds({ s, player, H, hinges, friends = () => [], slot = (
         const rider = company.find(p => p.play.seat === seat)
         const at = seatAt({ key, seat, q }, base)
         if (rider) {
-          if (ride.kind === 'seesaw' || s.nudge) continue
+          if (ride.kind === 'seesaw') continue
           // The chain passes the same point on each stroke. A friend can
           // wait there without chasing the seat or aiming at a moving head.
           const near = ride.kind === 'swing' ? seatAt({ key, seat, q: 0 }, base) : at
@@ -99,6 +99,7 @@ export function playgrounds({ s, player, H, hinges, friends = () => [], slot = (
     if (!same(near, what) || near.act !== what.act || near.slot !== what.slot) return false
     const { key, seat, act } = near, ride = rides[key], m = motion(key)
     if (act === 'push') {
+      if (s.nudge) return false
       empty()
       s.nudge = { key, seat, slot: near.slot, seq: ++seq % 256, left: .62 }
       sound('push', near)

@@ -769,6 +769,7 @@ const belt = makeBelt({ reduced: quietUI, root: el('belt'), s, bag, icon, touch:
 const demo = { cycle: 'bike', climb: 'climb', rod: 'cast', icerod: 'down', reel: 'reel', icereel: 'reel' }
 function showLine(text, cue, translate) {
   const line = el('status')
+  line.classList.remove('rideTip')
   putLine(line, text, icon, translate)
   const drawing = cue && text && gesturePicture(cue)
   if (drawing) {
@@ -785,6 +786,7 @@ function hint(id, text, ms, times = 1) {
   if (document.hidden || learned(id, times)) return
   learn(id)
   tell(text, ms, demo[id])
+  if (id === 'ride' || id === 'spin' || id === 'rungs') el('status').classList.add('rideTip')
 }
 // The same as a sign: what helps here, or what is missing.
 const tip = (id, shapes, words, ms = 3000, times = 3) => hint(id, sign(shapes, words), ms, times)
@@ -3306,6 +3308,7 @@ function interact(expected, picked) {
     return
   }
   if (kind === 'playground') {
+    if (what.act === 'push' && s.nudge) return
     if (!playground.use(what)) return refuse()
     if (what.act === 'push') reachOut()
     else standStill()
@@ -3315,7 +3318,7 @@ function interact(expected, picked) {
     el('status').hidden = true
     if (s.seat?.play && !rides[what.key].track) {
       const spin = what.key === 'roundabout'
-      hint('ride', lastHand() === 'keys'
+      hint(spin ? 'spin' : 'ride', lastHand() === 'keys'
         ? spin ? tr('A / D — крутить · S — тормоз', 'A / D spin · S brake')
           : tr('W — раскачиваться · S — тормоз', 'W pump · S brake')
         : spin ? tr('Стик вбок — крутить, назад — тормоз', 'Stick sideways to spin, back to brake')

@@ -400,3 +400,11 @@ test('friends see the backpack and a hand held out', () => {
   assert.equal(readPosition(JSON.stringify({ ...position(s, player), up: 'boo' })).up, undefined)
   assert.equal(readPosition(JSON.stringify(position(walker(), player))).pack, undefined)
 })
+
+test('a seated playground rider has both hands on the grips until they get off', () => {
+  const { pals, others } = pair()
+  others[0].play = { key: 'hillLeft', seat: 0, q: .13 }
+  assert.deepEqual(pals.options(), [])
+  delete others[0].play
+  assert.equal(pals.target().act, 'five')
+})
