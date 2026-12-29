@@ -310,6 +310,10 @@ export function trackLog() {
       if (pieces.length > maxTrack) pieces.splice(0, pieces.length - maxTrack)
       lasts.set(key, { x, z, yaw, make })
     },
+    // Keep the grooves in the snow, but stop drawing where a sled was picked up.
+    finishFrame(sleds) {
+      for (const key of lasts.keys()) if (!sleds.some(sled => sled.key === key)) lasts.delete(key)
+    },
     melt(time) {
       let n = 0
       while (n < pieces.length && time - pieces[n].born > trackLife) n++

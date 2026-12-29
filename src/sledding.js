@@ -514,7 +514,13 @@ export function sledPlay({ s, player, friends = () => [], slot = () => 0, indoor
       }
     }
     advanced.clear()
-    for (const who of walks.keys()) if (!friends().some(p => p.slot === who)) walks.delete(who)
+    log.finishFrame(sleds)
+    for (const who of walks.keys()) if (!friends().some(p => p.slot === who)) {
+      // Another player may join this slot on the next frame.
+      walks.delete(who)
+      seen.delete(who)
+      trails.delete(who)
+    }
     keepBack()
     for (const key of towed.keys()) if (!here.has(key) && !(key === 'me' && r)) towed.delete(key)
     told = sleds.map(a => [a.key, a.x.toFixed(3), a.y.toFixed(3), a.z.toFixed(3), a.yaw.toFixed(3), a.tip.toFixed(2)].join()).join(' ')

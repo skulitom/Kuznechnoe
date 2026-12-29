@@ -658,6 +658,41 @@ test('a nearby rider offers a packed slider only for E and still needs room behi
   assert.ok(b.s.ride.disc && b.s.ride.own)
 })
 
+test('a replacement in the same slot starts at their own position without inheriting a ride', () => {
+  const game = hill(2), [first, observer] = game.everybody
+  first.s.food = discId
+  assert.equal(first.play.press(), 'sit')
+  first.play.press()
+  game.run(3)
+  const before = observer.others[0]
+  assert.ok(observer.play.sleds[0].speed > 1)
+  observer.others = []
+  observer.play.step(.05)
+  assert.equal(observer.play.sleds.length, 0)
+  const next = { ...before, x: before.x + 2, seatYaw: .82 }
+  observer.others = [next]
+  observer.play.step(.05)
+  const shown = observer.play.shown(next)
+  assert.deepEqual([shown.x, shown.z, shown.seatYaw], [next.x, next.z, next.seatYaw])
+  assert.equal(observer.play.sleds[0].speed, 0)
+})
+
+test('getting off a disc keeps its tracks but leaves a gap until the next ride', () => {
+  const game = hill(1, 0), [{ play, s }] = game.everybody
+  Object.assign(s, { food: discId, x: 0, z: 0 })
+  play.press()
+  play.press()
+  game.run(1)
+  play.leave()
+  game.run(.2)
+  const count = play.tracks.pieces.length
+  assert.ok(count > 0)
+  s.x += 1.5
+  assert.equal(play.press(), 'sit')
+  game.run(.4)
+  assert.equal(play.tracks.pieces.length, count)
+})
+
 test('passengers and disc trains follow the rider shown in the same frame', () => {
   for (const make of [sledId, discId]) {
     const game = hill(make === sledId ? 2 : 4, .21), [first, ...rest] = game.everybody
