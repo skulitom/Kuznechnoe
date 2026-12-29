@@ -7,6 +7,7 @@ import { gunzipSync } from 'node:zlib'
 import sharp from 'sharp'
 import * as T from 'three'
 import { WebGLLights } from 'three/src/renderers/webgl/WebGLLights.js'
+import { WebGLRenderLists } from 'three/src/renderers/webgl/WebGLRenderLists.js'
 import { bits, leaves, packedPictures, print } from './pagesAssets.mjs'
 import { packData } from './packedData.mjs'
 import { cell, usedParts } from './usedPhotos.mjs'
@@ -1395,6 +1396,41 @@ test('a shop goes on resting after its room has been furnished, and the room is 
     assert.equal(drawn(60, .1), true, 'something moves in it')
     scene.remove(shop)
   }
+})
+
+test('a shadow refresh still filters the eye and restores offscreen casters before the sun', () => {
+  const scene = new T.Scene(), camera = new T.PerspectiveCamera(60, 1, .1, 100)
+  const renderLists = WebGLRenderLists()
+  const renderer = { renderLists, shadowMap: { enabled: true, needsUpdate: true, autoUpdate: false } }
+  const behind = new T.Mesh(new T.BoxGeometry(), new T.MeshBasicMaterial()), near = behind.clone()
+  behind.geometry.computeBoundingSphere()
+  behind.position.z = 30
+  near.position.z = -10
+  behind.castShadow = near.castShadow = true
+  scene.matrixAutoUpdate = false
+  scene.add(camera, behind, near)
+  const all = scene.children
+  skipStill(scene)(renderer)
+  function draw() {
+    scene.updateMatrixWorld()
+    scene.onBeforeRender(renderer, scene, camera)
+    const given = scene.children.map(child => child.id)
+    const list = renderer.renderLists.get(scene, 0)
+    list.init()
+    list.finish()
+    assert.equal(scene.children, all, 'full scene is back before shadowMap.render')
+    assert.ok(scene.children.includes(behind) && behind.castShadow)
+    scene.onAfterRender(renderer, scene, camera)
+    return given
+  }
+  for (let i = 0; i < 60; i++) draw()
+  assert.deepEqual(draw(), [camera.id, near.id])
+  renderer.shadowMap.needsUpdate = false
+  renderer.shadowMap.autoUpdate = true
+  assert.deepEqual(draw(), [camera.id, near.id])
+  // Losing the WebGL context can replace the list with one without the hook.
+  renderer.renderLists = WebGLRenderLists()
+  assert.deepEqual(draw(), all.map(child => child.id))
 })
 
 test('a drawing is given only what can be in view, and the scene gets its whole list back', () => {

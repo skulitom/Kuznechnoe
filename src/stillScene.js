@@ -300,7 +300,7 @@ export function skipStill(scene) {
     all = null
   }
   // `land` knows what lies behind a hill or a house.
-  return ({ shadowMap, renderLists }, land) => {
+  return ({ renderLists }, land) => {
     const { onBeforeRender: before, onAfterRender: after } = scene, { get } = renderLists
     const frustum = new Frustum(), view = new Matrix4(), near = [], straight = [], taught = new WeakSet()
     let eye
@@ -325,6 +325,9 @@ export function skipStill(scene) {
       const list = get(...rest), { finish } = list
       if (!taught.has(list)) list.finish = () => {
         add(list)
+        // Three finishes the eye's list before traversing the scene for
+        // the sun. Restore the full town here, including offscreen casters.
+        if (rest[0] === scene) putBack()
         const scenery = rest[0] === scene && land?.hiddenScenery?.(eye)
         if (scenery) {
           omit(list.opaque, scenery)
@@ -341,12 +344,13 @@ export function skipStill(scene) {
       before.call(this, renderer, ...rest)
       const camera = eye = rest[1], { children } = this
       straight.length = 0
-      // The sun sees the whole town. And something else may be drawn on its own for once.
-      if (children !== listed || !this.matrixWorldAutoUpdate || (shadowMap.enabled && (shadowMap.autoUpdate || shadowMap.needsUpdate))) return
+      if (children !== listed || !this.matrixWorldAutoUpdate) return
+      // A context restore replaces the lists and their finish hook.
+      const known = renderer.renderLists === renderLists, { shadowMap } = renderer
+      if ((!known || !get) && shadowMap.enabled && (shadowMap.autoUpdate || shadowMap.needsUpdate)) return
       view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
       take(frustum.setFromProjectionMatrix(view, camera.coordinateSystem, camera.reversedDepth))
-      // After a loss of the graphics card Three makes new lists.
-      const revision = land?.revision ?? 0, known = renderer.renderLists === renderLists
+      const revision = land?.revision ?? 0
       let count = 0
       for (let n = 0; n < amount; n++) {
         const i = shown[n], at = place[i], checkLand = revision && at !== 0
