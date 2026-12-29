@@ -3,6 +3,7 @@ import { binAhead, holds, restIn, roomy } from './bins.js'
 import { blow, isGlass } from './glassPlan.js'
 import { isPart } from './partPlan.js'
 import { fitsFood, food, isDevice, isFood, isRest, left, remainder, single, softPacket } from './foodPlan.js'
+import { blocks, boxes } from './presents.js'
 import { dialId } from './dialPlan.js'
 import { deckId } from './tapeList.js'
 import { handful, isFind, mouthful } from './foragePlan.js'
@@ -524,14 +525,39 @@ export function tossPlay({ s, player, bag, rooms, basketball, hold, recycled = (
     const at = ahead > .3 && ahead < 1.2 ? player.dropPoint(0, ahead) : player.dropPoint((random() - .5) * .5)
     return at && beside(k, { ...at, a })
   }
+
+  // Nudge a letter into the row if its place is clear and level. Aiming
+  // directly at another block still goes through onTop and builds a tower.
+  function row(at, level) {
+    let nearest = at, gap = .05
+    solid.beside(at.x, at.z, at.y + .02, at.y + .05, (x, z, b) => {
+      if (!blocks[b.k] || abs(b.y - at.y) > .012) return
+      for (const side of [-.08, .08]) {
+        const u = b.x + side * b.c, v = b.z - side * b.s
+        const d = hypot(u - at.x, v - at.z)
+        if (d >= gap) continue
+        const y = level(u, v)
+        if (abs(y - at.y) > .012) continue
+        nearest = { x: u, y, z: v, a: b.a }
+        gap = d
+      }
+    })
+    return nearest
+  }
   // Next to what lies there already, on the same floor and not in a wall.
-  const beside = (k, at) => ({ ...at, ...solid.rest(k, at, (x, z) => player.wallAt?.(x, at.y + .1, z) ? Infinity :
-    max(rooms?.touch?.(feeler, x, at.y + .1, z, 0, -1, 0, .3)?.y ?? -Infinity, player.room?.(x, at.y + .1, z)?.floor ?? throwSurface(x, z), solid.top(x, z, at.y + .1))) })
+  function beside(k, at) {
+    const level = (x, z) => player.wallAt?.(x, at.y + .1, z) ? Infinity :
+      max(rooms?.touch?.(feeler, x, at.y + .1, z, 0, -1, 0, .3)?.y ?? -Infinity,
+        player.room?.(x, at.y + .1, z)?.floor ?? throwSurface(x, z), solid.top(x, z, at.y + .1))
+    const spot = blocks[k] ? row(at, level) : at
+    return { ...spot, ...solid.rest(k, spot, level) }
+  }
   // Straight on to the thing that is looked at, with its sides along the sides of that one. On
   // something long it goes where one looks. `most` is as high as the hands reach.
   function onTop({ box, distance }, k, most) {
     const own = sizeOf(k), c = cos(s.pitch), x = s.x - sin(s.yaw) * c * distance - box.x, z = s.z - cos(s.yaw) * c * distance - box.z
-    const quarter = own.u > own.v * 1.3 === box.u > box.v * 1.3 ? 0 : PI / 2, a = atan2(sin(box.a + quarter), cos(box.a + quarter)) + (random() - .5) * .16
+    const quarter = own.u > own.v * 1.3 === box.u > box.v * 1.3 ? 0 : PI / 2
+    const a = blocks[k] && blocks[box.k] ? box.a : atan2(sin(box.a + quarter), cos(box.a + quarter)) + (random() - .5) * .16
     const [u, v] = quarter ? [own.v, own.u] : [own.u, own.v], keep = (way, room) => max(-room, min(room, way))
     const p = keep(x * box.s + z * box.c, max(0, box.u - u)), q = keep(x * box.c - z * box.s, max(0, box.v - v))
     const at = { x: box.x + p * box.s + q * box.c, y: box.top, z: box.z + p * box.c - q * box.s, a }, to = solid.rest(k, at, (x, z) => solid.top(x, z, at.y + .02))
@@ -545,7 +571,9 @@ export function tossPlay({ s, player, bag, rooms, basketball, hold, recycled = (
     if (!thing || thing.lit || thing.k === deckId || !quiet() || held !== undefined || s.fling < Infinity) return
     if (mine && eating()) return stop()
     if (mine && binAhead(bins, { x: s.x, y: player.surface(s.x, s.z) + s.jump + eyeHeight(s), z: s.z }, s.yaw, s.pitch)) return go(0)
-    const at = spotAhead(thing.k, anyWay())
+    // Set letters and covers down facing the reader. Throws still tumble.
+    const a = blocks[thing.k] || boxes[thing.k] ? atan2(sin(s.yaw), cos(s.yaw)) : anyWay()
+    const at = spotAhead(thing.k, a)
     if (!at || at.y > player.surface(s.x, s.z) + s.jump + 1.9 || story() && !openGround(at.x, at.z)) return 'nowhere'
     if (!send({ ...thing, ...at, s: floor(random() * 1e6), legs: null })) return 'full'
     if (hat) bag.dropHat(k, packed)

@@ -24,7 +24,7 @@ import { along, standing } from './tossPlan.js'
 import { dollRound } from './toyModel.js'
 import { dollAt, topAt } from './toyPlan.js'
 
-const uprightGifts = new Set(['bear', 'truck', 'rings', 'nest', 'pail'])
+const uprightGifts = new Set(['bear', 'truck', 'rings', 'nest', 'pail', 'block', 'box', 'book'])
 const berry = { berries: [berryGeometry, berrySize], blueberries: [blueberryGeometry, blueSize], raspberries: [raspberryGeometry, raspSize], lingonberries: [lingonberryGeometry, lingonSize] }
 export function model({ k, n = 1, r, t, dial }, cold) {
   if (isFood(k)) {

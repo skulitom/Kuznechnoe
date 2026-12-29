@@ -4,11 +4,11 @@ import { late } from './liquid.js'
 // One small print per design, shared by the hand, the shelf of loose items
 // and every copy in flight. Keep the ink on the actual curved/folded surface.
 const prints = new Map()
-export function printedToy(draw, paper = false) {
+export function printedToy(draw, paper = false, size) {
   if (!prints.has(draw)) {
     const canvas = document.createElement('canvas')
-    canvas.width = 512
-    canvas.height = draw === topPrint ? 128 : draw === soapLabel ? 192 : paper ? 768 : 512
+    canvas.width = size?.[0] ?? 512
+    canvas.height = size?.[1] ?? (draw === topPrint ? 128 : draw === soapLabel ? 192 : paper ? 768 : 512)
     const c = canvas.getContext('2d')
     draw(c)
     const map = new T.CanvasTexture(canvas)

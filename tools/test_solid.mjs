@@ -80,6 +80,26 @@ test('things thrown on one place come to rest on or beside each other, never in 
   }
 })
 
+test('placed letters face the reader, line up and stack through the shared drop messages', () => {
+  const { put, look, items } = thrower({ random: () => .97 })
+  const word = ['block-u', 'block-m', 'block-k', 'block-a']
+  for (const [i, letter] of word.entries()) {
+    look(i ? i * .08 + .025 : 0, -.9 + (i % 2) * .02)
+    assert.equal(put(letter), letter)
+    const b = items().at(-1)
+    assert.deepEqual([b.k, b.a, b.x, b.y, b.z], [letter, 0, i * .08, 0, -.9])
+  }
+  const column = ['block-b', 'block-yo', 'block-zh', 'block-ya']
+  for (const [i, letter] of column.entries()) {
+    look(.16, -.9, (i + 1) * .072 - .015)
+    assert.equal(put(letter), letter)
+    const b = items().at(-1)
+    assert.deepEqual([b.k, b.a, b.x, b.z], [letter, 0, .16, -.9])
+    assert.ok(Math.abs(b.y - .072 * (i + 1)) < .001)
+  }
+  assert.deepEqual(through(items()), [])
+})
+
 test('what is put on a thing that you look at stands on it, up to a tower', () => {
   const { put, look, items, s, take, toss } = thrower()
   look(0, -.9)

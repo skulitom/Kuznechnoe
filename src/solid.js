@@ -148,11 +148,11 @@ export function solidThings() {
     // Whether a body `wide` across from its middle meets anything between two heights. Whoever stands
     // too close already can still get away.
     blocks: (x, z, low, high, wide, sx, sz) => near(x, z).some(b => lies(b) && b.top + lift(b) > low && b.y + lift(b) < high && away(b, x, z) < wide && away(b, x, z) <= away(b, sx, sz)),
-    // The nearest point of all that is in the way there, for `see(x, z)`.
+    // The nearest point of all that is in the way there, for `see(x, z, box)`.
     beside(x, z, low, high, see) {
       for (const b of near(x, z)) if (lies(b) && b.top + lift(b) > low && b.y + lift(b) < high) {
         const p = edge(b, x, z)
-        see(p.x, p.z)
+        see(p.x, p.z, b)
       }
     },
 

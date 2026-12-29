@@ -4,6 +4,33 @@ const gift = (kind, color, price, ru, en, accent) => {
   const [name, ask = name.toLowerCase()] = ru.split('/')
   return { kind, color, accent, price, name: [name, en], ask: [ask, en.toLowerCase()] }
 }
+// The same ink, lettering and titles are used for the wall of toys, the
+// inventory and a present in a player's hand. Keep the order for old saves.
+const block = (letter, color) => ({
+  ...gift('block', color, 70, `Кубик «${letter}»`, `Letter block · ${letter}`),
+  ask: [`кубик «${letter}»`, `letter block · ${letter}`], letter,
+})
+export const blocks = {
+  'block-u': block('У', 0xd8443c), 'block-m': block('М', 0x2f75b8),
+  'block-k': block('К', 0xe9ab2e), 'block-a': block('А', 0x4f9a63),
+  'block-b': block('Б', 0xd8443c), 'block-yo': block('Ё', 0x2f75b8),
+  'block-zh': block('Ж', 0xe9ab2e), 'block-ya': block('Я', 0x4f9a63),
+}
+const boxed = (title, color, accent, price, ru, en, kind = 'box') =>
+  ({ ...gift(kind, color, price, ru, en, accent), title })
+export const boxes = {
+  'toy-lotto': boxed('лото', 0xc9453a, 0xffe9b8, 490, 'Русское лото', 'Russian lotto'),
+  'toy-kit': boxed('конструктор', 0x2f6c9c, 0xf6d14b, 790, 'Конструктор', 'Building set'),
+  'toy-mosaic': boxed('мозаика', 0x3f9562, 0xffffff, 390, 'Мозаика/мозаику', 'Mosaic kit'),
+  'toy-domino': boxed('домино', 0x2c2f38, 0xf6f1e2, 350, 'Домино', 'Dominoes'),
+  'toy-puzzle': boxed('пазлы', 0xe59a2f, 0xffffff, 420, 'Пазлы', 'Jigsaw puzzle'),
+  'toy-clay': boxed('пластилин', 0x7b4fa3, 0xffe58a, 190, 'Пластилин', 'Modelling clay'),
+  'toy-paints': boxed('краски', 0xd85a87, 0xffffff, 260, 'Акварельные краски', 'Watercolours'),
+  'toy-pencils': boxed('карандаши', 0x3c8fb5, 0xffe58a, 240, 'Цветные карандаши', 'Coloured pencils'),
+  'book-tales': boxed('сказки', 0x8a3d2c, 0xf7d77c, 520, 'Книга сказок/книгу сказок', 'Fairy tales', 'book'),
+  'book-abc': boxed('азбука', 0x2f7d5c, 0xffd9a0, 370, 'Азбука/азбуку', 'Alphabet book', 'book'),
+  'book-colour': boxed('раскраска', 0xf0c23a, 0xa53a2e, 160, 'Раскраска/раскраску', 'Colouring book', 'book'),
+}
 export const presents = {
   teddy: gift('bear', 0xa66a40, 350, 'Плюшевый мишка/плюшевого мишку', 'Teddy bear', 0xf4d39d),
   'teddy-cream': gift('bear', 0xf3e6cf, 350, 'Белый мишка/белого мишку', 'Polar bear cub', 0xfff8e4),
@@ -27,6 +54,7 @@ export const presents = {
   'flowers-pink': gift('flowers', 0xf3aabb, 540, 'Букет розовых роз', 'Pink roses'),
   'flowers-white': gift('flowers', 0xfff8e9, 540, 'Букет белых роз', 'White roses'),
   'flowers-yellow': gift('flowers', 0xf2c83a, 540, 'Букет жёлтых роз', 'Yellow roses'),
+  ...blocks, ...boxes,
 }
 
 export const giftNote = {
@@ -36,5 +64,8 @@ export const giftNote = {
   nest: ['На деревянном сарафане три цветка', 'Three flowers on a painted wooden dress'],
   pail: ['В песочнице получаются башни с зубцами', 'Mould a tower with battlements in the sandpit'],
   doll: ['Ленты на косичках под цвет платья', 'Hair ribbons to match her dress'],
+  block: ['Из кубиков можно сложить слово или башню', 'Line up letters or build a tower'],
+  box: ['Коробка с яркой крышкой. Можно подарить другу', 'A boxed set to give to a friend'],
+  book: ['Книга из «Умки». Можно подарить другу', 'A book from Umka to give to a friend'],
   flowers: ['Вручите букет другу', 'Give the bouquet to a friend'],
 }

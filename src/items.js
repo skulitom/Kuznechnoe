@@ -76,7 +76,7 @@ const shelves = [
   [Candy, '#f08bb8', 'alenka babaev vdohnov mishka shapochka belochka karakum korovka klyuchik barbaris ptichka zefir limon halva gematogen askorbinka sever lastochka burevestnik shkolnye trufel grilyazh gusi rakovye kiskis monpanse kozinaki shcherbet pastila petushok'], [Cherry, '#d8543f', 'shipovnik'],
 ].flatMap(([shape, colour, ids]) => ids.split(' ').map(id => [id, [shape, colour]]))
 const pictures = new Map(shelves)
-const giftIcons = { bear: Baby, truck: Truck, flowers: Flower, pail: Shapes, doll: Baby, rings: Shapes, nest: Baby }
+const giftIcons = { block: Shapes, box: Shapes, book: NotebookText, bear: Baby, truck: Truck, flowers: Flower, pail: Shapes, doll: Baby, rings: Shapes, nest: Baby }
 for (const [id, { kind, color }] of Object.entries(presents)) pictures.set(id, [giftIcons[kind], '#' + color.toString(16).padStart(6, '0')])
 pictures.set(deckId, [BoomBox, '#e9b36a'])
 pictures.set(hookId, [Hook, '#86b0c2'])

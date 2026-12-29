@@ -1,12 +1,12 @@
 import * as T from 'three'
 import { pair } from './clothesStock.js'
 import { offered } from './wares.js'
-import { presents } from './presents.js'
+import { blocks, boxes, presents } from './presents.js'
 import { discId } from './sledPlan.js'
 import { blade, bright, cycle, faces, plainWalls, side as against, spread } from './shopKit.js'
 import { shopkeeper } from './sunStock.js'
 import { cloth, coats, entry, height, horse, ice, opening, outfits, room, seller, shoes, side, threads, till, toys, umka, yarn } from './umkaPlan.js'
-import { cloths, games } from './umkaPrint.js'
+import { cloths } from './umkaPrint.js'
 
 const birch = bright(1.15, 0.93, 0.66), birchTop = 0xd9b483, white = bright(1.12, 1.12, 1.08), chrome = 0xb9bdbf
 const wall = bright(1.12, 1.02, 0.82), trim = bright(1.06, 1.05, 1)
@@ -129,24 +129,34 @@ function toyWall(kit) {
   spread(...third(1), 6, (t, i) => toy('matryoshka', t, .52, .24, 1.75 - i * .22))
   const top = (t, y, k) => sell(kit, w, 'yula', t, y, 0.22, [0.19 * k, 0.22 * k, 0.19 * k], () => humTop(w, t, y, 0.22, k))
   spread(...third(2), 3, (t, i) => i === 1 ? top(t, 0.52, 0.92) : toy('pyramid', t, .52, .22, 1.12))
-  for (const [i, [a, h]] of [[-0.3, 0], [-0.22, 0], [-0.14, 0], [-0.06, 0], [0.02, 0], [-0.26, 1], [-0.18, 1], [-0.1, 1]].entries()) {
-    const t = (third(0)[0] + third(0)[1]) / 2 + a + 0.14, y = 0.92 + h * 0.075
-    w.box(t, y + 0.036, 0.24, 0.072, 0.072, 0.072, [0xd8443c, 0x2f75b8, 0xe9ab2e, 0x4f9a63][i % 4])
-    w.art('letter' + i, t, y + 0.036, 0.277, 0.071, 0.071, bright(1.05))
-  }
+  // One row, so taking a letter out never leaves another hovering.
+  const letters = Object.keys(blocks)
+  spread(...third(0), letters.length, (t, i) => {
+    const id = letters[i]
+    sell(kit, w, id, t, .92, .24, [.072, .072, .072], () => {
+      w.box(t, .956, .24, .072, .072, .072, blocks[id].color)
+      w.art('letter' + i, t, .956, .277, .071, .071, bright(1.05))
+    })
+  })
   spread(...third(1), 3, (t, i) => i === 1 ? toy('truck-green', t, .92, .22, .95) : top(t, 0.92, 0.88))
   spread(...third(2), 4, (t, i) => toy(['doll-pink', 'doll-blue', 'doll-yellow', 'doll-red'][i], t, .92, .2, 1.15))
   // Bears in a row, and board games in piles.
   spread(...third(0), 4, (t, i) => toy(['teddy', 'teddy-cream', 'teddy-dark', 'teddy'][i], t, 1.29, .17, [1.05, .85, 1.12, .8][i]))
-  const names = Object.keys(games)
+  const names = Object.keys(boxes)
   for (const [j, y, n] of [[1, 1.29, 0], [2, 1.29, 4], [0, 1.64, 8], [1, 1.64, 3], [2, 1.64, 6]]) {
     const [l, r] = third(j)
     spread(l, r, 4, (t, i) => {
       const id = names[(n + i) % names.length], flat = (i + j) % 2
-      for (let k = 0; k < (flat ? 3 : 1); k++) {
-        const [a, h] = flat ? [0.21, 0.066] : [0.2, 0.14], top = y + k * 0.068
-        w.box(t, top + h / 2, 0.21 - 0.01 * k, a, h, flat ? 0.2 : 0.055, games[id][0])
-        w.art(id, t, top + h / 2, (flat ? 0.311 : 0.2385) - 0.01 * k, a, h, bright(1.02))
+      const [a, h, depth] = flat ? [.21, .066, .2] : [.2, .14, .055]
+      const { title, color } = boxes[id]
+      // Pull identical boxes from the top. Each target goes down to the
+      // shelf, so aiming at a lower copy still takes the upper one first.
+      for (let k = flat ? 2 : 0; k >= 0; k--) {
+        const top = y + h * k
+        sell(kit, w, id, t, y, .21, [a, h * (k + 1), depth], () => {
+          w.box(t, top + h / 2, .21, a, h, depth, color)
+          w.art(title, t, top + h / 2, .211 + depth / 2, a, h, bright(1.02))
+        })
       }
     })
   }

@@ -276,10 +276,20 @@ export function addTreats(add) {
   for (const [id, art] of Object.entries(cooked)) add('fire-' + id, tilt(26, skewer + art))
 }
 
-function giftArt({ kind, color, accent }) {
+function giftArt({ kind, color, accent, letter }) {
   const hex = n => '#' + n.toString(16).padStart(6, '0')
   const c = hex(color), trim = accent && hex(accent)
   const eyes = oval(ink, 20, 16, 1.5) + oval(ink, 28, 16, 1.5)
+  if (kind === 'block') return shape(c, 'M4 13L13 5H44V34L35 43H4Z') +
+    shape(shade, 'M35 13L44 5V34L35 43Z') + line(ink, 'M4 13H35') +
+    paint(ivory, 'M7 16H32V40H7Z') +
+    `<text x="19.5" y="36" text-anchor="middle" font-size="21" font-weight="bold" fill="${ink}" stroke="none">${letter}</text>`
+  if (kind === 'book') return tilt(12, shape(c, 'M10 6Q7 9 7 11V39Q7 43 12 43H39V6Z') +
+    shape(ivory, 'M11 38H39V42H11Q7 40 11 38Z') + line(trim, 'M12 7V36M18 13H34', 2.5) +
+    paint(trim, 'M26 17L29 23L35 24L30 28L31 34L26 31L20 34L21 28L16 24L23 23Z'))
+  if (kind === 'box') return tilt(-9, shape(c, 'M4 10H44V38H4Z') +
+    shape(ivory, 'M4 34H44V39H4Z') + line(trim, 'M12 16H36', 3) +
+    [red, gold, green, blue].map((t, i) => oval(t, 12 + i * 8, 25, 4, 4, ivory)).join(''))
   if (kind === 'bear') return [11, 37].map(x => oval(c, x, 10, 6, 6, ink) + oval(trim, x, 10, 3) +
     oval(c, x, 31, 5, 7, ink)).join('') + oval(c, 24, 32, 12, 11, ink) +
     oval(c, 24, 16, 15, 12, ink) + oval(trim, 24, 21, 7, 5) + eyes + oval(ink, 24, 19, 3, 2) +

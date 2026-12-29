@@ -1,9 +1,12 @@
 import * as T from 'three'
 import { block, gloss, merge, oval, part, plain, solid, speckle } from './foodParts.js'
 import { presents } from './presents.js'
+import { printedToy } from './toyPrint.js'
+import { tools } from './sheet.js'
+import { coverPrint, letterPrint } from './presentPrint.js'
 
 // Local Y=0 is the palm. The faces look back at the walker along +Z.
-// Only the merged geometry is shared, never the transform in someone's hand.
+// Only geometry and paint are shared, never the transform in someone's hand.
 const { PI, sin, cos } = Math
 const dark = 0x32241f, cream = 0xffedcb, gold = 0xf7bb33, scarlet = 0xc93126
 const gem = (x, y, z, a, b, d, color, twist = 0, fine = .32) =>
@@ -151,13 +154,61 @@ function flowers({ color }) {
   return merge(bits)
 }
 
+// Keep the sides, page edges and binding on a white strip of the same
+// print. One draw also covers all six faces of the rounded letter blocks.
+function printed(gift) {
+  const { kind, color } = gift, cube = kind === 'block', book = kind === 'book'
+  const material = printedToy(g => {
+    const t = tools(g)
+    if (cube) {
+      g.scale(3, 3)
+      letterPrint(t, gift)
+    } else {
+      t.rect(0, 0, 360, 256, '#fff')
+      g.scale(2, 2)
+      coverPrint(t, gift)
+    }
+  }, true, cube ? [144, 144] : [360, 256])
+  if (cube) return new T.Mesh(block(.072, .072, .072, 0xffffff, { fine: .009 }), material)
+
+  const bits = [], top = book ? .014 : .045
+  function board(x, y, w, h, d, paint) {
+    const geo = block(w, h, d, paint, { soft: Math.min(.002, h * .4), fine: .01 })
+    const uv = geo.attributes.uv
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, .5, .03)
+    bits.push(geo.translate(x, y, 0))
+  }
+  if (book) {
+    board(0, -.009, .2, .004, .134, color)
+    board(0, .0015, .195, .017, .128, 0xfceac6)
+    for (let i = 0; i < 3; i++) board(0, -.005 + .005 * i, .1955, .0007, .1285, 0xc7a982)
+    board(0, .012, .2, .004, .134, color)
+    board(-.099, .0015, .008, .025, .134, color)
+  } else {
+    board(0, .002, .196, .026, .13, 0xe4c99c)
+    board(0, .03, .2, .03, .134, color)
+    board(0, -.008, .197, .005, .131, color)
+  }
+  const lid = part(new T.PlaneGeometry(.194, .128)).rotateX(-PI / 2).translate(0, top + .00025, 0)
+  const side = part(new T.PlaneGeometry(.171, book ? .014 : .023)).translate(0, book ? .0015 : .03, book ? .0645 : .06725)
+  for (const [geo, y, h] of [[lid, 0, 120], [side, 10, 31]]) {
+    const uv = geo.attributes.uv
+    for (let i = 0; i < uv.count; i++) uv.setY(i, 1 - (y + (1 - uv.getY(i)) * h) / 128)
+    bits.push(geo)
+  }
+  return new T.Mesh(merge(bits).translate(-.078, 0, 0), material)
+}
+
 const build = { bear, truck, rings, doll, nest: doll, pail, flowers }
-const reach = { bear: .052, rings: .056, doll: .035, nest: .055, pail: .056, flowers: .019 }
+const reach = { bear: .052, rings: .056, doll: .035, nest: .055, pail: .056, flowers: .019, block: .036 }
 const made = new Map()
 export function presentModel(id) {
   const gift = presents[id], { kind } = gift
-  if (!made.has(id)) made.set(id, build[kind](gift))
-  const group = new T.Group(), matte = kind === 'bear' || kind === 'flowers'
-  group.add(new T.Mesh(made.get(id), matte ? plain() : gloss()))
-  return { group, hold: kind === 'truck' ? ['plate'] : ['wrap', reach[kind]], lips: new T.Vector3(), show() {} }
+  if (!made.has(id)) {
+    const matte = kind === 'bear' || kind === 'flowers'
+    made.set(id, gift.letter || gift.title ? printed(gift) : new T.Mesh(build[kind](gift), matte ? plain() : gloss()))
+  }
+  const group = new T.Group(), flat = kind === 'truck' || gift.title
+  group.add(made.get(id).clone())
+  return { group, hold: flat ? ['plate'] : ['wrap', reach[kind]], lips: new T.Vector3(), show() {} }
 }

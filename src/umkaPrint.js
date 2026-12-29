@@ -1,3 +1,5 @@
+import { blocks, boxes } from './presents.js'
+import { coverPrint, letterPrint } from './presentPrint.js'
 import { away, pack, paint, printer, slatPanel } from './sheet.js'
 
 // Small clothes, games, cloth and signs for «Умка-2», drawn from scratch.
@@ -21,9 +23,9 @@ const outline = {
   pants: [[25, 8], [28, 20], [32, 119], [6, 119], [0, 50]],
   skirt: [[19, 12], [21, 20], [46, 92], [0, 97]],
 }
-export const games = { лото: ['#c9453a', '#ffe9b8'], конструктор: ['#2f6c9c', '#f6d14b'], мозаика: ['#3f9562', '#ffffff'], домино: ['#2c2f38', '#f6f1e2'], пазлы: ['#e59a2f', '#ffffff'], пластилин: ['#7b4fa3', '#ffe58a'], краски: ['#d85a87', '#ffffff'], карандаши: ['#3c8fb5', '#ffe58a'], сказки: ['#8a3d2c', '#f7d77c'], азбука: ['#2f7d5c', '#ffd9a0'], раскраска: ['#f0c23a', '#a53a2e'] }
+const games = Object.fromEntries(Object.values(boxes).map(box => [box.title, box]))
 export const cloths = ['#f4d3d8', '#d9e6f2', '#f8edc7', '#cfe3cd', '#8fb7d9', '#c94b4b', '#5d8f6b', '#e7c7e2', '#f2a65a', '#3f4f7a', '#ffffff', '#e9dcc4']
-export const letters = ['У', 'М', 'К', 'А', 'Б', 'Ё', 'Ж', 'Я']
+const letters = Object.values(blocks)
 
 // Only the three prints on the gable are visible from the street. Keep
 // the garments and cloth on their own sheet until the shop is furnished.
@@ -233,27 +235,13 @@ for (const k of [0, 1]) drawings['pattern' + k] = (t, w, h) => {
 export function umkaPrint(surface, parts) {
   const sheet = paint(surface, size, crops, (t, id, w, h) => {
     if (garments[id]) garment(t, garments[id], w, h)
-    else if (games[id]) {
-      const [back, ink] = games[id], n = Object.keys(games).indexOf(id)
-      card(t, w, h, back)
-      t.text(id.toUpperCase(), w / 2, 26, 'bold 25px Arial', ink, w - 14)
-      t.rect(10, 46, w - 20, h - 56, '#fbf6e6')
-      for (let k = 0; k < 9; k++) {
-        const x = 24 + k * 16.5, c = ['#d8443c', '#2f75b8', '#f0b93b', '#4f9a63', '#8a5aa8'][(k + n) % 5]
-        if (n % 3 === 0) t.rect(x - 7, 58 + (k * 11) % 30, 14, 14, c)
-        else if (n % 3 === 1) t.disc(x, 66 + (k * 13) % 30, 8, c)
-        else t.shape(c, [x - 5, 104], [x - 5, 64], [x, 54], [x + 5, 64], [x + 5, 104])
-      }
-    } else if (id.startsWith('cloth')) {
+    else if (games[id]) coverPrint(t, games[id])
+    else if (id.startsWith('cloth')) {
       const n = +id.slice(5)
       t.rect(0, 0, w, h, cloths[n])
       weave[n](t, w)
-    } else if (id.startsWith('letter')) {
-      const n = +id.slice(6)
-      t.rect(0, 0, w, h, ['#d8443c', '#2f75b8', '#e9ab2e', '#4f9a63'][n % 4])
-      t.rect(5, 5, w - 10, h - 10, '#fbf3df')
-      t.text(letters[n], w / 2, h / 2 + 2, 'bold 34px Arial', ['#d8443c', '#2f75b8', '#c98a12', '#3f8a53'][n % 4])
-    } else drawings[id](t, w, h)
+    } else if (id.startsWith('letter')) letterPrint(t, letters[+id.slice(6)])
+    else drawings[id](t, w, h)
   })
   const print = printer(parts, sheet, crops, size)
   print.slats = slatPanel(surface)

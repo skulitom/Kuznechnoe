@@ -269,6 +269,29 @@ test('buy the exact toy or bunch on display, keep its colour and leave its neigh
   assert.deepEqual(seen, new Set(Object.keys(presents)))
 })
 
+test('aiming low on a pile of identical boxed sets takes the top copy each time', () => {
+  const [shop] = shops.umka.stalls
+  const piles = shop.goods.filter(g => presents[g.id]?.title && g.h > .09)
+  assert.equal(piles.length, 10)
+  for (const top of piles) {
+    const stack = shop.goods.filter(g => g.id === top.id && g.x === top.x && g.z === top.z && Math.abs(g.y - top.y) < .1)
+    assert.equal(stack.length, 3)
+    const bottom = world(shop, stack[2])
+    const front = new T.Vector3(top.sin, 0, top.cos).transformDirection(shop.parent.matrixWorld)
+    const eye = bottom.clone().add(front)
+    eye.y += .1
+    const ray = () => aimedWare(eye, Math.atan2(front.x, front.z), Math.atan(.1))
+    for (const g of stack) {
+      const hit = ray()
+      assert.equal(hit?.ware === g, true, top.id)
+      takeWare(hit)
+    }
+    assert.notEqual(ray()?.ware.id, top.id)
+    restock({ x: eye.x + 60, z: eye.z })
+    assert.equal(ray()?.ware === top, true)
+  }
+})
+
 test('a story shopper pays the displayed shelf price exactly once and keeps the pack on reload', t => {
   play('tuesday')
   t.after(() => play('explore'))

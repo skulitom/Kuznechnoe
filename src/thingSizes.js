@@ -197,4 +197,7 @@ export default `
 235 130 137 pail-red pail-blue pail-green pail-orange
 115 246 117 doll-pink doll-blue doll-yellow doll-red
 167 296 168 flowers-red flowers-pink flowers-white flowers-yellow
+72 72 72 block-u block-m block-k block-a block-b block-yo block-zh block-ya
+56 134 200 toy-lotto toy-kit toy-mosaic toy-domino toy-puzzle toy-clay toy-paints toy-pencils
+25 134 203 book-tales book-abc book-colour
 `
