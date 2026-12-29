@@ -145,7 +145,7 @@ export function apply(list, deed, slot) {
     return heap
   }
   if (act === 'bare') {
-    if (!heap[deed.part]) return
+    if (!heap[deed.part] || deed.kind != null && heap[deed.part] !== deed.kind) return
     heap[deed.part] = deed.part === 'arms' ? heap.arms - 1 : 0
     return heap
   }
@@ -190,10 +190,17 @@ export function readList(text) {
 
 const forms = { start: ['x', 'z'], roll: ['id'], move: ['id', 'x', 'z', 'r'], drop: ['id', 'x', 'z', 'r'], top: ['id', 'onto', 'yaw'], off: ['id', 'x', 'z'], wear: ['id', 'part', 'kind', 'yaw'], bare: ['id', 'part'], hit: ['id'], fix: ['id'] }
 const written = (key, v) => key === 'part' ? worn.indexOf(v) : Math.round(v * (key === 'r' || key === 'yaw' ? 1000 : key === 'x' || key === 'z' ? 100 : 1))
-export const writeDeed = deed => [deed.act, ...forms[deed.act].map(key => written(key, deed[key]))].join(' ')
+// A newer guest names the decoration they saw. Older guests only send
+// its place. Keep the old form for walks led by an earlier page.
+const takePart = [...forms.bare, 'kind']
+export function writeDeed(deed) {
+  const form = deed.act === 'bare' && deed.kind != null ? takePart : forms[deed.act]
+  return [deed.act, ...form.map(key => written(key, deed[key]))].join(' ')
+}
 export function readDeed(text) {
   if (typeof text !== 'string' || !/^[a-z]{2,5}( -?\d{1,6}){0,4}$/.test(text)) return
-  const [act, ...rest] = text.split(' '), form = Object.hasOwn(forms, act) && forms[act], n = rest.map(Number)
+  const [act, ...rest] = text.split(' '), n = rest.map(Number)
+  const form = act === 'bare' && n.length === 3 ? takePart : Object.hasOwn(forms, act) && forms[act]
   if (!form || form.length !== n.length) return
   const deed = { act }
   form.forEach((key, i) => { deed[key] = key === 'part' ? worn[n[i]] : n[i] / (key === 'r' || key === 'yaw' ? 1000 : key === 'x' || key === 'z' ? 100 : 1) })

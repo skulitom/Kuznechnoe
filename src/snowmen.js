@@ -15,9 +15,9 @@ const news = .5
 // Roll a ball of snow along the ground, put balls on top of each other, and dress what comes of
 // it. The host has the last word on what there is. Whoever steers a ball knows where it is.
 export function snowmanPlay({ s, player, offBy, soft = () => true, open = () => true, friends = () => [], slot = () => 0, guest = () => false, send = () => {}, ask = () => false, empty = () => {},
-  whole = () => true, spend = () => {}, give = () => {}, fits = () => true, moved = () => {}, sound = () => {}, puff = () => {}, tell = () => {}, done = () => {}, reduced = false }) {
+  whole = () => true, spend = () => {}, give = () => {}, fits = () => true, reserve = () => {}, moved = () => {}, sound = () => {}, puff = () => {}, tell = () => {}, done = () => {}, reduced = false }) {
   // Visiting a friend's walk only swaps in what stands there.
-  let own = [], shared = [], waiting = 0, owed, push, follow, beat = 0, known, revision = 0
+  let own = [], shared = [], waiting = 0, owed, receipts = false, push, follow, beat = 0, known, revision = 0
   const list = () => guest() ? shared : own
   const mine = () => s.season === 3 ? heldBy(list(), slot()) : undefined
   const place = h => h.at ?? h
@@ -105,9 +105,10 @@ export function snowmanPlay({ s, player, offBy, soft = () => true, open = () => 
   // ---- What can be done ----
   function perform(deed) {
     if (guest()) {
-      if (!ask(writeDeed(deed))) return false
       waiting = .8
-      return true
+      if (ask(writeDeed(deed))) return true
+      waiting = 0
+      return false
     }
     if (!apply(own, deed, slot())) return false
     tellAll()
@@ -139,7 +140,7 @@ export function snowmanPlay({ s, player, offBy, soft = () => true, open = () => 
     return { act: 'wear', id: h.id, part: fit[0], kind: fit[1], item, count: needed(fit[0], item) }
   }
   function target(pockets = false) {
-    if (busy() || waiting > 0) return
+    if (busy() || waiting > 0 || owed) return
     const ball = mine()
     if (ball) {
       const onto = below(ball), [r] = ball.balls
@@ -210,7 +211,7 @@ export function snowmanPlay({ s, player, offBy, soft = () => true, open = () => 
     return actions
   }
   function use(to = target()) {
-    if (!to || busy() || waiting > 0) return
+    if (!to || busy() || waiting > 0 || owed) return
     const { act, id, no } = to, h = list().find(h => h.id === id)
     // A friend may have moved, dismantled or redressed it since the
     // prompt appeared. Only use the piece the player actually chose.
@@ -238,7 +239,7 @@ export function snowmanPlay({ s, player, offBy, soft = () => true, open = () => 
     } else if (act === 'wear') {
       const fit = decoration(h, to.item)
       if (!fit || fit.part !== to.part || fit.kind !== to.kind) return
-      settle(h, to.part, () => spend(to.item, fit.count), { act, id, part: to.part, kind: to.kind, yaw: atan2(h.x - s.x, h.z - s.z) })
+      if (!settle(h, to.item, fit.count, { act, id, part: to.part, kind: to.kind, yaw: atan2(h.x - s.x, h.z - s.z) })) return
     } else if (act === 'bare') {
       if (!h[to.part] || h[to.part] !== to.kind) return
       const item = thing(to.part, to.kind), count = needed(to.part, item)
@@ -246,19 +247,49 @@ export function snowmanPlay({ s, player, offBy, soft = () => true, open = () => 
         tell('full')
         return
       }
-      settle(h, to.part, () => give(item, count), { act, id, part: to.part })
+      if (!settle(h, item, count, { act, id, part: to.part, ...(receipts && { kind: to.kind }) })) return
     } else {
       if (!perform({ act, id })) return
       if (act === 'roll') empty()
     }
     return act
   }
-  // Things change hands when it is certain that they have.
-  function settle(h, part, then, deed) {
-    const was = h[part]
-    if (!guest()) return perform(deed) && then()
-    owed = { id: h.id, part, was, then }
-    if (!perform(deed)) owed = undefined
+  // Only the guest whose request succeeded earns the decoration. While
+  // the answer is travelling, keep the material out of other trades and
+  // keep room for the item being removed or returned.
+  function settle(h, item, count, deed) {
+    const put = deed.act === 'wear', { part } = deed
+    if (!guest()) {
+      if (!perform(deed)) return false
+      if (put) spend(item, count)
+      else give(item, count)
+      return true
+    }
+    const paid = receipts && put
+    const release = receipts ? reserve(item, count) : null
+    if (paid) spend(item, count)
+    owed = {
+      id: h.id, part, expected: put ? deed.kind : part === 'arms' ? h.arms - 1 : 0,
+      finish(ok) {
+        release?.()
+        if (paid && !ok) give(item, count, true)
+        if (ok && !put) give(item, count)
+        if (ok && put && !paid) spend(item, count)
+      },
+    }
+    if (perform(deed)) return true
+    finish(false)
+    return false
+  }
+  function finish(ok) {
+    const request = owed
+    owed = undefined
+    waiting = 0
+    request?.finish(ok)
+  }
+  function disconnect() {
+    finish(false)
+    receipts = false
   }
   function release() {
     const ball = mine()
@@ -403,8 +434,11 @@ export function snowmanPlay({ s, player, offBy, soft = () => true, open = () => 
   }
   function step(dt) {
     waiting -= dt
-    if (waiting <= 0) owed = undefined
-    if (!guest()) shared = []
+    if (owed && !receipts && waiting <= 0) finish(false)
+    if (!guest()) {
+      if (owed || receipts) disconnect()
+      shared = []
+    }
     beat += dt
     if (s.season !== 3) {
       // They melt out of sight and are there again with the next snow.
@@ -447,23 +481,34 @@ export function snowmanPlay({ s, player, offBy, soft = () => true, open = () => 
   }
 
   // ---- Friends ----
-  function requested(text, pose, by) {
+  function requested(text, pose, by, tell = send) {
     const deed = readDeed(text)
     if (!deed || s.season !== 3 || !within(own, deed, pose) || !apply(own, deed, by)) return false
-    tellAll()
+    tell(writeList(own))
     return true
   }
   function match(text) {
-    const next = readList(text)
+    if (typeof text !== 'string') return false
+    if (receipts && guest() && text === 'no') {
+      finish(false)
+      return true
+    }
+    const first = guest() && text.startsWith('all ')
+    const accepted = guest() && receipts && text.startsWith('yes ')
+    const next = readList(first || accepted ? text.slice(4) : text)
     if (!next) return false
     if (!guest()) {
       // Back after a refresh. Nobody has hold of anything yet.
       own = next.map(h => ({ ...h, by: [-1, -1] }))
       return true
     }
+    if (first) {
+      finish(false)
+      receipts = true
+    }
     const old = new Map(shared.map(h => [h.id, h]))
     shared = next
-    waiting = 0
+    if (!owed) waiting = 0
     for (const h of next) {
       const was = old.get(h.id)
       if (!was) continue
@@ -471,13 +516,15 @@ export function snowmanPlay({ s, player, offBy, soft = () => true, open = () => 
       // The ball in front of me is where I have pushed it.
       if (push?.id === h.id && h.by[0] === slot()) Object.assign(h, { x: was.x, z: was.z, balls: was.balls })
     }
-    const { id, part, was, then } = owed ?? {}, h = owed && next.find(h => h.id === id)
-    owed = undefined
-    if (h && h[part] !== was) then()
+    // On older walks there is no private reply. Match only the exact
+    // change requested. Other updates can arrive first on a busy walk.
+    if (accepted) finish(true)
+    else if (owed && !receipts && next.find(h => h.id === owed.id)?.[owed.part] === owed.expected) finish(true)
     return true
   }
   // The host has left, and those of the walk are looked after here from now on.
   function adopt() {
+    disconnect()
     own = [...shared]
   }
   // A new morning finds the snow untouched.
@@ -514,7 +561,7 @@ export function snowmanPlay({ s, player, offBy, soft = () => true, open = () => 
     return [-1, 1].map(side => ({ x: at.x + dx / d * out + side * across * dz / d, y, z: at.z + dz / d * out - side * across * dx / d }))
   }
   return {
-    target, options, use, steer, step, release, blocks, footing, requested, match, adopt, fresh, struck, hit, hands, marks, spots,
+    target, options, use, steer, step, release, blocks, footing, requested, match, adopt, fresh, disconnect, struck, hit, hands, marks, spots,
     row: () => writeList(own),
     get list() { return s.season === 3 ? list() : [] },
     get rolling() { return !!mine() },

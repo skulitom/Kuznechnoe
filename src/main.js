@@ -5985,6 +5985,7 @@ async function start(resumeView, intent, lobby) {
     ...homeMessages('snow'), empty: () => putInHand(null), moved: () => friends.moved(), sound: ambience.forage, puff: snow.puff,
     whole: (id, n) => isFind(id) ? s[id] >= n : !bag.lent.has(id) && bag.portions(id) >= n * food(id).portions,
     fits: (id, n) => fitsDecoration(s, bag, id, n),
+    reserve: (id, n) => bag.reserve(id, n * (food(id)?.portions ?? 1)),
     spend(id, n) {
       if (id === 'snowball') return void (s.hasSnowball = false)
       if (isFind(id)) s[id] -= n
@@ -5992,11 +5993,12 @@ async function start(resumeView, intent, lobby) {
       if ((s.finds ?? s.food) === id && !(isFind(id) ? s[id] : bag.portions(id))) putInHand(null)
       dirty = true
     },
-    give(id, n) {
+    give(id, n, refund) {
       if (id === 'burs' && !s.burs) s.burDry = true
       if (isFind(id)) s[id] = Math.min(handful[id], s[id] + n)
       else bag.buyFood(id, n * food(id).portions)
-      take(id, { [id]: n })
+      if (refund) dirty = true
+      else take(id, { [id]: n })
     },
     tell(why) {
       refuse()

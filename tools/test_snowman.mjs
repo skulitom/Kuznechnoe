@@ -363,6 +363,72 @@ test('the entire decoration must fit, including all three buttons', () => {
   assert.equal(man.buttons, 0)
 })
 
+test('decoration receipts survive unrelated snow, long delays and losing the host during a trade', () => {
+  for (const put of [false, true]) for (const how of ['yes', 'no', 'failed', 'all', 'adopt', 'leave']) {
+    let guest = true, held = 0, message
+    const { men, s } = walk({ guest: () => guest, slot: () => 1, ask: text => {
+      message = text
+      return how !== 'failed'
+    }, reserve(id, n) {
+      assert.equal(id, 'blueberries')
+      held += n
+      return () => { held -= n }
+    } })
+    const eyes = put ? 0 : 1
+    const row = (eyes, nose = 0) => writeList([heap({ z: -1.2, balls: [.4, .3], eyes, nose })])
+    assert.ok(men.match('all ' + row(eyes)))
+    s.blueberries = 2 * Number(put)
+    const act = put ? 'wear' : 'bare', deed = { act, part: 'eyes', id: 1, kind: 1, item: 'blueberries' }
+    assert.equal(men.use(deed), how === 'failed' ? undefined : act)
+    assert.equal(readDeed(message).kind, 1)
+    if (how !== 'failed') {
+      assert.equal(held, 2)
+      assert.equal(s.blueberries, 0)
+      assert.ok(men.match(row(eyes, 1)), 'another friend added the nose')
+      men.step(3)
+      assert.equal(men.use(deed), undefined)
+      assert.equal(held, 2)
+      if (how === 'yes') men.match('yes ' + row(1 - eyes, 1))
+      if (how === 'no') {
+        men.match(row(1 - eyes, 1)) // A competing guest got there first.
+        assert.equal(s.blueberries, 0)
+        men.match('no')
+      }
+      if (how === 'all') men.match('all ' + row(eyes))
+      if (how === 'adopt') men.adopt()
+      if (how === 'leave') {
+        guest = false
+        men.step(.01)
+      }
+    }
+    assert.equal(held, 0)
+    assert.equal(s.blueberries, 2 * Number(put !== (how === 'yes')))
+  }
+})
+
+test('the host checks the exact material the guest tried to remove', () => {
+  const host = walk()
+  const [man] = place(host, heap({ z: -1.2, balls: [.4, .3], eyes: 2 }))
+  const take = { act: 'bare', part: 'eyes', id: 1, kind: 1 }
+  assert.equal(host.men.requested(writeDeed(take), host.s, 1), false)
+  assert.equal(man.eyes, 2)
+  assert.equal(host.men.requested(writeDeed({ ...take, kind: 2 }), host.s, 1), true)
+  assert.equal(man.eyes, 0)
+})
+
+test('an older host can send other snow updates before the decoration changes', () => {
+  let message
+  const { men, s } = walk({ guest: () => true, ask: text => !!(message = text) })
+  const row = (eyes, nose) => writeList([heap({ z: -1.2, balls: [.4, .3], eyes, nose })])
+  men.match(row(1, 0))
+  assert.equal(men.use({ act: 'bare', part: 'eyes', id: 1, kind: 1 }), 'bare')
+  assert.equal(message, 'bare 1 2')
+  men.match(row(1, 1))
+  men.step(.1)
+  men.match(row(0, 1))
+  assert.equal(s.blueberries, 2)
+})
+
 test('a snowball tips the head, never knocks it down, and somebody puts it straight', () => {
   const t = walk(), { s, player, men } = t
   const [man] = place(t, heap({ z: -7, balls: [.42, .31, .23], nose: 1 }))

@@ -12,6 +12,8 @@ import { heavyPlay } from '../src/heavy.js'
 import { pocket } from '../src/pocket.js'
 import { ropePlay } from '../src/ropes.js'
 import { sharedDoors } from '../src/sharedDoors.js'
+import { snowmanPlay } from '../src/snowmen.js'
+import { writeList } from '../src/snowmanPlan.js'
 import { teaPlay } from '../src/teaPlay.js'
 import { position, walkParty } from '../src/walkParty.js'
 import { walkPeer } from '../src/walkPeer.js'
@@ -28,6 +30,10 @@ function page(net, name, x, calm, older = false) {
   me.ropes = ropePlay({ guest, gain: () => me.bag++, send: text => me.party.tellRope(text), ask: deed => me.party.askRope(deed) })
   me.tea = teaPlay({ s, bag: pocket(() => {}, null, null), offBy: () => 1, guest, send: text => me.party.tellTea(text), ask: deed => me.party.askTea(deed) })
   me.heavy = heavyPlay({ s, player, guest })
+  me.berries = 0
+  me.snow = snowmanPlay({ s, player, guest, slot: () => me.party.slot,
+    send: text => me.party.tellHome('snow ' + text), ask: text => me.party.askHome('snow ' + text),
+    whole: (id, n) => me.berries >= n, spend: (id, n) => { me.berries -= n }, give: (id, n) => { me.berries += n } })
   me.angels = angelPlay({ s, player, guest, send: text => me.party.tellAngel(text), ask: text => me.party.askAngel(text) })
   me.party = walkParty({
     calm, makePeer(id, pass, lead) {
@@ -36,6 +42,7 @@ function page(net, name, x, calm, older = false) {
         const connect = peer.connect.bind(peer)
         peer.connect = (to, options) => {
           delete options.metadata.deedReceipts
+          delete options.metadata.snowReceipts
           return connect(to, options)
         }
       }
@@ -50,12 +57,14 @@ function page(net, name, x, calm, older = false) {
     onFire: (text, pose, slot, tell) => pose ? me.fires.requested(text, pose, tell) : me.fires.receive(text), fireNews: () => me.fires.news(),
     onRope: (text, pose, slot, tell) => pose ? me.ropes.requested(text, pose, tell) : me.ropes.receive(text), ropeNews: () => me.ropes.news(),
     onTea: (text, pose, slot) => pose ? me.tea.requested(text, pose, slot) : me.tea.match(text), teaNow: () => me.tea.row(),
+    onHome: (text, pose, slot, tell) => pose ? me.snow.requested(text.slice(5), pose, slot, tell) : me.snow.match(text.slice(5)),
+    homeNow: () => ['snow ' + me.snow.row()],
     onHeavy: text => me.heavy.match(text), heavyNow: () => me.heavy.row(),
     onAngel: (text, pose) => pose ? me.angels.requested(text, pose) : me.angels.receive(text), angelNews: () => me.angels.news(),
     onDoor: (i, way) => me.doors.turn(i, way), onDoors: (row, first) => me.doors.match(row, first), doorsNow: () => me.doors.row(),
     onHeir: (next, left, mine) => {
       me.news = [next, left, mine]
-      if (mine) for (const kept of [me.fires, me.ropes, me.angels]) kept.adopt()
+      if (mine) for (const kept of [me.fires, me.ropes, me.angels, me.snow]) kept.adopt()
     },
   })
   me.town = () => ({
@@ -97,8 +106,48 @@ test('a relay delivers a new fire with its payment even when the guest immediate
   }
 })
 
+for (const relay of [false, true]) test('only one guest can take or pay for a snowman’s eyes ' + (relay ? 'through the relay' : 'over direct links'), async () => {
+  const net = internet(), names = ['one', 'two', 'three', 'four']
+  if (relay) names.forEach(name => net.strict.add(name))
+  const pages = names.map((name, index) => page(net, name, index, undefined, index === 3))
+  const [host, a, b, old] = pages
+  const replies = [[], [], []]
+  for (const [i, p] of [a, b, old].entries()) {
+    const match = p.snow.match
+    p.snow.match = text => {
+      if (/^(yes |no$)/.test(text)) replies[i].push(text.split(' ')[0])
+      return match(text)
+    }
+  }
+  const bare = { act: 'bare', id: 1, part: 'eyes', kind: 1 }
+  const wear = { ...bare, act: 'wear', item: 'blueberries' }
+  try {
+    host.snow.match(writeList([{ id: 1, x: 1, z: 0, yaw: 0, balls: [.4, .3], by: [-1, -1],
+      tip: 0, arms: 0, nose: 0, eyes: 1, buttons: 0, hat: 0 }]))
+    host.party.start()
+    await until(() => host.code)
+    for (const p of [a, b, old]) p.party.start(host.code)
+    await until(() => pages.every(p => p.snow.list[0]?.eyes === 1))
+    for (const p of [a, b]) assert.equal(p.snow.use(bare), 'bare')
+    await until(() => replies[0].length && replies[1].length && pages.every(p => !p.snow.list[0].eyes))
+    assert.deepEqual([a.berries, b.berries].sort(), [0, 2])
+    assert.deepEqual(replies.flat().sort(), ['no', 'yes'])
+    a.berries = b.berries = 2
+    for (const p of [a, b]) assert.equal(p.snow.use(wear), 'wear')
+    await until(() => replies[0].length === 2 && replies[1].length === 2 && pages.every(p => p.snow.list[0].eyes === 1))
+    assert.deepEqual([a.berries, b.berries].sort(), [0, 2])
+    assert.deepEqual(replies[2], [], 'the old guest sees only ordinary snow updates')
+    assert.equal(old.snow.use(bare), 'bare')
+    await until(() => old.berries === 2 && pages.every(p => !p.snow.list[0].eyes))
+    assert.deepEqual(replies[2], [])
+  } finally {
+    pages.forEach(p => p.party.leave())
+    net.close()
+  }
+})
+
 test('every delivered rope update leaves the next host with one rope across cliff and bag', async () => {
-  const net = internet(), host = page(net, 'one', 0), guest = page(net, 'two', 1), old = page(net, 'three', 2, false, true)
+  const net = internet(), host = page(net, 'one', 0), guest = page(net, 'two', 1), old = page(net, 'three', 2, undefined, true)
   const pages = [host, guest, old]
   const handovers = [], older = []
   for (const p of [guest, old]) {

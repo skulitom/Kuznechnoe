@@ -603,13 +603,13 @@ export function together({ lobby, journal, bagSaved, keepSky, watch, world, s, p
     },
     teaNow: () => tea().row(),
     // The things to play with in the flat, each by its name.
-    onHome(text, pose, slot) {
+    onHome(text, pose, slot, tell) {
       if (gate && text.startsWith('group ')) return pose ? gate.requested(text.slice(6), slot) : gate.match(text.slice(6))
       const [, name, rest] = /^(\w+) (.*)$/.exec(text) ?? [], thing = Object.hasOwn(home(), name ?? '') && home()[name]
       if (!thing) return false
       if (!pose) visiting()
       invalidate()
-      return pose ? thing.requested(rest, pose, slot) : thing.match(rest)
+      return pose ? thing.requested(rest, pose, slot, tell) : thing.match(rest)
     },
     homeNow: () => [
       ...Object.entries(home()).map(([name, thing]) => name + ' ' + thing.row()),
@@ -780,7 +780,10 @@ export function together({ lobby, journal, bagSaved, keepSky, watch, world, s, p
       const was = mode
       mode = next
       if (!party.active) waitingLobby?.reset()
-      if (!party.active || next === 'connecting' || next === 'returning') finder.reset()
+      if (!party.active || next === 'connecting' || next === 'returning') {
+        finder.reset()
+        home().snow?.disconnect?.()
+      }
       pass = code
       // Whoever comes after the last friend has left for good does not know of any hiding.
       clearTimeout(alone)

@@ -963,7 +963,7 @@ export function walkParty(game) {
         setTimeout(() => conn.close(), 200)
       }
       // A guest can become the host between any two messages. Deliver a
-      // fire or rope change and its payment together to whoever asked.
+      // change and its payment together to whoever asked.
       // Older guests still get the broadcast followed by a separate yes.
       function answer(prefix, text, allowed, use) {
         let change
@@ -975,6 +975,7 @@ export function walkParty(game) {
         } else conn.send(prefix + (done ? 'yes' : 'no'))
         return done
       }
+      const snowReceipts = conn.metadata?.snowReceipts === true && conn.metadata?.deedReceipts === true
       // A lasting link takes this along with its first greeting.
       if (!host && conn.lasting) conn.send('join ' + pass.key)
       conn.on('open', () => {
@@ -1127,7 +1128,10 @@ export function walkParty(game) {
           const now = Date.now()
           link.played = Math.min(8, (link.played ?? 8) + (now - (link.playedAt ?? now)) * .005)
           link.playedAt = now
-          if (link.played >= 1 && game.onHome?.(data.slice(5), JSON.parse(link.pose), number(link.id))) link.played--
+          if (snowReceipts && /^home snow (wear|bare) /.test(data)) {
+            const use = (text, pose, slot, tell) => game.onHome?.('snow ' + text, pose, slot, tell)
+            if (answer('home snow ', data.slice(10), link.played >= 1, use)) link.played--
+          } else if (link.played >= 1 && game.onHome?.(data.slice(5), JSON.parse(link.pose), number(link.id))) link.played--
           return
         }
         if (host && link.ready && /^take [1-9]\d{0,9}$/.test(data)) {
@@ -1685,7 +1689,10 @@ export function walkParty(game) {
           if (game.doorsNow) conn.send('doors ' + game.doorsNow())
           if (game.teaNow) conn.send('tea ' + game.teaNow())
           sendWatch(link, Date.now())
-          for (const text of game.homeNow?.() ?? []) conn.send('home ' + text)
+          for (const text of game.homeNow?.() ?? []) {
+            const row = snowReceipts && text.startsWith('snow ') ? 'snow all ' + text.slice(5) : text
+            conn.send('home ' + row)
+          }
           tellWays()
         }
         show(pose, !host && first && !r.back, source)
@@ -1870,7 +1877,8 @@ export function walkParty(game) {
       const old = r.conn
       r.started = Date.now()
       // Says who is coming back. The invite itself is checked afterwards.
-      r.conn = peer.connect(pass.id, { serialization: 'raw', reliable: true, metadata: { me: r.me, slot: r.slot, deedReceipts: true, ...(r.back && { face: number(r.slot) }) } })
+      r.conn = peer.connect(pass.id, { serialization: 'raw', reliable: true, metadata: { me: r.me, slot: r.slot,
+        deedReceipts: true, snowReceipts: true, ...(r.back && { face: number(r.slot) }) } })
       old?.close()
       attach(r.conn, peer)
     }
