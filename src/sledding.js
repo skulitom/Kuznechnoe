@@ -125,11 +125,11 @@ export function sledPlay({ s, player, friends = () => [], slot = () => 0, indoor
   }
 
   // The two ends can both be on open ground with a fence between them.
-  function clear(at, far, y = player.surface(s.x, s.z)) {
+  function clear(at, far, y = player.surface(s.x, s.z), from = s) {
     const steps = max(1, Math.ceil(far / .15))
     for (let i = 1; i <= steps; i++) {
       const t = i / steps
-      if (player.sled.stops(s.x + (at.x - s.x) * t, s.z + (at.z - s.z) * t, y + (at.y - y) * t)) return false
+      if (player.sled.stops(from.x + (at.x - from.x) * t, from.z + (at.z - from.z) * t, y + (at.y - y) * t)) return false
     }
     return true
   }
@@ -271,7 +271,8 @@ export function sledPlay({ s, player, friends = () => [], slot = () => 0, indoor
     // Whoever sits behind leans along, everybody can dig their heels in or
     // push with their feet, and those on foot push whoever is last.
     const all = train(slot()), mate = all.find(p => p.ride === slot() && !p.disc)
-    shove = max(shoveOf(r, onFoot()), ...all.map(p => { const at = spotOf(p.slot); return at ? shoveOf(at, onFoot()) : 0 }))
+    const walkers = onFoot()
+    shove = max(shoveOf(r, walkers, reachable), ...all.map(p => { const at = spotOf(p.slot); return at ? shoveOf(at, walkers, reachable) : 0 }))
     const push = back < -.35 || kick > 0
     const news = ride(r, dt, { turn: max(-1, min(1, right)) + .75 * (mate?.lean ?? 0), push: push || all.some(p => p.feet), brake: +pull + .7 * all.filter(p => p.heels).length, shove }, land, 1 + all.length)
     settle(r)
@@ -361,7 +362,13 @@ export function sledPlay({ s, player, friends = () => [], slot = () => 0, indoor
   }
 
   // How fast the friends on foot go.
-  const onFoot = () => friends().filter(p => p.seatYaw == null && !p.swimming && !p.climbing).map(p => ({ ...p, x: (p.told ?? p).x, z: (p.told ?? p).z, pace: walks.get(p.slot)?.pace ?? 0 }))
+  const walking = p => p.seatYaw == null && !p.swimming && !p.climbing && !p.jumping && !p.onShoulders && !p.hang
+  const onFoot = () => friends().map(p => p.told ?? p).filter(walking).map(p => ({ ...p, pace: walks.get(p.slot)?.pace ?? 0 }))
+  // Test the same reach for the hands and the push, including the
+  // rider at the far end of a train, who may be around a corner.
+  function reachable(at, p) {
+    return abs(at.y - p.y) < 1 && clear(at, hypot(at.x - p.x, at.z - p.z), p.y, p)
+  }
   function pacing() {
     for (const p of friends()) {
       const w = walks.get(p.slot)
@@ -381,8 +388,8 @@ export function sledPlay({ s, player, friends = () => [], slot = () => 0, indoor
     let best, least = .98
     for (const q of [...friends().filter(rides), ...s.ride ? [{ slot: slot() }] : []]) {
       if (q.slot === p.slot) continue
-      const at = spotOf(q.slot), along = at && abs(at.y - p.y) < 1 ? behindBack(at, p) : 0
-      if (along && along < least) {
+      const at = spotOf(q.slot), along = at && behindBack(at, p)
+      if (along && along < least && reachable(at, p)) {
         least = along
         best = { at, along, disc: q.slot === slot() ? s.ride?.disc : q.disc }
       }
@@ -397,12 +404,13 @@ export function sledPlay({ s, player, friends = () => [], slot = () => 0, indoor
   // Nobody walks through the one they push.
   function keepBack() {
     pushed = null
-    if (s.mode !== 'walk' || s.seat || s.swimming || s.jump || player.climbing || s.hold || s.onShoulders) return
-    const it = backOf({ slot: slot(), x: s.x, z: s.z, y: player.surface(s.x, s.z), yaw: s.yaw })
+    if (s.mode !== 'walk' || s.seat || s.swimming || s.jump || player.climbing || s.hang || s.hold || s.onShoulders) return
+    const y = player.surface(s.x, s.z)
+    const it = backOf({ slot: slot(), x: s.x, z: s.z, y, yaw: s.yaw })
     if (!it) return
     pushed = it
     const near = .6 - it.along, f = ahead(it.at.yaw), x = s.x - f.x * near, z = s.z - f.z * near
-    if (near > 0 && !player.sled.stops(x, z, player.surface(s.x, s.z))) Object.assign(s, { x, z })
+    if (near > 0 && clear({ x, z, y }, near, y)) Object.assign(s, { x, z })
   }
   let pushed = null
 
@@ -509,7 +517,7 @@ export function sledPlay({ s, player, friends = () => [], slot = () => 0, indoor
       return at ? { ...p, x: at.x, y: at.y, z: at.z, seatYaw: at.yaw, tip: at.tip, bank: at.bank } : p
     },
     // Where the hands go of a friend who pushes somebody, and your own.
-    pushing: p => { const it = p.seatYaw == null && !p.swimming && !p.climbing && !p.jumping && backOf(p); return it ? palms(it) : null },
+    pushing: p => { const it = walking(p) && backOf(p); return it ? palms(it) : null },
     hands: () => pushed ? palms(pushed) : null,
     // Until the ride is over, even when somebody has just got up.
     get active() { return !!seat },

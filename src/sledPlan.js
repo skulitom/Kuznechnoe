@@ -252,8 +252,11 @@ export function behindBack(at, p) {
   const f = ahead(at.yaw), dx = at.x - p.x, dz = at.z - p.z, along = dx * f.x + dz * f.z, face = ahead(p.yaw)
   return along > .1 && along < reach && abs(dx * f.z - dz * f.x) < .5 && face.x * f.x + face.z * f.z > .5 ? along : 0
 }
-export function shoveOf(at, walkers) {
-  const all = walkers.filter(p => p.pace > .4 && behindBack(at, p) && behindBack(at, p) < touch).map(p => p.pace)
+export function shoveOf(at, walkers, reachable) {
+  const all = walkers.filter(p => {
+    const along = p.pace > .4 && behindBack(at, p)
+    return along && along < touch && (!reachable || reachable(at, p))
+  }).map(p => p.pace)
   // Two push better than one.
   return all.length ? min(6, max(...all) + .4 * all.length) : 0
 }

@@ -424,6 +424,27 @@ test('friends are drawn a moment late, but push from where they are', () => {
   assert.ok(most > 1 && a.play.status().riding.speed > 1.2, `${most} ${a.play.status().riding.speed}`)
 })
 
+test('a friend must be on foot and within reach to push a sled', () => {
+  for (const where of ['above', 'below', 'jumping', 'shoulders', 'fence', 'open']) {
+    const game = hill(2, 0), [a, b] = game.everybody
+    a.s.food = sledId
+    a.play.press()
+    if (where === 'fence') a.player.sled.stops = (x, z) => z > .17 && z < .43
+    const y = where === 'above' ? 4 : where === 'below' ? -4 : 0
+    let pushed = false, hands = false
+    game.run(.9, (me, t) => {
+      Object.assign(b.s, { x: 0, z: Math.max(.6, 1.2 - 1.7 * t) })
+      if (me !== a) return
+      const p = a.others[0]
+      Object.assign(p, { y, jumping: where === 'jumping', onShoulders: where === 'shoulders' })
+      hands ||= !!a.play.pushing(p)
+      pushed ||= a.play.status().shove > 0
+    })
+    assert.equal(pushed, where === 'open', where)
+    assert.equal(hands, where === 'open', where)
+  }
+})
+
 test('after a ride the runners can be heard again when pulling the sled uphill', () => {
   const { everybody: [{ s, play, player }], run } = hill(1)
   s.food = sledId
