@@ -1,4 +1,4 @@
-import { advanceRide, deckTime, freshMotion, pointOn, rides, seatAt, shove, slideTime, turn } from './ridePlan.js'
+import { advanceRide, deckTime, freshMotion, pointOn, rides, rideView, seatAt, shove, slideTime, turn } from './ridePlan.js'
 
 const { sin, cos, abs, hypot, atan2, PI } = Math
 const keys = Object.keys(rides)
@@ -93,7 +93,8 @@ export function playgrounds({ s, player, H, hinges, friends = () => [], slot = (
     empty()
     s.nudge = null
     tap = 0
-    player.rest({ ...at, play, pitch: ride.track ? .26 : .22, exit })
+    const pitch = ride.track ? .26 : ride.kind === 'swing' ? .22 : .35
+    player.rest({ ...at, play, pitch, exit })
     sound('sit', at)
     return true
   }
@@ -102,7 +103,7 @@ export function playgrounds({ s, player, H, hinges, friends = () => [], slot = (
   // A slide finishes past its lip. Getting off early uses the ladder end.
   function landing({ play, exit }) {
     const ride = rides[play.key], base = floor(ride), choices = []
-    function add(u, v, face) {
+    function add(u, v, face = s.yaw + ride.site[2]) {
       const at = pointOn(ride, u, v, 0, base, face)
       choices.push({ x: at.x, z: at.z, yaw: at.yaw, pitch: .22 })
     }
@@ -113,9 +114,9 @@ export function playgrounds({ s, player, H, hinges, friends = () => [], slot = (
     } else if (ride.kind === 'swing') {
       const front = play.q > .05 ? -1 : 1
       for (const dir of [front, -front]) for (const far of [1.32, 1.86])
-        add(ride.u, dir * far, dir < 0 ? PI : 0)
+        add(ride.u, dir * far)
     } else if (ride.kind === 'seesaw') {
-      for (const v of [1, -1, 1.36, -1.36]) add(play.seat ? 1.36 : -1.36, v, v > 0 ? 0 : PI)
+      for (const v of [1, -1, 1.36, -1.36]) add(play.seat ? 1.36 : -1.36, v)
     } else {
       const radial = atan2(s.z - ride.site[1], s.x - ride.site[0]) - ride.site[2]
       for (const by of [0, .47, -.47, .94, -.94]) {
@@ -130,7 +131,11 @@ export function playgrounds({ s, player, H, hinges, friends = () => [], slot = (
   function leave() {
     if (!s.seat?.play) return false
     s.seat.exit = landing(s.seat)
+    const eye = rideView(s.seat)
     player.toggleSeat()
+    // glide starts at the seat centre. Preserve the camera offset on
+    // the way out, especially when jumping off a moving swing.
+    if (s.seatMotion) for (const k of ['dx', 'dy', 'dz']) s.seatMotion[k] += eye[k]
     tap = 0
     return true
   }

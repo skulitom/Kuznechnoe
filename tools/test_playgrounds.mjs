@@ -164,3 +164,14 @@ test('losing sight of a push, losing a seat and malformed attachments cannot mov
   const raw = JSON.stringify({ ...position(a.s, a.player), x: 480 })
   assert.ok(!readPosition(passOn(raw)).play)
 })
+
+test('stepping off during the forward stroke keeps the direction of travel', () => {
+  const a = visitor(0, 'hillLeft')
+  a.use('sit')
+  for (let i = 0; i < 38; i++) a.step(-1)
+  assert.ok(a.s.seat.play.q > .05)
+  a.s.yaw += .6
+  const yaw = a.s.yaw
+  a.yard.leave()
+  assert.ok(Math.abs(turn(a.s.yaw - yaw)) < 1e-6)
+})

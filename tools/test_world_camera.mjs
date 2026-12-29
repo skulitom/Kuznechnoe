@@ -137,3 +137,18 @@ test('the camera follows the bars up a hill and keeps free look independent of s
     close(direction().x, Math.sin(1) * Math.cos(rider.pitch))
   }
 })
+
+test('the view moves with the chains while looking around, without pitching the horizon', () => {
+  const seat = { play: { key: 'hillLeft', q: .78 }, yaw: 0 }
+  const s = { ...walk, seat, yaw: Math.PI / 2 }
+  const { camera, lens, direction } = setup()
+  lens.place(s, 1)
+  close(direction().x, -1)
+  close(direction().y, 0)
+  close(camera.position.x, walk.x)
+  assert.ok(camera.position.z > walk.z + .3)
+  const calm = setup({ reduced: true })
+  calm.lens.place(s, 1)
+  close(calm.camera.position.z, walk.z + .08)
+  close(calm.camera.position.y, 10.81)
+})

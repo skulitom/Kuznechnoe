@@ -189,6 +189,12 @@ export function hillCourt({
   {
     const stand = fixture(roundabout, 1.94, 1.94), { tube, box } = stand
     tube([0, -.12, 0], [0, .935, 0], .093, iron)
+    // Fixed hand wheel: the four riders pull against the central spindle.
+    for (let i = 0; i < 32; i++) {
+      const rim = j => [.343 * Math.cos(j * Math.PI / 16), .941, .343 * Math.sin(j * Math.PI / 16)]
+      tube(rim(i), rim(i + 1), .023, yellow)
+      if (!(i % 8)) tube([0, .914, 0], rim(i), .022, blue)
+    }
     const p = (i, r, h) => [r * Math.cos(Math.PI * i / 8), h, r * Math.sin(Math.PI * i / 8)]
     movingPart(stand, 'roundabout', [0, 0, 0], [0, -1, 0], () => {
       for (let i = -8; i <= 8; i++) {
@@ -199,7 +205,8 @@ export function hillCourt({
         tube(p(i, 1, .19), p(i + 1, 1, .19), .039, blue)
         if (i % 4) continue
         tube(p(i, .908, .193), p(i, .908, .898), .025, red)
-        tube(p(i, .908, .898), [0, .898, 0], .026, yellow)
+        tube(p(i, .908, .898), p(i, .43, .816), .026, yellow)
+        tube(p(i, .43, .816), p(i, .43, .215), .024, red)
         tube(p(i, .908, .898), p(i + 2, .908, .898), .024, red)
         tube(p(i + 2, .908, .898), p(i + 2, .908, .21), .024, red)
         const angle = benchAngle(i / 4)

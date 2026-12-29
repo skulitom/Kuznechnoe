@@ -104,10 +104,11 @@ export function neighbourhood(scene, H, still, ready = root => scene.add(root)) 
   let rider, last = 0
   return (s, time, play, slot) => {
     cycles(s, time, play)
-    const p = s.mode === 'walk' && !s.target && s.seat?.cycle
+    const seat = s.mode === 'walk' && !s.target && s.seat
+    const p = seat?.cycle || seat?.play && seat
     if (p && !rider) ready((rider = trailWalker(still, true)).root)
     if (p) rider.update({ x: p.x, y: p.y, z: p.z, yaw: s.yaw, pitch: s.pitch, depth: 0,
-      crouch: 0, cycle: p, seatYaw: p.yaw, slot, ...walkerClothes(s, slot) }, Math.min(.1, Math.max(0, time - last)), slot, null, true)
+      crouch: 0, cycle: seat.cycle, play: seat.play, seatYaw: p.yaw, slot, ...walkerClothes(s, slot) }, Math.min(.1, Math.max(0, time - last)), slot, null, true)
     else rider?.update(null)
     last = time
     return laundry(s, time)

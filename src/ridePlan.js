@@ -46,7 +46,7 @@ export function slideAt(ride, q) {
     const last = steps[i - 1], next = steps[i]
     const u = mix(last?.[0] ?? first[0] - .24, next?.[0] ?? start, step - i)
     const h = mix(last ? last[1] + last[4] / 2 : 0, next ? next[1] + next[4] / 2 : top, smooth(step - i))
-    return { u, h, lift: .8 - .28 * smooth((t - .64) / .36), step, climb: 1, slope: 0 }
+    return { u, h, lift: .548 - .028 * smooth((t - .64) / .36), step, climb: 1, slope: 0 }
   }
   if (q < chuteTime) {
     const t = (q - deckTime) / (chuteTime - deckTime)
@@ -80,6 +80,15 @@ export function seatAt({ key, seat, q }, floor = 0) {
 }
 
 export const freshMotion = key => ({ key, q: 0, v: 0 })
+
+// Follow the rider's head along the chains, keeping a level horizon
+// even when looking sideways. Other seats need just a little clearance
+// for the forearms and knees in first person.
+export function rideView({ play, yaw }, reduced) {
+  const arc = !reduced && rides[play.key].kind === 'swing' ? play.q : 0
+  const back = .08 + .42 * sin(arc)
+  return { dx: back * sin(yaw), dz: back * cos(yaw), dy: .23 * (cos(arc) - 1) }
+}
 
 // Riders push with their legs at the favourable part of each stroke.
 // A friend's shove gives an impulse even from rest. Clamp the energy

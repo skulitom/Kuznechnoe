@@ -3,6 +3,7 @@ import { eyeHeight } from './walk.js'
 import { away } from './sledPlan.js'
 import { tremor } from './quarry.js'
 import { seatView } from './seating.js'
+import { rideView } from './ridePlan.js'
 import { openAir } from './openAir.js'
 import { raining } from './conditions.js'
 import { swayed } from './climbTrees.js'
@@ -29,6 +30,15 @@ export function worldCamera(camera, { H, floor = H, eye, treeAt, cats, reduced }
         z - Math.cos(yaw) * Math.cos(pitch),
       )
       seatView(state, camera.position, view)
+      if (state.seat?.play) {
+        const { dx, dy, dz } = rideView(state.seat, reduced)
+        const seated = 1 - (state.seatMotion?.remaining ?? 0)
+        for (const point of [camera.position, view]) {
+          point.x += seated * dx
+          point.y += seated * dy
+          point.z += seated * dz
+        }
+      }
       // Sit just behind the cranks, with the handlebars in the lower view.
       const cycle = state.seat?.cycle
       if (cycle) {
