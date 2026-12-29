@@ -2105,6 +2105,8 @@ test('software walking fades to reflected sky inland and draws a fresh shoreline
   camera.position.x++
   camera.updateMatrixWorld()
   assert.deepEqual(draw(wet, false), [10, 1], 'hardware draws the reflected waterline')
+  assert.deepEqual(draw(wet, false, true), [10, 0], 'a stalled desktop can use the same lighter water')
+  assert.deepEqual(draw(wet, false), [11, 1], 'a recovered desktop needs a fresh scene even in place')
 })
 
 function mirrorDraws(lakes = []) {

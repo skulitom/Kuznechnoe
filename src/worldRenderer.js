@@ -104,7 +104,8 @@ export function frameSizing({ renderer, camera, software, small, sharpest, resol
   })
 
   let walking = false, lastX, lastZ, lastYaw, lastPitch, lastTime
-  let limited = false
+  const stallFrames = 5
+  let limited = false, slowSteps = 0, smoothSteps = 0
   function beginFrame({ mode, target, x, z, yaw, pitch } = {}, overloaded = false) {
     if (software) {
       // The previous frame has finished by this point in the walk.
@@ -117,17 +118,29 @@ export function frameSizing({ renderer, camera, software, small, sharpest, resol
       return
     }
     if (tick !== drawnTick) {
-      const walk = mode === 'walk' && !target
+      const walk = mode === 'walk' && !target, ms = frameTime - lastTime
       let consecutive = tick === drawnTick + 1 && walk === walking, fast = false
       if (walk && consecutive) {
         // Use the walker's own movement, without head bob, recoil or wind.
-        const ms = frameTime - lastTime, distance = Math.hypot(x - lastX, z - lastZ)
+        const distance = Math.hypot(x - lastX, z - lastZ)
         const turn = Math.abs((yaw - lastYaw) % (2 * Math.PI))
         const angle = Math.max(Math.min(turn, 2 * Math.PI - turn), Math.abs(pitch - lastPitch))
         // A jump across the map and a stationary redraw break the sample.
         consecutive = distance < 2 && (distance > .0001 || angle > .0001)
         // A run (above the usual 3.8 m/s walk), or about 86 degrees/s.
         fast = consecutive && (distance > .0045 * ms || angle > .0015 * ms)
+      }
+      // The resolution budget ignores very long gaps in case the tab was
+      // hidden. Several in a row while moving are good evidence the card
+      // cannot draw the town twice. Only restore reflections after a
+      // sustained run of smooth steps or turns.
+      if (!small) {
+        if (slowSteps < stallFrames) {
+          slowSteps = walk && consecutive && ms >= 250 && ms < 10000 ? slowSteps + 1 : 0
+        } else if (walk && consecutive) {
+          smoothSteps = ms > 0 && ms < 64 ? smoothSteps + 1 : 0
+          if (smoothSteps === 90) slowSteps = smoothSteps = 0
+        }
       }
       walking = walk
       lastX = x
@@ -180,5 +193,5 @@ export function frameSizing({ renderer, camera, software, small, sharpest, resol
     lake.refresh()
   }
 
-  return { beginFrame, resize, pixels }
+  return { beginFrame, resize, pixels, get slow() { return slowSteps >= stallFrames } }
 }

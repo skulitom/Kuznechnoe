@@ -157,7 +157,7 @@ export function water(scene, lakes, shore, season, small, streams, overcast, tra
       u.mirrorWeight.value = 1
       // A cold mirror near the bank can stall even an already linked
       // shader. Use the same rippled sky and treeline as inland on a slow
-      // software walk, including while swimming. The bed and wakes remain.
+      // walk, including while swimming. The bed and wakes remain.
       skyOnly = slow && walking
       if (skyOnly) u.mirrorWeight.value = 0
       else if (banks && walking && playerLevel == null && season.value.z !== 1) {

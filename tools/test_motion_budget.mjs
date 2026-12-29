@@ -116,9 +116,78 @@ function display(t, { software = false, small = false, ratio = 1.5, resolution =
       sizing.beginFrame(state, overloaded)
     },
     resize: sizing.resize,
+    get slow() { return sizing.slow },
     get counting() { return !!callback },
   }
 }
+
+test('a sustained desktop stall can spare the second town draw until the walk recovers', t => {
+  const view = display(t)
+  const state = { mode: 'walk', x: 0, z: 0, yaw: 0, pitch: 0 }
+  view.draw(state)
+  for (let i = 1; i <= 5; i++) {
+    state.z -= .2
+    view.draw(state, 740)
+    assert.equal(view.slow, i === 5)
+  }
+  assert.deepEqual(view.buffers, [])
+  for (let i = 0; i < 100; i++) view.draw(state, 16)
+  assert.ok(view.slow, 'still pictures give no evidence of a faster walk')
+  for (let i = 0; i < 100; i++) {
+    state.yaw += .04
+    view.draw(state, i === 70 ? 280 : 16)
+  }
+  assert.ok(view.slow, 'a short recovery does not bring the reflection back')
+  for (let i = 0; i < 61; i++) {
+    state.yaw += .04
+    view.draw(state, 16)
+  }
+  assert.equal(view.slow, false)
+})
+
+test('isolated delays, jumps and idle intervals leave desktop water alone', t => {
+  const view = display(t)
+  const state = { mode: 'walk', x: 0, z: 0, yaw: 0, pitch: 0 }
+  for (let i = 0; i < 100; i++) {
+    if (i % 5) state.x += .1
+    view.draw(state, 600)
+    assert.equal(view.slow, false)
+  }
+  for (const mode of ['map', 'aerial', 'walk']) {
+    for (let i = 0; i < 10; i++) {
+      state.x += .1
+      view.draw({ ...state, mode, target: mode === 'walk' }, 500)
+      assert.equal(view.slow, false)
+    }
+  }
+  for (let i = 0; i < 20; i++) {
+    state.pitch += .03
+    view.draw(state, i % 5 ? 600 : 30000)
+    assert.equal(view.slow, false, 'a long suspended tab interrupts the run')
+  }
+  for (let i = 0; i < 60; i++) {
+    state.z += 100
+    view.draw(state, 1700)
+    assert.equal(view.slow, false)
+  }
+  for (let i = 0; i < 100; i++) {
+    state.yaw += .06
+    view.draw(state, i % 12 ? 34 : 6486)
+    assert.equal(view.slow, false)
+  }
+})
+
+test('touch and software keep their own rendering policies', t => {
+  for (const software of [true, false]) {
+    const view = display(t, { small: true, software })
+    const state = { mode: 'walk', x: 0, z: 0, yaw: 0, pitch: 0 }
+    for (let i = 0; i < 20; i++) {
+      state.yaw += .07
+      view.draw(state, 300)
+    }
+    assert.equal(view.slow, false)
+  }
+})
 
 test('idle walking frames and jumps across the map do not count as sustained motion', t => {
   const view = display(t), state = { mode: 'walk', x: 0, z: 0, yaw: 3, pitch: 0 }

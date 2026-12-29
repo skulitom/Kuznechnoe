@@ -776,7 +776,8 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
   const distance = sightline(renderer, scene, camera, { hidden: lake.mirrors })
   let streetView, firstTurn = false, firstRoom = false
   const { point, project, groundAt, sight } = screenQueries(camera, H, distance)
-  const { beginFrame, resize, pixels } = frameSizing(display, lake)
+  const sizing = frameSizing(display, lake)
+  const { beginFrame, resize, pixels } = sizing
   const frames = software ? softwareFrames() : null
   const solidPanel = mesh => mesh?.visible && mesh.material.visible && mesh.layers.test(camera.layers) &&
     (software || alreadyDrawn(renderer, mesh))
@@ -930,7 +931,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     thread.visible = !!at && at.foot
     reeds(breeze.value, camera.position.x, camera.position.z)
     lilies(camera.position.x, camera.position.z)
-    lake.tick(time, state, software ? lakeAt : null, frames?.slow)
+    lake.tick(time, state, software ? lakeAt : null, frames?.slow || sizing.slow)
     // The sun still sees the full shadow frustum, even on a misty day.
     limitHaze(camera, mode === 'walk' && !(renderer.shadowMap.enabled && renderer.shadowMap.needsUpdate) ? climate.air.value.x : 0)
     const flat = updateStairs.furnish.at
