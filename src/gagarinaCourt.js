@@ -1,6 +1,6 @@
 import { Color } from 'three'
 import { site } from './allotmentPlan.js'
-import { courtSlide, slideLandings } from './playgroundPlan.js'
+import { courtPlay, courtSlide, slideLandings } from './playgroundPlan.js'
 import { slideChute, slideSteps } from './slideModel.js'
 import { paving } from './paving.js'
 import { elevations } from './frontage.js'
@@ -8,9 +8,8 @@ import { forkRim } from './gagarinaFork.js'
 
 // The mapped triangle is bounded by ways 60382273 and 1302596845
 // and the drive to 5A. The play equipment is estimated from overhead.
-const slide = [988.46, -59.01, 1.14]
+const { slide, sandpit } = courtPlay
 const frameBars = [984.67, -52.82, 0.362]
-const sandpit = [992.56, -59.1, 0.362]
 export const bench = [981.72, -48.47, -1.205]
 const fence = [1031.91, -60.12, -2.782]
 export const courtParked = [

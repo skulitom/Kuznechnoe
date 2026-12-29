@@ -1,3 +1,4 @@
+import { movingPart } from './playgroundPlan.js'
 import { openBin } from './openBin.js'
 import { Color } from 'three'
 import { addCrown, dandelion } from './treePlacement.js'
@@ -195,8 +196,10 @@ export function molodyozhnayaStreet({ H, V, frame, rod, cable, solid, apron, bou
     const hang = frame(swing[0], H(swing[0], swing[1]), swing[1], swing[2]), green = 0x4a6f52
     for (const u of [-1.6, 1.6]) for (const w of [-.75, .75]) rod(hang.local(u, -.15, w), hang.local(u, 2.4, 0), .035, green)
     rod(hang.local(-1.6, 2.4, 0), hang.local(1.6, 2.4, 0), .038, green)
-    for (const u of [-.32, .32]) rod(hang.local(u, 2.4, 0), hang.local(u, .5, .05), .012, 0x6d6f6c)
-    hang.box(0, .48, .05, .72, .045, .24, 0x7a6247)
+    movingPart(hang, 'street', [0, 2.4, 0], [1, 0, 0], () => {
+      for (const u of [-.32, .32]) rod(hang.local(u, 2.4, 0), hang.local(u, .5, .05), .012, 0x6d6f6c)
+      hang.box(0, .48, .05, .72, .045, .24, 0x7a6247)
+    })
     openBin(frame(bin[0], H(...bin), bin[1], .35).box, 0, 0, .74, .74, -.04, .68, 0x9b978d, { thin: .07, edge: .05, deep: .3 })
   }
 

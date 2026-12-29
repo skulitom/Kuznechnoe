@@ -1,18 +1,9 @@
+import { benchAngle, hillPlay, hillPoint as place, hillSlide, hillSwing, movingPart } from './playgroundPlan.js'
 import { wholeTree } from './treePlacement.js'
 
 // Local axes parallel to the edges of OSM 32956092. The equipment and
 // planting are approximations. Keep way 1304723641 open across the sand.
-const angle = -0.463,
-  c = Math.cos(angle),
-  s = Math.sin(angle)
-function place(u, v, a = 0) {
-  return [-274 + c * u - s * v, -400 + s * u + c * v, angle + a]
-}
-const hut = place(-2.8, -6.1),
-  swing = place(5.55, -10.1),
-  seeSaw = place(5.65, 2.4, 1.57)
-const sand = place(-3.4, 11.1),
-  roundabout = place(1.54, 6.2)
+const { hut, swing, seeSaw, sand, roundabout } = hillPlay
 export const seats = [place(-8.6, -10, 1.571), place(8.7, -4, -1.571), place(5.55, 11.65)]
 const trees = [
   [-290.25, -419.18, 13.34, 1],
@@ -79,7 +70,7 @@ export function hillCourt({
     wood = 0x977048,
     steel = 0x949898
   function fixture([x, z, a], r, d) {
-    const { local, box } = frame(x, H(x, z) + 0.015, z, a)
+    const { local, box, hinge } = frame(x, H(x, z) + 0.015, z, a)
     const tube = (p, q, t, col) => rod(local(...p), local(...q), t, col)
     const panel = (ps, col, exposed = true) =>
       (exposed ? tops : solid).face(
@@ -89,7 +80,7 @@ export function hillCourt({
         ps.length === 3 ? [0, 1, 2] : undefined,
       )
     shade(x, z, r, 0.39, d, a)
-    return { local, box, tube, panel }
+    return { local, box, tube, panel, hinge }
   }
   for (const bench of seats) {
     const { box, tube, panel } = fixture(bench, 2.22, 1.02)
@@ -132,8 +123,8 @@ export function hillCourt({
       for (const u of [0, 1])
         tube([-1.73 + 1.09 * u, 0.04 + 1.21 * u, z], [-1.73 + 1.09 * u, 0.76 + 1.23 * u, z], 0.023, red)
     }
-    for (let i = 0; i < 6; i++) box(-1.6 + i * 0.182, 0.17 + 0.194 * i, 0, 0.214, 0.056, 0.88, wood)
-    box(0, 1.188, 0, 1.27, 0.127, 1.27, wood)
+    for (const step of hillSlide.steps) box(...step, wood)
+    box(...hillSlide.deck, wood)
     for (let i = 0; i < 4; i++) {
       const k = (u, w) =>
         [
@@ -151,12 +142,8 @@ export function hillCourt({
       tube(r(-0.8, 0.8, 2.71), r(0.8, 0.8, 2.71), 0.055, red)
       tube(r(-0.8, 0.8, 2.71), [0, 3.34, 0], 0.028, roof)
     }
-    for (let i = 0; i < 15; i++) {
-      const q = (j, z, y = 0) => {
-        const t = j / 15,
-          e = t * t * (3 - 2 * t)
-        return [0.61 + t * 2.45, 1.261 - e * 1.04 - 0.09 * t + y, z]
-      }
+    for (let i = 0; i + 1 < hillSlide.chute.length; i++) {
+      const q = (j, z, y = 0) => [hillSlide.chute[j][0], hillSlide.chute[j][1] + y, z]
       panel([q(i, -0.32), q(i, 0.32), q(i + 1, 0.32), q(i + 1, -0.32)], 0xc0c7c6)
       for (const w of [-0.32, 0.32]) {
         panel([q(i, w), q(i, w, 0.144), q(i + 1, w, 0.144), q(i + 1, w)], blue, false)
@@ -166,45 +153,61 @@ export function hillCourt({
     for (const w of [-0.29, 0.29]) tube([2.7, -0.19, w], [2.7, 0.232, w], 0.034, iron)
   }
   {
-    const { box, tube } = fixture(swing, 3.45, 1.95)
-    tube([-2.21, 2.467, 0], [2.21, 2.467, 0], 0.058, blue)
+    const stand = fixture(swing, 3.45, 1.95), { box, tube } = stand
+    tube([-2.21, 2.467, 0], [2.21, 2.467, 0], .058, blue)
     for (const k of [-1, 1]) {
       for (const j of [-1, 1]) {
-        tube([k * 2.06, -0.214, j * 1.188], [k * 2.06, 2.51, 0], 0.049, green)
-        const x = k * 0.92 + j * 0.276
-        box(x, 2.46, 0, 0.071, 0.147, 0.157, yellow)
-        tube([x, 2.414, 0], [x, 0.511, -0.055], 0.011, steel)
-        tube([x, 0.835, -0.05], [x, 0.484, 0.115], 0.01, steel)
+        tube([k * 2.06, -.214, j * 1.188], [k * 2.06, 2.51, 0], .049, green)
+        box(k * .92 + j * .276, 2.46, 0, .071, .147, .157, yellow)
       }
-      tube([k * 2.06, 0.91, -0.703], [k * 2.06, 0.91, 0.703], 0.033, green)
-      box(k * 0.92, 0.501, 0, 0.602, 0.062, 0.3, iron)
-      box(k * 0.92, 0.536, 0, 0.541, 0.023, 0.271, wood)
+      tube([k * 2.06, .91, -.703], [k * 2.06, .91, .703], .033, green)
+      movingPart(stand, hillSwing(k), [k * .92, 2.414, 0], [1, 0, 0], () => {
+        for (const j of [-1, 1]) {
+          const x = k * .92 + j * .276
+          tube([x, 2.414, 0], [x, .511, -.055], .011, steel)
+          tube([x, .835, -.05], [x, .484, .115], .01, steel)
+        }
+        box(k * .92, .501, 0, .602, .062, .3, iron)
+        box(k * .92, .536, 0, .541, .023, .271, wood)
+      })
     }
   }
   {
-    const { box, tube } = fixture(seeSaw, 2.58, 1)
-    for (const k of [-1, 1]) {
-      box(0, 0.168, k * 0.167, 0.22, 0.698, 0.089, blue)
-      box(k * 1.38, 0.593, 0, 0.416, 0.059, 0.36, red)
-      tube([k * 1.033, 0.53, 0], [k * 1.033, 0.916, 0], 0.024, green)
-      tube([k * 1.033, 0.91, -0.209], [k * 1.033, 0.91, 0.209], 0.028, green)
-      box(k * 1.46, 0.405, 0, 0.22, 0.155, 0.202, iron)
-    }
-    box(0, 0.49, 0, 3.18, 0.149, 0.205, yellow)
+    const stand = fixture(seeSaw, 2.58, 1), { box, tube } = stand
+    for (const k of [-1, 1]) box(0, .168, k * .167, .22, .698, .089, blue)
+    tube([0, .49, -.25], [0, .49, .25], .05, iron)
+    movingPart(stand, 'seesaw', [0, .49, 0], [0, 0, 1], () => {
+      for (const k of [-1, 1]) {
+        box(k * 1.38, .593, 0, .416, .059, .36, red)
+        tube([k * 1.033, .53, 0], [k * 1.033, .916, 0], .024, green)
+        tube([k * 1.033, .91, -.209], [k * 1.033, .91, .209], .028, green)
+        box(k * 1.46, .405, 0, .22, .155, .202, iron)
+      }
+      box(0, .49, 0, 3.18, .149, .205, yellow)
+    })
   }
   {
-    const { tube, panel } = fixture(roundabout, 1.94, 1.94)
-    tube([0, -0.12, 0], [0, 0.885, 0], 0.093, iron)
-    const p = (i, r, h) => [r * Math.cos((Math.PI * i) / 8), h, r * Math.sin((Math.PI * i) / 8)]
-    for (let i = 0; i < 16; i++) {
-      panel([[0, 0.216, 0], p(i + 1, 1, 0.216), p(i, 1, 0.216)], i % 2 ? wood : 0x9e764c)
-      tube(p(i, 1, 0.19), p(i + 1, 1, 0.19), 0.039, blue)
-      if (i % 4 !== 0) continue
-      tube(p(i, 0.908, 0.193), p(i, 0.908, 0.898), 0.025, red)
-      tube(p(i, 0.908, 0.898), [0, 0.898, 0], 0.026, yellow)
-      tube(p(i, 0.908, 0.898), p(i + 2, 0.908, 0.898), 0.024, red)
-      tube(p(i + 2, 0.908, 0.898), p(i + 2, 0.908, 0.21), 0.024, red)
-    }
+    const stand = fixture(roundabout, 1.94, 1.94), { tube, box } = stand
+    tube([0, -.12, 0], [0, .935, 0], .093, iron)
+    const p = (i, r, h) => [r * Math.cos(Math.PI * i / 8), h, r * Math.sin(Math.PI * i / 8)]
+    movingPart(stand, 'roundabout', [0, 0, 0], [0, -1, 0], () => {
+      for (let i = -8; i <= 8; i++) {
+        const v = i * .116
+        box(0, .192, v, 1.96 * Math.sqrt(1 - v * v), .048, .114, i % 2 ? wood : 0x9e764c)
+      }
+      for (let i = 0; i < 16; i++) {
+        tube(p(i, 1, .19), p(i + 1, 1, .19), .039, blue)
+        if (i % 4) continue
+        tube(p(i, .908, .193), p(i, .908, .898), .025, red)
+        tube(p(i, .908, .898), [0, .898, 0], .026, yellow)
+        tube(p(i, .908, .898), p(i + 2, .908, .898), .024, red)
+        tube(p(i + 2, .908, .898), p(i + 2, .908, .21), .024, red)
+        const angle = benchAngle(i / 4)
+        for (const end of [i, i + 2]) tube(p(end, .908, .543), p(end, .61, .543), .026, red)
+        for (const r of [.595, .739]) box(...p(i + 1, r, .586), .135, .046, .617, i % 8 ? blue : yellow, angle)
+        box(...p(i + 1, .838, .79), .039, .142, .681, wood, angle)
+      }
+    })
   }
   {
     const { box, panel } = fixture(sand, 2.38, 2.31)

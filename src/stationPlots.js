@@ -1,4 +1,4 @@
-import { stationSlide, swingSeats } from './playgroundPlan.js'
+import { movingPart, stationSlide, stationSwing, swingSeats } from './playgroundPlan.js'
 import { slideChute, slideSteps } from './slideModel.js'
 import * as T from 'three'
 import { gardenAngle, gardenPoint, gardenRoofs, gardenFences, gardenTracks, playYard, stationPaths, yardPoles, washingLines } from './stationGardens.js'
@@ -531,23 +531,27 @@ export function playground({ H, frame, rod, solid, walks }, slideSite, swingSite
     swing.box(Math.sign(x) * 1.41, 2.23, 0, .024, .121, .121, ochre)
   }
   for (const seat of swingSeats) {
-    // Three varnished boards on transverse shoes. Split each hanger
-    // above the seat so it supports both edges without piercing the wood.
-    for (let i = -1; i <= 1; i++)
-      swing.box(seat, .4835, i * .106, .56, .048, .098, [0xc78b34, ochre, 0xdba547][i + 1])
     for (const x of [seat - .24, seat + .24]) {
-      swing.box(x, .446, 0, .052, .027, .293, iron)
-      const joint = swing.local(x, .706, 0)
-      for (const s of [-1, 1]) {
-        const toe = swing.local(x, .506, s * .117)
-        swing.box(x, .505, s * .117, .047, .014, .047, steel)
-        rod(toe, joint, .011, steel)
-      }
-      rod(swing.local(x, .67, 0), swing.local(x, .74, 0), .024, red)
-      rod(joint, swing.local(x, 2.116, 0), .016, iron)
       swing.box(x, 2.194, 0, .069, .196, .13, steel)
       rod(swing.local(x - .05, 2.116, 0), swing.local(x + .05, 2.116, 0), .032, zinc)
     }
+    movingPart(swing, stationSwing(swingSite, seat), [seat, 2.116, 0], [1, 0, 0], () => {
+      // Three varnished boards on transverse shoes. Split each hanger
+      // above the seat so it supports both edges without piercing the wood.
+      for (let i = -1; i <= 1; i++)
+        swing.box(seat, .4835, i * .106, .56, .048, .098, [0xc78b34, ochre, 0xdba547][i + 1])
+      for (const x of [seat - .24, seat + .24]) {
+        swing.box(x, .446, 0, .052, .027, .293, iron)
+        const joint = swing.local(x, .706, 0)
+        for (const s of [-1, 1]) {
+          const toe = swing.local(x, .506, s * .117)
+          swing.box(x, .505, s * .117, .047, .014, .047, steel)
+          rod(toe, joint, .011, steel)
+        }
+        rod(swing.local(x, .67, 0), swing.local(x, .74, 0), .024, red)
+        rod(joint, swing.local(x, 2.116, 0), .016, iron)
+      }
+    })
     // Shoes scuff a short oval in the turf. The path pass softens both
     // ends and clears the same ground when it plants the grass.
     walks.add([swing.local(seat, 0, -.64), swing.local(seat, 0, .64)], .74)

@@ -316,7 +316,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
   await rest()
   const banked = await ground.banks()
   const { level: ridges, faces: bankFaces, ship } = ridgeDetails(scene, H, season, assets, plants, roads, reduced, overcast, banked)
-  const { railway, walks, footing, lamps, trail, thread, wind, updateBeach, dandelions, berries, needles, apples, updateTrain, updateMarket, updateSunShop, updateOffice, updateGrocer, updateShops, updatePower, updatePowerHouse, updateStairs, rooms, stairHeight, rocks, pondRocks, stuckCar, roof, flues, onPad, yards } = await town(
+  const { railway, hinges, walks, footing, lamps, trail, thread, wind, updateBeach, dandelions, berries, needles, apples, updateTrain, updateMarket, updateSunShop, updateOffice, updateGrocer, updateShops, updatePower, updatePowerHouse, updateStairs, rooms, stairHeight, rocks, pondRocks, stuckCar, roof, flues, onPad, yards } = await town(
     scene,
     data,
     H,
@@ -1253,6 +1253,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
   rock.tops = drawnTops(seen, H, rock.barred)
   return {
     cats,
+    hinges,
     puddles,
     groundLife: groundEffects,
     grass: grassTrail(scene),

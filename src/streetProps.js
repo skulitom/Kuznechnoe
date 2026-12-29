@@ -20,7 +20,7 @@ export function streetProps(scene, H, posts, software = false) {
     }
   }
 
-  const boxes = [], rods = [], lamps = []
+  const boxes = [], rods = [], lamps = [], hinges = new Map()
   const cables = new Numbers(), cableColors = new Numbers()
   const rotation = new T.Quaternion(), up = V(0, 1, 0)
 
@@ -76,7 +76,23 @@ export function streetProps(scene, H, posts, software = false) {
       elements[1] = r - l
       elements[9] = f - b
     }
-    return { local, box, on, laid, lamp, flood }
+    // The instances are already in town coordinates. Transform just this
+    // batch around its local pivot, keeping poles and worn paths still.
+    function hinge(key, pivot, axis, draw) {
+      const group = fixtureGroup(draw)
+      group.name = key
+      group.matrixAutoUpdate = false
+      const basis = new T.Matrix4().makeRotationY(-a).setPosition(local(...pivot))
+      const inverse = basis.clone().invert(), turn = new T.Matrix4(), normal = V(...axis)
+      let angle = 0
+      hinges.set(key, next => {
+        if (angle === next) return
+        angle = next
+        group.matrix.multiplyMatrices(basis, turn.makeRotationAxis(normal, angle)).multiply(inverse)
+        group.matrixWorldNeedsUpdate = true
+      })
+    }
+    return { local, box, on, laid, lamp, flood, hinge }
   }
 
   // Separate the next run of fittings for culling, even across pauses in
@@ -111,5 +127,5 @@ export function streetProps(scene, H, posts, software = false) {
     scene.add(new T.LineSegments(geometry, new T.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.58 })))
   }
 
-  return { block, rod, cable, frame, lamps, beginBatch, fixtureGroup, finish }
+  return { block, rod, cable, frame, lamps, beginBatch, fixtureGroup, hinges, finish }
 }

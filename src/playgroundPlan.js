@@ -1,6 +1,37 @@
 import { site } from './allotmentPlan.js'
 import { playYard } from './stationGardens.js'
 
+// Site positions are shared by the street builders, collision and the
+// walkers. Local u points down a slide and across a pair of swings.
+export function hillPoint(u, v, a = 0) {
+  const angle = -.463, c = Math.cos(angle), s = Math.sin(angle)
+  return [-274 + c * u - s * v, -400 + s * u + c * v, angle + a]
+}
+export const hillPlay = {
+  hut: hillPoint(-2.8, -6.1), swing: hillPoint(5.55, -10.1),
+  seeSaw: hillPoint(5.65, 2.4, 1.57), roundabout: hillPoint(1.54, 6.2), sand: hillPoint(-3.4, 11.1),
+}
+export const courtPlay = { slide: [988.46, -59.01, 1.14], sandpit: [992.56, -59.1, .362] }
+export const hillSlide = {
+  deck: [0, 1.188, 0, 1.27, .127, 1.27],
+  steps: Array.from({ length: 6 }, (_, i) => [-1.6 + i * .182, .17 + .194 * i, 0, .214, .056, .88]),
+  chute: Array.from({ length: 16 }, (_, i) => {
+    const t = i / 15
+    return [.61 + t * 2.45, 1.261 - t * t * (3 - 2 * t) * 1.04 - .09 * t]
+  }),
+  half: .32, rim: .144,
+}
+
+// The outer rail spans half a quadrant. Sit just inside it facing the spindle.
+export const benchAngle = i => (i * 4 + 1) * Math.PI / 8
+export const hillSwing = side => side < 0 ? 'hillLeft' : 'hillRight'
+export const stationSwing = (plot, u) => (plot === playYard[1] ? 'north' : 'south') + (u < 0 ? 'Left' : 'Right')
+// Measurements and offline geometry builders also draw the fittings at rest.
+export function movingPart(frame, key, pivot, axis, draw) {
+  if (frame.hinge) frame.hinge(key, pivot, axis, draw)
+  else draw()
+}
+
 // Deck and rung dimensions are the boxes used by the models. Along a
 // slide, u runs from the ladder to the foot and v runs between the rails.
 export const courtSlide = {

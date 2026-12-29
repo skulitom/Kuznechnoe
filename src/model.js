@@ -767,6 +767,7 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
     thread,
     wind,
     updateBeach,
+    hinges: props.hinges,
     dandelions: petals.finish(scene),
     berries: berries.finish(scene),
     needles: needles.finish(scene),
