@@ -656,18 +656,21 @@ test('posts and rails that join the scene later keep the last step of the colour
 
 test('distant roofs keep all four sheet corners and restore corrugations at higher resolution', () => {
   const roofs = yardRoofs(), scene = new T.Scene(), camera = new T.PerspectiveCamera(90)
+  const concrete = new T.Texture()
   roofs.cover(new T.Vector3(), new T.Vector3(3, 0, 0), new T.Vector3(0, -1, 3), 0xffffff)
-  roofs.finish(scene, {}, {})
+  roofs.finish(scene, { concrete_wall_004: concrete }, {})
   const [mesh] = scene.children, geo = mesh.geometry, full = geo.index
   mesh.computeBoundingSphere()
   camera.position.z = 175
   mesh.onBeforeRender({ domElement: { height: 1080 } }, scene, camera)
   assert.equal(geo.index.count, 6)
+  assert.equal(mesh.material.map, concrete)
   const uv = geo.attributes.uv
   const corners = new Set(Array.from(geo.index.array, i => uv.getX(i) + ',' + uv.getY(i)))
   assert.deepEqual(corners, new Set(['0,0', '0,1', '1,0', '1,1']))
   mesh.onBeforeRender({ domElement: { height: 2160 } }, scene, camera)
   assert.equal(geo.index.count, geo.userData.surfaceCount)
+  assert.equal(mesh.material.map, concrete)
   mesh.onBeforeShadow()
   assert.equal(geo.index, full)
 })
