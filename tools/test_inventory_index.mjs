@@ -48,5 +48,8 @@ test('Russian searches accept е for ё, punctuation and either word order', () 
   const book = { slot: 'a', items: [{ id: 'a', name: 'Тёмно-зелёная тетрадь' }] }
   const rows = indexedItems([null, book])
   assert.deepEqual(matchesQuery(rows, 'ТЕТРАДЬ темно зеленая'), rows)
+  assert.deepEqual(matchesQuery(rows, 'ТЁМНО-ЗЕЛЁНАЯ'.normalize('NFD')), rows)
+  const pasted = indexedItems([{ slot: 'b', items: [{ id: 'b', name: 'Красный грузовик'.normalize('NFD') }] }])
+  assert.deepEqual(matchesQuery(pasted, 'красный'), pasted)
   assert.deepEqual(matchesQuery(rows, 'синяя'), [])
 })

@@ -10,7 +10,7 @@ const title = () => tr('Найти предмет', 'Find an item')
 export const indexButton = icon => `<button data-bag-index aria-keyshortcuts="/" aria-haspopup="dialog"
   title="${title()} · /" aria-label="${title()}">${icon(Search, 18)}<kbd>/</kbd></button>`
 
-const clean = s => s.toLowerCase().replaceAll('ё', 'е').replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
+const clean = s => s.normalize('NFC').toLowerCase().replaceAll('ё', 'е').replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
 
 // Flatten only what was actually packed, in grid order. Include the
 // contents of stacks, but no item descriptions or text from sheets.

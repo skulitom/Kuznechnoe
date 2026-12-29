@@ -86,7 +86,7 @@ export function roadIndex(roads) {
   return { streets: [...streets.values()], runs: runs.sort((a, b) => b.width - a.width || b.length - a.length) }
 }
 
-const normalize = text => text.toLowerCase().replaceAll('ё', 'е').replace(/[^\p{L}\d]+/gu, ' ').trim()
+const normalize = text => text.normalize('NFC').toLowerCase().replaceAll('ё', 'е').replace(/[^\p{L}\d]+/gu, ' ').trim()
 const aliases = {
   station: 'вокзал электричка поезд train railway station tickets',
   beach: 'окунёвка ратное okunovka okunevka ratnoye песочница sandpit',

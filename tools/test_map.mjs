@@ -138,6 +138,7 @@ test('map search finds the same destination in either language and excludes remo
   assert.equal(find('Okunevka')[0].id, 'beach')
   assert.equal(find('Yubile')[0], find('Юбилейная')[0])
   assert.ok(find('Юбилейная')[0].lines.length)
+  assert.deepEqual(find('ЮБИЛЕЙНАЯ'.normalize('NFD')), find('Юбилейная'))
   assert.equal(find('Пятерочка')[0].id, 'pyaterochka')
   assert.deepEqual(find('xyzwoooo'), [])
   for (const { pose: [x, z], angle } of streets) {
@@ -158,7 +159,7 @@ test('playground and shop searches find the actual equipment and stock in both l
     [['hill-playground'], 'карусель', 'балансир', 'seesaw', 'roundabout'],
     [['umka'], 'умка', 'ведерко', 'кубики', 'toy blocks', 'bucket', 'dominoes', 'pencils', 'матрешка', 'books'],
     [['sunshop', 'umka'], 'магазин игрушек', 'teddy bear', 'blue truck', 'зеленый грузовик'],
-    [['sunshop'], 'red truck', 'сиреневый грузовик'],
+    [['sunshop'], 'red truck', 'сиреневый грузовик', 'Жёлтый грузовик'.normalize('NFD')],
     [['sweet-shop'], 'букет', 'розы', 'roses', 'bouquet', 'шарики', 'balloons', 'blue balloon', 'букет желтых роз'],
     [['hill-playground', 'gagarina-yard', ...yards], 'playground slide', 'площадка горка', 'slides'],
     [['north-yard', 'south-yard', 'stadium'], 'basketball', 'баскетбол'],
