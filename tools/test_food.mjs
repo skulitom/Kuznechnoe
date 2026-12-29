@@ -45,6 +45,8 @@ import { sweetShopFront } from '../src/sweetShop.js'
 import { sweetShop } from '../src/sweetShopPlan.js'
 import { position, readPosition } from '../src/walkParty.js'
 import { presents } from '../src/presents.js'
+import { ropeId } from '../src/ropePlan.js'
+import { discId } from '../src/sledPlan.js'
 import { aimedWare, allStalls, restock, takeWare } from '../src/wares.js'
 import { hookId, wireId } from '../src/strandTools.js'
 import { dialId } from '../src/dialPlan.js'
@@ -313,6 +315,24 @@ test('a second fishing rod cannot take money when only one can be carried', t =>
   assert.equal(meals.buy(), 'owned')
   assert.equal(bag.roubles, food(rodId).price)
   assert.equal(bag.amount(rodId), 1)
+})
+
+test('a free shop in Explore leaves a second rod, rope or snow slider for someone else', () => {
+  for (const id of [rodId, ropeId, discId]) {
+    const { bag, meals, heard, saved } = shopper(id)
+    assert.equal(meals.buy(), id)
+    const before = saved.text
+    const extra = { id, price: food(id).price, take: () => assert.fail('the second one stays on display') }
+    assert.equal(meals.buy({ ware: extra, shop: {} }), 'owned')
+    assert.equal(bag.amount(id), 1)
+    assert.equal(saved.text, before)
+    assert.equal(shopper(id, saved).bag.amount(id), 1)
+    assert.deepEqual(heard, ['coins'])
+  }
+  const { bag, meals } = shopper('teddy')
+  assert.equal(meals.buy(), 'teddy')
+  assert.equal(meals.buy(), 'teddy')
+  assert.equal(bag.amount('teddy'), 2)
 })
 
 test('items stowed away from the till stay free in the story, and Explore needs no wallet', t => {

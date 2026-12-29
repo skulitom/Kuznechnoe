@@ -40,9 +40,11 @@ export function foodPlay({ s, player, bag, inside, hold, sound = () => {}, taste
     if (!found || found.ware.gone) return
     const { id, price } = found.ware
     if (!hasRoom(id)) return 'full'
+    // Even a free shelf in Explore cannot add a second copy of a tool
+    // that the bag only keeps once.
+    if (single(id) && bag.portions(id)) return 'owned'
     // Only a shelf sale has a price. Commit it before moving the pack.
     if (story()) {
-      if (single(id) && bag.portions(id)) return 'owned'
       if (bag.roubles < price) return 'poor'
       if (!bag.purchaseFood(id, price)) return 'offline'
     } else bag.buyFood(id)
