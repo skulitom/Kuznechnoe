@@ -2666,7 +2666,9 @@ const providers = [
     return what && { kind: 'duty', what, off: what.off }
   },
   () => {
-    const sun = sunAction(s), what = sunPacks.includes(sun) ? sun : nearSet() ? 'tv' : canUseComputer() ? 'computer' : canReadMap() ? 'diagram' : null
+    const sun = sunAction(s)
+    if (sunPacks.includes(sun)) return shelfOffer() ?? { kind: 'action', what: sun, off: level() }
+    const what = nearSet() ? 'tv' : canUseComputer() ? 'computer' : canReadMap() ? 'diagram' : null
     if (what) return { kind: 'action', what, off: level() }
     if (s.seat) return
     const door = powerAction(s) || stairDoor.action(s) || apartmentDoor.action(s) || windowAction(s) || ticketAction(s) || grocerDoor.action(s) || shopDoors.action(s) || sun || doorAction(s)

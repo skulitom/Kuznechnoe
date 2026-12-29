@@ -12,6 +12,7 @@ import { deckId, isTape, tapeFoods, tapeIds } from './tapeList.js'
 import { discId, discPrice, sledId } from './sledPlan.js'
 import { popperId } from './popperPlan.js'
 import { pieId } from './berryPie.js'
+import { presents } from './presents.js'
 import { rareFoods, rareIds } from './rarePlan.js'
 
 // Everything in the shops that a walker can use. Most of it is eaten or drunk
@@ -387,6 +388,10 @@ export const keeps = id => id === 'thermos' ? 1 : 0
 // Keep new foods at the end. Their indices travel in shared walks.
 foods.set(pieId, { id: pieId, name: ['Кусок черничного пирога', 'Blueberry pie slice'],
   ask: ['кусок черничного пирога', 'a slice of blueberry pie'], way: 'bite', portions: 3, price: 0 })
+
+for (const [id, { name, ask, price }] of Object.entries(presents)) {
+  foods.set(id, { id, name, ask, price, portions: 1, way: 'play' })
+}
 
 export const warmCup = (id, left) => drinkProtection(id) === 'cold' && left > keeps(id)
 export const isDevice = id => id === mapperId || id === dialId || !!strandKind(id)

@@ -1,6 +1,7 @@
 // Tiny labels are read at about 24 px on the belt. Keep the shop's colour
 // and one large ingredient, with different silhouettes for tins, bottles,
 // cartons, packets and food that is already out of its wrapper.
+import { presents } from './presents.js'
 import { range } from './marketRange.js'
 
 const ink = '#25353b', ivory = '#fff4d4', white = '#fffef1', shade = '#13293240'
@@ -275,7 +276,37 @@ export function addTreats(add) {
   for (const [id, art] of Object.entries(cooked)) add('fire-' + id, tilt(26, skewer + art))
 }
 
+function giftArt({ kind, color, accent }) {
+  const hex = n => '#' + n.toString(16).padStart(6, '0')
+  const c = hex(color), trim = accent && hex(accent)
+  const eyes = oval(ink, 20, 16, 1.5) + oval(ink, 28, 16, 1.5)
+  if (kind === 'bear') return [11, 37].map(x => oval(c, x, 10, 6, 6, ink) + oval(trim, x, 10, 3) +
+    oval(c, x, 31, 5, 7, ink)).join('') + oval(c, 24, 32, 12, 11, ink) +
+    oval(c, 24, 16, 15, 12, ink) + oval(trim, 24, 21, 7, 5) + eyes + oval(ink, 24, 19, 3, 2) +
+    shape(red, 'M16 26L32 34V26L16 34Z') + [15, 33].map(x => oval(trim, x, 39, 6, 5, ink)).join('')
+  if (kind === 'truck') return shape(c, 'M3 32V19L9 10H21V27H44V33Z') +
+    shape('#b1e7fa', 'M7 20L11 13H17V20Z') + shape(gold, 'M22 13H46L42 26H24Z') +
+    line(brown, 'M28 16V23M34 16V23M40 16V23') +
+    [12, 35].map(x => oval(ink, x, 34, 7) + oval(ivory, x, 34, 3)).join('')
+  if (kind === 'rings') return oval(red, 24, 8, 6, 6, ink) +
+    [blue, green, gold, red].map((t, i) => oval(t, 24, 16 + i * 7.5, 9 + i * 3, 5, ink)).join('')
+  if (kind === 'pail') return line(gold, 'M24 29L37 8', 4) + oval(gold, 37, 8, 5, 7, ink) +
+    shape(c, 'M8 18H40L35 41Q24 45 13 41Z') + oval(c, 24, 18, 17, 4, ink) +
+    line(ivory, 'M10 20C11 38 37 38 38 20', 3) + line(white, 'M14 24L17 36')
+  if (kind === 'flowers') return tilt(15, shape(green, 'M24 40Q4 26 4 13L24 23L43 8Q41 29 24 40Z') +
+    shape(ivory, 'M11 21H38L26 43H22Z') + line(red, 'M17 32L31 34M30 30L19 35', 3) +
+    [[13, 17], [31, 12], [23, 10], [35, 21], [22, 21]].map(([x, y]) =>
+      oval(c, x, y, 7, 7, ink) + oval(shade, x, y, 3.5) + oval(c, x, y, 1.6)).join(''))
+  const face = oval('#ffdbad', 24, 16, 10, 9, ink) + eyes + line(red, 'M22 20Q24 22 26 20')
+  if (kind === 'nest') return shape(c, 'M10 18C8 -3 40 -3 38 18C45 32 43 44 36 44H12Q1 40 10 18Z') +
+    face + oval(gold, 24, 34, 10, 8, ink) + paint(red, 'M24 29Q36 32 24 40Q12 32 24 29Z')
+  return [10, 38].map(x => oval(trim, x, 17, 5, 9, ink)).join('') +
+    line(brown, 'M19 36V44M29 36V44', 5) + shape(c, 'M18 22H30L40 38Q24 43 8 38Z') +
+    oval(trim, 24, 13, 13, 11, ink) + face + paint(trim, 'M14 13Q18 1 33 10Q28 14 22 9Z')
+}
+
 export function addPlaythings(add) {
+  for (const [id, gift] of Object.entries(presents)) add(id, giftArt(gift))
   add('myach', tilt(27, oval('#df523f', 24, 24, 19, 19, ink) +
     shape('#65c9cb', 'M6 18Q24 31 42 18Q45 24 41 32Q24 42 7 32Q3 24 6 18Z') +
     line(ivory, 'M7 20Q23 33 41 20M12 15Q14 10 22 9', 2.8)))

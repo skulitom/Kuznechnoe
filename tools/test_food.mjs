@@ -44,6 +44,7 @@ import { umka } from '../src/umkaPlan.js'
 import { sweetShopFront } from '../src/sweetShop.js'
 import { sweetShop } from '../src/sweetShopPlan.js'
 import { position, readPosition } from '../src/walkParty.js'
+import { presents } from '../src/presents.js'
 import { aimedWare, allStalls, restock, takeWare } from '../src/wares.js'
 import { hookId, wireId } from '../src/strandTools.js'
 import { dialId } from '../src/dialPlan.js'
@@ -92,7 +93,7 @@ const shops = {
     inside: milka.inside, blocked: (x, z) => milka.blocked(x, z, all),
   },
   market: { ...open(scene => installMarket(scene, surface, new T.Texture(), { lemonade: new T.Texture(), korochki: new T.Texture() })), inside: inShop, blocked: (x, z) => shopBlocked(x, z, all) },
-  sun: { ...open(scene => installSunShop(scene, surface)), inside: inSunShop, blocked: (x, z) => sunBlocked(x, z, all, false) },
+  sun: { ...open(scene => installSunShop(scene, surface)), inside: inSunShop, blocked: (x, z, shop) => sunBlocked(x, z, all, shop?.parent.position.y > 0) },
   everest: { ...open(scene => everestRoom({ scene, frame, surface, Batch })), inside: everestShop.inside, blocked: (x, z) => everestShop.blocked(x, z, all) },
   gastronom: { ...open(scene => gastronomRoom({ scene, frame, surface, Batch })), inside: gastronom.inside, blocked: (x, z) => gastronom.blocked(x, z, all) },
   volcano: { ...open(scene => volcanoShop({ scene, surface, Batch, local: frame(...volcanoCorner, volcano.angle).local, box() {}, rod() {}, porchLight() {}, roof: { awning() {} }, steps: { add() {} }, angle: volcano.angle, base: volcanoGround, ground: volcanoGround })), inside: volcano.inside, blocked: (x, z) => volcano.blocked(x, z, all) },
@@ -147,7 +148,7 @@ test('everything on the menu is within reach of a shopper', () => {
         const p = world(shop, g), floor = new T.Vector3().setFromMatrixPosition(shop.parent.matrixWorld).y
         for (let far = .6; far < 4; far += .2) for (let turn = 0; turn < 24; turn++) {
           const x = p.x + far * Math.sin(turn * Math.PI / 12), z = p.z + far * Math.cos(turn * Math.PI / 12), y = floor + 1.77
-          if (!inside(x, z) || blocked(x, z)) continue
+          if (!inside(x, z) || blocked(x, z, shop)) continue
           const aim = aimedWare({ x, y, z }, Math.atan2(x - p.x, z - p.z), Math.atan2(y - p.y, Math.hypot(x - p.x, z - p.z)))
           if (aim?.ware.id !== id) continue
           found.add(id)
@@ -234,6 +235,37 @@ function shopper(id, saved = memory()) {
   const run = time => { for (let t = 0; t < time - 1e-9; t += .05) meals.step(.05) }
   return { s, bag, player, snow, meals, heard, tasted, run, saved, look: next => { ware = next && { id: next, price: food(next).price } } }
 }
+
+test('buy the exact toy or bunch on display, keep its colour and leave its neighbours alone', t => {
+  play('tuesday')
+  t.after(() => play('explore'))
+  const seen = new Set()
+  for (const name of ['umka', 'sun', 'sweetShop']) for (const shop of shops[name].stalls) {
+    const at = new T.Vector3().setFromMatrixPosition(shop.parent.matrixWorld)
+    const items = shop.goods.filter(g => presents[g.id])
+    if (name === 'sun' && shop.parent.position.y === 0) {
+      assert.equal(items.length, 0)
+      continue
+    }
+    assert.ok(items.length, name)
+    for (const ware of items) {
+      if (seen.has(ware.id)) continue
+      const { id, price } = ware
+      assert.equal(price, presents[id].price)
+      const { s, bag, meals, saved } = shopper(id, memory(JSON.stringify({ currency: 2, roubles: price })))
+      assert.equal(meals.buy({ shop, ware }), id)
+      assert.equal(bag.roubles, 0)
+      assert.equal(s.food, id)
+      assert.equal(shopper(id, saved).bag.amount(id), 1)
+      assert.deepEqual(items.filter(other => other.gone), [ware])
+      assert.equal(meals.buy({ shop, ware }), undefined)
+      restock({ x: at.x + 60, z: at.z })
+      assert.equal(ware.gone, false)
+      seen.add(id)
+    }
+  }
+  assert.deepEqual(seen, new Set(Object.keys(presents)))
+})
 
 test('a story shopper pays the displayed shelf price exactly once and keeps the pack on reload', t => {
   play('tuesday')

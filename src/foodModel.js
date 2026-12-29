@@ -22,6 +22,8 @@ import { isSkewer } from './firePlan.js'
 import { onSkewer } from './skewerModel.js'
 import { lostModels } from './lostModel.js'
 import { toyModels } from './toyModel.js'
+import { presents } from './presents.js'
+import { presentModel } from './presentModel.js'
 import { exerciseBook } from './exerciseBook.js'
 import { popperModel } from './popperModel.js'
 import { popperId } from './popperPlan.js'
@@ -358,6 +360,7 @@ export function foodModel(id) {
   if (of) return emptied(of, kind)
   if (lostModels[id]) return lostModels[id]()
   if (toyModels[id]) return toyModels[id]()
+  if (presents[id]) return presentModel(id)
   if (id === popperId) return popperModel()
   if (isRare(id)) return { group: rocketModel(rareNumber(id)), hold: ['skewer'], lips: new T.Vector3(), show() {} }
   if (isMushroom(id)) return mushroomModel(id)

@@ -281,7 +281,7 @@ export function installSunShop(scene, surface) {
       const parts = batch(storey),
         sign = print(parts)
       // The shelves behind the counter are the seller's to reach.
-      const shop = !upper && stall(storey, 4.3), classics = shop && classicStock(storey, surface, parts, 'Солнышко')
+      const shop = stall(storey, 4.3), classics = !upper && classicStock(storey, surface, parts, 'Солнышко')
       sunRoom(parts, sign, floor, upper)
       geranium(parts, 2.32 - (upper ? .13 : .36), 0xc72e38)
       geranium(parts, 7.424 + (upper ? .13 : .36), 0xd14261)

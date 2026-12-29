@@ -1,6 +1,7 @@
 import { Hook, Spool } from './strandIcons.js'
+import { presents, giftNote } from './presents.js'
 import { folderName, paperNames } from './paperPlan.js'
-import { Footprints, Hand, HardHat, Shirt, ShieldCheck, FileText, BoomBox, CloudSun, MapPinned, Radio, CassetteTape, CircuitBoard, FishingRod, Apple, Bean, Carrot, Coffee, CookingPot, EggFried, Fish, Nut, Salad, Soup, Volleyball, Wheat, Send, NotebookText, Disc3, Bell, Tornado, Droplets, CircleDashed, Lollipop, CakeSlice, Binoculars, Bomb, Candy, Cherry, Cookie, Croissant, CupSoda, Flame, Flower, Grape, Ham, IceCreamCone, Leaf, Megaphone, Milk, PartyPopper, Rocket, Trash2, Snowflake, Sparkles, SprayCan, FlameKindling } from 'lucide'
+import { Baby, Truck, Shapes, Footprints, Hand, HardHat, Shirt, ShieldCheck, FileText, BoomBox, CloudSun, MapPinned, Radio, CassetteTape, CircuitBoard, FishingRod, Apple, Bean, Carrot, Coffee, CookingPot, EggFried, Fish, Nut, Salad, Soup, Volleyball, Wheat, Send, NotebookText, Disc3, Bell, Tornado, Droplets, CircleDashed, Lollipop, CakeSlice, Binoculars, Bomb, Candy, Cherry, Cookie, Croissant, CupSoda, Flame, Flower, Grape, Ham, IceCreamCone, Leaf, Megaphone, Milk, PartyPopper, Rocket, Trash2, Snowflake, Sparkles, SprayCan, FlameKindling } from 'lucide'
 import { crackerIds, crackerKinds } from './crackerPlan.js'
 import { treats } from './cookPlan.js'
 import { food, isDish, isRest, keeps, left } from './foodPlan.js'
@@ -75,6 +76,8 @@ const shelves = [
   [Candy, '#f08bb8', 'alenka babaev vdohnov mishka shapochka belochka karakum korovka klyuchik barbaris ptichka zefir limon halva gematogen askorbinka sever lastochka burevestnik shkolnye trufel grilyazh gusi rakovye kiskis monpanse kozinaki shcherbet pastila petushok'], [Cherry, '#d8543f', 'shipovnik'],
 ].flatMap(([shape, colour, ids]) => ids.split(' ').map(id => [id, [shape, colour]]))
 const pictures = new Map(shelves)
+const giftIcons = { bear: Baby, truck: Truck, flowers: Flower, pail: Shapes, doll: Baby, rings: Shapes, nest: Baby }
+for (const [id, { kind, color }] of Object.entries(presents)) pictures.set(id, [giftIcons[kind], '#' + color.toString(16).padStart(6, '0')])
 pictures.set(deckId, [BoomBox, '#e9b36a'])
 pictures.set(hookId, [Hook, '#86b0c2'])
 pictures.set(wireId, [Spool, '#da8865'])
@@ -204,7 +207,7 @@ export function foodItem(id, bag) {
   const { name, way, portions: all } = food(id), rest = left(id, bag.portions(id)) - keeps(id), portions = all - keeps(id), amount = bag.amount(id)
   const [shape, colour] = pictures.get(id) ?? (way === 'drink' ? [CupSoda, '#ffb04d'] : [Cookie, '#e8bd72'])
   const noodles = ['kurochka', 'rollton', 'bigbon'].includes(id) ? 'doshirak' : id
-  const label = story() && firstImpression(id, bag) || tastes[noodles]
+  const label = story() && firstImpression(id, bag) || tastes[noodles] || giftNote[presents[id]?.kind]
   const taste = (id !== 'thermos' || rest) && label && tr(...label).replace(/[^!.]$/, '$&.')
   const plain = id === 'thermos' ? tr('Пустой. Чай можно заварить на кухне в доме Новостроек, 4.', 'Empty. Brew more tea in the kitchen at 4 Novostroyek.')
     : isMushroom(id) ? tr('Пожарьте на кухне в доме Новостроек, 4, или на палке у костра.', 'Fry it in the kitchen at 4 Novostroyek, or on a stick over a campfire.')

@@ -1,6 +1,8 @@
 import * as T from 'three'
 import { pair } from './clothesStock.js'
-import { offered } from './grocerStock.js'
+import { offered } from './wares.js'
+import { presents } from './presents.js'
+import { discId } from './sledPlan.js'
 import { blade, bright, cycle, faces, plainWalls, side as against, spread } from './shopKit.js'
 import { shopkeeper } from './sunStock.js'
 import { cloth, coats, entry, height, horse, ice, opening, outfits, room, seller, shoes, side, threads, till, toys, umka, yarn } from './umkaPlan.js'
@@ -93,7 +95,7 @@ function doll(w, t, y, v, k, dress = 0xe07fae, hair = 0xd9a63f) {
   w.ball(t, y + 0.217 * k, v + 0.006, 0.043 * k, 0.046 * k, 0.045 * k, 0xffdcc0)
   w.art('face', t, y + 0.215 * k, v + 0.053 * k, 0.062 * k, 0.062 * k, bright(1.02))
 }
-function bucket(w, t, y, v, color) {
+function bucket(w, t, y, v, _, color) {
   w.rod(t, y + 0.07, v, 0.062, 0.14, color)
   w.rod(t, y + 0.142, v, 0.068, 0.012, color)
   w.rod(t, y + 0.146, v, 0.056, 0.008, 0xd9b36a)
@@ -101,6 +103,11 @@ function bucket(w, t, y, v, color) {
   w.ball(t + 0.045, y + 0.28, v, 0.024, 0.036, 0.008, 0xf0c23a, 0, 0.2)
 }
 
+const toysOnWall = {
+  bear: [bear, .214, .287, .207], doll: [doll, .14, .276, .11],
+  truck: [truck, .3, .135, .125], rings: [pyramid, .126, .26, .126],
+  nest: [matryoshka, .094, .16, .094], pail: [bucket, .139, .31, .14],
+}
 function toyWall(kit) {
   const w = against(kit, toys.left, toys.front, 1, 0), long = toys.back - toys.front, deep = toys.right - toys.left
   const levels = [0.09, 0.52, 0.92, 1.29, 1.64]
@@ -108,24 +115,29 @@ function toyWall(kit) {
   for (const t of [0.012, long / 3, 2 * long / 3, long - 0.012]) w.box(t, 0.98, deep / 2, 0.024, 1.96, deep - 0.02, birch)
   for (const y of [...levels, 1.97]) w.box(long / 2, y - 0.012, deep / 2, long, 0.024, deep, birchTop)
   const third = i => [i * long / 3 + 0.05, (i + 1) * long / 3 - 0.05]
+  function toy(id, t, y, v, k = 1) {
+    const { kind, color, accent } = presents[id]
+    const [draw, width, height, depth] = toysOnWall[kind]
+    sell(kit, w, id, t, y, v, [width * k, height * k, depth * k], () => draw(w, t, y, v, k, color, accent))
+  }
   // Bottom shelf: buckets, balls and lorries.
-  spread(...third(0), 4, (t, i) => bucket(w, t, 0.09, 0.22, [0xd8443c, 0x2f75b8, 0x4f9a63, 0xf08a3a][i]))
+  spread(...third(0), 4, (t, i) => toy(['pail-red', 'pail-blue', 'pail-green', 'pail-orange'][i], t, .09, .22))
   spread(...third(1), 4, t => sell(kit, w, 'myach', t, 0.09, 0.22, [0.16, 0.16, 0.16], () => rubberBall(w, t, 0.09, 0.22)))
-  spread(...third(2), 2, (t, i) => truck(w, t, 0.09, 0.2, 1.4, [0x3f7f5c, 0x2f66a8][i], [0xd9a93a, 0xb8483a][i]))
+  spread(...third(2), 2, (t, i) => toy(i ? 'truck-blue' : 'truck-green', t, .09, .2, 1.4))
   // Roly-polies and nesting dolls, then pyramids, blocks and humming tops.
   spread(...third(0), 5, (t, i) => sell(kit, w, 'nevalyashka', t, 0.52, 0.2 + 0.05 * (i % 2), [0.15, 0.2, 0.15], () => rolyPoly(w, t, 0.52, 0.2 + 0.05 * (i % 2), [0.86, 0.8, 0.88, 0.8, 0.84][i])))
-  spread(...third(1), 6, (t, i) => matryoshka(w, t, 0.52, 0.24, 1.75 - i * 0.22))
+  spread(...third(1), 6, (t, i) => toy('matryoshka', t, .52, .24, 1.75 - i * .22))
   const top = (t, y, k) => sell(kit, w, 'yula', t, y, 0.22, [0.19 * k, 0.22 * k, 0.19 * k], () => humTop(w, t, y, 0.22, k))
-  spread(...third(2), 3, (t, i) => i === 1 ? top(t, 0.52, 0.92) : pyramid(w, t, 0.52, 0.22, 1.12))
+  spread(...third(2), 3, (t, i) => i === 1 ? top(t, 0.52, 0.92) : toy('pyramid', t, .52, .22, 1.12))
   for (const [i, [a, h]] of [[-0.3, 0], [-0.22, 0], [-0.14, 0], [-0.06, 0], [0.02, 0], [-0.26, 1], [-0.18, 1], [-0.1, 1]].entries()) {
     const t = (third(0)[0] + third(0)[1]) / 2 + a + 0.14, y = 0.92 + h * 0.075
     w.box(t, y + 0.036, 0.24, 0.072, 0.072, 0.072, [0xd8443c, 0x2f75b8, 0xe9ab2e, 0x4f9a63][i % 4])
     w.art('letter' + i, t, y + 0.036, 0.277, 0.071, 0.071, bright(1.05))
   }
-  spread(...third(1), 3, (t, i) => i === 1 ? truck(w, t, 0.92, 0.22, 0.95) : top(t, 0.92, 0.88))
-  spread(...third(2), 4, (t, i) => doll(w, t, 0.92, 0.2, 1.15, [0xe07fae, 0x5c9fd0, 0xf0c23a, 0xd8443c][i], [0xd9a63f, 0x6b3f22, 0xc96a2e, 0x3a2620][i]))
+  spread(...third(1), 3, (t, i) => i === 1 ? toy('truck-green', t, .92, .22, .95) : top(t, 0.92, 0.88))
+  spread(...third(2), 4, (t, i) => toy(['doll-pink', 'doll-blue', 'doll-yellow', 'doll-red'][i], t, .92, .2, 1.15))
   // Bears in a row, and board games in piles.
-  spread(...third(0), 4, (t, i) => bear(w, t, 1.29, 0.17, [1.05, 0.85, 1.12, 0.8][i], [0x9a6238, 0xf3f1ea, 0x6e4327, 0xc99a5e][i], [0xe3c092, 0xffffff, 0xcaa070, 0xf0dcb4][i]))
+  spread(...third(0), 4, (t, i) => toy(['teddy', 'teddy-cream', 'teddy-dark', 'teddy'][i], t, 1.29, .17, [1.05, .85, 1.12, .8][i]))
   const names = Object.keys(games)
   for (const [j, y, n] of [[1, 1.29, 0], [2, 1.29, 4], [0, 1.64, 8], [1, 1.64, 3], [2, 1.64, 6]]) {
     const [l, r] = third(j)
@@ -139,15 +151,17 @@ function toyWall(kit) {
     })
   }
   // The big ones live on top, with plastic snow sliders leaning behind them.
-  bear(w, 0.5, 1.985, 0.2, 1.55)
-  bear(w, 2.5, 1.985, 0.2, 1.45, 0xf3f1ea, 0xffffff)
+  toy('teddy', .5, 1.985, .2, 1.55)
+  toy('teddy-cream', 2.5, 1.985, .2, 1.45)
   for (const t of [1.05, 1.95]) {
     for (const [k, c] of [0x3c78c8, 0xf0a23a, 0xd42a3c].entries()) {
       const u = t + (k - 1) * 0.11, v = 0.085 + 0.022 * k
-      w.ball(u, 2.185 + 0.01 * k, v, 0.183, 0.2, 0.009, c)
-      w.box(u, 2.41 + 0.01 * k, v, 0.07, 0.07, 0.006, c)
-      for (const s of [-1, 1]) w.box(u + 0.045 * s, 2.485 + 0.01 * k, v, 0.016, 0.1, 0.006, c)
-      w.box(u, 2.53 + 0.01 * k, v, 0.106, 0.016, 0.006, c)
+      sell(kit, w, discId, u, 1.985 + .01 * k, v, [.366, .55, .018], () => {
+        w.ball(u, 2.185 + 0.01 * k, v, 0.183, 0.2, 0.009, c)
+        w.box(u, 2.41 + 0.01 * k, v, 0.07, 0.07, 0.006, c)
+        for (const s of [-1, 1]) w.box(u + 0.045 * s, 2.485 + 0.01 * k, v, 0.016, 0.1, 0.006, c)
+        w.box(u, 2.53 + 0.01 * k, v, 0.106, 0.016, 0.006, c)
+      })
     }
   }
   for (const [i, t] of [0.48, 1.48, 2.5].entries()) for (let j = 1; j < 5; j++) w.art('price', t + 0.12 * ((i + j) % 3 - 1), levels[j] - 0.018, deep + 0.002, 0.05, 0.026)

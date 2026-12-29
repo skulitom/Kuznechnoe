@@ -7,6 +7,14 @@ const stalls = new Map()
 const { abs, max, min, hypot, sin, cos } = Math
 const batch = 16, parallel = 1e-9
 
+// Whatever `lay` builds becomes one thing to buy.
+export function offered({ mark, since, hide, shop }, id, at, size, lay, more) {
+  const before = mark()
+  lay()
+  const pieces = since(before)
+  shop.offer(id, ...at, size, { ...more, take: gone => hide(pieces, gone) })
+}
+
 // Shop coordinates, like the builders: d grows towards the back wall. Goods
 // further away than an arm's length are handed over by the seller.
 export function stall(parent, arm = 2.3) {

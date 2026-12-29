@@ -1,3 +1,5 @@
+import { offered } from './wares.js'
+import { presents } from './presents.js'
 import { clerk, counter, crackerStand, freezer, popperStand, rocketStand } from './sunPlan.js'
 import { popperBands, popperRadius, popperTall, tissue, tissueEdge } from './popperPlan.js'
 
@@ -11,7 +13,15 @@ const red = 0xd04332,
   jade = 0x228477,
   blue = 0x317cc3,
   steel = 0xb6b9b8
-const toyColors = [red, blue, gold, jade, 0xb05289]
+const lorries = ['truck-red', 'truck-blue', 'truck-yellow', 'truck-green', 'truck-purple']
+const toyColors = lorries.map(id => presents[id].color)
+const toySizes = { bear: [.374, .48, .306], rings: [.224, .353, .224], truck: [.378, .224, .208] }
+function toy(parts, shop, id, x, y, d) {
+  const { kind, color } = presents[id]
+  const draw = kind === 'bear' ? teddy : kind === 'rings' ? rings : truck
+  offered({ ...parts, shop }, id, [x, y, d], toySizes[kind], () => draw(parts, x, y, d, color),
+    { open: true, arm: d < 4 ? 2.3 : shop.arm })
+}
 // What the ground floor sells, a list of products from the shared range for
 // every shelf, lowest first.
 const dumplings = ['sibirskie vareniki', 'russkie', 'vareniki sibirskie', 'russkie', 'sibirskie vareniki']
@@ -331,7 +341,7 @@ export function fitCounter(parts, sign, glass, upper, shop) {
       }
       for (let i = 0; i < (upper ? 2 : 5); i++)
         for (let l = 0; l < (upper ? 2 : 3); l++) {
-          if (upper) truck(parts, x + (i - 0.5) * 0.46, y + 0.059, 5.15 + l * 0.35, toyColors[(k + i + j) % 5])
+          if (upper) toy(parts, shop, lorries[(k + i + j) % 5], x + (i - .5) * .46, y + .059, 5.15 + l * .35)
           else {
             const kind = (j + k) % 4, u = x + (i - 2) * 0.18, d = 5.115 + l * 0.229, before = parts.mark()
             pastry(parts, u, y + 0.088, d, kind)
@@ -359,10 +369,14 @@ export function fitCounter(parts, sign, glass, upper, shop) {
   label(glass, 4.287, 0.767, center, 0.896, 0.641, 1, 0)
   if (upper) {
     for (let k = 0; k < 3; k++)
-      teddy(parts, 1.05 + k * 0.58, 1.103, center + 0.178, [0xc3834e, 0xf4dec2, 0x9a5c3e][k])
-    rings(parts, 3.47, 1.103, center + 0.168)
+      toy(parts, shop, ['teddy', 'teddy-cream', 'teddy-dark'][k], 1.05 + k * .58, 1.103, center + .178)
+    toy(parts, shop, 'pyramid', 3.47, 1.103, center + 0.168)
     // The divider at x matches the pickup target in sunAction.
     const { x, d, pack } = rocketStand
+    // A direct hit on the toys wins over the wide till prompt. The trays
+    // themselves still stop the ray before it reaches the toys behind them.
+    shop.wall(3.64, 1.24, d, 1.40, .3, .30)
+    shop.wall(x, 1.30, d, .896, .57, .31)
     for (const side of [-1, 1]) {
       const u = x + side * .224
       box(u, 1.096, d, .428, .16, .30, side < 0 ? 0x271d45 : 0x10464e)
@@ -424,7 +438,7 @@ export function iceBaskets({ box }, classics, { x, d, w, deep: side = 0.45, floo
   box(x, floor + 0.05, d, w - 0.1, 0.1, 0.014, white)
 }
 
-function chest(parts, sign, glass, upper, classics) {
+function chest(parts, sign, glass, upper, classics, shop) {
   const { box, panel } = parts
   const [left, right, front, back] = freezer
   const x = (left + right) / 2,
@@ -444,8 +458,8 @@ function chest(parts, sign, glass, upper, classics) {
   }
   if (upper) {
     for (let i = 0; i < 6; i++) {
-      if (i % 2 === 0) rings(parts, left + 0.265 + i * 0.397, 0.827, d + 0.16)
-      else truck(parts, left + 0.2 + i * 0.397, 0.826, d + 0.16, toyColors[i % 5])
+      if (i % 2 === 0) toy(parts, shop, 'pyramid', left + 0.265 + i * 0.397, 0.827, d + 0.16)
+      else toy(parts, shop, lorries[i % 5], left + .2 + i * .397, .826, d + .16)
       box(left + 0.29 + i * 0.393, 1.006, d - 0.174, 0.37, 0.361, 0.17, toyColors[i % 5])
       sign(i % 2 ? 'gameBox' : 'blocksBox', left + .29 + i * .393, 1.007, d - .082, .36, .31, 0, 1)
     }
@@ -498,7 +512,7 @@ function loaf({ box, produce }, x, shelf, rye, seed) {
 
 export function stockRoom(parts, sign, glass, upper, classics, shop) {
   const { box, cylinder, label } = parts
-  chest(parts, sign, glass, upper, classics)
+  chest(parts, sign, glass, upper, classics, shop)
   // The wall case faces right, into the customer aisle.
   for (const side of [1.17, 2.975, 4.735]) box(0.486, 1.06, side, 0.666, 2.129, 0.069, wood)
   box(0.192, 1.06, 2.96, 0.052, 2.12, 3.585, 0x5a4437)
@@ -571,11 +585,11 @@ export function stockRoom(parts, sign, glass, upper, classics, shop) {
         }
       } else if (upper) {
         if (section === 0 && j === 2) {
-          for (let i = -2; i <= 2; i++) teddy(parts, x + i * 0.467, y + 0.024, 8.061, i % 2 ? cream : 0xb47b53)
+          for (let i = -2; i <= 2; i++) toy(parts, shop, i % 2 ? 'teddy-cream' : 'teddy', x + i * .467, y + .024, 8.061)
         } else if (j === 1 || (j === 3 && section === 0)) {
           for (let i = -2; i <= 2; i++) {
-            if (j === 1) truck(parts, x + i * 0.457, y + 0.025, 8.064, toyColors[i + 2])
-            else rings(parts, x + i * 0.44, y + 0.024, 8.082)
+            if (j === 1) toy(parts, shop, lorries[i + 2], x + i * .457, y + .025, 8.064)
+            else toy(parts, shop, 'pyramid', x + i * 0.44, y + 0.024, 8.082)
           }
         } else
           for (let k = 0; k < 5; k++) {

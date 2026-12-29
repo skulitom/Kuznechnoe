@@ -190,4 +190,11 @@ export default `
 97 350 97 kryuk
 107 372 107 nitka
 28 60 25 home-pie
+237 131 169 teddy teddy-cream teddy-dark
+115 115 279 truck-red truck-blue truck-yellow truck-green truck-purple
+231 128 128 pyramid
+185 121 118 matryoshka
+235 130 137 pail-red pail-blue pail-green pail-orange
+115 246 117 doll-pink doll-blue doll-yellow doll-red
+167 296 168 flowers-red flowers-pink flowers-white flowers-yellow
 `

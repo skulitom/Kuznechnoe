@@ -2,6 +2,8 @@ import * as T from 'three'
 import { bags, bonnet, chest, cooler, counter, counterTop, crates, deli as glassCase, entry, greens, rack, radiators, roadWindow, sacks, scales, shell, store, till } from './grocerPlan.js'
 import { loaf as shape, loafSize } from './loaves.js'
 import { iceBaskets, shopkeeper } from './sunStock.js'
+import { offered } from './wares.js'
+export { offered }
 
 const cream = 0xf4ecd6, white = 0xfaf8f0, oak = 0xb5804c, dark = 0x5a3a26, honey = 0xd3a065, steel = 0xb4b8b6, ink = 0x2b2f35
 // Upright faces lose a quarter of their brightness, so the whitewash and the
@@ -11,14 +13,6 @@ const plaster = bright(1.18, 0.98, 0.74), ledge = bright(1.15, 1.14, 1.08), skir
 const { width, depth, wall, height } = shell
 const back = depth - wall, right = width - wall
 const tau = 2 * Math.PI
-
-// Whatever `lay` builds becomes one thing to buy.
-export function offered({ mark, since, hide, shop }, id, at, size, lay, more) {
-  const before = mark()
-  lay()
-  const pieces = since(before)
-  shop.offer(id, ...at, size, { ...more, take: gone => hide(pieces, gone) })
-}
 
 // A telescopic rod with its reel, folded and standing on the end of its grip.
 export function foldedRod(w, t, y, v) {

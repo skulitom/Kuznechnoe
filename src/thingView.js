@@ -2,6 +2,7 @@ import * as T from 'three'
 import { binocularModel } from './carryHand.js'
 import { hatModel } from './bodyShape.js'
 import { isHat } from './hats.js'
+import { presents } from './presents.js'
 import { canModel } from './sprayTin.js'
 import { crackerModel } from './crackerModel.js'
 import { rodId } from './fishPlan.js'
@@ -23,6 +24,7 @@ import { along, standing } from './tossPlan.js'
 import { dollRound } from './toyModel.js'
 import { dollAt, topAt } from './toyPlan.js'
 
+const uprightGifts = new Set(['bear', 'truck', 'rings', 'nest', 'pail'])
 const berry = { berries: [berryGeometry, berrySize], blueberries: [blueberryGeometry, blueSize], raspberries: [raspberryGeometry, raspSize], lingonberries: [lingonberryGeometry, lingonSize] }
 export function model({ k, n = 1, r, t, dial }, cold) {
   if (isFood(k)) {
@@ -91,7 +93,8 @@ export function thingModel(item, cold = false) {
   if (item.k === 'pistolet') {
     lying.rotation.z = Math.PI / 2
     measure()
-  } else if (!glasses.has(item.k) && !standing[item.k] && size.y > Math.min(size.x, size.z) * 1.12) {
+  } else if (!glasses.has(item.k) && !standing[item.k] && !uprightGifts.has(presents[item.k]?.kind) &&
+    size.y > Math.min(size.x, size.z) * 1.12) {
     lying.rotation.x = -Math.PI / 2
     measure()
   }

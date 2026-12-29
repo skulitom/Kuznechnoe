@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { abacus, board, iceChests, register, saucer, scales, showcase } from './everestStock.js'
+import { presents } from './presents.js'
 import { geranium, offered } from './grocerStock.js'
 import { loaf, loafSize } from './loaves.js'
 import { blade, bright, coatedWalls, facing, side as against, spread } from './shopKit.js'
@@ -421,18 +422,21 @@ function iceCream(kit) {
   }
 }
 
-const blooms = [0xd8324a, 0xf3b3bf, 0xfbf6ec, 0xf2c83a, 0xc85a9a]
-function bouquet({ produce, cylinder }, x, y, d, seed) {
+const bouquets = ['flowers-red', 'flowers-pink', 'flowers-white', 'flowers-yellow']
+function bouquet(kit, x, y, d, seed) {
+  const { produce, cylinder } = kit
   cylinder(x, y + 0.13, d, 0.105, 0.26, [0xdfe5e6, 0x4f8fb0, 0xe0c05a, 0x5fa08a][seed % 4])
   cylinder(x, y + 0.262, d, 0.098, 0.006, 0x2f4a3a)
-  const tone = blooms[seed % 5], heart = lit(tone, 0.72)
-  for (let i = 0; i < 13; i++) {
-    const a = i * 2.4, r = 0.043 * sqrt(i), u = x + r * cos(a), v = d + 0.85 * r * sin(a), h = y + 0.54 - 0.5 * r + 0.03 * sin(i * 5)
-    cylinder((u + x) / 2, (h + y + 0.24) / 2, (v + d) / 2, 0.0045, h - y - 0.22, 0x4f8a3f, 0.5 * (d - v) / 0.3, 0.5 * (x - u) / 0.3)
-    produce(u, h, v, 0.035, 0.03, 0.035, tone)
-    produce(u, h + 0.013, v, 0.02, 0.019, 0.02, heart)
-    if (i % 2) produce(u * 0.6 + x * 0.4, h - 0.12, v * 0.6 + d * 0.4, 0.045, 0.008, 0.022, 0x5a8f46, 0.5 * sin(a), 0.5 * cos(a))
-  }
+  const id = bouquets[seed], tone = presents[id].color, heart = lit(tone, 0.72)
+  offered(kit, id, [x, y + .264, d], [.344, .32, .312], () => {
+    for (let i = 0; i < 13; i++) {
+      const a = i * 2.4, r = 0.043 * sqrt(i), u = x + r * cos(a), v = d + 0.85 * r * sin(a), h = y + 0.54 - 0.5 * r + 0.03 * sin(i * 5)
+      cylinder((u + x) / 2, (h + y + 0.24) / 2, (v + d) / 2, 0.0045, h - y - 0.22, 0x4f8a3f, 0.5 * (d - v) / 0.3, 0.5 * (x - u) / 0.3)
+      produce(u, h, v, 0.035, 0.03, 0.035, tone)
+      produce(u, h + 0.013, v, 0.02, 0.019, 0.02, heart)
+      if (i % 2) produce(u * 0.6 + x * 0.4, h - 0.12, v * 0.6 + d * 0.4, 0.045, 0.008, 0.022, 0x5a8f46, 0.5 * sin(a), 0.5 * cos(a))
+    }
+  }, { open: true })
 }
 
 // Pots, cut flowers, seeds and balloons in the light by the door.
