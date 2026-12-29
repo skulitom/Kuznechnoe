@@ -69,5 +69,12 @@ export function within(s, feet) {
     return [p.y, p.y - sheetHalf[1]].some(y => level * cos(s.pitch) - (y - eye) * sin(s.pitch) > .93 * hypot(far, y - eye))
   })
 }
+// Once the hand is on the sheet the walker can look around, but cannot
+// take the strip through the wall or walk away with it still attached.
+const beside = (p, x, z) => hypot(p.x - x, p.z - z) < reach + .6 && sameSide(p, x, z)
+export function stillReaches(p, s, feet) {
+  return beside(p, s.x, s.z) && abs(p.y - feet - eyeHeight(s)) < 1.4 &&
+    (s.x - p.x) * sin(p.face) + (s.z - p.z) * cos(p.face) >= 0
+}
 // The one that a friend has their hand on.
-export const hangsBy = ({ x, y, z }) => sheets.find(p => hypot(p.x - x, p.z - z) < reach + .6 && abs(p.y - y - 1.5) < 1.4 && sameSide(p, x, z))
+export const hangsBy = ({ x, y, z }) => sheets.find(p => beside(p, x, z) && abs(p.y - y - 1.5) < 1.4)

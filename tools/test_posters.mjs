@@ -290,6 +290,36 @@ test('nobody tears a strip about a cat that is home, or with both hands busy', (
   assert.deepEqual([...drawer(JSON.stringify({ heard: ['Ryzhik', 'Volt', 7] })).open().heard], ['Volt'])
 })
 
+test('the strip stays on the original sheet if I move away before it comes off', () => {
+  for (const move of ['back', 'up', 'behind', 'other']) {
+    const { s, bag, player, play, heard, sent, wait } = at('Volt')
+    const sheet = play.target()
+    assert.ok(play.pull(sheet))
+    wait(.3)
+    if (move === 'up') s.jump = 3
+    if (move === 'other') {
+      const { s: pose, feet } = reader(posterOf('Ryska'))
+      Object.assign(s, pose)
+      player.surface = () => feet
+    }
+    if (move === 'back' || move === 'behind') Object.assign(s, reader(sheet, move === 'back' ? 3 : -1).s)
+    wait(.25)
+    assert.ok(!s.tear && !bag.heard.size && !heard.length && !sent.length, move)
+  }
+})
+
+test('I can look away while holding the strip and leave once it comes off', () => {
+  const { s, bag, play, sent, wait } = at('Volt')
+  assert.ok(play.pull())
+  s.yaw += Math.PI
+  s.crouch = .6
+  wait(.5)
+  s.x += 40
+  wait(tearing.gone)
+  assert.deepEqual([...bag.heard], ['Volt'])
+  assert.deepEqual(sent, ['tear'])
+})
+
 test('a strip that a friend tears off is gone here too, and tells this phone nothing', () => {
   const { bag, s, feet, play } = at('Ryska'), p = posterOf('Ryska'), friend = { ...reader(p, 1).s, y: feet }
   assert.equal(hangsBy(friend), p)
