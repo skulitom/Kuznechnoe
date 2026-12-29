@@ -238,7 +238,10 @@ export function thingView(scene, reduced, snowDepth, flashlight) {
       const sunk = item.b === undefined ? 0 : T.MathUtils.smoothstep(age, item.time - .14, item.time)
       const end = Math.max(long, aside), across = aside > Math.max(.12, long)
       const inward = sunk * Math.max(0, Math.min(.07, (across ? long : aside) + flat - .06))
-      const tilt = sunk * (end > 1.5 * flat ? Math.acos(Math.min(.8, .045 / end)) : .3 * Math.sin(item.s))
+      // A balloon lies on its side on the ground. Stand it on its knot
+      // inside the bin so its long axis cannot poke through the wall.
+      const tilt = sunk * (balloons[item.k] ? Math.PI / 2 :
+        end > 1.5 * flat ? Math.acos(Math.min(.8, .045 / end)) : .3 * Math.sin(item.s))
       const half = flat * Math.cos(tilt) + end * Math.abs(Math.sin(tilt))
       along(item, age, at)
       // In the air the middle is where the path runs. From the ground up it is half
@@ -264,7 +267,7 @@ export function thingView(scene, reduced, snowDepth, flashlight) {
         // The heavier knot hangs below the skin. Ease onto one side as
         // it settles, with a small sway shared by both ends of a pass.
         if (!reduced && at.rest > 0) {
-          const high = Math.min(1, 3 * at.rest)
+          const high = (1 - sunk) * Math.min(1, 3 * at.rest)
           const dip = high * (1.19 + .22 * Math.sin(3.1 * age + item.s))
           lie.multiply(tumble.setFromAxisAngle(side, dip))
           lie.multiply(tumble.setFromAxisAngle(front, high * .23 * Math.cos(age * 4.5 + item.s)))

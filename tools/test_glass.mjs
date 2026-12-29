@@ -322,7 +322,7 @@ test('nothing in a bin sticks out through its wall', () => {
   }
   const items = [...foodIds.filter(id => food(id).way !== 'sled' && id !== deckId), 'sticks', 'lens', 'snowball']
   items.forEach((k, n) => check(k, n))
-  // The truck tips about its other axis. Check both sides of every layer
-  // with the rounded location and angle a friend actually receives.
-  for (let i = 0; i < holds(b); i++) check('truck-red', i, writeThing)
+  // The truck tips about its other axis and a balloon stands on its knot.
+  // Check both sides of every layer after the shared message rounds the pose.
+  for (const k of ['truck-red', 'balloon-red']) for (let i = 0; i < holds(b); i++) check(k, i, writeThing)
 })
