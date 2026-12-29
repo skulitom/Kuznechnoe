@@ -35,6 +35,13 @@ const ease = t => t * t * (3 - 2 * t)
 export const pullAt = t => t <= 0 || t >= pullTime ? 0
   : t < up ? ease(t / up) : t < up + hold ? 1 : ease((pullTime - t) / down)
 
+// Use the same space around the grip when choosing a place and when
+// resolving simultaneous claims. Two people can hang back to back.
+function atGrip(p, x, z, c, t) {
+  const dx = p.x - x, dz = p.z - z
+  return p.hang && abs(dz * c - dx * t) < .5 && abs(dx * c + dz * t) <= .6
+}
+
 // The nearest place on a bar within reach of somebody standing below it.
 export function findBar(rows, s, surface, other) {
   if (s.mode !== 'walk' || s.target || s.seat || s.hang || s.jump || s.swimming || s.wading || s.onIce) return
@@ -47,12 +54,9 @@ export function findBar(rows, s, surface, other) {
     const along = dx * c + dz * t, across = dz * c - dx * t
     if (hypot(limit(along, width / 2) - along, across) > range) continue
     // Two people fit side by side on the high bar and one on the low bar.
-    const taken = walkers(other).flatMap(friend => {
-      const p = friend.told ?? friend
-      const ox = p.x - x, oz = p.z - z
-      return p.hang && abs(oz * c - ox * t) < 0.5 ? [ox * c + oz * t] : []
-    })
-    const u = (width > 1.7 ? [-width / 4, width / 4] : [0]).filter(v => taken.every(w => abs(v - w) > 0.6))
+    const others = walkers(other)
+    const u = (width > 1.7 ? [-width / 4, width / 4] : [0])
+      .filter(v => !others.some(friend => atGrip(friend.told ?? friend, x + v * c, z + v * t, c, t)))
       .sort((p, q) => abs(p - along) - abs(q - along))[0]
     if (u == null) continue
     const d = hypot(along - u, across)
@@ -79,7 +83,10 @@ export function findBar(rows, s, surface, other) {
 export function lostGrip(hang, others, slot) {
   return walkers(others).some(friend => {
     const p = friend.told ?? friend
-    return friend.slot < slot && p.hang && hypot(p.x - hang.x, p.z - hang.z) < .8
+    if (!(friend.slot < slot && p.hang)) return false
+    if (hang.rung) return hypot(p.x - hang.x, p.z - hang.z) < .8
+    const c = cos(hang.yaw), t = -sin(hang.yaw)
+    return atGrip(p, hang.x + barAhead * t, hang.z - barAhead * c, c, t)
   })
 }
 

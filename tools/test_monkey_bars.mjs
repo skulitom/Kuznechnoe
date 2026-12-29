@@ -242,6 +242,26 @@ test('the short ladder at No. 8 is single-file and opens up as soon as a friend 
   assert.equal(b.s.hang.rung.frame, eastBars)
 })
 
+test('friends facing out between the parallel bars at Gagarina 8 can both finish a pull-up', () => {
+  const frame = { at: [eastBars.x, eastBars.z], angle: eastBars.angle }
+  const [a, b] = eastRails.map(({ from, to, v }) => {
+    const mid = (from + to) / 2
+    const [x, z] = barPoint(mid, v, frame)
+    const at = barPoint(mid, v - Math.sign(v) * .34, frame)
+    return visitor(at, Math.atan2(at[0] - x, at[1] - z))
+  })
+  const pose = (who, slot) => ({ ...who.seen(), slot })
+  assert.ok(b.p.useBar() && a.p.useBar(pose(b, 3)))
+  // Their backs are less than .8 m apart, but the two handholds are on separate rails.
+  assert.ok(Math.hypot(a.s.x - b.s.x, a.s.z - b.s.z) < .8)
+  assert.ok(a.p.useBar() && b.p.useBar())
+  for (let i = 0; i < 110; i++) {
+    a.step(0, pose(b, 3), 1)
+    b.step(0, pose(a, 1), 3)
+  }
+  for (const { s } of [a, b]) assert.equal(s.hang?.count, 1)
+})
+
 test('every full-height bar at the rink, stadium and Gagarina 8 fits a pull-up and a safe dismount', () => {
   const rails = []
   for (const [u, v, width, h] of bars) if (h > 1.6)
