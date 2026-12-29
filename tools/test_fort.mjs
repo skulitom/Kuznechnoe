@@ -190,6 +190,51 @@ test('one person builds a house and crawls into it', () => {
   assert.ok(me.heard.every(kind => forageSounds.includes(kind)))
 })
 
+test('a crawl uses the latest seat even if the invitation is still on screen', () => {
+  const mates = [], me = builder({ mates })
+  me.s.fort.list = build(...walls, roof)
+  me.look([2.45, 5], [1.55, 4.875], .42)
+  const offer = me.play.target()
+  assert.equal(offer.act, 'in')
+  const sitting = { ...spot([roof.x, roof.d], .02), low: true, seatYaw: 0 }
+  mates.push({ slot: 1, ...spot([2.45, 5]), told: sitting })
+  assert.notEqual(me.act(), 'in')
+  assert.ok(!me.play.use(offer))
+  assert.equal(me.s.seat, null)
+  Object.assign(mates[0], sitting, { told: { ...sitting, y: floor - 3 } })
+  assert.equal(me.play.use(), 'in')
+})
+
+test('when two friends crawl in together only one stays under that roof', () => {
+  for (const slot of [1, 3]) {
+    const mates = [], me = builder({ slot, mates, guest: () => true })
+    me.s.fort.list = build(...walls, roof)
+    me.look([2.45, 5], [1.55, 4.875], .42)
+    const { x, z } = me.s
+    assert.equal(me.play.use(), 'in')
+    mates.push({ slot: 2, x, z, told: { ...spot([roof.x, roof.d], .02), low: true, seatYaw: 0 } })
+    me.play.step(.05)
+    if (slot === 1) assert.equal(me.s.seat.den, 4)
+    else {
+      assert.equal(me.s.seat, null)
+      assert.deepEqual([me.s.x, me.s.z], [x, z])
+    }
+  }
+})
+
+test('moving a roof to the next bay between updates uncovers the original seat', () => {
+  const me = builder()
+  me.s.fort.list = build(...walls, roof)
+  me.look([2.45, 5], [1.55, 4.875], .42)
+  const offer = me.play.target()
+  assert.equal(me.play.use(offer), 'in')
+  const moved = build(...walls.map(p => ({ ...p, x: p.x - wide })), { ...roof, x: roof.x - wide })
+  assert.ok(me.play.match(writeFort(moved)))
+  me.play.step(.05)
+  assert.equal(me.s.seat, null)
+  assert.ok(!me.play.use(offer))
+})
+
 test('a cushion goes back to the sofa when its bearer leaves the flat, sits down or goes home', () => {
   const me = builder()
   me.look(...back)

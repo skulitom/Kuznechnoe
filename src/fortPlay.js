@@ -5,7 +5,7 @@ import { apply, blocks, canLift, carriedAt, cushionBox, dens, flatAt, fresh, hel
 const { sin, cos, hypot, abs, atan2 } = Math
 const at3 = ([x, y, d]) => spot([x, d], y), floor = spot([0, 0]).y
 const seats = homes.filter(h => !h.back).map(h => at3(h.at))
-const seatedOn = (p, at) => abs((p.y ?? at.y) - at.y) < .4 && hypot(p.x - at.x, p.z - at.z) < .6
+const seatedOn = (p, at, reach = .6) => abs((p.y ?? at.y) - at.y) < .4 && hypot(p.x - at.x, p.z - at.z) < reach
 
 // Building a house out of the big sofa cushions, alone or together. Each person carries one at a
 // time. The host has the last word, so that two people never pull at the same one.
@@ -38,6 +38,14 @@ export function fortPlay({ s, player, offBy, friends = () => [], slot = () => 0,
     best ??= inFront(fort.list, n, { ...me, down: s.pitch > 0.95 })
     return best ? { act: 'put', n, piece: best } : { act: 'home', n }
   }
+  // As with a bench, the latest pose reserves the seat. Only a simultaneous
+  // arrival needs a tie-break, using the same order on every screen.
+  function occupied({ x, z }, before = Infinity) {
+    return friends().some(friend => {
+      const p = friend.told ?? friend
+      return (friend.slot ?? 0) < before && p.seatYaw != null && seatedOn(p, { x, y: floor, z }, .3)
+    })
+  }
   function target() {
     fort.ghost = null
     if (!free()) return
@@ -59,7 +67,7 @@ export function fortPlay({ s, player, offBy, friends = () => [], slot = () => 0,
     // Into the house, towards the open end of it.
     for (const den of dens(fort.list)) {
       const middle = spot([den.x, den.d], 0.42), off = offBy(middle)
-      if (far(middle) > 1.7 || off > 0.34 || friends().some(p => p.seatYaw != null && hypot(p.x - middle.x, p.z - middle.z) < 0.3)) continue
+      if (far(middle) > 1.7 || off > 0.34 || occupied(middle)) continue
       const me = flatAt(s.x, s.z), side = w => (me.x - den.x) * w.x + (me.d - den.d) * w.d
       // From where I stand I can only get in by an end that is open.
       const open = den.ways.filter(w => !w.shut).sort((p, q) => side(q) - side(p))[0]
@@ -97,7 +105,10 @@ export function fortPlay({ s, player, offBy, friends = () => [], slot = () => 0,
     if (!found) return
     const { act, n, piece } = found
     if (act === 'in') {
-      const { x, z } = spot([found.den.x, found.den.d]), ahead = spot([found.den.x + found.way.x, found.den.d + found.way.d])
+      // A friend may have got there or moved a cushion since the prompt.
+      const now = target()
+      if (now?.act !== 'in' || now.den.i !== found.den.i || now.den.x !== found.den.x || now.den.d !== found.den.d) return
+      const { x, z } = spot([now.den.x, now.den.d]), ahead = spot([now.den.x + now.way.x, now.den.d + now.way.d])
       player.toggleSeat(friends(), { x, z, y: floor + 0.02, eye: 0.7, yaw: atan2(x - ahead.x, z - ahead.z), pitch: 0.04, den: found.den.i, exit: { x: s.x, z: s.z } })
       sound('rustle', s, 0.5)
       return act
@@ -143,7 +154,10 @@ export function fortPlay({ s, player, offBy, friends = () => [], slot = () => 0,
       list.forEach((p, i) => { if (p.at === 'held' && !here.has(p.by)) perform({ act: 'home', n: i }, p.by) })
     }
     // The roof over my head, or the seat I just chose, was taken away.
-    if (s.seat?.den != null && list[s.seat.den].at !== 'roof') player.toggleSeat(friends())
+    if (s.seat?.den != null) {
+      const roof = list[s.seat.den]
+      if (roof.at !== 'roof' || !seatedOn(s.seat, spot([roof.x, roof.d]), .02) || occupied(s.seat, slot())) player.toggleSeat(friends())
+    }
     else if (s.seat && s.stairStep === flatStep && seats.some((at, i) => list[i].at !== 'home' && seatedOn(s.seat, at))) player.toggleSeat(friends())
     if (mine() < 0) fort.ghost = null
     return s.stairStep === flatStep && (settling > 0 || n >= 0 || list.some(p => p.at === 'held'))
