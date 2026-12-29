@@ -34,7 +34,9 @@ const outward = (X, Z) => (Z - hz) * c - (X - hx) * n < 0
 const level = terrain => terrain?.(x, z) ?? 0
 const smooth = t => t * t * (3 - 2 * t)
 const angle = t => turn * smooth(Math.max(0, (t - .12) / .88))
-const rotation = s => run.a + (s.yardGateOut ? 1 : -1) * angle(s.yardGateSwing || 0)
+const side = s => s.yardGateClosingFrom ?? s.yardGateOut
+const moving = s => s.yardGateClosingFrom != null || (s.yardGateSwing || 0) !== +!!s.yardGateOpen
+const rotation = s => run.a + (side(s) ? 1 : -1) * angle(s.yardGateSwing || 0)
 function handle(s, terrain) {
   const a = rotation(s)
   return { x: hx + latch * Math.cos(a), y: level(terrain) + grip, z: hz + latch * Math.sin(a) }
@@ -55,7 +57,7 @@ const body = .42, halfDepth = .04, room = body + halfDepth
 function blocked(X, Z, s, clearance, terrain, radius = body) {
   if (Math.abs(X - hx) > 3 || Math.abs(Z - hz) > 3) return false
   const a = angle(s.yardGateSwing || 0)
-  if (distance(X, Z, s.yardGateOut, a, a) >= radius + halfDepth) return false
+  if (distance(X, Z, side(s), a, a) >= radius + halfDepth) return false
   const y = clearance - level(terrain)
   return y < top && (radius > .1 || y >= bottom)
 }
@@ -76,7 +78,7 @@ function valid(s, open, out, others) {
 function action(s, eyeY, terrain) {
   if (s.mode !== 'walk' || s.target || s.jump || s.seat || s.wave || s.binoculars || near(s.x, s.z) > 5) return
   const open = !!s.yardGateOpen, out = open ? !!s.yardGateOut : outward(s.x, s.z)
-  if ((s.yardGateSwing || 0) !== +open || !valid(s, !open, out)) return
+  if (moving(s) || !valid(s, !open, out)) return
   // Aim at the moving panel anywhere between the latch and the hinges.
   // At a grazing angle the latch is easier to reach than the plane.
   const a = rotation(s), ux = Math.cos(a), uz = Math.sin(a)
@@ -91,26 +93,37 @@ function action(s, eyeY, terrain) {
   if (off < .28) return { act: 'gate', at: { x: X, y, z: Z }, off, open, out }
 }
 
+// A guest can still be in the doorway when the host reopens the gate
+// from the other side. Share the destination straight away, but finish
+// closing on the original side before starting the second turn.
+function move(s, open, out, settle = false) {
+  const from = side(s)
+  if (open || settle) s.yardGateOut = out
+  s.yardGateOpen = open
+  s.yardGateClosingFrom = !settle && s.yardGateSwing > 0 && from !== s.yardGateOut ? from : undefined
+  if (settle) s.yardGateSwing = +open
+}
+
 function use(s, others, terrain, eyeY) {
   const what = action(s, eyeY, terrain)
   if (!what || !valid(s, !what.open, what.out, others)) return false
-  s.yardGateOut = what.out
-  s.yardGateOpen = !what.open
+  move(s, !what.open, what.out)
   return true
 }
 
 function advance(s, dt, reduced, others = []) {
-  const old = s.yardGateSwing || 0, target = +!!s.yardGateOpen
+  const old = s.yardGateSwing || 0, target = s.yardGateClosingFrom != null ? 0 : +!!s.yardGateOpen
   if (old === target) return false
   const next = reduced ? target : old + Math.sign(target - old) * Math.min(dt * 1.4, Math.abs(target - old))
   const lo = angle(Math.min(old, next)), hi = angle(Math.max(old, next))
-  const stops = p => distance(p.x, p.z, s.yardGateOut, lo, hi) < room
+  const stops = p => distance(p.x, p.z, side(s), lo, hi) < room
   if (stops(s) || others.some(stops)) return false
   s.yardGateSwing = next
+  if (!next) s.yardGateClosingFrom = undefined
   return true
 }
 
 export const yardGate = {
   x, z, hx, hz, width, bottom, top, latch, grip, point, level, rotation, handle, near, outward,
-  clear, valid, action, use, advance, blocked, passage,
+  clear, valid, action, move, moving, use, advance, blocked, passage,
 }

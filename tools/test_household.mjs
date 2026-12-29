@@ -230,3 +230,36 @@ test('a late reduced-motion gate waits for a visitor in either swing before open
     assert.equal(guest.s.yardGateSwing, +opening)
   }
 })
+
+test('a gate reopened from the other side waits for both arcs after a late close', () => {
+  const point = (u, d) => {
+    const [x, z] = yardGate.point(u, d)
+    return { x, y: 10, z }
+  }
+  for (const reduced of [true, false]) for (const side of [-1, 1]) {
+    const host = walker(), guest = walker(1, { reduced })
+    Object.assign(host.s, point(.77, -side * 1.45))
+    assert.ok(host.use({ act: 'gate', open: false }))
+    assert.ok(guest.match(host.row()))
+    const original = yardGate.rotation(guest.s)
+    // The host's close and second open arrive while we are still crossing.
+    Object.assign(guest.s, point(0, 0))
+    guest.nearby.push(point(-yardGate.width / 2, -side))
+    assert.ok(host.use({ act: 'gate', open: true }))
+    assert.ok(guest.match(host.sent.at(-1)))
+    Object.assign(host.s, point(.77, side * 1.45))
+    assert.ok(host.use({ act: 'gate', open: false }))
+    assert.ok(guest.match(host.sent.at(-1)))
+    assert.equal(guest.row(), host.row(), 'share the intended side')
+    assert.equal(yardGate.rotation(guest.s), original, 'keep the leaf where it is')
+    const step = () => yardGate.advance(guest.s, 1, reduced, guest.nearby)
+    assert.ok(!step())
+    Object.assign(guest.s, point(0, 4))
+    assert.ok(step())
+    assert.equal(guest.s.yardGateSwing, 0)
+    assert.ok(!step(), 'a second friend is in the opposite arc')
+    guest.nearby.length = 0
+    assert.ok(step())
+    assert.equal(yardGate.rotation(guest.s), yardGate.rotation(host.s))
+  }
+})

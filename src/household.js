@@ -26,8 +26,7 @@ export function household({
       s[open] = s[taken] = false
       s[at] = 0
     }
-    s.yardGateOpen = s.yardGateOut = false
-    s.yardGateSwing = 0
+    yardGate.move(s, false, false, true)
   }
   fresh()
 
@@ -36,10 +35,8 @@ export function household({
     (s.yardGateOpen ? s.yardGateOut ? 2 : 1 : 0)
   function moveGate(open, out, settle) {
     if (!settle && open !== s.yardGateOpen) sound('clunk', yardGate.handle(s, terrain))
-    if (open || settle) s.yardGateOut = out
-    s.yardGateOpen = open
-    if (settle) s.yardGateSwing = +open
-    else if (reduced) yardGate.advance(s, 0, true, others())
+    yardGate.move(s, open, out, settle)
+    if (reduced && !settle) yardGate.advance(s, 0, true, others())
   }
   function move(i, open, settle) {
     const store = kitchenStores[i]
@@ -53,7 +50,7 @@ export function household({
     const local = pose === s, crowd = local ? others() : others().filter(p => p.slot !== pose.slot)
     if (act === 'gate') {
       const open = i === 1
-      if (i > 1 || open === s.yardGateOpen || s.yardGateSwing !== +s.yardGateOpen ||
+      if (i > 1 || open === s.yardGateOpen || yardGate.moving(s) ||
           pose.y != null && Math.abs(pose.y - yardGate.level(terrain)) > 1.25) return false
       const out = open ? yardGate.outward(pose.x, pose.z) : s.yardGateOut
       const actor = local ? s : { ...pose, yardGateOpen: s.yardGateOpen, yardGateOut: s.yardGateOut, yardGateSwing: s.yardGateSwing }
