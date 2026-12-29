@@ -5,7 +5,7 @@ import { play } from '../src/gameMode.js'
 import { food, foodCount, foodIds, roomFor } from '../src/foodPlan.js'
 import { foodPlay } from '../src/foodPlay.js'
 import { pockets, quickItems } from '../src/items.js'
-import { changeClip, changeWear, collectRockets, fits, fitsDecoration, kinds, packedGear, roomToDress, space, tryOnPair } from '../src/lostPlan.js'
+import { changeClip, changeWear, collectRockets, fits, fitsDecoration, inPockets, kinds, packedGear, roomToDress, space, tryOnPair } from '../src/lostPlan.js'
 import { inventoryGrid } from '../src/inventoryGrid.js'
 import { pocket } from '../src/pocket.js'
 import { rareIds } from '../src/rarePlan.js'
@@ -31,12 +31,15 @@ test('empties share a visible stack without taking a pocket, even in transit', t
   assert.ok(meals.stow(id, packKey))
   assert.ok(load().swept(packKey))
   const release = bag.reserve('rest-buratino')
-  assert.equal(kinds(s, bag).length, space(bag))
+  assert.equal(inPockets(s, bag).length, space(bag))
+  assert.equal(kinds(s, bag).length, space(bag) + 1)
   release()
   bag.buyFood('rest-buratino')
   assert.ok(fits(s, bag, 'rest-alenka'))
   assert.ok(!fits(s, bag, foodIds[20]))
-  assert.equal(kinds(s, bag).length, space(bag))
+  assert.equal(inPockets(s, bag).length, space(bag))
+  assert.equal(kinds(s, bag).filter(i => i.slot === 'rests').length, 1)
+  assert.equal(inPockets(s, load()).length, space(bag))
   const wrappers = quickItems(s, bag).filter(item => item.slot === 'rests')
   assert.equal(wrappers.length, 1)
   assert.equal(wrappers[0].items.length, 2)

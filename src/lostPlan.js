@@ -53,7 +53,7 @@ export const lost = [
 // All mushrooms, fish, radio parts and rare rockets each share a pocket. The cassette player
 // has a handle, the map and forecast have clips, and cassettes hardly take any room.
 // Handheld devices take a regular pocket. Older saves above capacity keep everything.
-const light = id => id === 'snowball' || id === deckId || id === mapperId || id === dialId || isTape(id) || isPaper(id) || isRest(id)
+const light = id => id === 'snowball' || id === deckId || id === mapperId || id === dialId || isTape(id) || isPaper(id)
 function pocketSpace(bag) {
   const grade = bag.craftGrade?.('pouch')
   return 20 + (grade === 2 ? 5 : grade === 1 ? 2 : 0)
@@ -89,25 +89,29 @@ function stored(items, gear, bag) {
   }
   return packed
 }
-export const kinds = (s, bag, items = carried(s, bag)) => stored(items, bag.wornTools(), bag).concat(packedGear(s, bag))
+export const kinds = (s, bag, items = carried(s, bag), gear = bag.wornTools()) =>
+  stored(items, gear, bag).concat(packedGear(s, bag, gear))
+
+// The player can browse one stack of empties even with every pocket full.
+export const inPockets = (s, bag, items, gear) => kinds(s, bag, items, gear).filter(item => item.slot !== 'rests')
 
 // An incoming hat can go straight on a bare head. Only one can use
 // that spare place, even if two identical hats are lying side by side.
 export function headReserved(s, bag) {
   return !s.helmet && !bag.hat && hatIds.some(id => bag.incoming?.has(id) && !bag.hats(id)) &&
-    kinds(s, bag, carried(s, bag, false)).length > space(bag)
+    inPockets(s, bag, carried(s, bag, false)).length > space(bag)
 }
 
 export function changeClip(s, bag, place, id) {
   const items = carried(s, bag)
-  const size = gear => stored(items, gear, bag).length + packedGear(s, bag, gear).length
+  const size = gear => inPockets(s, bag, items, gear).length
   return bag.clip(place, id, (before, after) => size(after) <= Math.max(space(bag), size(before)))
 }
 
 // The worn piece goes in the other item's pocket during a swap. Taking
 // it off or buying a new item needs a free pocket unless only the base is on.
 export function roomToDress(s, bag, part, id) {
-  return !wornGarment(bag, part) || bag.ownsGarment(id) || kinds(s, bag, carried(s, bag, false)).length < space(bag)
+  return !wornGarment(bag, part) || bag.ownsGarment(id) || inPockets(s, bag, carried(s, bag, false)).length < space(bag)
 }
 
 export function changeGarment(s, bag, part, id) {
@@ -121,7 +125,7 @@ export function changeGarment(s, bag, part, id) {
 export function changeWear(s, bag, place, id) {
   const stow = id === null
   if (place === 'back') {
-    if (stow) return bag.pack && kinds(s, bag).length < pocketSpace(bag) && bag.togglePack()
+    if (stow) return bag.pack && inPockets(s, bag).length < pocketSpace(bag) && bag.togglePack()
     return id === 'backpack' && !bag.pack && bag.togglePack()
   }
   if (place === 'head') {
@@ -162,12 +166,12 @@ export function tryOnPair(s, bag, place, id) {
 
 export function fits(s, bag, ...ids) {
   // Checking space must not rearrange the shortcuts or write the bag.
-  const here = new Set(kinds(s, bag, carried(s, bag, false)).map(item => item.slot))
+  const here = new Set(inPockets(s, bag, carried(s, bag, false)).map(item => item.slot))
   const limit = Math.max(space(bag), here.size)
   const worn = new Set(Object.values(bag.wornTools(ids)))
   for (const id of ids) {
     if (bag.incoming?.has(id) && single(id)) return false
-    if (light(id)) continue
+    if (light(id) || isRest(id)) continue
     if (worn.delete(id) && !(id === 'lens' ? bag.lenses : bag.amount(id))) continue
     here.add(slotOf(id))
   }
@@ -206,7 +210,7 @@ export function fitsSkewer(s, bag, from) {
     const others = [...bag.foods(), ...(bag.incoming?.keys() ?? [])]
     if (!others.some(id => id !== from && slotOf(id) === slotOf(from))) return true
   }
-  return kinds(s, bag, carried(s, bag, false)).length < space(bag)
+  return inPockets(s, bag, carried(s, bag, false)).length < space(bag)
 }
 
 // What lies there for this player and is close and near the middle of view. What is
