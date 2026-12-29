@@ -79,5 +79,7 @@ export function carbonLanding(door, s, player, others = [], slot = 0) {
   }
   const ahead = open.filter((at, i) => !at && i < first && waiting.has(i)).length
   const spare = open.filter((at, i) => at && !waiting.has(i))
-  return spare[ahead] ?? open.find(Boolean)
+  // If all the other places are spoken for, wait at the handle. The
+  // first clear spot may already belong to a simultaneous arrival.
+  return spare[ahead]
 }

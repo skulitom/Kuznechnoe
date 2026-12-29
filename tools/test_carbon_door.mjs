@@ -140,3 +140,14 @@ test('two arrivals rerouted around Grandma choose different spare spots', () => 
     assert.deepEqual(carbonLanding(porch, s, player, friends, slot), stops[slot + 2])
   }
 })
+
+test('when Grandma leaves two places in the hall, a third arrival waits at the handle', () => {
+  const player = { start: (x, z) => ({ x, z }) }
+  const users = [0, 1, 2].map(slot => ({ ...here(porch), ...carbonLanding(hall, here(hall), player, [], slot), slot }))
+  const cross = (s, others) => carbonLanding(porch, { ...s, grandma: grandmaStops.landing }, player, others, s.slot)
+  const [first, second, last] = users.map(s => cross(s, users.filter(p => p !== s)))
+  assert.ok(first && second && Math.hypot(first.x - second.x, first.z - second.z) >= 1)
+  assert.equal(last, undefined)
+  // After the others move away, that same traveller can use the spare place.
+  assert.ok(cross(users[2], []))
+})
