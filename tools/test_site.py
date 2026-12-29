@@ -1408,6 +1408,9 @@ with sync_playwright() as pw:
         shot("aerial")
         setting('tuning')
         click('#tab-display')
+        if p.locator('#app.software').count():
+            shadow = p.locator('dialog.preferences').evaluate('e => getComputedStyle(e).boxShadow')
+            assert 'inset' in shadow and '60px' not in shadow, shadow
         record = p.locator('#recordFreezes')
         assert record.get_attribute('aria-checked') == 'false'
         longest = p.locator('#freezeLongest')
