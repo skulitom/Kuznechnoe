@@ -7,7 +7,7 @@ import { neighbourhoodCats } from '../src/cats.js'
 import { stairwell } from '../src/stairwell.js'
 import { breakfastDishes, fresh } from '../src/teaPlan.js'
 import { firstStep } from '../src/viewModes.js'
-import { drawBehind, drawFirstRoom, drawLater, firstDraws, flatAtStart, largeFacades, portions, roomAtStart, roomUploads, sendBuffers, surfacesOf } from '../src/warmUp.js'
+import { drawBehind, drawFirstRoom, drawLater, drawPart, firstDraws, flatAtStart, largeFacades, portions, roomAtStart, roomUploads, sendBuffers, surfacesOf } from '../src/warmUp.js'
 
 test('large painted walls get separate loading pauses within the pixel limit', () => {
   const scene = new T.Scene(), sent = []
@@ -50,11 +50,49 @@ test('software gives each linked program one small draw, skipping mirrors and em
   shape(linked, 0)
   shape(other, 1).geometry.setDrawRange(0, 0)
   shape(undefined, 1)
+  const rocks = {}, grass = {}
+  const hidden = shape(rocks, 4, room), dormant = shape(grass, 32)
+  dormant.count = 0
+  shape(rocks, 6, room)
+  shape({}, 0)
+  shape({}, 8).geometry.setDrawRange(0, 0)
+  // The active street still wins over a smaller, dormant group.
+  shape(linked, 1).count = 0
   const skip = new Set([mirror])
-  assert.deepEqual(firstDraws({ properties }, scene, skip), [small, rain])
+  const chosen = firstDraws({ properties }, scene, skip)
+  assert.deepEqual(chosen.map(o => o.id), [small, rain, hidden, dormant].map(o => o.id))
+  assert.equal(dormant.count, 0)
+  assert.equal(room.visible, false)
   assert.equal(big.count, 14)
   assert.equal(rain.count, 12)
   assert.deepEqual([...skip], [mirror])
+})
+
+test('a dormant group lends one copy to the loading screen without keeping its bounds', () => {
+  const scene = new T.Scene(), camera = new T.Camera()
+  const grass = new T.InstancedMesh(new T.PlaneGeometry(), new T.MeshBasicMaterial(), 8)
+  const empty = new T.InstancedMesh(grass.geometry, grass.material, 0)
+  grass.count = 0
+  grass.visible = false
+  scene.add(grass, empty)
+  let target = null
+  const renderer = {
+    shadowMap: {}, getRenderTarget: () => target, setRenderTarget(value) { target = value },
+    render() {
+      assert.ok(grass.visible)
+      assert.equal(empty.count, 0)
+      assert.equal(grass.count, target ? 0 : 1)
+      if (!target && !grass.boundingSphere) grass.computeBoundingSphere()
+      throw Error('draw interrupted')
+    },
+  }
+  for (const view of [null, {}]) {
+    assert.throws(() => drawPart(renderer, scene, camera, [grass, empty], view), /draw interrupted/)
+    assert.equal(grass.visible, false)
+    assert.equal(grass.count, 0)
+    assert.equal(grass.boundingSphere, null)
+    assert.equal(target, null)
+  }
 })
 
 test('only a startup that furnishes the flat needs the landing for posters and notes', () => {

@@ -558,20 +558,29 @@ function within(scene, object) {
   return !!object
 }
 
-// Linking does not make a software driver execute the shader. Pick one
-// small example per linked program while the opening picture is hidden.
-// This includes weather effects that will be hidden on a clear day.
+// A local group of rocks or plants may have space for hundreds of
+// copies but none near the opening view. An empty buffer cannot draw.
+function spareCopy(object) {
+  return object.isInstancedMesh && object.count === 0 && object.instanceMatrix.count > 0
+}
+
+// Linking does not make a software driver execute the shader. Prefer
+// a small visible example, but some programs belong only to groups
+// that stay hidden until the walker reaches a different part of town.
 export function firstDraws(renderer, scene, skip) {
   const chosen = new Map()
-  scene.traverseVisible(object => {
+  scene.traverse(object => {
     const { geometry, material } = object
     if (!geometry?.attributes.position?.count || !material?.visible || skip.has(object) ||
-        object.count === 0 || geometry.instanceCount === 0 || !geometry.drawRange.count) return
+        object.count === 0 && !spareCopy(object) || geometry.instanceCount === 0 || !geometry.drawRange.count) return
     const program = renderer.properties.get(material).currentProgram
     if (!program) return
+    let visible = object.count !== 0
+    for (let node = object; node && visible; node = node.parent) visible = node.visible
     const size = geometry.attributes.position.count + (object.count ?? 0)
     const known = chosen.get(program)
-    if (!known || known.size > size) chosen.set(program, { size, object })
+    if (!known || visible && !known.visible || visible === known.visible && size < known.size)
+      chosen.set(program, { size, object, visible })
   })
   return Array.from(chosen.values(), entry => entry.object)
 }
@@ -631,6 +640,11 @@ export function drawPart(renderer, scene, camera, part, target, basic) {
     // Drawing measures a group once and for all, so measure every copy first.
     if (object.isInstancedMesh && object.count > 1) {
       if (!object.boundingSphere) object.computeBoundingSphere()
+      set(object, 'count', 1)
+    } else if (!target && spareCopy(object)) {
+      // Only the hidden loading pixel may borrow a copy. Keep Three
+      // from measuring the whole group by that one placeholder.
+      if (!object.boundingSphere) set(object, 'boundingSphere', new Sphere())
       set(object, 'count', 1)
     }
     if (shape.isInstancedBufferGeometry && shape.instanceCount > 1) set(shape, 'instanceCount', 1)
