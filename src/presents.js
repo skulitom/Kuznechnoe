@@ -31,10 +31,10 @@ export const presents = {
 
 export const giftNote = {
   bear: ['На шее бант, на лапках стежки. Можно подарить другу', 'A ribbon and four stitched paws. A good present for a friend'],
-  truck: ['Кузов пуст. Сколько влезет песка?', 'The tipper is empty. How much sand would fit?'],
+  truck: ['В песочнице можно построить ворота замка', 'Use the tipper to build a gate in the sandpit'],
   rings: ['Самое маленькое колечко наверху', 'The smallest ring goes on top'],
   nest: ['На деревянном сарафане три цветка', 'Three flowers on a painted wooden dress'],
-  pail: ['Захватите в песочницу', 'Take it to the sandpit'],
+  pail: ['В песочнице получаются башни с зубцами', 'Mould a tower with battlements in the sandpit'],
   doll: ['Ленты на косичках под цвет платья', 'Hair ribbons to match her dress'],
   flowers: ['Вручите букет другу', 'Give the bouquet to a friend'],
 }

@@ -45,6 +45,7 @@ import { snowCatch, snowField } from './snowDepth.js'
 import { snowDrifts } from './snowDrifts.js'
 import { snowView } from './snowView.js'
 import { sandPrintView } from './sandPrints.js'
+import { sandcastleView } from './sandcastleView.js'
 import { angelView } from './angelView.js'
 import { stepAhead, walkGround } from './stepAhead.js'
 import { snowmanView } from './snowmanView.js'
@@ -703,6 +704,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
   const showSnow = snowView(scene, camera, trodden, reduced, snowDepth)
   let showTreads
   const showSnowmen = snowmanView(scene, { reduced })
+  const showCastles = sandcastleView(scene, H, reduced)
   const showAngels = angelView(scene, { reduced, snowDepth, ready: model => addVisitor(model) })
   const showFireworks = fireworkView(scene, reduced)
   const showNewYear = newYear(scene, H, reduced)
@@ -857,10 +859,11 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     showGlass(things, mode === 'walk' ? camera.position : null)
     const indoors = lightScene(climate, scene, sun, ambient, overcast, state, camera, H, reduced ? 0 : time)
     const driftingSmoke = showSmoke(camera, state, time)
+    const building = showCastles(features.castles, state.season, camera.position, player?.snowTop, time)
     const movingYards = neighbours(state, time, features.cycling, slot)
     const draining = drips(state, time)
     // A software renderer usually rests while the walker stands still.
-    if (software) movingWindows = !indoors && (driftingSmoke || movingYards || draining || climate.windowTime.value >= 0 && nearHouse(x, z) < 40)
+    if (software) movingWindows = !indoors && (driftingSmoke || movingYards || building || draining || climate.windowTime.value >= 0 && nearHouse(x, z) < 40)
     gatherMist(state, camera, indoors, time, reduced)
     shopLamps.update(state)
     showHearths(mode === 'walk' || !at ? hearth?.fires : null, camera, time, Math.min(.1, Math.max(0, time - (burned ?? time))), pixels.height, state.weather === 'thunderstorm' ? 1.6 : 1)

@@ -74,6 +74,7 @@ import './inspectHeld.css'
 import { freezeSummary, tune, tuning, tuningRange, tuningSheet, tuningTabs } from './tuning.js'
 import { dialoguePanel, dialogueTitle } from './dialoguePanel.js'
 import { fishPlay } from './fishing.js'
+import { sandcastles } from './sandcastles.js'
 import { playgrounds } from './playgrounds.js'
 import { rides } from './ridePlan.js'
 import { cyclePlay } from './cycling.js'
@@ -192,6 +193,7 @@ import {
   Toilet,
   Sofa,
   Tent,
+  Castle,
   Square,
   PencilLine,
   FlameKindling,
@@ -726,7 +728,7 @@ let player,
   remedy,
   paperwork,
   seeds,
-  meals, toys, poppers, fishing, sledding, cycling, playground, ropes, loose,
+  meals, toys, poppers, fishing, sledding, cycling, playground, castles, ropes, loose,
   kitchen,
   tea,
   music,
@@ -2596,6 +2598,11 @@ const providers = [
     return located('playground', what, what, .39)
   },
   () => {
+    const what = castles?.target()
+    if (!what || !handsAvailable() || !s.food && heldItem(s)) return
+    return located('sandcastle', what, what, .43)
+  },
+  () => {
     const what = cycling?.target()
     return what && located('cycle', what, what, .24)
   },
@@ -3307,6 +3314,14 @@ function interact(expected, picked) {
     prompt.clear()
     return
   }
+  if (kind === 'sandcastle') {
+    if (!castles.use(what)) return refuse()
+    reachOut()
+    friends.moved()
+    prompt.clear()
+    dirty = true
+    return
+  }
   if (kind === 'playground') {
     if (what.act === 'push' && s.nudge) return
     if (!playground.use(what)) return refuse()
@@ -3910,6 +3925,14 @@ function takeFind({ id, day }, origin) {
   take(id, { [id]: 1 }, origin)
 }
 function actionLabel(here, menu = false) {
+  if (here.kind === 'sandcastle') {
+    const { kind, i } = here.what
+    const name = i === 4 ? tr('Достроить замок', 'Finish the castle')
+      : kind === 'truck' ? tr('Построить ворота грузовиком', 'Build a gate with the truck')
+        : kind === 'pail' ? tr('Слепить башню ведёрком', 'Mould a bucket tower')
+          : s.season === 3 ? tr('Слепить снежную башню', 'Build a snow tower') : tr('Слепить башню из песка', 'Build a sand tower')
+    return [name, s.season === 3 ? Snowflake : Castle]
+  }
   if (here.kind === 'playground') {
     const { key, act } = here.what, kind = rides[key].kind
     if (act === 'off') return [tr('Слезть', 'Get off'), Footprints]
@@ -6019,6 +6042,7 @@ async function start(resumeView, intent, lobby) {
   treads = sandPrints(s, player, groundAt)
   sledding = sledPlay({ s, player, reduced, indoors, friends: company, slot: mySlot, underfoot: groundAt,
     drawn: underPaws, sound: ambience.forage, puff: snow.puff, splash })
+  castles = sandcastles({ s, player, H, slot: mySlot, guest, sound: ambience.forage, ...homeMessages('castles') })
   const playCues = { sit: 'rockBoard', land: 'thump', push: 'rustle' }
   playground = playgrounds({ s, player, H, hinges: world?.hinges, friends: company, slot: mySlot,
     sound: (cue, at) => ambience.forage(playCues[cue] ?? cue, at, cue === 'land' ? .18 : .8),
@@ -6274,7 +6298,7 @@ async function start(resumeView, intent, lobby) {
     summits: () => summits,
     walked: () => mapper,
     tea: () => tea,
-    home: () => ({ tape: music, sofa: fort, water: plumbing, household: fixtures, furniture, snow: snowmen, bikes: cycling, ...(grandma && { grandma }) }),
+    home: () => ({ tape: music, sofa: fort, water: plumbing, household: fixtures, furniture, snow: snowmen, bikes: cycling, castles, ...(grandma && { grandma }) }),
     onThing(thing) {
       if (thing.k === 'burs' && !thing.legs) wild.settled(thing.s)
       if (thing.legs && thing.by !== friends.slot && !document.hidden) ambience.forage('toss', along(thing, 0, {}))
@@ -6729,7 +6753,7 @@ async function start(resumeView, intent, lobby) {
         onReading: s.binoculars && s.sighted && !bag.knows('measured') ? () => bag.learn('measured') : undefined,
         blast: quarry.event, shells: fireworkShow.shells, crackers: petards, poppers,
         gathered: wild, drifting: fluff.seeds, meals, hearth: campfire, finds, banknotes,
-        snow, snowmen, angels, sledding, cycling, treads, points, heavy, toys, ropes, belaying, loose,
+        snow, snowmen, angels, sledding, cycling, castles, treads, points, heavy, toys, ropes, belaying, loose,
       })
       if (dirty) {
         const cat = syncDoor()
@@ -6793,6 +6817,7 @@ async function start(resumeView, intent, lobby) {
         sledding: sledding.status(),
         cycling: cycling.status(),
         playground: playground.status(),
+        sandcastles: castles.status(),
         ropes: ropes.status(),
         belay: belaying.status(),
         kitchen: kitchen.status(),

@@ -16,7 +16,7 @@ export function controlActivity(s, offer, company, tale) {
   const { kind, what } = offer ?? {}
   if (kind === 'cast' || kind === 'fish') return 'water'
   if (kind === 'rope' || kind === 'edge' || kind === 'tin') return 'climb'
-  if (kind === 'cycle' || kind === 'bar' || kind === 'playground') return 'roam'
+  if (kind === 'cycle' || kind === 'bar' || kind === 'playground' || kind === 'sandcastle') return 'roam'
   if (['help', 'pal', 'belay', 'aidFriend'].includes(kind) || kind === 'strand' && what?.act === 'rescue') return 'company'
   if (['sled', 'downhill', 'snow', 'lump', 'cleats'].includes(kind) || kind === 'footwear' && offer.subject !== 'bog') return 'winter'
   if (['animal', 'plant', 'hearth', 'leaf', 'burs'].includes(kind)) return 'wild'
@@ -168,6 +168,8 @@ export function controlSheet({ icon, touch, mode, pad = false, tale = false, map
           'Press E by a seat or slide ladder. Hold W to pump, S to brake or A/D to spin. E gets you off. Stand by an occupied swing and press E to give a friend a push.'),
       tr('Подтягивайтесь на турниках на Молодёжной и на пляже Окунёвки. Во дворе на Гагарина можно пройти по рукоходу. Перехватывайте перекладины по одной или двигайтесь вперёд.',
         'Do pull-ups on Molodyozhnaya or at Okunovka beach. Cross the monkey bars on Gagarina one rung at a time or hold forward.'),
+      tr('В песочницах стройте замки вместе. В «Умке» есть ведёрки для башен и грузовики для ворот. Возьмите игрушку в руку перед постройкой.',
+        'Build castles together in the sandpits. Umka sells buckets for towers and trucks for gates. Hold the toy while building.'),
       tr('В посёлке спрятаны три баллончика краски.', 'Three cans of spray paint are hidden around town.'),
     ]],
     ['home', tr('Дома', 'At home'), 'home-tea', 'tap', [

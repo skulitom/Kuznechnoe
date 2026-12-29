@@ -138,7 +138,7 @@ function tappable(offer) {
   if (!offer?.at || !offer.what) return false
   if (offer.kind === 'fixture' || offer.kind === 'discard') return true
   const { kind, what, id } = offer
-  return objects.has(kind) || kind === 'playground' || kind === 'cycle' || kind === 'seat' || kind === 'lamp' || kind === 'carbonDoor' || kind === 'direct' || kind === 'samovar' || kind === 'teaLift' || kind === 'coachGlass' || kind === 'loadHatch' || kind === 'siding' ||
+  return objects.has(kind) || kind === 'sandcastle' || kind === 'playground' || kind === 'cycle' || kind === 'seat' || kind === 'lamp' || kind === 'carbonDoor' || kind === 'direct' || kind === 'samovar' || kind === 'teaLift' || kind === 'coachGlass' || kind === 'loadHatch' || kind === 'siding' ||
     kind === 'action' && what === 'pickup' && id != null
 }
 
@@ -169,6 +169,10 @@ export function sameOffer(first, next) {
   if (first.kind === 'fixture') {
     const a = first.what, b = next.what
     return a.act === b.act && a.index === b.index && a.open === b.open && a.out === b.out
+  }
+  if (first.kind === 'sandcastle') {
+    const a = first.what, b = next.what
+    return a.site === b.site && a.code === b.code && a.i === b.i
   }
   if (first.kind === 'playground') {
     const a = first.what, b = next.what
