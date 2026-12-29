@@ -668,11 +668,15 @@ test('the music is quiet, clean, in time and goes round without a click', () => 
   assert.deepEqual(Object.keys(hidden).length, secretTapes.length)
   for (const [i, name] of tunes.entries()) {
     const run = musicWave(i, hidden)
-    // The generator must give the page a turn. Measure slice times in test:timing.
-    let next = run.next()
-    assert.equal(next.done, false, name)
-    while (!next.done) next = run.next()
+    // Keep even the denser arrangements in small batches. CPU time per
+    // step is measured separately by test:timing on an idle machine.
+    let next = run.next(), pauses = 0
+    while (!next.done) {
+      pauses++
+      next = run.next()
+    }
     const wave = next.value, seconds = wave.length / musicRate
+    assert.ok(pauses >= 8 * seconds, `${name} only paused ${pauses} times`)
     assert.ok(near(seconds + recordings[name].seconds, pairDuration, 1 / musicRate), name)
     let sum = 0, peak = 0, mean = 0
     for (const v of wave) { sum += v * v; mean += v; peak = max(peak, abs(v)) }

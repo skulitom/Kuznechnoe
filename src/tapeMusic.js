@@ -33,7 +33,10 @@ export function plucked(wave, random, at, n, level, { dull = 0.5, last = 2.4, fa
 const turns = new Map(), size = 2048
 function turnOf(partials, hertz) {
   const top = min(partials.length, floor(5200 / hertz)), key = top + ':' + partials
-  if (!turns.has(key)) turns.set(key, Float32Array.from({ length: size + 1 }, (_, i) => partials.slice(0, top).reduce((sum, gain, k) => sum + gain * sin(tau * (k + 1) * i / size + 1.7 * k), 0)))
+  if (!turns.has(key)) {
+    const kept = partials.slice(0, top)
+    turns.set(key, Float32Array.from({ length: size + 1 }, (_, i) => kept.reduce((sum, gain, k) => sum + gain * sin(tau * (k + 1) * i / size + 1.7 * k), 0)))
+  }
   return turns.get(key)
 }
 // Steady notes. `reeds` sound together, each a little off the pitch.
@@ -93,7 +96,10 @@ const pieces = {
       yield
       const [bass, ...chord] = chords[name], start = bar * 3 * beat
       sung(wave, start, beat * 0.72, bar % 2 && name !== 'D7' ? bass + 7 - (bass > 45 ? 12 : 0) : bass, 0.34, low, { rise: 0.02 })
-      for (const i of [1, 2]) for (const n of chord) sung(wave, start + i * beat, beat * 0.34, n, 0.075, reed, { rise: 0.014 })
+      for (const i of [1, 2]) {
+        yield
+        for (const n of chord) sung(wave, start + i * beat, beat * 0.34, n, 0.075, reed, { rise: 0.014 })
+      }
       let u = 0
       for (const [n, long] of tune[bar]) {
         yield
@@ -120,11 +126,19 @@ const pieces = {
         drum(at, 0.2, 0.62, t => sin(tau * (47 * t + 3.4 * (1 - exp(-34 * t)))) * exp(-17 * t))
         const tick = bandpass(5200, 0.8, rate)
         drum(at + beat / 2, 0.07, 0.3, t => tick(random() * 2 - 1) * exp(-60 * t))
-        if (i % 2) { const clap = bandpass(1500, 0.8, rate); drum(at, 0.16, 0.62, t => clap(random() * 2 - 1) * exp(-26 * t)) }
+        // Drums, bass and runs need separate turns on a slow page.
+        if (i % 2) {
+          yield
+          const clap = bandpass(1500, 0.8, rate)
+          drum(at, 0.16, 0.62, t => clap(random() * 2 - 1) * exp(-26 * t))
+        }
+        yield
         for (const k of [0, 1]) sung(wave, at + k * beat / 2, beat * 0.36, bass + 12 * k, 0.24, deep, { rise: 0.005, fall: 5 })
+        yield
         // A run of small high notes round the chord.
         for (let k = 0; k < 4; k++) sung(wave, at + k * beat / 4, 0.06, chord[1 + (k + i) % 3] + 12, 0.045, bell, { rise: 0.004, fall: 14 })
       }
+      yield
       for (const n of chord.slice(1)) sung(wave, start, 4 * beat - 0.05, n, 0.022, synth, { reeds: [0.9965, 1.0035], rise: 0.12, end: 0.12 })
       let u = 0
       for (const [n, long] of tune[bar]) {
@@ -193,11 +207,11 @@ function* throughTape(wave, level) {
   const rate = musicRate, length = wave.length, out = new Float32Array(length), lead = 6000
   const once = hertz => 1 - exp(-tau * hertz / rate), low = once(170), high = once(4300)
   const body = bandpass(620, 0.6, rate)
-  let floorLevel = 0, a = 0, b = 0
+  let sum = 0, floorLevel = 0, a = 0, b = 0
   // Whole turns of the capstan and of the reels go into the piece.
   const slow = round(0.55 * length / rate), quick = round(5.5 * length / rate)
   for (let i = -lead; i < length; i++) {
-    if (i % 16384 === 0) yield
+    if (i % 8192 === 0) yield
     const u = tau * i / length, from = i + rate * (0.0006 * sin(slow * u) + 0.000022 * sin(quick * u)), k = floor(from), part = from - k
     const v = wave[(k + length) % length] * (1 - part) + wave[(k + 1 + length) % length] * part
     floorLevel += (v - floorLevel) * low
@@ -205,10 +219,13 @@ function* throughTape(wave, level) {
     a += (thin - a) * high
     b += (a - b) * high
     const w = b + 0.5 * body(thin)
-    if (i >= 0) out[i] = w
+    if (i >= 0) {
+      // Measure the rounded samples here. A second pass would visit
+      // more than a million samples before the next pause.
+      out[i] = w
+      sum += out[i] * out[i]
+    }
   }
-  let sum = 0
-  for (let i = 0; i < length; i++) sum += out[i] * out[i]
   const gain = level / Math.sqrt(sum / length)
   for (let i = 0; i < length; i++) {
     if (i % 16384 === 0) yield

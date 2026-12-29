@@ -15,10 +15,11 @@ function hit(wave, at, long, level, paint) {
 function* bed(wave, random, { level, hertz, q, long = 0.5, shape = () => 1 }) {
   const count = round(wave.length / rate / long * 2), size = round(long * rate)
   for (let k = 0; k < count; k++) {
-    // The purr shapes every sample. Give the page a turn between grains.
+    // The purr shapes every sample. Pause even inside the longest grains.
     yield
     const first = round(k * wave.length / count), tone = bandpass(hertz, q, rate)
     for (let i = -600; i < size; i++) {
+      if (i > 0 && i % 8192 === 0) yield
       const v = tone(random() * 2 - 1)
       if (i >= 0) wave[(first + i) % wave.length] += level * v * sin(PI * i / size) * shape((first + i) / rate)
     }
@@ -121,7 +122,7 @@ export const hidden = {
         sung(wave, start, 4 * beat - 0.1, n, 0.028, mild, { reeds: [0.996, 1.004], rise: 0.5, end: 0.5 })
       }
       for (let i = 0; i < 16; i++) {
-        if (i % 3 === 0) yield
+        yield
         const at = start + i * beat / 4
         sung(wave, at, 0.07, chord[wander[i % 8]] + (i % 4 === 3 ? 24 : 12), 0.06 + 0.02 * sin(tau * (bar * 16 + i) / 64), mild, { rise: 0.004, end: 0.08, fall: 9 })
         if (i % 2 === 0) sung(wave, at, 0.13, low + (i % 8 === 6 ? 24 : 12), 0.24, mild, { rise: 0.005, end: 0.04, fall: 5 })
@@ -129,6 +130,7 @@ export const hidden = {
       if (bar >= 4) for (let i = 0; i < 4; i++) {
         yield
         hit(wave, start + i * beat, 0.16, 0.42, t => sin(tau * (45 * t + 2.6 * (1 - exp(-30 * t)))) * exp(-19 * t))
+        yield
         const tick = bandpass(4600, 0.9, rate)
         hit(wave, start + (i + 0.5) * beat, 0.05, 0.16, t => tick(random() * 2 - 1) * exp(-70 * t))
       }
