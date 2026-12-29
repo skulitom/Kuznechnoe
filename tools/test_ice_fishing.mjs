@@ -386,6 +386,10 @@ test('a seat on the ice is used from the ice, in winter only, and nobody gets up
     assert.ok(abs(player.surface(seat.exit.x, seat.exit.z) - level) < .001)
     // It is taken while a friend sits on it.
     assert.ok(!player.seatAction([{ slot: 2, x, z, y: seat.y, seatYaw: yaw, food: null }]))
+    assert.ok(player.toggleSeat())
+    assert.ok(player.toggleSeat([{ slot: 1, ...seat.exit }]))
+    assert.ok(!holeAt(s.x, s.z, .5) && s.onIce)
+    assert.ok(hypot(s.x - seat.exit.x, s.z - seat.exit.z) > .6)
     // In summer it is deep water.
     stand(bx, bz, yaw, 1)
     assert.ok((s.swimming || s.wading) && !player.seatAction([]), at)

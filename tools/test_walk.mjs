@@ -2272,6 +2272,25 @@ test('three guests can arrive at a waiting chair before hearing about one anothe
   }
 })
 
+test('a friend in the way of a waiting chair leaves room to stand with a key or a step', () => {
+  const { s, p } = officeWalker()
+  for (const chair of waitingChairs) for (const walk of [false, true]) {
+    s.yaw = Math.PI - chair.a
+    s.x = chair.x + Math.sin(chair.a)
+    s.z = chair.z - Math.cos(chair.a)
+    assert.ok(p.toggleSeat())
+    const { exit } = s.seat
+    const guest = p.beside({ x: s.x, z: s.z, yaw: s.yaw, seatYaw: s.seat.yaw })
+    assert.ok(Math.hypot(guest.x - exit.x, guest.z - exit.z) > .6)
+    const other = { ...guest, slot: 1, told: exit }
+    if (walk) p.step(.016, 0, -1, false, undefined, false, [other])
+    else assert.ok(p.toggleSeat([other]))
+    assert.ok(!s.seat && inTicketOffice(s.x, s.z))
+    assert.ok(!p.start(s.x, s.z, 0).error)
+    for (const at of [exit, guest]) assert.ok(Math.hypot(at.x - s.x, at.z - s.z) > .5)
+  }
+})
+
 function trainWalker(u, w) {
   const [x, z] = railPoint(u, w)
   const s = { x, z, yaw: 0, pitch: 0, mode: 'walk', season: 1 }
@@ -2384,6 +2403,22 @@ test('train seats face along the car, allow a friend and return to the aisle', (
     assert.equal(s.yaw, seat.yaw)
     assert.ok(Math.abs(railLocal(s.x, s.z)[1] - express.w) < 0.01)
   }
+})
+
+test('guests leave the aisle by a train seat free and the sitter can stand if someone steps into it', () => {
+  const { u } = coaches[0].rows[3]
+  const { s, p } = trainWalker(u, express.w)
+  s.yaw = Math.PI - bearing
+  assert.ok(p.toggleSeat())
+  const { exit } = s.seat
+  const host = { x: s.x, z: s.z, yaw: s.yaw, seatYaw: s.seat.yaw }
+  for (const slot of [1, 2, 3]) {
+    const at = p.beside(host, [], slot)
+    assert.ok(Math.hypot(at.x - exit.x, at.z - exit.z) > .94)
+  }
+  assert.ok(p.toggleSeat([{ slot: 1, ...exit }]))
+  assert.ok(!s.seat && aboard(s.x, s.z) && !trainBlocked(s.x, s.z))
+  assert.ok(Math.hypot(s.x - exit.x, s.z - exit.z) > .94)
 })
 
 test('simultaneous claims on a train seat leave the other place in the pair usable', () => {

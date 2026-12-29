@@ -661,6 +661,11 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
   // on every screen. The host can have any jacket after a handover.
   function beside(p, others = [], slot = 1, lead = 0) {
     const busy = others.filter(o => o !== p)
+    // In a small room the strip just in front of the cushion can be
+    // the only way up. Meet in the hall if that is all the space left.
+    if (hasStairs && p.seatYaw != null && !p.lying && !p.roof && flatRoom(p.x, p.z)) {
+      busy.push({ x: p.x - .8 * Math.sin(p.seatYaw), z: p.z - .8 * Math.cos(p.seatYaw) })
+    }
     let rank = 0
     for (let i = 0; i < partySize; i++) {
       if (i === lead) continue
@@ -676,17 +681,14 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
   function meeting(p, others, spread) {
     const free = (x, z) => clearArrival(others, x, z)
     if (hasStation && p.seatYaw != null && aboard(p.x, p.z)) {
+      // The place directly in line with this row is the sitter's exit.
       const [u] = railLocal(p.x, p.z)
-      for (const offset of [spread * 1.2, 0, 1.2, -1.2, 2.4, -2.4]) {
+      for (const offset of [1.2, -1.2, 2.4, -2.4, 3.6, -3.6]) {
         const [x, z] = railPoint(u + offset, express.w)
         if (free(x, z) && aboard(x, z) && !obstacle(x, z)) return { x, z, upper: false, roof: false }
       }
     }
     const insideOffice = hasStation && inTicketOffice(p.x, p.z)
-    if (insideOffice && p.seatYaw != null) {
-      const x = p.x - Math.sin(p.seatYaw), z = p.z - Math.cos(p.seatYaw)
-      if (free(x, z) && !obstacle(x, z) && inTicketOffice(x, z)) return { x, z, upper: false, roof: false }
-    }
     // Beds and couches are solid. Arrive on the floor of the same room.
     const room = hasStairs && p.seatYaw != null && flatRoom(p.x, p.z)
     if (room) {
@@ -1098,6 +1100,41 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       s.z = spot.z
     }))
   }
+  // Someone can walk into the exit long after the seat was chosen.
+  // Look for one clear step from there, without crossing furniture,
+  // changing floors or sending the walker off an edge.
+  function clearSeatExit(people, yaw) {
+    if (!people.length || Number.isFinite(roofY)) return
+    const base = surface(s.x, s.z)
+    const positions = people.flatMap(p => p.told ? [p, p.told] : [p])
+      .filter(p => p.y == null || Math.abs(p.y - base) <= 1.2)
+    const gap = (x, z) => {
+      let space = Infinity
+      for (const p of positions) {
+        const distance = Math.hypot(p.x - x, p.z - z)
+        if (distance < space) space = distance
+      }
+      return space
+    }
+    if (gap(s.x, s.z) >= .6) return
+    let best = .6, spot
+    const room = roomAt(s.x, s.z)
+    for (let i = 0; i < 24 && best < 1; i++) {
+      const angle = yaw + (i % 2 ? -1 : 1) * Math.ceil(i / 2) * Math.PI / 12
+      for (let j = 1; j <= 6; j++) {
+        const x = s.x - Math.sin(angle) * j * .26, z = s.z - Math.cos(angle) * j * .26
+        if (obstacle(x, z) || Math.abs(surface(x, z) - base) > .4 || roomAt(x, z) !== room ||
+            (s.season === 3 ? holeAt(x, z, .5) : waterAt(x, z))) break
+        const space = gap(x, z)
+        if (space > best) {
+          best = space
+          spot = { x, z }
+          if (best >= 1) break
+        }
+      }
+    }
+    if (spot) Object.assign(s, spot)
+  }
   function toggleSeat(other, seat) {
     // Only a seat chosen here can be contested. Rides, falls and the
     // places assigned to sleepers have their own rules.
@@ -1108,6 +1145,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     }
     // Whoever has just fallen needs a moment.
     if (!seat && s.seat.wait > 0) return true
+    const leaving = !seat && s.seat.chosen
     const destination = seat || s.seat.exit
     // A bench is good for a sore knee.
     const { stairStep } = s, level = seat?.play || s.seat?.play ? -Infinity : roofY, limp = seat ? 0 : s.limp
@@ -1126,6 +1164,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       } else {
         // A friend may have moved a chair into the place we stood before sitting.
         if (hasStairs && stairStep === flatStep && stairBlocked(s.x, s.z, s)) giveWay()
+        if (leaving) clearSeatExit(walkers(other), destination.yaw ?? s.yaw)
         if (destination.yaw != null) s.yaw = destination.yaw
         if (destination.pitch != null) s.pitch = destination.pitch
       }
@@ -1764,7 +1803,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     crossingUp = !!s.strandSpan
     if (lostDeck && reel) reel = null
     if (seasonChanged || lostSupport) {
-      if (s.seat?.winter != null && s.seat.winter !== (s.season === 3)) toggleSeat()
+      if (s.seat?.winter != null && s.seat.winter !== (s.season === 3)) toggleSeat(others)
       tops?.turn(s.season)
       if (grip && !grip.rock && !Number.isFinite(covers.height(grip.x + grip.dx, grip.z + grip.dz))) grip = s.press = null
       if (Number.isFinite(roofY) && !Number.isFinite(covers.height(s.x, s.z))) {
@@ -1793,7 +1832,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     }
     if (s.seat) {
       if (slot && s.seat.chosen && lostSeat(s.seat, others, slot)) {
-        toggleSeat()
+        toggleSeat(others)
         return true
       }
       if (s.seat.wait > 0) {
@@ -1809,7 +1848,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
         }
         return changed
       }
-      toggleSeat()
+      toggleSeat(others)
     }
     if (s.hang) {
       if (slot && lostGrip(s.hang, others, slot)) {

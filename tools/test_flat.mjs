@@ -460,6 +460,7 @@ test('all three visitors have a clear place on the landing or in the flat, even 
       for (const other of [host, ...guests]) assert.ok(Math.hypot(at.x - other.x, at.z - other.z) > .5)
       guests.push(at)
     }
+    return guests
   }
   const [x, z] = stairPoint(-.72, -1.1)
   visit({ x, z, y: stairBay.sill, yaw: -stairBay.angle }, at => inStairs(at.x, at.z) && at.stairStep <= 6)
@@ -470,9 +471,11 @@ test('all three visitors have a clear place on the landing or in the flat, even 
   for (const [u, d, heading] of [[1.42, -1.1, -Math.PI / 2], [4.8, 5, Math.PI / 2]]) {
     stand(u, d, heading)
     assert.ok(p.toggleSeat())
-    visit({ x: s.x, z: s.z, y: floor, yaw: s.yaw, seatYaw: s.seat.yaw },
+    const guests = visit({ x: s.x, z: s.z, y: floor, yaw: s.yaw, seatYaw: s.seat.yaw, lying: s.seat.lying },
       at => at.stairStep === flatStep && flatRoom(at.x, at.z))
-    p.toggleSeat()
+    assert.ok(p.toggleSeat(guests))
+    assert.ok(flatRoom(s.x, s.z))
+    for (const at of guests) assert.ok(Math.hypot(at.x - s.x, at.z - s.z) > .5)
   }
 })
 
