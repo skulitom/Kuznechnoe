@@ -112,6 +112,27 @@ test('one push over a repeated relay makes one impulse on the right swing', () =
   assert.equal(a.events.filter(e => e === 'push').length, 2)
 })
 
+test('a push reaches each roundabout seat after half a turn, but not from across the yard', () => {
+  const ride = rides.roundabout
+  for (let seat = 0; seat < ride.count; seat++) {
+    const a = visitor(0, 'roundabout', seat), b = visitor(1, 'roundabout', seat)
+    a.use('sit')
+    for (let i = 0; i < 300 && Math.cos(a.s.seat.play.q) > -.98; i++) a.step(0, 1)
+    assert.ok(Math.cos(a.s.seat.play.q) <= -.98)
+    const angle = benchAngle(seat) + a.s.seat.play.q
+    const stand = radius => Object.assign(b.s, pointOn(ride, radius * Math.cos(angle), radius * Math.sin(angle), 0, 0, Math.PI / 2 - angle))
+    stand(2.8)
+    b.see(a)
+    b.step()
+    b.use('push')
+    a.see(b)
+    a.step()
+    assert.equal(a.events.filter(e => e === 'push').length, 1)
+    stand(5)
+    assert.equal(b.send().nudge, undefined)
+  }
+})
+
 test('two riders and a late spectator see one board even with missed positions', () => {
   for (const key of ['seesaw', 'roundabout']) {
     const a = visitor(0, key), b = visitor(1, key, key === 'seesaw' ? 1 : 2), c = visitor(3, key)

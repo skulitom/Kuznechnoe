@@ -1,4 +1,4 @@
-import { rides, seatAt, slideTime, turn } from './ridePlan.js'
+import { pointOn, rides, seatAt, slideTime, turn } from './ridePlan.js'
 import { partySize } from './partyPlayers.js'
 
 // Append only. Four seats on one axle take four consecutive numbers.
@@ -36,6 +36,9 @@ export function readNudge(row, p) {
   if (!numbers(row, 3) || p.jumping || p.climbing || p.swimming || p.onShoulders || p.seatYaw != null) return
   const where = at(row[0]), [, slot, seq] = row
   if (!where || rides[where.key].kind === 'slide' || slot < 0 || slot >= partySize || seq < 0 || seq > 255) return
-  const { x, z } = seatAt({ ...where, q: 0 })
+  // The seat can be opposite its starting point. Measure from the axle,
+  // which stays in the same place between the push and its arrival.
+  const ride = rides[where.key]
+  const { x, z } = ride.kind === 'roundabout' ? pointOn(ride, 0, 0) : seatAt({ ...where, q: 0 })
   if (Math.hypot(x - p.x, z - p.z) < 3.3) return { ...where, slot, seq }
 }
