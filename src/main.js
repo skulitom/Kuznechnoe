@@ -6244,7 +6244,7 @@ async function start(resumeView, intent, lobby) {
       if (friends.schedulesBlasts && !friends.visiting) s.watch?.save()
       if (!bag.save() || !s.watch?.saved) return false
       if (friends.visiting || friends.active && !friends.schedulesBlasts) return true
-      return rememberPlayed() && (friends.active || keepCheckpoint(views.checkpoint(player)))
+      return rememberPlayed() && (friends.active || keepCheckpoint(views.checkpoint(player), window, { watch: s.watch.row() }))
     },
     keepSky() {
       if (!friends.visiting) s.watch?.save()
@@ -6496,7 +6496,7 @@ async function start(resumeView, intent, lobby) {
       if (s.watch.saved) {
         rememberPlayed()
         // Keep a manually saved solo story in step with its watch on exit.
-        if (!friends.active) keepCheckpoint(place, window, { existingOnly: true })
+        if (!friends.active) keepCheckpoint(place, window, { existingOnly: true, watch: s.watch.row() })
       }
     }
     bag.keepForage()

@@ -38,7 +38,7 @@ export function savedStoryWatch(browser = window, key = storyKey + 'watch.v1') {
 const validTier = value => value === 1 || value === 2 ? value : 0
 
 export function storyClock(browser = window, equipped = () => 0, others = () => []) {
-  const progress = progressRecord(ownKey('watch.v1'), () => browser.localStorage)
+  const key = ownKey('watch.v1'), progress = progressRecord(key, () => browser.localStorage)
   let day, elapsed, last, saved = true, carry = 0
   function tier() {
     let best = validTier(equipped())
@@ -74,15 +74,24 @@ export function storyClock(browser = window, equipped = () => 0, others = () => 
     }
     last = text
   }
+  // Even a stopped watch can be out of date. A different tab may have
+  // advanced or deleted the story while this one was in the background.
+  function matchesSave() {
+    try { return (browser.localStorage.getItem(key) ?? null) === last }
+    catch { return false }
+  }
   function save() {
     const text = row()
-    if (text === last) return
+    if (text === last) {
+      saved = matchesSave()
+      return
+    }
     saved = progress.write(text)
     if (saved) last = text
   }
   restore()
   return {
-    row, receive, restore, save,
+    row, receive, restore, save, matchesSave,
     get day() { return day },
     get saved() { return saved },
     get period() { return phase(elapsed) },

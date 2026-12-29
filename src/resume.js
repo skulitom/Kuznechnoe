@@ -71,6 +71,9 @@ export function exploreView(view) {
 export function keepForLater(s, browser = window, closing = true) {
   const place = read(placeKey, browser), group = savedGroup(browser)
   if (group && !closing) return
+  // Preserve the active tab's position if another copy of this story
+  // has moved on. A visitor can be following a different host's watch.
+  if (!group && s.watch?.matchesSave?.() === false) return
   if (!group && !walk(place) && !exploreView(place)) return
   const { season, weather, timeOfDay, event } = s
   const save = { game, crew, at: Date.now(), place, sky: { season, weather, timeOfDay, event } }
@@ -134,13 +137,13 @@ export function takeResume(choice, browser = window) {
 
 // Only a manual solo save opts into resuming away from home on a fresh
 // visit. Match the watch so a newer autosave never opens at an old spot.
-export function keepCheckpoint(place, browser = window, { existingOnly = false } = {}) {
+export function keepCheckpoint(place, browser = window, { existingOnly = false, watch: expected } = {}) {
   if (!story() || !place) return false
   try {
     const key = ownKey('checkpoint.v1')
     if (existingOnly && !browser.localStorage.getItem(key)) return false
     const watch = browser.localStorage.getItem(ownKey('watch.v1'))
-    if (!watch) return false
+    if (!watch || expected !== undefined && expected !== watch) return false
     browser.localStorage.setItem(key, JSON.stringify({ watch, place }))
     return true
   } catch { return false }

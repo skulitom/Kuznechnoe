@@ -2,7 +2,8 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { closedGame, crew, play, storyKey } from '../src/gameMode.js'
 import { copyStory, deleteStory, menuSaves } from '../src/menuSaves.js'
-import { keepCheckpoint, keepForLater, lastPlace } from '../src/resume.js'
+import { keepCheckpoint, keepForLater, keepPlace, lastPlace } from '../src/resume.js'
+import { storyClock } from '../src/storyClock.js'
 import { pocket } from '../src/pocket.js'
 
 const solo = '001122334455', host = 'abcdef123456', guest = 'ffee11223344'
@@ -72,6 +73,46 @@ test('a copy loads at the saved spot, without overriding newer progress, an invi
     b.location.hash = hash
     assert.equal(lastPlace(b), null)
   }
+})
+
+test('closing a paused story preserves the other tab’s Resume position and manual checkpoint', () => {
+  play('tuesday', solo)
+  const b = { ...browser(), location: { hash: '' }, document: {}, performance: { getEntriesByType: () => [] } }
+  const other = { ...b, sessionStorage: storage() }
+  const place = JSON.parse(checkpoint), moved = { ...place, x: 95 }
+  const paused = storyClock(b), active = storyClock(other)
+  active.dawn()
+  active.step(.5)
+  keepPlace(moved, other)
+  keepForLater({ watch: active }, other)
+  active.save()
+  assert.equal(keepCheckpoint(moved, other, { watch: active.row() }), true)
+
+  keepPlace(place, b)
+  keepForLater({ watch: paused }, b)
+  paused.save()
+  assert.equal(paused.saved, false)
+  assert.equal(keepCheckpoint(place, b, { existingOnly: true, watch: paused.row() }), false)
+  assert.deepEqual(closedGame(b).place, moved)
+  assert.deepEqual(lastPlace(b), moved)
+})
+
+test('an unchanged watch can recover from a failed read but cannot revive a deleted story', () => {
+  play('tuesday', solo)
+  const b = browser(), watch = storyClock(b), store = b.localStorage
+  const read = store.getItem
+  store.getItem = () => { throw new Error('unavailable') }
+  watch.save()
+  assert.equal(watch.saved, false)
+  store.getItem = read
+  watch.save()
+  assert.equal(watch.saved, true)
+  store.removeItem(prefix(solo) + 'watch.v1')
+  keepForLater({ watch }, b)
+  watch.save()
+  assert.equal(watch.saved, false)
+  assert.equal(store.getItem(prefix(solo) + 'watch.v1'), null)
+  assert.ok(!closedGame(b))
 })
 
 test('saving the bag retries a failed write and clears the failure on success', () => {
