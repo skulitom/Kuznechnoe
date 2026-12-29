@@ -265,7 +265,7 @@ function readCarbonStop(site) {
 export function pocket(notify = () => {}, storage = () => localStorage, tab = offlineTab(), counted = () => {}, slot = () => 0, onRecipes = () => {}) {
   const key = ownKey('pocket.v1')
   const progress = progressRecord(key, storage)
-  let data, saved = true
+  let data, saved = true, retryOnLeave = false
   try {
     data = JSON.parse(progress.read())
   } catch {
@@ -1571,6 +1571,9 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       for (const id of found) recipes.delete(id)
       return false
     }
+    // Only a change kept in memory needs a retry. A rejected transaction
+    // rolls back above and must not cancel an earlier unsaved change.
+    retryOnLeave = !saved && !progress.changed
     if (tab && !progress.changed) {
       try {
         tab.setItem(key, record)
@@ -2522,7 +2525,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     equipment: id => equipment.has(id),
     save: () => save(true),
     keepForage() {
-      if (received.size || foundStick()) save()
+      if (retryOnLeave || received.size || foundStick()) save()
     },
     wornTools,
     clip(place, id, accept) {

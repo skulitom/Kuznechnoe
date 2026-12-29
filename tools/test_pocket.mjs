@@ -141,6 +141,34 @@ test('a failed first read cannot replace a packed bag with a new walk', () => {
   }
 })
 
+test('leaving retries unsaved progress after storage recovers, unless a different walk saved first', () => {
+  for (const other of [false, true]) {
+    let raw = JSON.stringify({ steps: 42 }), full = true, writes = 0
+    const storage = () => ({ getItem: () => raw, setItem(_, value) {
+      if (full) throw Error('full')
+      writes++
+      raw = value
+    } })
+    const open = () => pocket(undefined, storage, null)
+    const bag = open()
+    bag.petCat('Busya')
+    // A separate transfer failed and rolled back. Do not replay that pickup.
+    const rockets = bag.rockets
+    assert.equal(bag.takeRockets(1, true), false)
+    bag.keepForage()
+    assert.equal(bag.saved, false)
+    full = false
+    if (other) open().petCat('Ryzhik')
+    const before = writes
+    bag.keepForage()
+    bag.keepForage()
+    assert.equal(bag.changedElsewhere, other)
+    assert.deepEqual(open().state().petted, [other ? 'Ryzhik' : 'Busya'])
+    assert.equal(open().rockets, rockets)
+    assert.equal(writes - before, other ? 0 : 1)
+  }
+})
+
 test('looking at the numbers in a second window does not take over a walk', () => {
   let raw = JSON.stringify({ rockets: 4 })
   const open = () => pocket(undefined, () => ({ getItem: () => raw, setItem: (_, text) => { raw = text } }), null)

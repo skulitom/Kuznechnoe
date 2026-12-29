@@ -476,6 +476,25 @@ test('a failed save on either side cannot copy or erase a gift across reloads', 
   }
 })
 
+test('leaving retries a refused item when space for its return opens up again', () => {
+  const { a, b, deliver, finish } = pair()
+  a.bag.buyFood('alenka', 3)
+  assert.ok(a.exchange.give(1, 'alenka'))
+  deliver()
+  deliver()
+  assert.equal(a.load().portions('alenka'), 0)
+  b.s.x += 5
+  const write = a.store.setItem
+  a.store.setItem = () => { throw Error('full') }
+  finish()
+  assert.equal(a.bag.portions('alenka'), 3)
+  assert.equal(a.bag.saved, false)
+  a.store.setItem = write
+  a.bag.keepForage()
+  assert.equal(a.load().portions('alenka'), 3)
+  assert.equal(b.load().portions('alenka'), 0)
+})
+
 test('a refused hat goes back in its own pocket without changing clothes or moving another item', () => {
   for (const cell of [7, 20]) for (const reused of [false, true]) {
     const { a, b, deliver, finish } = pair()
