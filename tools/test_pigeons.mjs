@@ -131,6 +131,46 @@ test('the player can crack them too, and nothing is thrown on a roof, on a pull-
   assert.ok(!seeds.target())
 })
 
+test('putting the packet away or leaving the walk interrupts a handful before release', () => {
+  for (const interrupt of ['door', 'map', 'hand', 'link']) {
+    const { s, bag, hold, place, seeds, sent, strewn, heard, run } = feeder()
+    bag.buyFood(seedId)
+    hold(seedId)
+    assert.ok(seeds.use(), interrupt)
+    run(.1)
+    if (interrupt === 'door') place.indoors = true
+    if (interrupt === 'map') s.mode = 'map'
+    if (interrupt === 'hand') hold(null)
+    if (interrupt === 'link') {
+      seeds.leave()
+      s.x += 40
+    }
+    run(.05)
+    place.indoors = false
+    s.mode = 'walk'
+    hold(seedId)
+    run(1)
+    assert.deepEqual([seeds.handfuls, sent, strewn, heard, bag.portions(seedId)], [0, [], [], [], 6], interrupt)
+    assert.ok(seeds.use())
+    run(.5)
+    seeds.leave()
+    run(1)
+    assert.deepEqual([seeds.handfuls, sent.length, strewn.length, s.foodLeft], [1, 1, 1, 5])
+  }
+})
+
+test('a packet removed before the arm swings cannot feed the flock', () => {
+  const { bag, hold, seeds, sent, strewn, heard, run } = feeder()
+  bag.buyFood(seedId, 1)
+  hold(seedId)
+  assert.ok(seeds.use())
+  assert.ok(bag.eatFood(seedId))
+  run(1)
+  assert.deepEqual([seeds.handfuls, sent, strewn, heard], [0, [], [], []])
+  assert.equal(bag.portions(remainder(seedId)), 0)
+  assert.ok(!seeds.target())
+})
+
 test('a handful falls the same way for everybody, in front of the feet', () => {
   for (const [yaw, pitch] of [[0, .3], [1.2, .8], [-2.5, -.4], [40, 1.5]]) {
     const p = handful({ ...fair, x: 30, z: -8, yaw, pitch }, undefined, chance(7)), seeds = seedsOf(p), [x, z] = middle(p)

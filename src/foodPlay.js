@@ -134,13 +134,13 @@ export function foodPlay({ s, player, bag, inside, hold, sound = () => {}, taste
     } else if (last) finished(id)
     return id
   }
-  // The same for something thrown. What comes into the hand after the last portion is returned,
-  // and taken up with `next`.
+  // A successful throw can leave the same packet in hand. Distinguish
+  // that from a missed throw even when there is no next item to lift.
   function spend(likes) {
     const id = treat(likes)
     if (!id || !bag.usePortion(id, s.foodLeft === 1)) return
     s.foodLeft--
-    return s.foodLeft ? undefined : finished(id)
+    return { next: s.foodLeft ? undefined : finished(id) }
   }
   function release() {
     s.mealMore = false

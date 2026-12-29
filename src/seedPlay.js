@@ -28,11 +28,18 @@ export function seedPlay({ s, player, meals, inside = () => false, carried = () 
     next = undefined
     return true
   }
-  // The seeds leave the hand on its way out.
+  // Stepping back outside or opening the packet again does not restart
+  // an interrupted throw. Seeds already in the air are left alone.
+  function leave() {
+    if (!pending) return
+    pending = false
+    s.strewing = strewTime
+  }
   function release() {
     pending = false
-    if (!meals.treat(likes) || !outside()) return
-    next = meals.spend(likes)
+    const spent = meals.spend(likes)
+    if (!spent) return meals.next(null)
+    next = spent.next
     handfuls++
     const shot = handful(s, open, random)
     strew(shot)
@@ -41,11 +48,15 @@ export function seedPlay({ s, player, meals, inside = () => false, carried = () 
   }
   function step(dt) {
     if (!throwing()) return false
+    if (pending && (!meals.treat(likes) || !outside())) {
+      leave()
+      return true
+    }
     s.strewing += dt
     if (pending && s.strewing >= strewAt) release()
     // The empty packet is seen once the hand is back.
     if (!borrowed && !throwing() && next && s.food === seedId && !s.foodLeft) meals.next(next)
     return true
   }
-  return { target, use, step, throwing, get handfuls() { return handfuls }, status: () => ({ handfuls, throwing: throwing(), ready: target() }) }
+  return { target, use, step, leave, throwing, get handfuls() { return handfuls }, status: () => ({ handfuls, throwing: throwing(), ready: target() }) }
 }

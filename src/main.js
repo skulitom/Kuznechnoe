@@ -1499,6 +1499,7 @@ function leave({ keepWalk = false } = {}) {
   // A map keeps the last pose for friends. A walk link can start the
   // next walk before another simulation step. Let go before either.
   heavy?.release()
+  seeds?.leave()
   views.remember(player)
   if (phone?.isOpen() || readingRailMap() || readingNotebook() || usingComputer()) modal.close()
   world?.tv.unload()
