@@ -1,5 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { PerspectiveCamera } from 'three'
+import { walker } from '../src/walk.js'
+import { worldCamera } from '../src/worldCamera.js'
 import { playgrounds } from '../src/playgrounds.js'
 import { benchAngle } from '../src/playgroundPlan.js'
 import { rides, pointOn, seatAt, turn } from '../src/ridePlan.js'
@@ -86,6 +89,61 @@ test('a simultaneous claim keeps one occupant and returns the other to open grou
   a.see()
   for (let i = 0; i < 100; i++) a.step(-1)
   assert.ok(Math.abs(a.s.seat.play.q) > .02)
+})
+
+test('simultaneous riders keep every seat on one roundabout and settle in a single exchange', () => {
+  for (const seats of [[0, 0, 0, 0], [1, 1, 3, 3], [3, 2, 2, 2]]) {
+    const party = seats.map((seat, slot) => visitor(slot, 'roundabout', seat))
+    for (const p of party) p.use('sit')
+    // Nobody has heard back yet. Deliver the four poses in reverse order.
+    for (const p of party) p.see(...party.slice().reverse())
+    for (const p of party) p.step()
+    const after = party.map(p => p.send().play.seat)
+    assert.deepEqual([...after].sort(), [0, 1, 2, 3])
+    seats.forEach((seat, slot) => {
+      if (seats.indexOf(seat) === slot) assert.equal(after[slot], seat)
+    })
+    for (const p of party) p.see(...party)
+    for (let i = 0; i < 40; i++) for (const p of party) p.step(-1)
+    for (const p of party) {
+      assert.equal(p.s.seat.play.seat, after[p.slot])
+      assert.deepEqual(p.events, ['sit'])
+    }
+  }
+})
+
+test('a simultaneous seesaw start fills the opposite end and leaves the third player on the ground', () => {
+  const a = visitor(0, 'seesaw', 1), b = visitor(1, 'seesaw', 1), c = visitor(2, 'seesaw', 1)
+  for (const p of [a, b, c]) p.use('sit')
+  for (const p of [a, b, c]) p.see(c, b, a)
+  for (const p of [a, b, c]) p.step()
+  assert.equal(a.send().play.seat, 1)
+  assert.equal(b.send().play.seat, 0)
+  assert.ok(!c.send().play)
+  assert.deepEqual(c.events, ['sit', 'lost'])
+  assert.ok(Math.hypot(a.s.x - b.s.x, a.s.z - b.s.z) > 2.5)
+})
+
+test('a late claim continues from the camera mid-glide, including when no seat is free', () => {
+  for (const key of ['hillLeft', 'seesaw', 'roundabout']) {
+    const first = visitor(0, key), { s, others } = visitor(1, key)
+    Object.assign(s, { season: 1, bob: 0 })
+    const player = walker({ buildings: [], lakes: [], roads: [] }, s, false, H, H)
+    const camera = new PerspectiveCamera()
+    const view = worldCamera(camera, { H, floor: player.surface, cats: { draw: () => 65 } })
+    const yard = playgrounds({ s, H, player, friends: () => others, slot: () => 1 })
+    first.use('sit')
+    assert.ok(yard.use(yard.target()))
+    s.seatMotion.remaining = .72
+    view.place(s, 0)
+    const position = camera.position.clone(), angle = camera.quaternion.clone()
+    others.push(first.send())
+    yard.step(0)
+    assert.equal(s.seat?.play?.seat, key === 'hillLeft' ? undefined : 1)
+    view.place(s, 0)
+    assert.ok(camera.position.distanceTo(position) < .001, key)
+    assert.ok(camera.quaternion.angleTo(angle) < .001, key)
+  }
 })
 
 test('one push over a repeated relay makes one impulse on the right swing', () => {

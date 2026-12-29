@@ -147,14 +147,24 @@ export function playgrounds({ s, player, H, hinges, friends = () => [], slot = (
     const free = choices.filter(at => !player.start(at.x, at.z, 0).error)
     return free.find(at => friends().every(p => gap(at, p) > .62)) ?? free[0] ?? exit
   }
+  // Glide starts at the seat centre. Carry through the actual camera
+  // position, even if we were still sitting down when a claim arrived.
+  function fromSeat(change) {
+    const eye = rideView(s.seat), old = s.seatMotion
+    const left = old?.remaining ?? 0, blend = left * left * (3 - 2 * left)
+    change()
+    const motion = s.seatMotion
+    if (!motion) return
+    for (const k of ['dx', 'dy', 'dz']) motion[k] += eye[k] * (1 - left) + (old?.[k] ?? 0) * blend
+    if (old) {
+      motion.turn = turn(motion.turn + old.turn * blend)
+      motion.tilt += old.tilt * blend
+    }
+  }
   function leave() {
     if (!s.seat?.play) return false
     s.seat.exit = landing(s.seat)
-    const eye = rideView(s.seat)
-    player.toggleSeat()
-    // glide starts at the seat centre. Preserve the camera offset on
-    // the way out, especially when jumping off a moving swing.
-    if (s.seatMotion) for (const k of ['dx', 'dy', 'dz']) s.seatMotion[k] += eye[k]
+    fromSeat(() => player.toggleSeat())
     tap = 0
     return true
   }
@@ -177,6 +187,34 @@ export function playgrounds({ s, player, H, hinges, friends = () => [], slot = (
     const m = motion(p.key), old = m.riders[p.seat]
     if (!old || who < old.slot) m.riders[p.seat] = { play: p, slot: who, away }
   }
+  // Several people can pick the same seat before any of them sees a
+  // companion sit. Keep the original winners in place. In slot order,
+  // give everyone else the nearest empty seat on that same board.
+  function moveOver(m, mine, others) {
+    const ride = rides[m.key]
+    if (ride.count < 2) return false
+    const spare = Array.from({ length: ride.count }, (_, i) => i).filter(i => !m.riders[i])
+    if (!spare.length) return false
+    const waiting = others.filter(p => {
+      const play = latest(p).play
+      return p.slot < slot() && play?.key === m.key && m.riders[play.seat].slot !== p.slot
+    }).sort((a, b) => a.slot - b.slot)
+    if (waiting.length >= spare.length) return false
+    function reserve(seat) {
+      const distance = i => Math.min(abs(i - seat), ride.count - abs(i - seat))
+      spare.sort((a, b) => distance(a) - distance(b) || a - b)
+      return spare.shift()
+    }
+    for (const p of waiting) reserve(latest(p).play.seat)
+    fromSeat(() => {
+      mine.seat = reserve(mine.seat)
+      const at = seatAt(mine, floor(ride))
+      player.rest({ ...at, play: mine, pitch: s.pitch, exit: s.seat.exit })
+    })
+    claim(mine, slot(), s.busy === 'away')
+    return true
+  }
+
   function step(dt, right = 0, back = 0) {
     const mine = s.seat?.play, others = friends()
     if (!mine && !s.nudge && !moving.size && !nudges.size && !others.some(p => latest(p).play)) return false
@@ -199,9 +237,12 @@ export function playgrounds({ s, player, H, hinges, friends = () => [], slot = (
       if (input !== mine.input) changed = true
       mine.input = input
       claim(mine, slot(), s.busy === 'away')
-      if (moving.get(mine.key).riders[mine.seat].slot !== slot()) {
-        leave()
-        blocked()
+      const m = moving.get(mine.key)
+      if (m.riders[mine.seat].slot !== slot()) {
+        if (!moveOver(m, mine, others)) {
+          leave()
+          blocked()
+        }
         changed = true
       }
     }
