@@ -658,6 +658,53 @@ test('a nearby rider offers a packed slider only for E and still needs room behi
   assert.ok(b.s.ride.disc && b.s.ride.own)
 })
 
+test('passengers and disc trains follow the rider shown in the same frame', () => {
+  for (const make of [sledId, discId]) {
+    const game = hill(make === sledId ? 2 : 4, .21), [first, ...rest] = game.everybody
+    for (const me of game.everybody) {
+      Object.assign(me.s, { food: !me.slot || make === discId ? make : null, x: 0, z: me.slot * .92 })
+      assert.ok(me.s.food ? me.play.press() : me.play.join())
+      game.tell()
+      game.run(.3)
+    }
+    first.play.press()
+    // Slow frames, with a new position every other frame.
+    for (let i = 0; i < 65; i++) {
+      if (i % 2 === 0) game.tell()
+      for (const me of game.everybody) {
+        me.play.drive(.08, me === first ? .16 * sin(i * .2) : 0, 0)
+        me.play.step(.08)
+      }
+      for (const me of rest) {
+        const front = me.play.shown(me.others.find(p => p.slot === me.slot - 1)), f = ahead(front.seatYaw)
+        assert.equal(me.s.ride.at, front.slot)
+        const reach = make === discId ? grasp : 0
+        const gap = hypot(me.s.x - front.x + reach * f.x, me.s.z - front.z + reach * f.z)
+        assert.ok(abs(gap - (make === discId ? arms : behind)) < .001, make + ' gap ' + gap)
+      }
+    }
+  }
+})
+
+test('the middle disc can let go between following and drawing the train', () => {
+  const game = hill(3), [a, b, c] = game.everybody
+  for (const me of game.everybody) {
+    Object.assign(me.s, { food: discId, x: 0, z: me.slot })
+    assert.equal(me.play.press(), me.slot ? 'train' : 'sit')
+    game.tell()
+    game.run(.3)
+  }
+  a.play.press()
+  game.run(1)
+  c.play.drive(.05, 0, 0)
+  assert.equal(b.play.press(), 'go')
+  game.tell()
+  c.play.step(.05)
+  assert.equal(c.play.sleds.length, 3)
+  assert.equal(c.s.ride.at, b.slot)
+  assert.ok(c.play.sleds.every(p => Number.isFinite(p.x + p.z)))
+})
+
 test('three on their discs hold on to each other all the way down, and whoever lets go slides on alone', () => {
   const game = hill(3), [a, b, c] = game.everybody
   for (const [i, me] of game.everybody.entries()) Object.assign(me.s, { food: discId, x: 0, z: 1.3 * i })

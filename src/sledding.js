@@ -14,6 +14,7 @@ export function sledPlay({ s, player, friends = () => [], slot = () => 0, indoor
   // you hold on to. Then `tail` is your own disc.
   let r = null, lead = null, tail = null, seat = null, kick = 0, shove = 0, time = 0, wasBack = false, from = null, joined = 0, told = '', runs = 0, start = null, rushed = 0, strain = 0
   const towed = new Map(), seen = new Map(), trails = new Map(), walks = new Map(), log = trackLog(), sleds = []
+  const advanced = new Map()
   s.ride = null
 
   const winter = () => s.season === 3
@@ -329,9 +330,10 @@ export function sledPlay({ s, player, friends = () => [], slot = () => 0, indoor
   }
   function follow(dt, right, back, pull) {
     // As on a bicycle, simultaneous claims go to the lower slot once both poses arrive.
-    const taken = next(lead, slot())
+    const taken = next(lead, slot()), p = friends().find(p => p.slot === lead)
+    if (p) advanceFriend(p, dt)
     if (tail) return taken ? !!letGo() : hang(dt, right, back, pull)
-    const p = friends().find(p => p.slot === lead), at = riderAt(lead)
+    const at = riderAt(lead)
     // Thrown off together. The news of it can come a moment after the stop.
     rushed = max(s.ride.speed, rushed - 6 * dt)
     const thrown = p?.sweep != null && rushed > 2.5
@@ -434,6 +436,38 @@ export function sledPlay({ s, player, friends = () => [], slot = () => 0, indoor
     towed.set(key, at)
     return at
   }
+  // drive() moves the local passenger before step() draws the sleds.
+  // Advance every rider ahead of us first and reuse that same position
+  // when drawing. A new pose may change a passenger into a driver in between.
+  function advanceFriend(p, dt) {
+    const role = owns(p) ? 'driver' : holds(p) ? 'train' : has(p) && !p.climbing ? 'rope' : 'other'
+    if (advanced.get(p.slot) === role) return role
+    advanced.set(p.slot, role)
+    if (role === 'driver') {
+      // Whoever has just let go keeps the way they had.
+      const was = trails.get(p.slot), at = chase(seen.get(p.slot) ?? (was && { ...was, vx: was.wx, vz: was.wz, vy: 0, spin: 0, since: 0, last: p }), p, dt)
+      const { tip, bank, y } = lies(at, p.y)
+      const k = min(1, 14 * dt), air = at.y - y > .12
+      at.tip = (at.tip ?? tip) + ((air ? at.tip ?? 0 : tip) - (at.tip ?? tip)) * k
+      at.bank = (at.bank ?? bank) + ((air ? 0 : bank) - (at.bank ?? bank)) * k
+      at.air = air
+      seen.set(p.slot, at)
+      towed.set(p.slot, { x: at.x, y: at.y, z: at.z, yaw: at.yaw, tip: at.tip, bank: at.bank, moved: 0, pace: 0 })
+    } else {
+      seen.delete(p.slot)
+      if (role === 'rope') pulled(p.slot, p, dt, p.y)
+      if (rides(p)) {
+        const front = friends().find(friend => friend.slot === p.ride)
+        if (front) advanceFriend(front, dt)
+      }
+    }
+    if (role === 'train') {
+      const spot = spotOf(p.ride) ?? { x: p.x, y: p.y, z: p.z, yaw: p.seatYaw }, old = trails.get(p.slot), at = trail(old, spot, dt), { y, tip, bank } = lies(at, spot.y), k = min(1, 14 * dt)
+      Object.assign(at, { y, tip: old ? old.tip + (tip - old.tip) * k : tip, bank: old ? old.bank + (bank - old.bank) * k : bank })
+      trails.set(p.slot, at)
+    } else trails.delete(p.slot)
+    return role
+  }
   function show(key, at, more) {
     const open = winter() && !indoors(at.x, at.z), ground = open ? max(player.snowGround(at.x, at.z), snowAt(at.x, at.z)) : 0
     sleds.push({ key, x: at.x, y: at.y, z: at.z, yaw: at.yaw, tip: at.tip ?? 0, bank: at.bank ?? 0, speed: 0, skid: 0, ...more })
@@ -465,38 +499,21 @@ export function sledPlay({ s, player, friends = () => [], slot = () => 0, indoor
       here.add('me')
     }
     for (const p of friends()) {
-      if (owns(p)) {
-        // Whoever has just let go keeps the way they had.
-        const was = trails.get(p.slot), at = chase(seen.get(p.slot) ?? (was && { ...was, vx: was.wx, vz: was.wz, vy: 0, spin: 0, since: 0, last: p }), p, dt)
-        const { tip, bank, y } = lies(at, p.y)
-        const k = min(1, 14 * dt), air = at.y - y > .12
-        at.tip = (at.tip ?? tip) + ((air ? at.tip ?? 0 : tip) - (at.tip ?? tip)) * k
-        at.bank = (at.bank ?? bank) + ((air ? 0 : bank) - (at.bank ?? bank)) * k
-        seen.set(p.slot, at)
-        towed.set(p.slot, { x: at.x, y: at.y, z: at.z, yaw: at.yaw, tip: at.tip, bank: at.bank, moved: 0, pace: 0 })
-        show(p.slot, at, { make: makeOf(p), ridden: true, on: winter() && player.sled.ice(at.x, at.z) ? 'ice' : snowy, speed: hypot(at.vx, at.vz), heels: p.heels, air: air ? 1 : 0, vx: at.vx, vz: at.vz })
+      const role = advanceFriend(p, dt)
+      if (role === 'driver') {
+        const at = seen.get(p.slot)
+        show(p.slot, at, { make: makeOf(p), ridden: true, on: winter() && player.sled.ice(at.x, at.z) ? 'ice' : snowy, speed: hypot(at.vx, at.vz), heels: p.heels, air: at.air ? 1 : 0, vx: at.vx, vz: at.vz })
         here.add(p.slot)
-      } else if (has(p) && !p.climbing) {
-        const at = pulled(p.slot, p, dt, p.y)
+      } else if (role === 'rope') {
+        const at = towed.get(p.slot)
         show(p.slot, at, { make: sledId, rope: true, on: snowy, speed: at.pace })
         here.add(p.slot)
-      }
-      if (!owns(p)) seen.delete(p.slot)
-      if (!holds(p)) trails.delete(p.slot)
-    }
-    // Along each train from the front, so that everybody follows the place
-    // where the one before them is now.
-    for (let left = friends().filter(holds), some = true; left.length && some;) {
-      const rest = left.filter(p => left.some(q => q.slot === p.ride))
-      some = rest.length < left.length
-      for (const p of left) if (!rest.includes(p)) {
-        const spot = spotOf(p.ride) ?? { x: p.x, y: p.y, z: p.z, yaw: p.seatYaw }, old = trails.get(p.slot), at = trail(old, spot, dt), { y, tip, bank } = lies(at, spot.y), k = min(1, 14 * dt)
-        Object.assign(at, { y, tip: old ? old.tip + (tip - old.tip) * k : tip, bank: old ? old.bank + (bank - old.bank) * k : bank })
-        trails.set(p.slot, at)
+      } else if (role === 'train') {
+        const at = trails.get(p.slot)
         show(p.slot, at, { make: discId, ridden: true, on: winter() && player.sled.ice(at.x, at.z) ? 'ice' : snowy, speed: hypot(at.wx, at.wz), skid: min(1, abs(sin(at.bent)) * hypot(at.wx, at.wz) / 5), heels: p.heels, vx: at.wx, vz: at.wz })
       }
-      left = rest
     }
+    advanced.clear()
     for (const who of walks.keys()) if (!friends().some(p => p.slot === who)) walks.delete(who)
     keepBack()
     for (const key of towed.keys()) if (!here.has(key) && !(key === 'me' && r)) towed.delete(key)
