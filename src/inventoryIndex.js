@@ -97,11 +97,20 @@ export function showIndex(root, grid, icon, choose, cancel, state = {}) {
     input.focus({ preventScroll: true })
     if (state.caret != null) input.setSelectionRange(state.caret, state.caret)
   } else focus(visible.find(row => row.item.id === state.at) ?? visible[0])
+  // Clicking the count or empty results must not focus the bag behind us.
+  menu.onmousedown = e => {
+    if (!e.target.closest('input,button')) e.preventDefault()
+  }
   menu.onkeydown = e => {
     // Typing and navigating this index must never remap a slot or use it.
     e.stopPropagation()
     if (e.isComposing || e.ctrlKey || e.altKey || e.metaKey) return
-    if (e.key === 'Escape') {
+    if (e.key === 'Tab') {
+      e.preventDefault()
+      const stops = [input, menu.querySelector('[data-close-actions]'), ...visible.map(row => row.button)]
+      const next = stops.indexOf(e.target) + (e.shiftKey ? -1 : 1)
+      stops[(next + stops.length) % stops.length].focus()
+    } else if (e.key === 'Escape') {
       e.preventDefault()
       cancel()
     } else if (e.target === input) {

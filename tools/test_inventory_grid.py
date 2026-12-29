@@ -38,6 +38,34 @@ def interrupt_drag(p):
             p.keyboard.press('Escape')
 
 
+def search_keys(p):
+    cells = p.locator('.slots > .slot')
+    layout = 'tiles => tiles.map(t => [t.dataset.item, t.dataset.key])'
+    before = cells.evaluate_all(layout)
+    p.focus('.slots > .slot[data-item=alenka]')
+    p.keyboard.press('/')
+    field = p.locator('.bagIndex input')
+    field.fill('zzzz')
+    p.locator('.bagEmpty').click()
+    p.keyboard.press('8')
+    assert field.input_value() == 'zzzz8'
+    # With no results the close button is the last stop in the search.
+    for key in ('Tab', 'Tab', '9'):
+        p.keyboard.press(key)
+    assert field.input_value() == 'zzzz89'
+    field.fill('')
+    p.keyboard.press('Shift+Tab')
+    assert p.locator('.bagResults [data-result]').last.evaluate('b => b === document.activeElement')
+    p.keyboard.press('Tab')
+    assert p.locator('.bagIndex input:focus').count()
+    field.blur()
+    p.keyboard.press('8')
+    assert p.locator('.bagIndex').count()
+    assert cells.evaluate_all(layout) == before
+    p.keyboard.press('Escape')
+    assert not p.locator('.bagIndex').count()
+
+
 def grid(p, touch=False):
     def slot(n):
         return f'.slots > .slot:nth-child({n})'
@@ -91,6 +119,7 @@ def grid(p, touch=False):
     assert p.locator('.slots > .slot[data-key]').count() <= 10
     if not touch:
         interrupt_drag(p)
+        search_keys(p)
     for name in ['rockets', 'alenka', 'sparklers']:
         p.click(item(name))
         if p.locator('.itemMenu').is_visible():

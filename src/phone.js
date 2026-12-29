@@ -1700,6 +1700,8 @@ export function makePhone({ modal, dialog, icon: drawIcon, inspectItem, turnStam
     if (page !== 'inventory' || modal.querySelector('[data-inspection]')) return
     if (e.isComposing || e.target?.isContentEditable || /^(INPUT|SELECT|TEXTAREA)$/.test(e.target?.tagName)) return
     const menu = modal.querySelector('.itemMenu')
+    // A browser can blur the search field without closing the index.
+    if (menu?.classList.contains('bagIndex') && e.key !== 'Escape') return
     if (moving) return moving.key(e, finishMove)
     if (!planning && e.code === 'Slash' && !e.altKey && !e.ctrlKey && !e.metaKey) {
       e.preventDefault()
