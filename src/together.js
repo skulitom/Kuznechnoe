@@ -1397,7 +1397,7 @@ export function together({ lobby, journal, bagSaved, keepSky, watch, world, s, p
   }
   // Something may stand where I do now.
   function clearWay() {
-    if (s.mode === 'walk') player.giveWay()
+    if (s.mode === 'walk') player.giveWay(undefined, others)
     invalidate()
   }
   function goHome() {
@@ -1661,7 +1661,7 @@ export function together({ lobby, journal, bagSaved, keepSky, watch, world, s, p
       for (const [i, way] of turned) party.turnDoor(i, way)
       if (swinging > 0) {
         swinging -= dt
-        if (s.mode === 'walk' && player.giveWay()) {
+        if (s.mode === 'walk' && player.giveWay(undefined, others)) {
           party.moved()
           invalidate()
         }

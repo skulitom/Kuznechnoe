@@ -5,9 +5,10 @@ import { flatBlocked, flatStep, studySleepers } from '../src/flatPlan.js'
 import { occupiedBedding, studySleeper, studyWake } from '../src/flatSeats.js'
 import { studyBedding } from '../src/flatStudy.js'
 import { play } from '../src/gameMode.js'
-import { partySize } from '../src/partyPlayers.js'
+import { partySize, roundPose } from '../src/partyPlayers.js'
 import { sampler } from '../src/paving.js'
 import { flatRoom, rise, stairBay, stairBlocked } from '../src/stairPlan.js'
+import { spot } from '../src/teaPlan.js'
 import { walker } from '../src/walk.js'
 import { passOn, position, readPosition, shorten } from '../src/walkParty.js'
 import { walkView } from '../src/walkView.js'
@@ -86,6 +87,65 @@ test('a returning sleeper cannot trap a walker where the sofa pulls out', t => {
   assert.ok(w.giveWay())
   assert.equal(flatRoom(s.x, s.z), 'computer')
   assert.ok(!stairBlocked(s.x, s.z, s))
+})
+
+test('the unfolding sofa leaves room for a third visitor, even before the latest pose is drawn', t => {
+  play('tuesday')
+  t.after(() => play('explore'))
+  const { s, w, pose } = sleeper(1)
+  w.toggleSeat()
+  const start = spot([4.31, -2.86]), guest = { ...spot([4.98, -2.86]), slot: 2 }
+  const away = { ...guest, x: guest.x + 3 }
+  assert.ok(!stairBlocked(start.x, start.z, s))
+  s.sleepers = occupiedBedding(null, [pose])
+  assert.ok(stairBlocked(start.x, start.z, s) && !stairBlocked(guest.x, guest.z, s))
+  for (const other of [guest, { ...away, told: guest }, { ...guest, told: away }]) {
+    Object.assign(s, start)
+    assert.ok(w.giveWay(undefined, [pose, other]))
+    assert.equal(flatRoom(s.x, s.z), 'computer')
+    assert.ok(!stairBlocked(s.x, s.z, s))
+    assert.ok(Math.hypot(s.x - guest.x, s.z - guest.z) >= .6)
+  }
+})
+
+test('the narrow gaps at the ends of the sofa are never landing places', t => {
+  play('tuesday')
+  t.after(() => play('explore'))
+  const { s, w, pose } = sleeper(1)
+  w.toggleSeat()
+  for (const unfolded of [false, true]) for (const chairSlide of [0, .5, 1]) {
+    assert.ok(flatBlocked(4.02, -3.32, unfolded, 1, { chairSlide }))
+    assert.ok(flatBlocked(3.7, -.94, unfolded, 1, { chairSlide }))
+  }
+  Object.assign(s, spot([4.31, -2.86]))
+  s.sleepers = occupiedBedding(null, [pose])
+  const visitor = { ...spot([4.98, -2.21]), slot: 2 }
+  assert.ok(w.giveWay(undefined, [pose, visitor]))
+  assert.ok(!stairBlocked(s.x, s.z, s))
+  assert.equal(flatRoom(s.x, s.z), 'computer')
+  // The floor between the sofa and the door is connected. The space
+  // between the desk and the back of the bed is closed off by the chair.
+  assert.ok(Math.hypot(s.x - visitor.x, s.z - visitor.z) >= .6)
+})
+
+test('two friends clear the unfolding sofa before either sees the other move', t => {
+  play('tuesday')
+  t.after(() => play('explore'))
+  const { s, w, pose } = sleeper(1)
+  w.toggleSeat()
+  const a = spot([4.31, -2.86]), b = spot([4.31, -2.1]), visitor = spot([5.18, -2.48])
+  const seen = ({ x, z, y }, slot) => ({ x: roundPose(x), z: roundPose(z), y, slot })
+  assert.ok(!stairBlocked(a.x, a.z, s) && !stairBlocked(b.x, b.z, s))
+  s.sleepers = occupiedBedding(null, [pose])
+  const arrived = [visitor]
+  for (const [origin, friend, slot] of [[a, b, 2], [b, a, 0]]) {
+    Object.assign(s, origin)
+    assert.ok(w.giveWay(undefined, [pose, seen(friend, slot), seen(visitor, 3)]))
+    assert.ok(!stairBlocked(s.x, s.z, s))
+    assert.equal(flatRoom(s.x, s.z), 'computer')
+    assert.ok(arrived.every(p => Math.hypot(s.x - p.x, s.z - p.z) >= .6))
+    arrived.push({ x: s.x, z: s.z })
+  }
 })
 
 test('the sofa folds back and each quilt disappears as its owner gets up', () => {

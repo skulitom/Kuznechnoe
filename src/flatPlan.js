@@ -262,6 +262,9 @@ const shaped = new Set(['coffee', 'corner', 'console', 'balconyPlant', 'basin', 
 const boxes = Object.entries(furniture).filter(([name]) => !shaped.has(name))
   .map(([name, [l, a, r, b]]) => ({ l, a, r, b, room: slim.has(name) ? 0.16 : 0.21, sofa: name === 'sofaBed',
     chair: chairs.find(c => c.name === name) }))
+// The gaps at the ends of the study sofa are cut off by the desk,
+// chair and walls. A landing there has no way back to the doorway.
+boxes.push({ l: furniture.sofaBed[0], a: furniture.desk[3], r: furniture.sofaBed[2], b: rooms.computer[3] })
 // Keep the back of the bowed console, the panel behind the toilet and the
 // projecting hardware separate from the larger pieces they belong to.
 boxes.push({ l: 2.855, a: 6.009, r: 3.14, b: 7.011 },

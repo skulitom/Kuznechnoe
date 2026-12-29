@@ -1107,28 +1107,31 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       s.z = spot.z
     }))
   }
+  function floorPositions(people, base) {
+    return people.flatMap(p => p.told ? [p, p.told] : [p])
+      .filter(p => p.y == null || Math.abs(p.y - base) <= 1.2)
+  }
+  function gap(positions, x, z) {
+    let space = Infinity
+    for (const p of positions) {
+      const distance = Math.hypot(p.x - x, p.z - z)
+      if (distance < space) space = distance
+    }
+    return space
+  }
   // Someone can walk into the exit long after the seat was chosen.
   // Look for one clear step from there, without crossing furniture,
   // changing floors or sending the walker off an edge.
   function clearSeatExit(people, seat) {
     const onTop = Number.isFinite(roofY)
     const base = onTop ? roofY : surface(s.x, s.z)
-    const positions = people.flatMap(p => p.told ? [p, p.told] : [p])
-      .filter(p => p.y == null || Math.abs(p.y - base) <= 1.2)
-    const gap = (x, z) => {
-      let space = Infinity
-      for (const p of positions) {
-        const distance = Math.hypot(p.x - x, p.z - z)
-        if (distance < space) space = distance
-      }
-      return space
-    }
+    const positions = floorPositions(people, base)
     const room = roomAt(s.x, s.z), yaw = seat.exit.yaw ?? s.yaw
     // The strip between the roof bench and the edge is narrow. Step along
     // the plank whichever way the sitter has turned their head.
     const directions = onTop ? 2 : 24, steps = onTop ? 9 : 6
     const find = (x0, z0) => {
-      if (gap(x0, z0) >= .6) return { x: x0, z: z0 }
+      if (gap(positions, x0, z0) >= .6) return { x: x0, z: z0 }
       let best = .6, spot
       for (let i = 0; i < directions && best < 1; i++) {
         const angle = onTop ? seat.yaw + (i ? -1 : 1) * Math.PI / 2 :
@@ -1139,7 +1142,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
             if (Math.abs(roof.height(x, z, false, base + .25) - base) > .25 || obstacle(x, z, true, base + .08)) break
           } else if (obstacle(x, z) || Math.abs(surface(x, z) - base) > .4 || roomAt(x, z) !== room ||
               (s.season === 3 ? holeAt(x, z, .5) : waterAt(x, z))) break
-          const space = gap(x, z)
+          const space = gap(positions, x, z)
           if (space > best) {
             best = space
             spot = { x, z }
@@ -1191,7 +1194,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
         s.pitch = seat.pitch
       } else {
         // A friend may have moved a chair into the place we stood before sitting.
-        if (hasStairs && stairStep === flatStep && stairBlocked(s.x, s.z, s)) giveWay()
+        if (hasStairs && stairStep === flatStep && stairBlocked(s.x, s.z, s)) giveWay(undefined, walkers(other))
         if (guests.length) clearSeatExit(guests, previous)
         if (destination.yaw != null) s.yaw = destination.yaw
         if (destination.pitch != null) s.pitch = destination.pitch
@@ -2450,7 +2453,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
           if (s.swimming && !reduced && vy < -5) plunge = Math.min(0.6, -0.045 * vy)
         } else if (airborne) {
           footPhase = 0
-          if (!Number.isFinite(roofY) && giveWay(ground + stepHeight)) ground = surface(s.x, s.z)
+          if (!Number.isFinite(roofY) && giveWay(ground + stepHeight, friends)) ground = surface(s.x, s.z)
           if (vy < -2) {
             icy = onIce(ground)
             feel(ground)
@@ -2589,19 +2592,61 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
   // Whether the way to a free place nearby leads through no wall of a room.
   const roomAt = (x, z) => room(x, surface(x, z) + .1, z)?.name, sameRoom = (x, z) => roomAt(x, z) === roomAt(s.x, s.z)
   // Step out of the way of a door that a friend swings into you, or of a wall you fell against.
-  function giveWay(clearance) {
+  function giveWay(clearance, people = []) {
     if (s.seat || s.hang || !obstacle(s.x, s.z, true, clearance)) return false
     const base = surface(s.x, s.z)
-    for (let r = .04; r < 1.4; r += .05) {
-      for (let i = 0; i < 20; i++) {
-        const x = s.x + r * Math.sin(i * Math.PI / 10), z = s.z - r * Math.cos(i * Math.PI / 10)
-        if (obstacle(x, z, true, clearance) || waterAt(x, z) || Math.abs(surface(x, z) - base) > .4 || !sameRoom(x, z)) continue
-        s.x = x
-        s.z = z
-        return true
+    let positions = floorPositions(people, base)
+    // The sofa can push us across its own footprint, but never through
+    // the chair by the desk. Check the way as it was before it opened.
+    const folded = hasStairs && s.stairStep === flatStep && s.sleepers && flatRoom(s.x, s.z) === 'computer'
+      ? { ...s, sleepers: 0 } : null
+    const displaced = p => p.seatYaw == null && stairBlocked(p.x, p.z, s) && !stairBlocked(p.x, p.z, folded)
+    const pullout = folded && displaced(s)
+    const reachable = (from, x, z, r) => {
+      if (!pullout) return true
+      if (flatRoom(x, z) !== 'computer') return false
+      for (let a = .02; a < r; a += .02) {
+        if (stairBlocked(from.x + (x - from.x) * a / r, from.z + (z - from.z) * a / r, folded)) return false
+      }
+      return true
+    }
+    // Prefer the nearest clear place. If the room is packed, get out of
+    // the furniture where there is the most space between people.
+    const directions = pullout ? 60 : 20
+    const find = from => {
+      let best = -1, spot
+      for (let r = .04; r < 1.4; r += .05) {
+        for (let i = 0; i < directions; i++) {
+          const angle = i * 2 * Math.PI / directions
+          const x = from.x + r * Math.sin(angle), z = from.z - r * Math.cos(angle)
+          const space = gap(positions, x, z)
+          if (space <= best || obstacle(x, z, true, clearance) || waterAt(x, z) ||
+              Math.abs(surface(x, z) - base) > .4 || !sameRoom(x, z) || !reachable(from, x, z, r)) continue
+          best = space
+          spot = { x, z }
+          if (best >= .6) return spot
+        }
+      }
+      return spot
+    }
+    // Two people may need to move before either new position arrives.
+    // Reserve the same places in the same order from their reported poses.
+    let from = s
+    if (pullout && positions.some(displaced)) {
+      from = { x: roundPose(s.x), z: roundPose(s.z) }
+      const moving = people.map(p => p.told ?? p).filter(p => positions.includes(p) && displaced(p))
+      positions = positions.filter(p => !displaced(p))
+      moving.push(from)
+      moving.sort((a, b) => a.x - b.x || a.z - b.z)
+      for (const p of moving) {
+        if (p === from) break
+        const next = find(p)
+        if (next) positions.push(next)
       }
     }
-    return false
+    const spot = find(from)
+    if (spot) Object.assign(s, spot)
+    return !!spot
   }
   // Where there is no room for a body between two roofs, their rims carry it.
   function rims(x, z, feet) {
