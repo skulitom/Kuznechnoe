@@ -318,7 +318,7 @@ function climber(x, z) {
   roof.face(corners)
   const p = walker(town, s, true, H, H, [], roof)
   p.reset()
-  return { s, p }
+  return { s, p, roof }
 }
 
 test('nobody gets onto the hut alone, but a friend on their shoulders does and lets the ladder down', () => {
@@ -374,6 +374,69 @@ test('the ladder leads up onto the roof, and there are two places on the bench',
   assert.ok(p.onRoof, 'standing up does not drop them through the roof')
   s.yaw += PI
   assert.ok(p.seatAction([mine]), 'the other half is still free')
+})
+
+function onBench(offset = 0, others) {
+  const { p, s, roof } = climber(plank.x + sin(plank.a) * .5 + cos(plank.a) * offset,
+    plank.z - cos(plank.a) * .5 + sin(plank.a) * offset)
+  p.standOnRoof(hutTop)
+  assert.ok(p.onRoof && p.toggleSeat(others))
+  const pose = position({ ...s, mealAge: Infinity, fling: Infinity }, p)
+  return { s, p, roof, pose }
+}
+
+test('three guests joining a sitter on the railway hut meet up on the roof', () => {
+  const { p, roof, pose } = onBench()
+  const sitter = { ...pose, slot: 0 }
+  assert.ok(sitter.roof && sitter.y > hutTop)
+  const guests = []
+  for (const slot of [1, 2, 3]) {
+    const at = p.beside(sitter, [], slot)
+    assert.ok(at.roof && Math.abs(at.y - hutTop) < .1)
+    for (const d of [-.35, .35]) {
+      assert.ok(Math.abs(roof.height(at.x + d, at.z) - hutTop) < .1)
+      assert.ok(Math.abs(roof.height(at.x, at.z + d) - hutTop) < .1)
+    }
+    assert.deepEqual(p.beside({ ...sitter, yaw: sitter.yaw - PI }, [], slot), at)
+    for (const friend of [sitter, ...guests]) assert.ok(hypot(at.x - friend.x, at.z - friend.z) > .94)
+    guests.push(at)
+  }
+})
+
+test('standing on the railway hut clears a newly occupied exit without stepping off the roof', () => {
+  const { s, p } = onBench()
+  const { exit } = s.seat
+  const friend = { ...exit, roof: true, y: hutTop }
+  s.yaw += PI // Looking back must not send the sitter through the bench.
+  assert.ok(p.toggleSeat([{ ...friend, x: friend.x + 4, told: friend }]))
+  assert.ok(hypot(s.x - friend.x, s.z - friend.z) > .6)
+  assert.ok(Math.abs((s.x - exit.x) * sin(plank.a) - (s.z - exit.z) * cos(plank.a)) < .01)
+  for (let i = 0; i < 15; i++) p.step(.04, 0, 0, false, undefined, false, [friend])
+  assert.ok(p.onRoof && Math.abs(p.surface(s.x, s.z) - hutTop) < .1)
+})
+
+test('neighbours on the roof bench can stand together even if two guests block one end', () => {
+  const a = onBench(-.6), b = onBench(-.6, [a.pose])
+  const { x, z } = a.s.seat.exit
+  const guests = [1, 2.1].map(d => ({ x: x + d * cos(plank.a), z: z + d * sin(plank.a), y: hutTop, roof: true }))
+  a.p.toggleSeat([b.pose, ...guests])
+  b.p.toggleSeat([...guests, a.pose])
+  assert.ok(!a.s.seat && !b.s.seat && a.p.onRoof && b.p.onRoof)
+  assert.ok(hypot(a.s.x - b.s.x, a.s.z - b.s.z) > .6)
+  for (const guest of guests) for (const { s } of [a, b]) assert.ok(hypot(guest.x - s.x, guest.z - s.z) > .6)
+})
+
+test('three sitters stand apart even when rounded positions change the nearest free step', () => {
+  const middle = onBench(.029), left = onBench(-.61, [middle.pose])
+  const right = onBench(.61, [middle.pose, left.pose])
+  const sitters = [middle, left, right]
+  const standing = [{ x: 496.945, z: 512.309, y: hutTop, roof: true }]
+  for (const rider of sitters) {
+    const others = sitters.filter(other => other !== rider).map(other => other.pose)
+    rider.p.toggleSeat([standing[0], ...others])
+    for (const at of standing) assert.ok(hypot(rider.s.x - at.x, rider.s.z - at.z) > .5)
+    standing.push(rider.s)
+  }
 })
 
 test('E takes what is in the middle of the view, and the first in line when two are as close', () => {

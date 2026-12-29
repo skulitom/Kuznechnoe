@@ -5,6 +5,7 @@ const jackets = [0x278db0, 0xeba331, 0xc166ad, 0x459b70]
 const skinTones = [0xdb9f78, 0xe3ad88, 0xc98a62, 0xe6b38f]
 export const skinColor = slot => skinTones[slot] ?? skinTones[0]
 export const partySize = jackets.length
+export const roundPose = n => Math.round(n * 1000) / 1000
 export const canvasColor = 0xb5975a
 export const jacketColor = (slot, state) => {
   if (state?.canvas) return canvasColor

@@ -14,7 +14,7 @@ import { readHelmet } from './powerHousePlan.js'
 import { readScreen } from './screenPlan.js'
 import { sparkLife } from './snowPlay.js'
 import { skies, periods, events } from './conditions.js'
-import { partySize } from './partyPlayers.js'
+import { partySize, roundPose as round } from './partyPlayers.js'
 import { blastCooldown } from './quarry.js'
 import { canPickUp, passes, readThing, writeThing } from './tossPlan.js'
 import { greetings, palReach, signs } from './pals.js'
@@ -64,7 +64,6 @@ export function inviteText(base, code) {
   url.hash = 'together=' + code
   return url.href
 }
-const round = (n) => Math.round(n * 1000) / 1000
 // Send one number for the day and the two things left on this walker's mat.
 // Even an empty plate belongs to a particular morning.
 function breakfastMark(s) {
