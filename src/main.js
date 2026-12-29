@@ -77,6 +77,7 @@ import { fishPlay } from './fishing.js'
 import { basketball } from './basketball.js'
 import { sandcastles } from './sandcastles.js'
 import { playgrounds } from './playgrounds.js'
+import { openRung } from './monkeyBars.js'
 import { rides } from './ridePlan.js'
 import { cyclePlay } from './cycling.js'
 import { sledPlay } from './sledding.js'
@@ -3829,11 +3830,11 @@ function interact(expected, picked) {
       syncJump()
       return
     }
+    el('status').hidden = true
     if (s.hang?.rung) hint('rungs', lastHand() === 'keys'
       ? tr('W / S — по перекладинам · Пробел — спрыгнуть', 'W / S move along the bars · Space drop')
       : tr('Стик вперёд или назад — по перекладинам', 'Stick forward or back to cross the bars'), 4600, 2)
     if (s.binoculars) lowerLens()
-    el('status').hidden = true
     standStill()
     syncJump()
   }
@@ -4239,9 +4240,12 @@ function syncDoor() {
     const name = { belay: tr('Страховать · ', 'Belay ') + who, tie: tr('Привязаться · держит ', 'Tie in · held by ') + who, untie: tr('Отвязаться', 'Untie'), rest: tr('Отпустить верёвку', 'Let go of the rope') }[belay.act]
     showOffer(name, Rope, { pose: belay.act === 'rest' ? 'release' : belay.act })
   } else if (bar) {
+    const rung = s.hang?.rung
     const name = !s.hang ? tr('Повиснуть', 'Hang on')
-      : bar.rung ? bar.rung.end ? tr('Спрыгнуть', 'Drop down') : tr('Перехватить', 'Next rung')
-        : tr('Подтянуться', 'Pull up') + (bar.count ? ' · ' + bar.count : '')
+      : !rung ? tr('Подтянуться', 'Pull up') + (bar.count ? ' · ' + bar.count : '')
+        : rung.end ? tr('Спрыгнуть', 'Drop down')
+          : !rung.stride && !openRung(rung, friends.others) ? tr('Впереди занято', 'Next rung occupied')
+            : tr('Перехватить', 'Next rung')
     showOffer(name, BicepsFlexed, { pose: barPose(s.hang) })
   } else if (edge) {
     const name = tr('Слезть', 'Climb down')

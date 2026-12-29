@@ -4,7 +4,7 @@ import { readHeights, readTown } from './townData.mjs'
 import { walkingTerrain } from '../src/terrainPlan.js'
 import { walker } from '../src/walk.js'
 import { position, readPosition } from '../src/walkParty.js'
-import { frameBars, barHeight, spacing, rungReach } from '../src/monkeyBars.js'
+import { frameBars, barHeight, spacing, openRung, rungReach } from '../src/monkeyBars.js'
 import { eastBars, hallBars, eastRails } from '../src/rungPlan.js'
 import { exerciseRails, field, sportLift } from '../src/stadiumPlan.js'
 import { bars, gymAngle, gymPoint } from '../src/centralPlan.js'
@@ -96,6 +96,12 @@ test('friends share the overhead bars, leave room and can carry on once the way 
   assert.ok(behind.p.useBar(friend))
   for (let i = 0; i < 200; i++) behind.step(-1, [friend])
   assert.equal(behind.s.hang.rung.i, -1)
+  const { rung } = behind.s.hang
+  assert.ok(!openRung(rung, [friend]))
+  assert.ok(!behind.p.useBar([friend]))
+  assert.ok(openRung(rung, [friend], -1))
+  assert.ok(openRung(rung, []))
+  assert.equal(rung.stride, 0)
   for (let i = 0; i < 200; i++) behind.step(-1)
   assert.ok(behind.s.hang.rung.end)
 })

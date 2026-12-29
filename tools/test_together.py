@@ -202,6 +202,34 @@ def playground_walk():
         host.keyboard.press('e')
         for p in pages:
             until(p, "s.baskets.join(',')==='1,0,0,1'")
+
+        # Follow a friend under the Gagarina frame. The next grip opens up
+        # as soon as the other player drops, even when we are standing still.
+        stand(host, '61.12347223,29.87828164,110.741,-11,65', 'Hang on')
+        stand(guest, '61.12347671,29.87825717,110.741,-11,65', 'Hang on')
+        host.keyboard.press('e')
+        until(guest, '!!t.players[0]?.hang')
+        guest.locator('#shopDoor').filter(has_text='Hang on').tap()
+        guest.locator('#status.rideTip').filter(has_text='Stick forward or back').wait_for()
+        guest.locator('#duck[data-pose=release]').filter(has_text='Let go').wait_for()
+        reach = guest.locator('#jump[data-pose=rung]').filter(has_text='Next rung')
+        for rung in [-2, -1]:
+            reach.tap()
+            until(guest, f's.pullUps?.rung==={rung}')
+        guest.locator('#shopDoor').filter(has_text='Next rung occupied').wait_for()
+        reach.tap()
+        guest.evaluate('advanceTime(700)')
+        assert state(guest)['pullUps']['rung'] == -1
+        host.keyboard.press('Space')
+        until(guest, '!t.players[0]?.hang')
+        guest.locator('#shopDoor').filter(has_text='occupied').wait_for(state='hidden')
+        for rung in range(5):
+            reach.tap()
+            until(guest, f's.pullUps?.rung==={rung}')
+        guest.locator('#shopDoor').filter(has_text='Drop down').wait_for()
+        guest.locator('#jump[data-pose=release]').filter(has_text='Let go').tap()
+        until(guest, '!s.pullUps')
+        until(host, '!t.players[0]?.hang')
         assert not errors, errors
         print('Playground passed', flush=True)
     finally:

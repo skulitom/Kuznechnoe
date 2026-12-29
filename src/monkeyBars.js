@@ -40,12 +40,17 @@ export function grabRung(s, surface, terrain, others, rows = frames) {
     crouch: max(0, 2.33 - rise), rung: { frame, i, dir, stride: 0, end: i === (dir > 0 ? last : first) } }
 }
 
+// Read the same clearance for the prompt and the actual reach. A friend
+// can move out of the way without us moving or pressing anything.
+export function openRung(r, others, forward = 1) {
+  const stride = forward * r.dir, i = r.i + stride
+  return i >= r.frame.first && i <= r.frame.last && clear(r.frame, r.frame.point(i), others, r.dir, stride)
+}
+
 export function nextRung(hang, others, forward = 1) {
   const r = hang.rung
-  if (r.stride) return false
-  const stride = forward * r.dir, i = r.i + stride
-  if (i < r.frame.first || i > r.frame.last || !clear(r.frame, r.frame.point(i), others, r.dir, stride)) return false
-  r.stride = stride
+  if (r.stride || !openRung(r, others, forward)) return false
+  r.stride = forward * r.dir
   hang.time = .0001
   return true
 }
