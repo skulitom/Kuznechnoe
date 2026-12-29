@@ -402,6 +402,10 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     const base = supportSurface(x, z)
     return x === s.x && z === s.z ? Math.max(base, roofY, x === laid.x && z === laid.z ? laid.y : -Infinity) : base
   }
+  function paving(x, z, y) {
+    if (!tops || hasStairs && inStairs(x, z) || inRoom(x, z, y)) return -Infinity
+    return tops.under(x, z, y, .2) ?? -Infinity
+  }
   // `bare` leaves out the logs, stones and slabs that lie on the ground.
   function baseSurface(x, z, bare, margin) {
     if (hasStairs) {
@@ -2522,7 +2526,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     // The highest place to stand over a point that is not above y.
     floor: standAt,
     // What a foot finds there, for somebody whose soles are at the height y.
-    footing: (x, z, y) => Math.max(surface(x, z), tops && !(hasStairs && inStairs(x, z)) && !inRoom(x, z, y) ? tops.under(x, z, y, .2) ?? -Infinity : -Infinity),
+    footing: (x, z, y) => Math.max(surface(x, z), paving(x, z, y)),
     rest: seat => toggleSeat(undefined, seat),
     // A sled under the player goes by the same walls, steps and roofs.
     sled: { stops: stopsSled, carry: carrySled, level: (x, z) => Math.max(supportSurface(x, z), Number.isFinite(roofY) ? roof?.height(x, z, false, roofY + .5) ?? -Infinity : -Infinity), thick: (x, z) => Number.isFinite(roofY) ? 0 : brush(x, z, 0),
@@ -2552,6 +2556,13 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
         point = { x, y, z }
       }
       reaching = false
+      // The road can be several centimetres above the ground used by
+      // the throw. Check the final spot once, after clearing the walls.
+      if (point && !Number.isFinite(roofY)) {
+        const top = paving(point.x, point.z, point.y)
+        if (top > base + .45) return
+        point.y = Math.max(point.y, top)
+      }
       return point
     },
     // The way of anything thrown: walls, and roofs from above or ceilings from below. `faces`

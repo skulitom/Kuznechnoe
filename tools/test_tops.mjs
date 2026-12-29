@@ -80,6 +80,20 @@ test('the opening view stands on the measured road without an extra step or came
   assert.equal(feet(), 0)
 })
 
+test('things put down by hand rest on the same paving as the walker', () => {
+  const { p, put, feet } = yard([box(20, 0, 0, 6, .08, 4)], [])
+  put(20, 0)
+  near(feet(), .08, 1e-6)
+  const sled = p.dropPoint(0, .86)
+  near(sled.y, ground + feet(), 1e-6)
+  near(sled.z, -.86, 1e-6)
+  // Reach beyond the edge of the paving. The item follows the ground
+  // there even though the walker is still standing eight cm above it.
+  put(20, -1.7)
+  near(feet(), .08, 1e-6)
+  near(p.dropPoint(0, .86).y, ground, 1e-6)
+})
+
 test('feet stand on a road and on steps as they are drawn, and go over a kerb stone', () => {
   // A road, three steps up to a slab with a way down over its edge, and a kerb.
   const steps = [1, 2, 3].map(n => box(20, 0, -.3 * n, 2, .17 * n, .3))
