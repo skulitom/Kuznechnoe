@@ -359,8 +359,15 @@ export function roomsAhead(rooms, prepare, reach = 120) {
       if (gap < near) [room, near] = [each, gap]
     }
     if (!room) return
-    busy = true
     left.delete(room)
+    // The opening draw can cover a room after this list was made. It
+    // still needs the signal to open, but preparing it again would
+    // discard the walker's measurements of the street and furniture.
+    if (room.warmed) {
+      room.sent?.()
+      return
+    }
+    busy = true
     prepare(room).finally(() => { busy = false })
   }
 }

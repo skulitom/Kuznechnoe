@@ -1052,7 +1052,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     // Hands and feet find the furniture from now on too.
     seen.refresh()
     // Do not delay access or collisions for a speculative upload.
-    if (preview && !room.warmed) preview(room.surfaces)
+    if (preview) preview(room.surfaces)
   }) : null
   async function meanwhile(wait) {
     let waiting = true
@@ -1213,10 +1213,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
       // The room groups are still hidden. Give their first actual draw
       // the same loading cover as the street, including driver setup.
       if (warmDesktop) {
-        for (const room of indoors) {
-          samples.push(...room.surfaces)
-          room.warmed = true
-        }
+        for (const room of indoors) samples.push(...room.surfaces)
         samples.push(...finds, ...effects)
         await inTurns(gesture.warm(gestures), rest, 8)
       } else if (home) samples.push(...home.surfaces, ...effects)
@@ -1224,6 +1221,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
       progress.prepare?.('bedroom')
       await inTurns(drawFirstRoom(renderer, scene, camera, samples), rest, 8)
       await drawn(gl, 20000)
+      if (warmDesktop) for (const room of indoors) room.warmed = true
     }
     performance.mark('loading-opening')
     queue.finish()

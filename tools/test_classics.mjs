@@ -169,6 +169,27 @@ test('a map pick prepares only the closest doorway and walking takes up the same
   assert.deepEqual(asked, [18, 36])
 })
 
+test('the first walk opens a room drawn during loading without preparing its surfaces again', async () => {
+  const visits = []
+  const warm = { at: new THREE.Group(), sent: () => visits.push('open') }
+  const next = { at: new THREE.Group() }
+  next.at.position.x = 30
+  const ahead = roomsAhead([warm, next], async room => {
+    visits.push(room === warm ? 'repeat' : 'prepare')
+  })
+  // The list of rooms already exists while the opening view is being built.
+  warm.warmed = true
+  const here = { x: 0, z: 0 }
+  ahead(here, 12)
+  await new Promise(setImmediate)
+  ahead(here, 12)
+  assert.deepEqual(visits, ['open'])
+  ahead(here)
+  await new Promise(setImmediate)
+  ahead(here)
+  assert.deepEqual(visits, ['open', 'prepare'])
+})
+
 test('approaching the supermarket fits one shelf at a time and entering finishes the same stock', () => {
   const scene = new THREE.Scene(), update = installMarket(scene, surface, new THREE.Texture(), photos)
   const root = scene.children[0], outside = root.children.length
