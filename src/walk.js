@@ -1110,9 +1110,26 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     reach = roofY = -Infinity
     grip = { x, z, feet, dx, dz, top, clearance: top + .1, time: 0, duration: 2.6 }
   }
-  function openWindow() {
+  function openWindow(people = []) {
     if (!hasStairs) return false
-    return useWindow(s, (x, z) => !obstacle(x, z), spot => glide(0.42, () => {
+    const positions = floorPositions(people, surface(s.x, s.z))
+    const free = (x, z) => {
+      if (gap(positions, x, z) < .6 || obstacle(x, z)) return false
+      // Let someone already shoulder to shoulder step away. Check each
+      // friend separately at the closest point along the step.
+      const dx = x - s.x, dz = z - s.z, length = Math.hypot(dx, dz)
+      for (const p of positions) {
+        const u = p.x - s.x, v = p.z - s.z
+        const t = (u * dx + v * dz) / (length * length)
+        if (t > 0 && t < 1 && Math.hypot(u - t * dx, v - t * dz) < .48) return false
+      }
+      const steps = Math.ceil(length / .02)
+      for (let i = 1; i < steps; i++) {
+        if (stairBlocked(s.x + dx * i / steps, s.z + dz * i / steps, s)) return false
+      }
+      return true
+    }
+    return useWindow(s, free, spot => glide(0.42, () => {
       stop()
       s.x = spot.x
       s.z = spot.z

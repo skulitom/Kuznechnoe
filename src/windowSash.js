@@ -14,6 +14,7 @@ export const veilDrawn = (s, name) => ease(progress(s, name) / 0.4)
 export const sashAngle = (s, name) => casements[name].angle * ease((progress(s, name) - 0.3) / 0.7)
 
 export const walkerRadius = 0.25
+export const sashClearance = walkerRadius - 0.01
 // Distance from a point on the floor to the sash at a given angle.
 export function clearance({ hinge, along, into, width }, angle, x, d) {
   const dx = x - hinge[0], dd = d - hinge[1]
@@ -26,7 +27,7 @@ export function sashBlocked(x, d, s) {
   if (!s.windows) return false
   for (const name in casements) {
     const angle = sashAngle(s, name)
-    if (angle && clearance(casements[name], angle, x, d) < walkerRadius - 0.01) return true
+    if (angle && clearance(casements[name], angle, x, d) < sashClearance) return true
   }
   return false
 }

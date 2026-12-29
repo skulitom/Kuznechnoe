@@ -1,7 +1,7 @@
 import { casements, flatDepth, flatStep, windowSpans } from './flatPlan.js'
 import { drapeCovers } from './drapes.js'
 import { flatRoom, halfWidth, rise as stairRise, stairBay, stairLocal, stairPoint } from './stairPlan.js'
-import { clearance, progress, sashAngle, walkerRadius } from './windowSash.js'
+import { clearance, progress, sashAngle, sashClearance, walkerRadius } from './windowSash.js'
 export { handleTurn, sashAngle, sashBlocked, veilDrawn } from './windowSash.js'
 
 const { abs, cos, max, min, sin } = Math
@@ -52,27 +52,39 @@ export function windowAction(s) {
   return name && (s.windows?.[name]?.open ? 'closeWindow' : 'openWindow')
 }
 
-// Find where to stand while the sash passes. Undefined means stay put.
+// No step is needed if the sash misses us. If it would hit us and there
+// is no clear step, leave the window as it was.
 function stepAside(s, name, target, free) {
   const casement = casements[name], [x, d] = flatPosition(s)
   const start = sashAngle(s, name)
-  let hit = false
-  for (let i = 0; i <= 12; i++) hit ||= clearance(casement, start + (target - start) * i / 12, x, d) < walkerRadius
-  if (!hit) return
-  const { hinge, width } = casement
-  const angle = Math.atan2(d - hinge[1], x - hinge[0]), radius = width + walkerRadius + 0.03
-  for (let i = 0; i < 17; i++) {
-    const a = angle + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.12
-    const [X, Z] = stairPoint(halfWidth + hinge[0] + radius * cos(a), -flatDepth - hinge[1] - radius * sin(a))
-    if (flatRoom(X, Z) === name && free(X, Z)) return { x: X, z: Z }
+  // The closest approach is when the sash points at us or at one end
+  // of its travel. A sash swinging away needs no extra room to close.
+  const { hinge, width, along, into } = casement
+  const dx = x - hinge[0], dd = d - hinge[1]
+  const toward = Math.atan2(dx * into[0] + dd * into[1], dx * along[0] + dd * along[1])
+  const nearest = max(min(start, target), min(max(start, target), toward))
+  if (clearance(casement, nearest, x, d) >= sashClearance) return
+  const angle = Math.atan2(dd, dx)
+  // A friend can leave only a narrow strip between the open sash and
+  // the balcony door. Try the edge of the swing, then a little further.
+  for (const extra of [.03, 0, .1, .2, .3, .4, .5]) {
+    const radius = width + walkerRadius + extra
+    const step = extra ? .01 : .004
+    for (let i = 0; i <= 2.4 / step; i++) {
+      const a = angle + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * step
+      const [X, Z] = stairPoint(halfWidth + hinge[0] + radius * cos(a), -flatDepth - hinge[1] - radius * sin(a))
+      if (flatRoom(X, Z) === name && free(X, Z)) return { x: X, z: Z }
+    }
   }
+  return false
 }
 export function useWindow(s, free, move) {
   const name = windowInView(s)
   if (!name) return false
-  const state = (s.windows ??= {})[name] ??= { open: false, swing: 0 }
-  const open = !state.open
+  const open = !s.windows?.[name]?.open
   const spot = stepAside(s, name, open ? casements[name].angle : 0, free)
+  if (spot === false) return false
+  const state = (s.windows ??= {})[name] ??= { open: false, swing: 0 }
   state.open = open
   if (spot) move(spot)
   return true
@@ -86,7 +98,7 @@ export function advanceWindows(s, dt, reduced) {
     if (old === target) continue
     state.swing = reduced ? target : old + Math.sign(target - old) * min(dt / 1.15, abs(target - old))
     // Wait for anyone who walks into the way of the moving sash.
-    if (at && clearance(casements[name], sashAngle(s, name), ...at) < walkerRadius - 0.01) {
+    if (at && clearance(casements[name], sashAngle(s, name), ...at) < sashClearance) {
       state.swing = old
       continue
     }

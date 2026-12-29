@@ -3478,7 +3478,11 @@ function interact(expected, picked) {
       if (what === 'buzz') ambience.buzzer()
       return
     }
-    stairDoor.use(s) || apartmentDoor.use(s) || player.openWindow() || useTicketDoor(s) || grocerDoor.use(s) || shopDoors.use(s) || useSunDoor(s) || useDoor(s)
+    if (what === 'openWindow' || what === 'closeWindow') {
+      if (!player.openWindow(friends.others)) tell(tr('Нужно место у окна.', 'Make room by the window.'))
+      return
+    }
+    stairDoor.use(s) || apartmentDoor.use(s) || useTicketDoor(s) || grocerDoor.use(s) || shopDoors.use(s) || useSunDoor(s) || useDoor(s)
   } else if (kind === 'cat') {
     if (intent === 'laser' || intent === 'stowLaser') return toggleLaser()
     if (!world.cats.pet(s, player.surface, id)) return

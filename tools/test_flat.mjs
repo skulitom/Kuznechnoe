@@ -551,6 +551,52 @@ test('every window in the flat opens and closes from inside, moving the walker o
   assert.equal(windowAction(s), undefined)
 })
 
+test('stepping aside at the kitchen window leaves space for a moving friend', () => {
+  const { s, p, stand, floor } = flatVisit()
+  const [x, z] = stairPoint(halfWidth + 1.883, -flatDepth + 4.633)
+  const near = { x, z, y: floor }, away = { x: x + 3, z, y: floor }
+  for (const guest of [near, { ...near, told: away }, { ...away, told: near }]) {
+    delete s.windows
+    stand(1.361, -4.981, 2.4)
+    assert.ok(Math.hypot(x - s.x, z - s.z) > .6)
+    assert.ok(p.openWindow([guest]))
+    advanceWindows(s, 1, true)
+    assert.equal(s.windows.kitchen.swing, 1)
+    assert.ok(Math.hypot(x - s.x, z - s.z) >= .6)
+    assert.ok(!p.start(s.x, s.z, 0, false, false, flatStep).error)
+  }
+})
+
+test('a crowded balcony keeps the sash still until there is room to step aside', () => {
+  const { s, p, stand, floor } = flatVisit()
+  stand(4.639, 7.83, .35)
+  const [x, z] = stairPoint(halfWidth + 4.291, -flatDepth - 7.3085)
+  const before = [s.x, s.z]
+  assert.equal(windowAction(s), 'openWindow')
+  assert.ok(!p.openWindow([{ x, z, y: floor }]))
+  advanceWindows(s, 1, true)
+  assert.equal(windowAction(s), 'openWindow')
+  assert.deepEqual([s.x, s.z], before)
+  assert.ok(p.openWindow([{ x, z, y: floor + 3 }]))
+  advanceWindows(s, 1, true)
+  assert.equal(s.windows.balcony.swing, 1)
+  assert.ok(!p.start(s.x, s.z, 0, false, false, flatStep).error)
+})
+
+test('the balcony sash can swing away from a walker beside the plant', () => {
+  const { s, p } = flatVisit()
+  for (const [u, d, swing] of [[5.15, 7.112, 1], [4.992, 7.13, .85]]) {
+    const [x, z] = stairPoint(halfWidth + u, -flatDepth - d)
+    Object.assign(s, { x, z, stairStep: flatStep, yaw: -stairBay.angle, windows: { balcony: { open: true, swing } } })
+    assert.ok(!sashBlocked(u, d, s))
+    assert.equal(windowAction(s), 'closeWindow')
+    assert.ok(p.openWindow())
+    assert.deepEqual([s.x, s.z], [x, z])
+    for (let i = 0; i < 60; i++) advanceWindows(s, .02, false)
+    assert.equal(s.windows.balcony.swing, 0)
+  }
+})
+
 test('a swinging sash waits for a walker in its way and jumps to the end with reduced motion', () => {
   const { s, p, stand } = flatVisit()
   stand(4.4, 7.3, 0.3)
