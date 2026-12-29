@@ -60,7 +60,7 @@ export function together({ lobby, journal, bagSaved, keepSky, watch, world, s, p
   // Why everybody waits, who leads after a host who left, and whether a host never came back.
   let gone, successor = null, expired = false, farewell = false
   const others = []
-  let yaw, pitch, back = false
+  let yaw, pitch, returningRound
   const actionChanged = poseActions()
   const visitors = new Map()
   const finder = finderWalk({ party: () => party, visit: slot => visitors.get(slot)?.visit,
@@ -523,13 +523,16 @@ export function together({ lobby, journal, bagSaved, keepSky, watch, world, s, p
       const friend = !away && others.find(p => p.slot === slot)
       if (friend && onAid?.(what, friend, token)) invalidate()
     },
-    onSign(what, to, slot) {
+    onSign(what, to, slot, round) {
       const p = others.find(o => o.slot === slot)
       if (!p) return
       const entry = visitors.get(slot)
       if (what === 'found') {
-        if (to === party.slot && s.hid) {
+        // Older walkers still send just the seat. A tagged find belongs
+        // to the round the seeker saw, even after a pause in the link.
+        if (to === party.slot && s.hid && (!round || round === s.hideRound)) {
           s.hid = false
+          party.moved(true)
           mark(slot, 'found', 3)
           onNear()
           refreshGroup()
@@ -846,8 +849,11 @@ export function together({ lobby, journal, bagSaved, keepSky, watch, world, s, p
       updateButton()
       tellWait()
       if (next === 'connected') {
-        s.hid ||= back
-        back = false
+        if (returningRound) {
+          s.hid = true
+          s.hideRound = returningRound
+          returningRound = undefined
+        }
         settling = performance.now() + 2600
         catNews = 0
         if (gate?.waiting) open()
@@ -1252,11 +1258,13 @@ export function together({ lobby, journal, bagSaved, keepSky, watch, world, s, p
     if (el('hide')) el('hide').onclick = () => {
       s.hid = !s.hid
       if (s.hid) {
+        s.hideRound = (s.hideRound ?? 0) % 9999 + 1
         if (finder.shared) party.beacon(null)
         finder.shared = null
         finder.marks.clear()
       }
       el('hide').setAttribute('aria-checked', String(s.hid))
+      party.moved(true)
       refreshGroup()
     }
     if (el('ownName')) listenToName(el('ownName'))
@@ -1334,7 +1342,8 @@ export function together({ lobby, journal, bagSaved, keepSky, watch, world, s, p
       onWake(party.slot, false)
       remember()
     }
-    back = !!last?.hid
+    // The map may update last before the other walkers reconnect.
+    returningRound = last?.hid ? last.h ?? 1 : undefined
   }
   // The town as it is in front of me, and my own, wherever I am.
   const played = () => Object.fromEntries(Object.entries(home()).map(([name, thing]) => [name, thing.row()]))
@@ -1495,7 +1504,7 @@ export function together({ lobby, journal, bagSaved, keepSky, watch, world, s, p
       const entry = visitors.get(to)
       if (greetings.includes(what)) greet(what, party.slot, to)
       else if (entry && what !== 'bur' && what !== 'found' && !signalGrade(what)) entry.strike = strikeTime
-      party.sign(what, to)
+      party.sign(what, to, what === 'found' && others.find(p => p.slot === to)?.hideRound)
     },
     throwSnowball: party.throwSnowball,
     launchRocket: party.launchRocket,

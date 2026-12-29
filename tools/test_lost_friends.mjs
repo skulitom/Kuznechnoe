@@ -4,11 +4,27 @@ import { column, columns, lampFar, lamps } from '../src/beacons.js'
 import { foundReach, palPlay, signs } from '../src/pals.js'
 import { pocket } from '../src/pocket.js'
 import { walker as townWalker } from '../src/walk.js'
-import { position, readPosition } from '../src/walkParty.js'
+import { dressPosition, passOn, position, readPosition } from '../src/walkParty.js'
 
 const player = { surface: () => 5, snowBlocked: () => false, climbing: false, onRoof: false }
 const walker = more => ({ mode: 'walk', x: 0, z: 0, yaw: 0, pitch: .1, jump: 0, bob: 0, crouch: 0, immersion: 0, burs: 0, mealAge: Infinity, fling: Infinity, snowballAge: Infinity, ...more })
 const told = s => readPosition(JSON.stringify(position(s, player)))
+
+test('the hiding round follows a stationary walker on the map and through the host', () => {
+  const step = position(walker(), player)
+  dressPosition(step, walker({ mode: 'map', x: 200, hid: true, hideRound: 42 }))
+  const other = readPosition(passOn(JSON.stringify(step)))
+  assert.equal(other.x, 0)
+  assert.equal(other.hid, true)
+  assert.equal(other.hideRound, 42)
+  for (const h of [0, 10000, 1.5, true, '2', null]) {
+    const bad = readPosition(JSON.stringify({ ...step, h }))
+    assert.ok(bad.hid && bad.hideRound === undefined)
+  }
+  dressPosition(step, walker({ mode: 'map', hideRound: 42 }))
+  assert.equal(step.hid, undefined)
+  assert.equal(step.h, undefined)
+})
 
 test('a friend’s flashlight is seen from far away, brightest when it points this way', () => {
   const eye = { x: 0, z: 400 }, one = yaw => lamps([told(walker({ flashlight: true, yaw }))], eye)[0]

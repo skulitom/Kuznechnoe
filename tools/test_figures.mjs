@@ -101,7 +101,7 @@ test('a third player sees what the host only passes on', () => {
 
 test('the longest pose still fits', () => {
   const s = { ...still, x: -1234.567, z: -1234.567, yaw: -2.123, pitch: -1.123, crouch: .123, jump: 0, immersion: .123, seat: { yaw: -2.123, lying: true, snow: true }, sweep: 1.234, busy: 'phone', use: { x: -1235.67, y: -28.12, z: -1235.67 },
-    food: 'udochka', foodLeft: 1, line: { stage: 'playing', out: true, id: 'pike', bend: .55, x: -1240.5, z: -1240.5 }, flashlight: true, pack: true, offer: 'clink', hid: true }
+    food: 'udochka', foodLeft: 1, line: { stage: 'playing', out: true, id: 'pike', bend: .55, x: -1240.5, z: -1240.5 }, flashlight: true, pack: true, offer: 'clink', hid: true, hideRound: 9999 }
   const text = JSON.stringify(position(s, { surface: () => -27.123, climbing: false, onRoof: false }))
   // With the time of the step, and room for the words "from 3 " in front.
   const { length } = text + ',"t":9999999'

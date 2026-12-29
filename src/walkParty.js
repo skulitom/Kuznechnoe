@@ -154,6 +154,9 @@ export function dressPosition(step, s) {
   set('mapper', s.mapper ? true : undefined)
   set('dial', validDial(s.dial) ? s.dial : undefined)
   set('torch', s.flashlight ? true : undefined)
+  // The walker may start or stop hiding without leaving the map.
+  set('hid', s.hid ? true : undefined)
+  set('h', s.hid ? s.hideRound : undefined)
   // Only the visible garments travel, by their number on each rail.
   set('canvas', s.canvas ? true : undefined)
   set('top', !s.canvas && top >= 0 ? top : undefined)
@@ -193,7 +196,6 @@ export function position(s, player) {
     ...(greetings.includes(s.offer) && s.offerTo != null && { upTo: s.offerTo }),
     ...(s.hold && { hold: s.hold }),
     ...(s.pc && { pc: s.pc }),
-    ...(s.hid && { hid: true }),
     ...(soreness(s) && { sore: soreness(s) }),
     ...(s.petting != null && { pet: s.petting }),
     ...(s.pot && { pot: foodIds.indexOf(s.pot.dish), ...(s.pot.ready && { ready: true }),
@@ -362,7 +364,10 @@ export function readPosition(raw, short, relayed = false) {
   if (readHelmet(p.helmet)) pose.helmet = p.helmet
   else if (readHelmet(p.packedHelmet)) pose.packedHelmet = p.packedHelmet
   if (readScreen(p.pc)) pose.pc = p.pc
-  if (p.hid === true) pose.hid = true
+  if (p.hid === true) {
+    pose.hid = true
+    if (Number.isInteger(p.h) && inside(p.h, 1, 9999)) pose.hideRound = p.h
+  }
   if ([1, 2, 3].includes(p.sore)) pose.sore = p.sore
   if (p.onShoulders) pose.onShoulders = true
   if (p.flip) pose.flip = p.flip
@@ -398,12 +403,13 @@ const overtaken = (t, order, last, now) => !!last && now - last.at < 20000 &&
 export function passOn(raw, pose = readPosition(raw)) {
   if (!pose) return
   const sent = JSON.parse(raw), { fish, bend, floatX, floatZ, sparkler, reaching, t, o, breakfast, breakfastDay,
-    tapes, gear, shoes, gloves, bareHands, socks, gaiters, padded, warm, ...out } = pose
+    tapes, gear, shoes, gloves, bareHands, socks, gaiters, padded, warm, hideRound, ...out } = pose
   const g = gearMark(pose)
   if (g) out.g = g
   if (tapes) out.eating = true
   if (breakfastDay) out.b = breakfastDay * 4 + breakfast
   if (warm) out.w = 1
+  if (hideRound) out.h = hideRound
   for (const key of ['can', 'cracker', 'finds', 'food', 'apparel', 'line', 'use', 'cycle', 'top', 'bottom']) if (key in out) out[key] = sent[key]
   if (pose.pot) {
     out.pot = sent.pot
@@ -418,7 +424,7 @@ export function passOn(raw, pose = readPosition(raw)) {
 const actionKeys = ['jumping', 'onShoulders', 'swimming', 'climbing', 'lying', 'woken', 'ride', 'heels', 'disc', 'lean',
   'lens', 'looking', 'snowball', 'rocket', 'can', 'cracker', 'lit', 'finds', 'food', 'apparel', 'line', 'fish',
   'eating', 'left', 'tapes', 'roasting', 'blowing', 'sparkler', 'reaching', 'pet', 'pack', 'receiver', 'watchTier', 'dial', 'up', 'upTo', 'hold', 'torch',
-  'canvas', 'top', 'bottom', 'hat', 'helmet', 'packedHelmet', 'pc', 'hid', 'sore', 'busy', 'breakfast', 'breakfastDay', 'warm']
+  'canvas', 'top', 'bottom', 'hat', 'helmet', 'packedHelmet', 'pc', 'hid', 'hideRound', 'sore', 'busy', 'breakfast', 'breakfastDay', 'warm']
 function changedAction(a, b) {
   if (gearMark(a) !== gearMark(b)) return true
   // A sled turns under whoever sits on it, so only sitting down and getting up count.
@@ -1458,14 +1464,16 @@ export function walkParty(game) {
         // through may reach the others all at once, after a stall.
         // A whistle, a high five, a clink or a bur picked off a friend's coat.
         if (data.startsWith('sign ')) {
-          const [, what, to] = link.ready && /^sign ([a-z]{3,7})(?: ([0-7]))?$/.exec(data) || [], now = Date.now()
+          const [, what, to, round] = link.ready && /^sign ([a-z]{3,7})(?: ([0-7])(?: ([1-9]\d{0,3}))?)?$/.exec(data) || [], now = Date.now()
+          if (round && what !== 'found') return
           // Only a signal whistle addresses one of the eight street cats.
           if (signalGrade(what) ? to === undefined : !signs.includes(what) || +to >= partySize) return
           link.signs ??= new Map()
           if (host && now < (link.signs.get(source) ?? 0)) return
           link.signs.set(source, now + 120)
           if (host) broadcast(data, source, true)
-          game.onSign?.(what, to === undefined ? undefined : +to, number(source))
+          if (round) game.onSign?.(what, +to, number(source), +round)
+          else game.onSign?.(what, to === undefined ? undefined : +to, number(source))
           return
         }
         if (data === 'wave') {
@@ -2228,7 +2236,7 @@ export function walkParty(game) {
     lobbyWave: () => waveInLobby(number(room?.slot ?? 0)),
     sound: cue => broadcast('cue ' + cue),
     say: text => broadcast('say ' + cleanWords(text), 0, true),
-    sign: (what, to) => broadcast('sign ' + what + (to === undefined ? '' : ' ' + to), 0, true),
+    sign: (what, to, round) => broadcast('sign ' + what + (to === undefined ? '' : ' ' + to) + (round ? ' ' + round : ''), 0, true),
     get slot() { return number(room?.slot ?? 0) },
     // The number of whoever leads the walk.
     get lead() { return number(0) },

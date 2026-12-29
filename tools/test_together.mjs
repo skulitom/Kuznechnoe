@@ -1985,7 +1985,8 @@ test('signal whistles address street cats while ordinary signs still only addres
     return c
   }
   const a = join(), b = join()
-  for (const what of ['callone', 'calltwo 8', 'calltwo -1', 'callone 01', 'calltwo 0 1', 'five 4', 'found 7'])
+  for (const what of ['callone', 'calltwo 8', 'calltwo -1', 'callone 01', 'calltwo 0 1', 'five 4', 'five 0 1',
+    'found 7', 'found 0 0', 'found 0 10000', 'found 0 01', 'found 0 1.5'])
     a.emit('data', 'sign ' + what)
   assert.deepEqual(heard, [])
   a.emit('data', 'sign callone 0')
@@ -1996,6 +1997,12 @@ test('signal whistles address street cats while ordinary signs still only addres
   assert.deepEqual(b.out.filter(m => m.startsWith('from 1 sign ')), ['from 1 sign callone 0', 'from 1 sign calltwo 7'])
   host.sign('calltwo', 0)
   assert.ok(a.out.includes('sign calltwo 0'))
+  t.mock.timers.tick(150)
+  a.emit('data', 'sign found 2 9999')
+  t.mock.timers.tick(150)
+  a.emit('data', 'sign found 0')
+  assert.deepEqual(heard.slice(2), [['found', 2, 1, 9999], ['found', 0, 1]])
+  assert.ok(b.out.includes('from 1 sign found 2 9999'))
 })
 
 test('what the host let through reaches a guest in full, even if a stall brings it all at once', t => {

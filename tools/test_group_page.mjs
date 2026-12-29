@@ -79,6 +79,25 @@ async function walk(count, reduced = true) {
 // All of these see each other, and nobody else.
 const reunited = (...friends) => until(() => friends.every(p => p.status === 'connected' && p.friends.state().players.length === friends.length - 1), 9000)
 
+test('a late find cannot reveal a friend who has started hiding again', async () => {
+  const { all } = await walk(3)
+  for (const [a, b] of [[0, 1], [1, 0], [1, 2]]) {
+    const finder = all[a].friends, hider = all[b]
+    const other = () => finder.others.find(p => p.slot === hider.friends.slot)
+    hider.press('hide')
+    await until(() => other()?.hid)
+    const round = other().hideRound
+    finder.sign('found', hider.friends.slot)
+    hider.press('hide')
+    hider.press('hide')
+    await wait(450)
+    assert.equal(hider.s.hid, true, 'only the previous round was found')
+    await until(() => other()?.hid && other().hideRound !== round)
+    finder.sign('found', hider.friends.slot)
+    await until(() => !hider.s.hid)
+  }
+})
+
 test('whoever takes over says so, and still leads after a phone has dropped the hidden tab', async () => {
   const { all: [host, heir, other] } = await walk(3)
   assert.match(host.open(), /Leave.*End for everyone/s)
