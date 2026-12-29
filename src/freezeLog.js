@@ -93,7 +93,7 @@ function traceDraws(renderer, frame, now, mirror) {
 }
 
 export function freezeLog(state, now = () => performance.now(), notify, inSettings) {
-  const entries = []
+  const entries = [], recent = []
   let longestPlay
   let enabled = false, renderer, start, current, previous, stopTracing, serial = 0, total = 0
   let returnedAt, viaPause = false
@@ -101,6 +101,7 @@ export function freezeLog(state, now = () => performance.now(), notify, inSettin
     stopTracing?.()
     stopTracing = undefined
     current = previous = null
+    recent.length = 0
     returnedAt = undefined
     viaPause = false
     serial++
@@ -119,6 +120,19 @@ export function freezeLog(state, now = () => performance.now(), notify, inSettin
   function record(frame, kind, duration) {
     if (duration < limit) return
     const event = { ...frame, kind, durationMs: ms(duration) }
+    // A shadow or reflection can hold up the browser several callbacks
+    // later. Keep a short history without asking the driver to wait.
+    if (kind === 'callback') {
+      for (const draw of recent) {
+        const ageMs = frame.sinceStartMs - draw.sinceStartMs
+        if (ageMs > 10000 || !(draw.shadows || draw.reflection)) continue
+        event.priorPasses ??= []
+        event.priorPasses.push({
+          frame: draw.frame, ageMs, x: draw.x, z: draw.z, heading: draw.heading,
+          renderMs: draw.renderMs, shadows: !!draw.shadows, reflection: !!draw.reflection,
+        })
+      }
+    }
     // Keep the worst gameplay pause even if the walk back to Settings
     // fills the log. Prefer a newer example when the times are equal.
     if (!event.settingsOpen && (!longestPlay || event.durationMs >= longestPlay.durationMs)) longestPlay = event
@@ -136,7 +150,13 @@ export function freezeLog(state, now = () => performance.now(), notify, inSettin
   const profile = {
     begin() {
       const at = now()
-      if (previous) record(previous, 'callback', at - start)
+      if (previous) {
+        record(previous, 'callback', at - start)
+        if (previous.calls) {
+          if (recent.length === 4) recent.shift()
+          recent.push(previous)
+        }
+      }
       start = mark = at
       current = { frame: ++frameId, sinceStartMs: Math.round(at), calls: 0 }
       // Sample the dialog itself. Its close event can arrive after the

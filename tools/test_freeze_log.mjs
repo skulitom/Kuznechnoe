@@ -420,3 +420,64 @@ test('a paused or hidden game and the external benchmark break the interval', ()
   browser.step(2055)
   assert.equal(log.count, 1)
 })
+
+test('a delayed callback includes recent water and shadow passes without adding separate freezes', () => {
+  const { log, paint, advance, state } = setup()
+  const mirror = {}, info = { programs: [], memory: {}, render: { calls: 100, triangles: 5000 } }
+  const renderer = {
+    info, shadowMap: { enabled: true, needsUpdate: false }, render() {},
+    getRenderTarget: () => mirror,
+  }
+  log.ready(false)
+  log.set(true)
+  function draw(x, water, shadows) {
+    state.x = x
+    state.yaw = -Math.PI / 2
+    const p = log.active
+    p.begin()
+    p.updated()
+    p.submit()
+    renderer.shadowMap.needsUpdate = shadows
+    const stop = p.trace(renderer, mirror)
+    if (water) renderer.render()
+    stop()
+    advance(13)
+    p.submitted(info.render, { width: 640, height: 304 })
+    p.end()
+  }
+  draw(1, true, true)
+  draw(2, true, false)
+  paint()
+  draw(4, false, true)
+  // Input can keep ticking while the last picture is still in flight.
+  for (let i = 0; i < 3; i++) {
+    log.active.begin()
+    log.active.updated()
+    advance(7)
+    log.active.end()
+  }
+  draw(5, false, false)
+  draw(6, true, true)
+  advance(1200)
+  paint()
+  const { events, total } = log.report()
+  assert.equal(total, 1)
+  assert.equal(events[0].frame, 9)
+  assert.deepEqual(events[0].priorPasses, [
+    { frame: 2, ageMs: 95, x: 2, z: 6, heading: 90, renderMs: 13, shadows: false, reflection: true },
+    { frame: 4, ageMs: 47, x: 4, z: 6, heading: 90, renderMs: 13, shadows: true, reflection: false },
+  ])
+  assert.ok(!JSON.stringify(events).includes('private'))
+  advance(11000)
+  paint()
+  advance(300)
+  paint()
+  assert.equal(log.report().events.at(-1).priorPasses, undefined, 'old passes expire')
+  draw(8, true, true)
+  paint()
+  log.resumeFromSettings()
+  paint()
+  advance(300)
+  paint()
+  assert.equal(log.report().events.at(-1).priorPasses, undefined, 'a new session starts with a clear history')
+})
