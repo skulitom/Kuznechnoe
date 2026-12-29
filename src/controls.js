@@ -4,25 +4,29 @@ import { itemPicture } from './craftMaterials.js'
 import { rodId } from './fishPlan.js'
 import { tr } from './language.js'
 import { ropeId } from './ropePlan.js'
+import { blocks } from './presents.js'
 import { isSled } from './sledPlan.js'
 
 // Use the prompt the player saw. Opening Controls must never search the
 // world again, draw the item or give away a discovery in Tuesday Again.
 export function controlActivity(s, offer, company, tale) {
-  if (s.seat?.cycle || s.seat?.play) return 'roam'
+  if (s.seat?.play || s.hang) return 'play'
+  if (s.seat?.cycle) return 'roam'
   if (s.swimming || s.line && s.line.stage !== 'ready') return 'water'
   if (s.climb) return 'climb'
   if (s.ride) return 'winter'
   const { kind, what } = offer ?? {}
   if (kind === 'cast' || kind === 'fish') return 'water'
   if (kind === 'rope' || kind === 'edge' || kind === 'tin') return 'climb'
-  if (kind === 'cycle' || kind === 'bar' || kind === 'hoop' || kind === 'playground' || kind === 'sandcastle') return 'roam'
+  if (kind === 'cycle') return 'roam'
+  if (kind === 'bar' || kind === 'hoop' || kind === 'playground' || kind === 'sandcastle') return 'play'
   if (['help', 'pal', 'belay', 'aidFriend'].includes(kind) || kind === 'strand' && what?.act === 'rescue') return 'company'
   if (['sled', 'downhill', 'snow', 'lump', 'cleats'].includes(kind) || kind === 'footwear' && offer.subject !== 'bog') return 'winter'
   if (['animal', 'plant', 'hearth', 'leaf', 'burs'].includes(kind)) return 'wild'
   if (['cat', 'paw', 'seeds', 'bandage'].includes(kind)) return 'walk'
   if (['dish', 'tea', 'water', 'flask', 'refill', 'tape', 'ware', 'market', 'lamp', 'bed', 'grandma'].includes(kind) ||
       kind === 'action' && (what === 'tv' || what === 'computer')) return 'home'
+  if (s.food === 'myach' || blocks[s.food] || /^(pail|truck)-/.test(s.food)) return 'play'
   if (s.food === rodId) return 'water'
   if (s.food === ropeId) return 'climb'
   if (s.hasSnowball || isSled(s.food)) return 'winter'
@@ -161,18 +165,24 @@ export function controlSheet({ icon, touch, mode, pad = false, tale = false, map
           'Ride a bicycle outside Solnishko. Push the stick forward to pedal, sideways to steer or back to brake. Pull back again to reverse. If you get stuck, push it sideways to turn on the spot.')
         : tr('У «Солнышка» нажмите E у велосипеда, чтобы сесть или слезть. W — крутить педали, Shift — быстрее, A/D — рулить, S — тормозить, ещё раз S — откатиться. Застряли — стойте и держите A/D: велосипед развернётся на месте. ЛКМ — звонок.',
           'Press E by a bicycle outside Solnishko to ride or park. W pedals, Shift goes faster, A/D steer and S brakes. Press S again to reverse. If you get stuck, stop and hold A/D to turn on the spot. Click to ring the bell.'),
+      tr('В посёлке спрятаны три баллончика краски.', 'Three cans of spray paint are hidden around town.'),
+    ]],
+    ['play', tr('Во дворе', 'Playground'), 'swing', 'swing', [
       touch || pad
         ? tr('На площадке выберите сиденье или лестницу горки. Стик вперёд — раскачиваться, назад — тормозить, вбок — крутить карусель. С земли можно подтолкнуть друга.',
           'Pick a seat or the slide ladder. Push the stick forward to pump, back to brake or sideways to spin. From the ground, give a friend a push.')
         : tr('Нажмите E у сиденья или лестницы горки. W — раскачиваться, S — тормозить, A/D — крутить карусель. E — слезть. С земли нажмите E у занятых качелей, чтобы подтолкнуть друга.',
           'Press E by a seat or slide ladder. Hold W to pump, S to brake or A/D to spin. E gets you off. Stand by an occupied swing and press E to give a friend a push.'),
+      tr('Во дворе под холмом садитесь на разные концы балансира или крутите карусель вчетвером.',
+        'At the hill playground, sit on opposite ends of the seesaw or spin the roundabout with up to four riders.'),
       tr('Подтягивайтесь на турниках на Молодёжной и на пляже Окунёвки. Во дворе на Гагарина можно пройти по рукоходу. Перехватывайте перекладины по одной или двигайтесь вперёд.',
         'Do pull-ups on Molodyozhnaya or at Okunovka beach. Cross the monkey bars on Gagarina one rung at a time or hold forward.'),
-      tr('В песочницах стройте замки вместе. В «Умке» есть ведёрки для башен и грузовики для ворот. Возьмите игрушку в руку перед постройкой.',
-        'Build castles together in the sandpits. Umka sells buckets for towers and trucks for gates. Hold the toy while building.'),
+      tr('Стройте замки из песка, а зимой — из снега. Для башни с зубцами возьмите ведёрко, для ворот — грузовик из «Умки».',
+        'Build castles together with sand or winter snow. Hold a bucket for battlements or a truck for gates. Umka sells both.'),
       tr('Во дворах у станции возьмите резиновый мяч и цельтесь в середину кольца. У каждого кольца свой общий счёт. Мяч можно поймать на отскоке.',
         'In the station yards, hold a rubber ball and aim at the centre of the hoop. Each hoop keeps a shared score. Catch the rebound for another shot.'),
-      tr('В посёлке спрятаны три баллончика краски.', 'Three cans of spray paint are hidden around town.'),
+      tr('Разложите кубики рядом, чтобы собрать слово. Цельтесь в кубик, чтобы поставить следующий сверху.',
+        'Put letter blocks down side by side to spell a word. Aim at a block to stack the next one on top.'),
     ]],
     ['home', tr('Дома', 'At home'), 'home-tea', 'tap', [
       tr('В магазинах можно купить еду и напитки: посмотрите на полку, потом съешьте или выпейте покупку где угодно.', 'You can buy food and drinks in the shops: look at a shelf, then eat or drink wherever you like.'),
@@ -253,6 +263,7 @@ export function controlSheet({ icon, touch, mode, pad = false, tale = false, map
   ]
   // Each button shows one short action. Keep the full reference below it.
   const moves = {
+    swing: [tr('Раскачаться', 'Pump'), 'W', tr('Стик вперёд', 'Stick up')],
     bike: [tr('Педали', 'Pedal'), 'W', tr('Стик вперёд', 'Stick up')],
     walk: [tr('Идти', 'Walk'), 'WASD', tr('Стик', 'Stick')],
     jump: [tr('Прыжок', 'Jump'), space, 'A'],
@@ -265,7 +276,7 @@ export function controlSheet({ icon, touch, mode, pad = false, tale = false, map
   }
   function demo(pose) {
     const [verb, key, stick] = moves[pose]
-    const input = hand === 'keys' ? keys(key) : hand === 'pad' ? stick : pose === 'bike' || pose === 'climb' ? stick : ''
+    const input = hand === 'keys' ? keys(key) : hand === 'pad' ? stick : pose === 'bike' || pose === 'swing' || pose === 'climb' ? stick : ''
     const shown = pose === 'walk' && hand !== 'keys' ? 'stick' : pose
     return `<button type="button" class="controlDemo" title="${tr('Повторить показ', 'Replay gesture')}">
       ${gesturePicture(shown)}${input}<span>${verb}</span>${icon(RotateCcw, 13)}</button>`

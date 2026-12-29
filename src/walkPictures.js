@@ -36,6 +36,17 @@ const signs = {
   place: down + stroke('M4 28h24') + motion('<rect x="4" y="8" width="13" height="13" rx="3" fill="#f6f4df"/>', 'sink'),
   look: stroke('M3 8h25m-4-4 4 4-4 4M7 4L3 8l4 4', sun) + motion(dot(14, 21, 7, mint) + dot(15, 21, 4, dark), 'slide'),
   stick: stick + motion(stroke('M16 21V10', paper, 5) + dot(16, 9, 6, sun)),
+  swing: stroke('M3 29L8 4H24L29 29M5 4H27', mint, 2) +
+    motion(stroke('M11 5V23M21 5V23', sun, 1.6) + stroke('M9 23H23', sun, 3) +
+      person(15, 10, 'M11 15L16 16L21 14M16 16L17 21L22 24L24 28'), 'swing'),
+  seesaw: stroke('M11 27L16 17L21 27Z') +
+    stroke('M3 11L29 23M8 8L6 12M25 17L23 21', sun, 3) + dot(16, 17, 2),
+  slide: stroke('M4 28L9 6H15V14M7 13H15M6 19H13M5 25H13') +
+    stroke('M13 14C18 14 19 28 29 26', sun, 4) + dot(20, 10, 3),
+  roundabout: stroke('M6 17V11H12M26 17V11H20M16 6V24M11 9H21') +
+    stroke('M3 17A13 6 0 1 0 29 17A13 6 0 1 0 3 17Z', sun) + stroke('M7 27Q15 32 24 27L21 26'),
+  hoop: stroke('M5 14L10 28H22L27 14M10 14L16 28L22 14M8 21H24', paper, 1.8) +
+    stroke('M3 14H29', sun, 3) + dot(16, 7, 5, '#f3803e') + stroke('M11 7H21M16 2V12', dark, 1.1),
   bike: stroke('M3 12h5l4 7h8l4-7h5M16 19v9') + motion(stroke('M16 13V3m-5 5 5-5 5 5', sun)),
   tap: stroke('M3 6l4 2M7 1l3 3M26 2l-4 4', sun) + motion(pointer, 'sink'),
   hold: stroke('M4 12C1 3 16-3 23 5l3 5-5-1', sun) + motion(pointer, 'press'),

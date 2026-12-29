@@ -79,14 +79,35 @@ test('Things to try opens the relevant pictured activity and keeps the other not
   for (const touch of [true, false]) {
     const sheet = controlSheet({ icon: () => '', mode: 'walk', touch, tale: true, mapped: false, activity: 'climb' })
     assert.match(sheet, /data-activity="climb" aria-pressed="true"/)
-    assert.equal(sheet.match(/data-activity=/g).length, 8)
-    assert.equal(sheet.match(/<li>/g).length, 37)
-    assert.equal(sheet.match(/<section [^>]+ hidden>/g).length, 7)
+    assert.equal(sheet.match(/data-activity=/g).length, 9)
+    assert.equal(sheet.match(/<li>/g).length, 43)
+    assert.equal(sheet.match(/<section [^>]+ hidden>/g).length, 8)
     assert.match(sheet, /class="controlDemo"/)
     if (touch) {
       assert.doesNotMatch(sheet, /<kbd>|Shift|WASD|gestureKeys/)
       assert.equal(sheet.match(/<dt><button type="button" class="controlDemo"/g).length, 5)
     } else assert.match(sheet, /gestureKeys/)
+  }
+})
+
+test('each ride and the basketball hoop have a distinct prompt and playground help follows the input', t => {
+  const art = ['swing', 'seesaw', 'roundabout', 'slide', 'hoop'].map(gesturePicture)
+  assert.equal(new Set(art).size, 5)
+  for (const image of art) assert.match(image, /class="walkPicture"/)
+  const topic = opts => {
+    const sheet = controlSheet({ icon: () => '', mode: 'walk', activity: 'play', ...opts })
+    assert.match(sheet, /data-activity="play" aria-pressed="true"/)
+    const tips = sheet.match(/<section id="tips-play"[^>]*>(.*?)<\/section>/s)[1]
+    assert.match(tips, /demo-swing/)
+    return tips
+  }
+  assert.match(topic({}), /четвером/)
+  toggleLanguage()
+  t.after(toggleLanguage)
+  assert.match(topic({}), /<kbd>W<\/kbd>.*A\/D to spin/)
+  for (const hints of [topic({ touch: true }), topic({ pad: true, activePad: true })]) {
+    assert.match(hints, /Stick up.*four riders.*hoop.*letter blocks/)
+    assert.doesNotMatch(hints, /<kbd>|A\/D/)
   }
 })
 

@@ -3940,7 +3940,7 @@ function takeFind({ id, day }, origin) {
 function actionLabel(here, menu = false) {
   if (here.kind === 'hoop') {
     const n = baskets.score(here.what.id)
-    return [tr('Бросить в кольцо', 'Shoot basket') + (n ? tr(' · Счёт ', ' · Score ') + n : ''), CircleDot]
+    return [tr('Бросить в кольцо', 'Shoot basket') + (n ? tr(' · Счёт ', ' · Score ') + n : ''), CircleDot, { pose: 'hoop' }]
   }
   if (here.kind === 'sandcastle') {
     const { kind, i } = here.what
@@ -3954,10 +3954,10 @@ function actionLabel(here, menu = false) {
     const { key, act } = here.what, kind = rides[key].kind
     if (act === 'off') return [tr('Слезть', 'Get off'), Footprints]
     if (act === 'push') return [kind === 'swing' ? tr('Подтолкнуть качели', 'Push swing') : tr('Раскрутить карусель', 'Spin roundabout'), HandHelping]
-    if (kind === 'slide') return [tr('Скатиться с горки', 'Ride slide'), ArrowDownRight]
-    if (kind === 'swing') return [tr('Сесть на качели', 'Ride swing'), RockingChair]
-    if (kind === 'seesaw') return [act === 'join' ? tr('Сесть напротив', 'Join seesaw') : tr('Сесть на балансир', 'Ride seesaw'), MoveVertical]
-    return [act === 'join' ? tr('Сесть рядом', 'Join roundabout') : tr('Сесть на карусель', 'Ride roundabout'), FerrisWheel]
+    if (kind === 'slide') return [tr('Скатиться с горки', 'Ride slide'), ArrowDownRight, { pose: kind }]
+    if (kind === 'swing') return [tr('Сесть на качели', 'Ride swing'), RockingChair, { pose: kind }]
+    if (kind === 'seesaw') return [act === 'join' ? tr('Сесть напротив', 'Join seesaw') : tr('Сесть на балансир', 'Ride seesaw'), MoveVertical, { pose: kind }]
+    return [act === 'join' ? tr('Сесть рядом', 'Join roundabout') : tr('Сесть на карусель', 'Ride roundabout'), FerrisWheel, { pose: kind }]
   }
   if (here.kind === 'cast')
     return [here.what === 'ice' ? tr('Опустить леску в лунку', 'Lower the line') : tr('Забросить удочку', 'Cast the line'), FishIcon, { item: rodId }]

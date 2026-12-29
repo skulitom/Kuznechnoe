@@ -2912,6 +2912,7 @@ dialog.preferences {
   }
   #app:not(.quietCues) #status.sign:has(.bagArt) b { animation: confirmFind .22s ease-out }
   #app:not(.quietCues) :is(#jump, #duck, #throw):active .walkPicture { transform: scale(.87) }
+  .walkPicture .demo-swing { transform-origin: 16px 4px; --go: rotate(25deg) }
   .walkPicture .demo-rise { --go: translateY(5px) }
   .walkPicture .demo-sink { --go: translateY(-5px) }
   .walkPicture .demo-slide { --go: translateX(-5px) }
@@ -2929,7 +2930,7 @@ dialog.preferences {
    stays in its usual sections for keyboard and screen-reader users. */
 .activityKeys {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 6px;
 }
 .activityKeys button,

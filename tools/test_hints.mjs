@@ -23,6 +23,7 @@ test('a tip stops once it is learned and is remembered on the next visit', () =>
 test('Things to try follows the visible action before a spare item or a general topic', () => {
   const s = { food: 'udochka', line: { stage: 'ready' } }
   for (const [kind, activity] of Object.entries({
+    playground: 'play', sandcastle: 'play', hoop: 'play', bar: 'play',
     cycle: 'roam', rope: 'climb', cast: 'water', fish: 'water', water: 'home',
     flask: 'home', dish: 'home', tape: 'home', hearth: 'wild', leaf: 'wild',
     pal: 'company', cat: 'walk', bandage: 'walk', downhill: 'winter', cleats: 'winter',
@@ -30,6 +31,8 @@ test('Things to try follows the visible action before a spare item or a general 
   assert.equal(controlActivity({}, { kind: 'strand', what: { act: 'rescue' } }), 'company')
   assert.equal(controlActivity({ climb: true }, { kind: 'leaf' }), 'climb')
   assert.equal(controlActivity({ ride: {} }, { kind: 'cat' }), 'winter')
+  assert.equal(controlActivity({ seat: { play: {} } }, { kind: 'pal' }), 'play')
+  for (const food of ['truck-blue', 'block-m', 'pail-red', 'myach']) assert.equal(controlActivity({ food }), 'play')
   assert.equal(controlActivity({ seat: { cycle: {} } }, { kind: 'pal' }), 'roam')
   assert.equal(controlActivity({ line: { stage: 'playing' } }, { kind: 'pal' }), 'water')
   assert.equal(controlActivity(s), 'water')
