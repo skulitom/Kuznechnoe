@@ -359,7 +359,7 @@ export function dragonflyView(scene) {
   }
   const none = []
   // Leaves to sit on are only needed in July.
-  return (life, season, camera) => {
+  function draw(life, season, camera) {
     const list = life?.list ?? none
     furnish(life?.seats ?? none, season === 1)
     const eye = camera.position, slope = list.length ? viewSlope(camera, forward) : 0
@@ -383,4 +383,11 @@ export function dragonflyView(scene) {
     }
     if (fans.visible) fans.pose.needsUpdate = fans.cut.needsUpdate = true
   }
+  // Three allocates instance colours on the first lily pad. Include
+  // them in its program even when the walk starts far from water.
+  function prepare() {
+    if (!pads.instanceColor) pads.setColorAt(0, tone)
+    return [bodies[dragonflies[0].id], fans, stems, pads]
+  }
+  return Object.assign(draw, { prepare })
 }

@@ -7,6 +7,7 @@ import { periods, skies } from '../src/conditions.js'
 import { dragonflyLife, range } from '../src/dragonflies.js'
 import { abroad, besideBrook, dragonflies, finds, flying, most, perches, pick, seatOf } from '../src/dragonflyPlan.js'
 import { dragonflyBody, dragonflyView, padGeometry, stemGeometry, wingGeometry } from '../src/dragonflyView.js'
+import { programKind } from '../src/warmUp.js'
 import { eastGrade, eastMap } from '../src/eastRidge.js'
 import { sampler } from '../src/paving.js'
 import { fitPonds, lifeAt } from '../src/pondPlan.js'
@@ -213,6 +214,22 @@ test('the air clears when the weather turns, and away from the water nothing is 
   assert.equal(life.list.length + life.seats.length, 0)
   assert.equal(life.step(s, 1 / 60), false)
   assert.equal(life.step({ ...s, mode: 'orbit' }, 1 / 60), false)
+})
+
+test('the first pond uses prepared body, wing, stem and coloured lily pad programs', () => {
+  const scene = new T.Scene(), show = dragonflyView(scene), { life } = visit(541, -122)
+  const samples = show.prepare()
+  assert.equal(samples.length, 4)
+  assert.ok(samples.every(m => !m.visible && m.count === 0))
+  const keys = samples.map(m => [m.material, programKind(m)])
+  const pad = samples.find(m => m.name === 'leaves')
+  const colours = pad.instanceColor
+  assert.ok(colours)
+  show(life, 1, new T.PerspectiveCamera())
+  assert.equal(pad.instanceColor, colours)
+  for (const mesh of scene.children[0].children) {
+    assert.ok(keys.some(([m, kind]) => m === mesh.material && kind === programKind(mesh)), mesh.name)
+  }
 })
 
 test('only what is in view is drawn, and leaves to sit on only in July', () => {
