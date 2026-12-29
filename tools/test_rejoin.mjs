@@ -202,6 +202,29 @@ test('two guests reaching for one thing keep one place each until the host answe
   assert.equal(two.party.drops.size, 0)
 })
 
+test('when the host rejects a catch, a later ground pickup is not a catch', async t => {
+  const got = []
+  const { wait, host, all: [, guest] } = await group(t, 1, () => ({
+    onReserve: () => () => {},
+    onPickup: item => got.push(item.asked),
+  }))
+  assert.ok(host.party.toss({ x: 15, y: 10, z: 0, k: 'balloon-blue', r: 1, s: 1,
+    legs: [[-7, 1.4, 0, 4, .65, 0, 1.75, 0, -1.65, 0]] }))
+  await wait(.2)
+  // The request reaches the host after the balloon has settled out of reach.
+  host.party.drops.get(1).age = 3
+  const item = guest.party.drops.get(1)
+  item.asked = .5
+  guest.party.pickUp(1)
+  await wait(.2)
+  assert.equal(item.asked, undefined)
+  guest.x = 15
+  await wait(.2)
+  guest.party.pickUp(1)
+  await wait(.2)
+  assert.deepEqual(got, [undefined])
+})
+
 test('a late pickup stays reserved through a long pause while a silent older host lets go', async t => {
   let held = 0
   const { wait, host, all: [, guest] } = await group(t, 1, i => i ? {

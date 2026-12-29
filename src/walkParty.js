@@ -642,12 +642,18 @@ export function walkParty(game) {
   // off the items that travel to other walkers or to a saved town.
   function reserve(r, id, item) {
     const release = game.onReserve?.(item)
-    if (!release) return
+    if (!release && item.asked === undefined) return
     // Earlier hosts say nothing when a pickup is out of reach.
     const timer = id > 0 && !r.links.get(0)?.pickups ? setTimeout(() => free(r, id), 1500) : null
     r.reserved.set(id, () => {
       clearTimeout(timer)
-      release()
+      release?.()
+      // A confirmed pickup has already left the ground list. If the
+      // request failed or expired, leave the item for an ordinary pickup.
+      if (id > 0 && item.asked !== undefined && r.items.get(id) === item) {
+        delete item.asked
+        item.missed = true
+      }
     })
   }
   function free(r, id) {
@@ -2220,12 +2226,11 @@ export function walkParty(game) {
       if (!room || room.host) take(id, nobody)
     },
     pickUp(id) {
-      if (!room || room.host) take(id, 0)
-      else {
-        const item = room.items.get(id)
-        if (id > 0 && item && !room.reserved.has(id) && canPickUp(item, number(room.slot)) && request('take ' + id))
-          reserve(room, id, item)
-      }
+      if (!room || room.host) return !!take(id, 0)
+      const item = room.items.get(id)
+      if (!(id > 0) || !item || room.reserved.has(id) || !canPickUp(item, number(room.slot)) || !request('take ' + id)) return false
+      reserve(room, id, item)
+      return true
     },
     get schedulesBlasts() { return !room || room.host },
     lightning({ x, z, seed }) {

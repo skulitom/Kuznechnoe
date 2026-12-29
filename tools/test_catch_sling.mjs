@@ -34,6 +34,33 @@ test('the sling adds one metre to a free catch without bypassing the host pickup
   }
 })
 
+test('only the player who receives a contested throw earns Good hands', () => {
+  const first = incoming(0, { x: .4 }), other = incoming(1)
+  for (const candidate of [first, other]) {
+    assert.deepEqual(candidate.run(), [7])
+    assert.equal(candidate.bag.earned.has('catch'), false)
+  }
+  first.toss.collect(first.item)
+  assert.equal(first.bag.earned.has('catch'), true)
+  assert.equal(other.bag.earned.has('catch'), false)
+
+  const gift = incoming(0, { change: { to: 0 } })
+  assert.deepEqual(gift.run(), [7])
+  gift.toss.collect(gift.item)
+  assert.equal(gift.bag.earned.has('catch'), false)
+})
+
+test('a busy connection can recover while the same throw is still within reach', () => {
+  let attempts = 0
+  const { item, bag, toss, run } = incoming(0, { x: .2, take: () => ++attempts === 2 })
+  run()
+  assert.equal(attempts, 2)
+  assert.ok(item.asked > 0 && item.asked < item.time)
+  assert.equal(bag.earned.has('catch'), false)
+  toss.collect(item)
+  assert.equal(bag.earned.has('catch'), true)
+})
+
 test('the shoulder strap frees the other hand without replacing a held snack or tool', () => {
   for (const state of [{ finds: 'berries', berries: 3 }, { food: 'alenka', foodLeft: 2 }, { lens: true }]) {
     for (const x of [.5, 1.6]) {

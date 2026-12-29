@@ -674,7 +674,7 @@ export function tossPlay({ s, player, bag, rooms, basketball, hold, recycled = (
   // Direct handoffs keep their reservation. A free throw must come from
   // someone the player faces, at a height where it can be caught.
   function caught(item) {
-    if (item.asked || item.b !== undefined || item.g && item.age >= item.crash || item.by === undefined || item.by === self() || s.mode !== 'walk' || s.swimming || player.climbing || refuses(item)) return
+    if (item.asked || item.missed || item.b !== undefined || item.g && item.age >= item.crash || item.by === undefined || item.by === self() || s.mode !== 'walk' || s.swimming || player.climbing || refuses(item)) return
     const age = item.age ?? 0
     if (item.to === self()) return age >= item.legs?.[0][6] && age < item.time + handoffGrace
     // What only falls because its pile gave way is no throw.
@@ -866,9 +866,9 @@ export function tossPlay({ s, player, bag, rooms, basketball, hold, recycled = (
       if (flying && item.age >= item.time && item.b !== undefined && item.by === self()) bag.bin(hypot(item.legs[0][0], item.legs[0][2]))
       if (id > 0 && caught(item)) {
         item.asked = item.age
-        if (item.to === undefined) bag.unlock('catch')
-        sound(balloons[item.k] ? 'balloonTap' : 'plop', s, .5)
-        take(id)
+        // A busy link may have room again before the throw passes us.
+        if (take(id) === false) delete item.asked
+        else sound(balloons[item.k] ? 'balloonTap' : 'plop', s, .5)
       }
       if (flying || standing[item.k] && before < (item.touch ?? 0) + standing[item.k]) moving = true
       // A bell inside the doll, and the hum of a top.
@@ -965,6 +965,13 @@ export function tossPlay({ s, player, bag, rooms, basketball, hold, recycled = (
   }
   // Into the bag. Says what to hold, and what to show in the bar.
   function collect(thing, returned = false, required = false) {
+    const result = receive(thing, returned, required)
+    // Two friends can reach for the same throw. Only the host's receipt
+    // tells us who caught it. A handoff has its own recipient.
+    if (result && !returned && thing.asked !== undefined && thing.to === undefined) bag.unlock('catch')
+    return result
+  }
+  function receive(thing, returned, required) {
     const { k = 'rockets', n = 1, r, dial, t = 0, age = 0 } = thing
     if (isHat(k)) {
       // A bare head is a spare place when the last pocket is full.
