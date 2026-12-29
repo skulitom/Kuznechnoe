@@ -409,6 +409,41 @@ test('morning votes still accept an earlier guest and an immediate change of min
   }
 })
 
+test('the morning cancels queued switches and answers old kitchen and snow requests', async () => {
+  const changes = [], replies = []
+  const host = person({}, {
+    onWatch() {}, onTV: power => changes.push(power),
+    onHome(text) { changes.push(text); return true },
+    onTea(text) { changes.push(text); return true },
+  })
+  const guest = person({ x: base.x + 1 }, {
+    onWatch() {}, onHome: text => replies.push(text), onTea: text => replies.push(text),
+  })
+  await group(host, guest)
+  try {
+    guest.party.switchTV(true)
+    host.party.tellDawn('auto')
+    // Sent in the old town, received after the host calls dawn.
+    assert.ok(guest.party.askHome('water flush'))
+    assert.ok(guest.party.askHome('tape unfit'))
+    assert.ok(guest.party.askHome('snow wear 1 1 1 0'))
+    assert.ok(guest.party.askTea('take 1'))
+    await until(() => replies.length === 3)
+    assert.deepEqual(replies, ['tape no', 'snow no', 'no'])
+    // Leave time for a batched switch to reach the host.
+    await new Promise(done => setTimeout(done, 250))
+    assert.deepEqual(changes, [])
+    guest.party.switchTV(true)
+    assert.ok(guest.party.askHome('water flush'))
+    assert.ok(guest.party.askTea('take 1'))
+    await until(() => changes.length === 3)
+    assert.deepEqual(changes, ['water flush', 'take 1', 0])
+  } finally {
+    guest.party.leave()
+    host.party.leave()
+  }
+})
+
 test('a guest’s equipped watch sets the shared pace until stowed or away', async t => {
   play('tuesday')
   t.after(() => play('explore'))

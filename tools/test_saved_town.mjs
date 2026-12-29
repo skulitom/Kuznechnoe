@@ -600,7 +600,7 @@ test('automatic dawn cancels a pending vote and resets just the shared town when
   assert.deepEqual(guest.town(), untouched)
 })
 
-for (const relay of [false, true]) test('dawn overtakes a guest throw on ' + (relay ? 'a relay' : 'a direct connection'), async t => {
+for (const relay of [false, true]) test('dawn overtakes guest changes on ' + (relay ? 'a relay' : 'a direct connection'), async t => {
   gameMode.play('tuesday')
   net.peerjs = !relay
   t.after(() => { net.peerjs = true })
@@ -608,7 +608,16 @@ for (const relay of [false, true]) test('dawn overtakes a guest throw on ' + (re
   guest.join(await invite(host))
   await reunited(host, guest)
   const point = { x: 6, y: 10, z: 2 }
+  function build() {
+    const { x, z } = guest.s
+    assert.ok(guest.friends.askFire(JSON.stringify({ o: 'lay', x, z: z + 1.7 })))
+    assert.ok(guest.friends.askRope(`tie ${x.toFixed(1)} 10 ${(z - 2).toFixed(1)} 0 8`))
+    assert.ok(guest.friends.askAngel(`${x.toFixed(2)} ${(z + 1).toFixed(2)} 0 20 20 4`))
+    guest.s.sunOpen = true
+    guest.friends.update(.03)
+  }
   let credits = 0
+  build()
   assert.ok(guest.friends.toss({ ...point, k: 'leaves', n: 1, a: 0, s: 2 }, () => credits++))
   assert.ok(guest.friends.toss({ ...point, k: 'cap', s: 3 }))
   assert.ok(host.friends.rollover())
@@ -616,9 +625,13 @@ for (const relay of [false, true]) test('dawn overtakes a guest throw on ' + (re
   assert.ok(await guest.sleep())
   host.watch.value = '2 0'
   await until(() => guest.watch.value === host.watch.value)
+  await same(guest, { ...untouched, things: ['cap'] })
+  assert.deepEqual(host.town(), guest.town())
+  build()
   assert.ok(guest.friends.toss({ ...point, k: 'sticks', n: 1, a: 0, s: 4 }))
   await until(() => host.town().things.includes('sticks') && ![...guest.friends.drops.keys()].some(id => id < 0))
-  for (const p of [host, guest]) assert.deepEqual(p.town().things, ['cap', 'sticks'])
+  const fresh = { ...untouched, things: ['cap', 'sticks'], sun: true, fires: [100], ropes: 1, angels: 1 }
+  for (const p of [host, guest]) await same(p, fresh)
   assert.equal(credits, 0)
 })
 

@@ -1051,7 +1051,8 @@ export function walkParty(game) {
       function answer(prefix, text, allowed, use) {
         let change
         const tell = conn.metadata?.deedReceipts === true ? row => { change = row } : undefined
-        const done = allowed && use?.(text, JSON.parse(link.pose), number(link.id), tell)
+        // Even across dawn a held pocket needs an explicit answer.
+        const done = allowed && !link.sunrise && use?.(text, JSON.parse(link.pose), number(link.id), tell)
         if (done && change) {
           broadcast(prefix + change, 0, true, link)
           conn.send(prefix + 'yes ' + change)
@@ -1203,7 +1204,7 @@ export function walkParty(game) {
           const now = Date.now()
           link.pours = Math.min(6, (link.pours ?? 6) + (now - (link.poured ?? now)) * .004)
           link.poured = now
-          if (link.pours >= 1 && game.onTea?.(data.slice(4), JSON.parse(link.pose), number(link.id))) link.pours--
+          if (!link.sunrise && link.pours >= 1 && game.onTea?.(data.slice(4), JSON.parse(link.pose), number(link.id))) link.pours--
           else if (conn.metadata?.teaReceipts === true && data.startsWith('tea take ')) conn.send('tea no')
           return
         }
@@ -1212,10 +1213,11 @@ export function walkParty(game) {
           const now = Date.now()
           link.played = Math.min(8, (link.played ?? 8) + (now - (link.playedAt ?? now)) * .005)
           link.playedAt = now
+          const allowed = link.played >= 1 && (!link.sunrise || data.startsWith('home group '))
           if (snowReceipts && /^home snow (wear|bare) /.test(data)) {
             const use = (text, pose, slot, tell) => game.onHome?.('snow ' + text, pose, slot, tell)
-            if (answer('home snow ', data.slice(10), link.played >= 1, use)) link.played--
-          } else if (link.played >= 1 && game.onHome?.(data.slice(5), JSON.parse(link.pose), number(link.id))) link.played--
+            if (answer('home snow ', data.slice(10), allowed, use)) link.played--
+          } else if (allowed && game.onHome?.(data.slice(5), JSON.parse(link.pose), number(link.id))) link.played--
           else if (data === 'home tape unfit') conn.send('home tape no')
           else if (/^home tape (?:fit|quick|swap) \d{1,2}$/.test(data)) conn.send('home tape no ' + data.slice(10))
           return
@@ -1297,7 +1299,7 @@ export function walkParty(game) {
           if (!changes) return
           if (host && story()) {
             const level = sharedDial(game.conditions?.().dial, [...r.links.values()].filter(other => other.ready))
-            if (!Object.keys(changes).every(key => canSet(level, key))) {
+            if (link.sunrise || !Object.keys(changes).every(key => canSet(level, key))) {
               link.sendConditions = true
               queueSky(r)
               return
@@ -1320,7 +1322,7 @@ export function walkParty(game) {
             if (!link.ready || (power !== 'on' && power !== 'off')) return
             const now = Date.now()
             link.sendTV.add(channel)
-            if (now >= (link.nextTV ?? 0)) {
+            if (!link.sunrise && now >= (link.nextTV ?? 0)) {
               link.nextTV = now + 300
               game.onTV(power === 'on' ? 0 : null, channels[channel])
               for (const recipient of r.links.values()) recipient.sendTV.add(channel)
@@ -1348,7 +1350,7 @@ export function walkParty(game) {
           const now = Date.now()
           link.sweeps = Math.min(16, (link.sweeps ?? 16) + (now - (link.swept ?? now)) * .012)
           link.swept = now
-          if (link.sweeps < 1 || !game.onAngel?.(text, JSON.parse(link.pose))) return
+          if (link.sunrise || link.sweeps < 1 || !game.onAngel?.(text, JSON.parse(link.pose))) return
           link.sweeps--
           broadcast(data, 0, true)
           return
@@ -1396,6 +1398,12 @@ export function walkParty(game) {
           }
           if (word === 'auto' || word === 'now') {
             if (!host && who === undefined) {
+              if (game.onWatch) {
+                // These switches are batched until a later tick. They must
+                // not leave on the far side of the morning acknowledgement.
+                r.tvRequests.clear()
+                r.edits = null
+              }
               if (round) conn.send(dawnMessage('seen', round))
               if (word === 'auto' && !game.onWatch) return
               link.dawn = undefined
@@ -1574,7 +1582,7 @@ export function walkParty(game) {
             link.turned = now
             r.doorsAt = now + settled
             // Too many at once: they get the host's row back.
-            if (link.turns < 1) return
+            if (link.sunrise || link.turns < 1) return
             link.turns--
             broadcast(data, source, true)
           }
