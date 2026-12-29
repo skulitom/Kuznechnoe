@@ -100,7 +100,10 @@ test('the software first draw warms only the hidden flat and restores the canvas
     assert.ok(roomAtStart(furnish, { ...step, mode: 'walk' }))
   }
   assert.ok(!roomAtStart(furnish, { ...firstStep, mode: 'map' }))
-  assert.ok(!roomAtStart(furnish, { mode: 'walk', x: 0, z: 0 }))
+  const acrossTown = { mode: 'walk', x: 0, z: 0 }
+  assert.ok(!roomAtStart(furnish, acrossTown))
+  assert.ok(roomAtStart(furnish, acrossTown, Infinity))
+  for (const mode of ['aerial', 'map']) assert.ok(!roomAtStart(furnish, { ...acrossTown, mode }, Infinity))
   const home = furnish(), cats = neighbourhoodCats(scene, () => 26.8, { blocked: () => false })
   const pet = cats.prepareHome(), surfaces = surfacesOf([home, pet]), seen = new Set(), children = scene.children
   assert.equal(cats.prepareHome(), pet)

@@ -222,7 +222,8 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
   // walk, then changes the sampler format when the survey arrives.
   // On touch screens still defer the survey for a clear start.
   const warmMist = !coarse || misty
-  const roomy = warmDesktop && navigator.deviceMemory >= 8
+  const warmFlat = software && navigator.deviceMemory >= 8
+  const roomy = warmFlat && !coarse
   const spareCores = roomy && navigator.hardwareConcurrency >= 4 && !window.bundledAssets
   const painting = spareCores ? paintShop(undefined, 1) : alone ? null : paintShop()
   const nextSheet = spareCores && painting.open ? stagePaint(renderer, painting) : null
@@ -1133,8 +1134,14 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     // interiors before handing over. Keep tighter budgets elsewhere.
     const opening = roomy ? first : s
     const approach = roomy ? Infinity : !coarse && s.mode === 'walk' ? 24 : 0
-    const inSight = ({ make }) => make === showNewYear.furnish ? s.event === 'new-year' :
-      roomAtStart(make, make === updateStairs.furnish ? flatStart : opening, approach)
+    // On touch screens with enough memory, a software renderer can
+    // also send the flat's large sheets before a walk across town.
+    // Otherwise even the second visit can wait for their first upload.
+    const inSight = ({ make }) => {
+      if (make === showNewYear.furnish) return s.event === 'new-year'
+      if (make === updateStairs.furnish) return roomAtStart(make, flatStart, warmFlat ? Infinity : approach)
+      return roomAtStart(make, opening, approach)
+    }
     const indoors = small ? nearby.filter(inSight) : later.map(madeLater)
     // A turn on the staircase can reveal the flat before a background
     // upload finishes, even when the walk began out on the street.
