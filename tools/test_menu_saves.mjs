@@ -58,6 +58,28 @@ test('the list reads local watches in recency order without changing the active 
   assert.deepEqual(b.rows, before)
 })
 
+test('a clock correction does not demote a just-saved story or stop a later save', t => {
+  let now = 1000
+  t.mock.method(Date, 'now', () => now)
+  for (const id of ['', solo, host]) {
+    const b = browser()
+    play('tuesday', visitor)
+    now = 2000
+    assert.ok(recordCrew(0, false, b))
+    play('tuesday', id)
+    storyClock(b).dawn()
+    now = 3000
+    if (id) assert.ok(recordCrew(0, id === host, b))
+    else assert.ok(rememberPlayed(b))
+    for (const [time, expected] of [[1000, 3000], [4000, 4000]]) {
+      now = time
+      if (id) assert.ok(recordCrew(1, id === host, b))
+      else assert.ok(rememberPlayed(b))
+      assert.deepEqual(menuSaves(b).map(r => [r.id, r.at]), [[id, expected], [visitor, 2000]])
+    }
+  }
+})
+
 test('original saves predating the clock can come from a real bag, town change or discovery', () => {
   for (const [key, value, bits = 0] of [
     ['pocket.v1', { steps: 12 }], ['pocket.v1', { food: { alenka: 2 } }],

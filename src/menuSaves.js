@@ -14,6 +14,7 @@ const progress = ['pocket.v1', 'town.v1', 'walked.v1', 'sketch.v1', 'watch.v1', 
 const records = [...progress, 'place', 'group', 'town']
 export const saveClock = row => storyDate() + ' · ' + row.time
 const positive = n => Number.isSafeInteger(n) && n > 0
+const savedTime = n => positive(n) && n < 8640000000000000 ? n : 0
 const validBits = n => Number.isInteger(n) && n >= 0 && ((n & questMask) >>> 0) === n
 const owned = row => !row.guest && validBits(row.bits) && (row.together === undefined || typeof row.together === 'boolean')
 
@@ -49,8 +50,7 @@ export function menuSaves(browser = window) {
     const journal = current ?? read(browser, prefix + 'discoveries.v1')
     const bits = slot.bits | (validBits(journal) ? current == null ? previousDiscoveries(journal) : journal : 0)
     if (!id && !watch && !bits && !olderSave(browser)) continue
-    const played = read(browser, prefix + stamp)
-    const at = positive(played) && played < 8640000000000000 ? Math.max(slot.at, played) : slot.at
+    const at = Math.max(slot.at, savedTime(read(browser, prefix + stamp)))
     saves.push({ id, at, day: watch?.day ?? 1, time: watch?.time ?? '06:00', together: slot.together === true, bits })
   }
   return saves.sort((a, b) => b.at - a.at)
@@ -124,7 +124,9 @@ export function deleteStory(id, browser = window) {
 export function rememberPlayed(browser = window) {
   if (!story() || crew && !hosted(browser).some(row => row.id === crew && owned(row))) return false
   try {
-    browser.localStorage.setItem(ownKey(stamp), String(Date.now()))
+    const store = browser.localStorage, key = ownKey(stamp)
+    const previous = savedTime(Number(store.getItem(key)))
+    store.setItem(key, String(Math.max(previous, Date.now())))
     return true
   } catch { return false }
 }

@@ -47,13 +47,15 @@ export function recordCrew(bits, together, browser = window, previous) {
     const store = browser.localStorage
     const rows = JSON.parse(store.getItem(crewIndex) ?? '[]')
     if (!Array.isArray(rows)) return false
+    const current = listings(rows).find(r => r.id === crew)
     // Compare this slot only. Other worlds can come and go between saves.
     // A null baseline means this walk hasn't created its own entry yet.
     if (previous !== undefined) {
-      const current = listings(rows).find(r => r.id === crew)
       const same = r => r?.bits === current?.bits && !!r?.together === !!current?.together
       if (!same(previous) && !same(row)) return false
     }
+    // A system clock correction mustn't send this story down the list.
+    if (current) row.at = Math.max(current.at, row.at)
     store.setItem(crewIndex, JSON.stringify([row, ...rows.filter(r => r?.id !== crew)]))
     return true
   } catch { return false }

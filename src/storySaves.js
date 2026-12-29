@@ -52,7 +52,7 @@ export function storySaves(options, notice = '') {
     const ok = save()
     button.textContent = ok ? tr('Сохранено', 'Saved here') : tr('Не удалось сохранить', 'Save unavailable')
     if (ok && !guest) {
-      playing.at = Date.now()
+      playing.at = Math.max(playing.at || 0, Date.now())
       modal.querySelector('.storyCard').querySelector('.saveInfo').innerHTML = details(playing, watch)
     }
   }
