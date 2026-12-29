@@ -718,6 +718,38 @@ for (const act of ['lay', 'bury', 'dig']) test('a pending ' + act + ' cannot ove
   assert.equal(size(), space(bag))
 })
 
+test('late fire receipts cannot feed or refund the new bag, or settle a fresh dig', () => {
+  for (const reply of ['yes', 'no', 'all']) {
+    const { host, guest } = pair()
+    const { fire, bag, s } = guest
+    burning(host).potatoes.push(bakeTime, bakeTime)
+    for (const row of host.fire.news()) fire.receive(row)
+    guest.face(fire.fires.get(1))
+    assert.equal(fire.use()?.act, 'dig')
+    assert.ok(bag.incoming.has('fire-potato'))
+    fire.dawn()
+    assert.equal(bag.incoming.size, 0)
+    if (reply === 'all') {
+      for (const row of host.fire.news()) fire.receive(row)
+    }
+    assert.equal(fire.use()?.act, 'dig')
+    if (reply !== 'all') fire.receive(reply)
+    assert.ok(bag.incoming.has('fire-potato'))
+    assert.equal(bag.portions('fire-potato'), 0)
+    fire.receive('yes')
+    assert.equal(bag.portions('fire-potato'), food('fire-potato').portions)
+    assert.equal(bag.incoming.size, 0)
+    assert.equal(s.food, 'fire-potato')
+  }
+  const { guest, link } = pair()
+  guest.sticks(1)
+  guest.act()
+  guest.fire.dawn()
+  link.on = false
+  guest.fire.step(.1)
+  assert.equal(guest.s.sticks, 0)
+})
+
 test('the last shopping place buys only one baked potato even if the guest keeps pressing', () => {
   const { host, guest, post } = pair()
   const { bag, fire } = guest

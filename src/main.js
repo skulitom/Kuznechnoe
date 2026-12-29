@@ -2038,6 +2038,8 @@ function nightPasses(turn, automatic, resumedDay) {
       letGo()
       putInHand(null)
       handoff?.dawn()
+      campfire?.dawn()
+      ropes?.dawn()
       bag.nextDay(s)
       kitchen?.dawn()
       selection.clear()

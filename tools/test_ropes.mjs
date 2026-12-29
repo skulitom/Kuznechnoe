@@ -290,6 +290,39 @@ test('taking over before or after the rope receipt keeps exactly one rope even a
   }
 })
 
+test('a late knot, refusal or fresh list cannot carry a rope across dawn', () => {
+  for (const take of [false, true]) for (const answer of ['deliver', 'no', 'all', 'leave']) {
+    const p = pair(true), { play, bag } = p.guest
+    p.join()
+    assert.equal(play.act(play.target()), 'tie')
+    if (take) {
+      p.deliver()
+      assert.equal(play.act({ act: 'untie', id: play.ropes[0].id }), 'untie')
+    }
+    play.dawn()
+    assert.equal(play.status().waiting, 0)
+    if (answer === 'deliver') p.deliver()
+    if (answer === 'no') play.receive('no')
+    if (answer === 'all') play.receive('all')
+    if (answer === 'leave') {
+      p.leave()
+      play.step(.1)
+    }
+    assert.equal(bag.count, 0)
+  }
+})
+
+test('a timed-out knot cannot reclaim this morning’s rope', () => {
+  const p = pair(), { play, bag } = p.guest
+  assert.equal(play.act(play.target()), 'tie')
+  play.step(3)
+  assert.equal(bag.count, 1)
+  play.dawn()
+  bag.count = 1
+  p.deliver()
+  assert.equal(bag.count, 1)
+})
+
 test('an older host never answers, and nobody loses a rope', () => {
   const p = pair()
   p.mute()

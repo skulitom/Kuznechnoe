@@ -20,6 +20,7 @@ const reminder = 10, apart = 3.2
 // `clear` says whether one may stand somewhere, `drawn` is the ground you see.
 export function campfirePlay({ s, player, bag, clear = () => true, drawn, hold = () => {}, sound = () => {}, guest = () => false, fits = () => true, send = () => {}, ask = () => false }) {
   const own = new Map(campFires(player.surface).map(f => [f.id, f])), asked = []
+  let expired = 0
   let away = null, next = 100, clock = 0, sizzle = 0, revision = 0, place, built = 0, eaten = 0
   s.stoking = Infinity
   s.roasting = false
@@ -28,7 +29,7 @@ export function campfirePlay({ s, player, bag, clear = () => true, drawn, hold =
 
   function fires() {
     if (!guest()) {
-      if (away || asked.length) forget()
+      if (away || asked.length || expired) forget()
       return own
     }
     return away ??= new Map(campFires(player.surface).map(f => [f.id, f]))
@@ -36,11 +37,18 @@ export function campfirePlay({ s, player, bag, clear = () => true, drawn, hold =
   // Another walk, or none. What was asked for there is given back.
   function forget() {
     away = null
+    expired = 0
     revision++
     for (const { act, release } of asked.splice(0)) {
       release?.()
       refund[act]?.()
     }
+  }
+  // Before the new list arrives, replies still come in request order.
+  // Free the pocket now and let yesterday's replies pass without payment.
+  function dawn() {
+    expired += asked.length
+    for (const { release } of asked.splice(0)) release?.()
   }
   // The host has left, and this player looks after the fires of the walk from here on.
   function adopt() {
@@ -249,6 +257,10 @@ export function campfirePlay({ s, player, bag, clear = () => true, drawn, hold =
 
   function receive(text) {
     if (typeof text !== 'string') return
+    if (expired && (text === 'yes' || text === 'no' || text.startsWith('yes '))) {
+      expired--
+      return
+    }
     if (text === 'yes' || text === 'no') {
       const { act, release } = asked.shift() ?? {}
       release?.()
@@ -371,7 +383,7 @@ export function campfirePlay({ s, player, bag, clear = () => true, drawn, hold =
     return moving
   }
   return {
-    target, options, use, skewer, stoke, press, release, after, step, receive, requested, news, keep, rekindle, adopt, fresh,
+    target, options, use, skewer, stoke, press, release, after, step, receive, requested, news, keep, rekindle, adopt, fresh, dawn,
     get fires() { return fires() },
     // Recheck the actual fire at the moment the flask is used. A friend
     // may have left the walk or the coals may have gone out in the meantime.

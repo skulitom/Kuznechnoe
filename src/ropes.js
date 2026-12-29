@@ -15,11 +15,13 @@ export function ropePlay({ s = {}, player, bag, trees = () => [], faces, friends
   canTie = () => s.food === ropeId, fits = () => true, guest = () => false, send = () => {}, ask = () => false,
   gain = () => {}, spend = () => {}, lose = spend }) {
   const own = new Map(), asked = [], late = []
+  let expired = 0
   let away = null, next = 1, revision = 0, stepped = 0, receivedList = false
   const near = (r, p, reach) => hypot(r.x - p.x, r.z - p.z) < reach && abs(r.y - p.y) < 6
   function forget() {
     away = null
     receivedList = false
+    expired = 0
     revision++
     late.length = 0
     // A rope that was not tied after all goes back into the bag.
@@ -28,9 +30,16 @@ export function ropePlay({ s = {}, player, bag, trees = () => [], faces, friends
       if (tie) gain()
     }
   }
+  // Late receipts can reclaim a provisional refund. Neither those nor
+  // outstanding knots belong to the bag we wake up with.
+  function dawn() {
+    expired += asked.length + late.length
+    late.length = 0
+    for (const { release } of asked.splice(0)) release?.()
+  }
   function ropes() {
     if (guest()) return away ??= new Map()
-    if (away || asked.length || late.length) forget()
+    if (away || asked.length || late.length || expired) forget()
     return own
   }
   function apply(deed, pose, tell = send) {
@@ -64,6 +73,10 @@ export function ropePlay({ s = {}, player, bag, trees = () => [], faces, friends
   }
   function receive(text) {
     if (typeof text !== 'string') return
+    if (expired && (text === 'yes' || text === 'no' || text.startsWith('yes '))) {
+      expired--
+      return
+    }
     if (text === 'yes' || text === 'no') {
       // On a bad line an answer may come after all. By then the rope is back in the bag, and one that
       // hangs on a tree leaves it again.
@@ -194,7 +207,7 @@ export function ropePlay({ s = {}, player, bag, trees = () => [], faces, friends
     return best
   }
   return {
-    use, receive, keep, adopt, fresh, target, tie, act, by,
+    use, receive, keep, adopt, fresh, dawn, target, tie, act, by,
     requested(text, pose, tell) {
       const deed = readKnot(text)
       return !!deed && !!apply(deed, pose, tell)
