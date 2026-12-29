@@ -143,6 +143,20 @@ def place(x, z, heading, pitch):
 def car(pw):
     b, c = browser(pw)
     p = visit(c, yard)
+    # Follow a walk link without first letting go. Neither the grip nor
+    # its action prompt should follow a walker across town.
+    door = p.locator('#shopDoor')
+    for label, at in [('Push', place(514.602, 488.256, 207.1, 15)),
+                      ('Lift one end', place(646.585, -138.082, 118.6, 54)),
+                      ('Lift the stone', place(1165.401, 62.801, 100.3, 54))]:
+        look(p, at)
+        door.filter(has_text=label).wait_for()
+        p.keyboard.press('e')
+        door.filter(has_text='Let go').wait_for()
+        look(p, yard + down)
+        until(p, 'Math.hypot(s.x-1157,s.z+154)<4')
+        p.evaluate('advanceTime(300)')
+        assert not door.filter(has_text='Let go').is_visible(), label
     # Beside the bonnet of the car in its rut. It is first seen from far away.
     look(p, place(511.05, 491.9, 108.9, 20))
     p.wait_for_timeout(2500)
