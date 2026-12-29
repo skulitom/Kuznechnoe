@@ -16,7 +16,10 @@ function visitor(links = {}) {
     return Math.acos(Math.min(1, (Math.cos(s.pitch) * (-Math.sin(s.yaw) * dx - Math.cos(s.yaw) * dz) - Math.sin(s.pitch) * dy) / far))
   }
   let now = 0
-  const player = { rest: seat => { s.seat = seat; Object.assign(s, { x: seat.x, z: seat.z, yaw: seat.yaw }); return true } }
+  const player = {
+    rest: seat => { s.seat = seat; Object.assign(s, { x: seat.x, z: seat.z, yaw: seat.yaw }); return true },
+    toggleSeat: () => out(),
+  }
   const play = waterPlay({ s, player, offBy, sound: kind => heard.push(kind), send: text => sent.push(text), clean: what => clean.push(what),
     felt: (what, by) => felt.push([what, by]), clock: () => now, ...links })
   const look = (at, from) => {
@@ -179,6 +182,31 @@ test('friends share the water, the host decides, and the bather feels it', () =>
   host.skip(300000)
   assert.ok(host.play.requested('basin on', pose, 1))
   assert.deepEqual([host.s.water.sink, host.s.water.shower], [null, null])
+})
+
+test('simultaneous bathers leave the shower running for just one of them', () => {
+  // They see each other a frame after stepping in. The displayed feet are still by the bath.
+  for (const slot of [1, 3]) {
+    const pals = [], me = visitor({ friends: () => pals, slot: () => slot })
+    me.look(along[1], byBath)
+    assert.equal(me.play.use(), 'bathe')
+    me.run(.1)
+    pals.push({ slot: 2, ...tub.exit, told: { x: tub.x, y: floor, z: tub.z } })
+    me.run(showering + .1)
+    assert.equal(!!me.s.seat, slot === 1)
+    assert.deepEqual(me.clean, slot === 1 ? ['shower'] : [])
+    assert.deepEqual(me.heard, ['valve'])
+    assert.equal(me.s.water.tub, true)
+    if (slot === 3) {
+      me.look(along[1], byBath)
+      assert.notEqual(me.play.target()?.act, 'bathe')
+      // The departing friend is still drawn inside, but has stepped out.
+      pals[0] = { slot: 2, ...tub, told: tub.exit }
+      assert.equal(me.play.use(), 'bathe')
+      me.run(.1)
+      assert.ok(me.s.seat?.tub)
+    }
+  }
 })
 
 test('a friend is known in the bath and on the toilet by the place alone', () => {

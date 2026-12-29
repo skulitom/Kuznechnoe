@@ -19,6 +19,7 @@ export function waterPlay({ s, player, offBy, free = () => true, sound = () => {
   const here = () => s.mode === 'walk' && !s.wave && !s.binoculars && roomOf(s)
   const me = () => !!s.seat?.tub
   const crowd = () => friends().filter(p => p.y !== undefined)
+  const occupied = (before = Infinity) => friends().some(p => (p.slot ?? 0) < before && inTub(p.told ?? p))
   const turn = tap => ({ act: water[tap] === null ? 'on' : 'off', tap })
 
   function target() {
@@ -40,7 +41,7 @@ export function waterPlay({ s, player, offBy, free = () => true, sound = () => {
     }
     if (room !== 'bath') return
     const offers = [{ ...turn('basin'), off: flat(bowl) < 1.45 ? 0.5 * offBy(bowl) : 9, most: 0.2 }, { ...turn('shower'), off: flat(mixer) < 1.6 ? offBy(mixer) : 9, most: 0.14 }]
-    if (!crowd().some(inTub)) offers.push({ act: 'bathe', off: 0.5 * min(...along.map(offBy)), most: 0.24 })
+    if (!occupied()) offers.push({ act: 'bathe', off: 0.5 * min(...along.map(offBy)), most: 0.24 })
     const best = offers.filter(o => o.off < o.most).sort((a, b) => a.off - b.off)[0]
     return best && { act: best.act, ...(best.tap && { tap: best.tap }), off: 0.4 * best.off }
   }
@@ -110,11 +111,15 @@ export function waterPlay({ s, player, offBy, free = () => true, sound = () => {
     waiting -= dt
     const filling = !full(water)
     for (const tap of flow(water, dt)) sound('shut', mouths[tap])
+    // Bathers stand, so the usual seat tie-break cannot see them. Use the latest
+    // shared position even while their feet are still moving on screen.
+    const taken = occupied()
+    if (taken && me() && occupied(slot())) player.toggleSeat()
     const bathing = me()
     // The last one out turns the shower off.
-    if (inside && !bathing && water.shower !== null && s.mode === 'walk' && !crowd().some(inTub)) attempt({ act: 'off', tap: 'shower' })
+    if (inside && !bathing && water.shower !== null && s.mode === 'walk' && !taken) attempt({ act: 'off', tap: 'shower' })
     inside = bathing
-    water.tub = bathing || crowd().some(inTub)
+    water.tub = bathing || taken
     const sat = !!s.seat && onToilet({ x: s.x, y: s.seat.y, z: s.z, seatYaw: s.seat.yaw }) || crowd().some(onToilet)
     if (sat && !water.sat) sound('seatLid', wc.middle)
     if (sat) water.used = true
