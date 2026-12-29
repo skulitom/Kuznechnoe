@@ -210,8 +210,11 @@ export function snowmanPlay({ s, player, offBy, soft = () => true, open = () => 
     return actions
   }
   function use(to = target()) {
-    if (!to) return
+    if (!to || busy() || waiting > 0) return
     const { act, id, no } = to, h = list().find(h => h.id === id)
+    // A friend may have moved, dismantled or redressed it since the
+    // prompt appeared. Only use the piece the player actually chose.
+    if (act !== 'start' && !h) return
     if (no) {
       tell(no)
       return
@@ -220,9 +223,12 @@ export function snowmanPlay({ s, player, offBy, soft = () => true, open = () => 
       if (!perform({ act, x: to.x, z: to.z })) return
       spend('snowball', 1)
       empty()
-    } else if (act === 'drop') release()
-    else if (act === 'top') {
+    } else if (act === 'drop') {
+      if (h !== mine()) return
+      release()
+    } else if (act === 'top') {
       const at = list().find(h => h.id === to.onto)
+      if (!at || mine() !== h) return
       if (push) report(h)
       if (!perform({ act, id, onto: to.onto, yaw: atan2(at.x - s.x, at.z - s.z) })) return
     } else if (act === 'off') {
@@ -230,13 +236,17 @@ export function snowmanPlay({ s, player, offBy, soft = () => true, open = () => 
       if (!at || !perform({ act, id, ...at })) return
       empty()
     } else if (act === 'wear') {
-      const count = needed(to.part, to.item)
-      if (!h || !whole(to.item, count) || thing(to.part, to.kind) !== to.item) return
-      settle(h, to.part, () => spend(to.item, count), { act, id, part: to.part, kind: to.kind, yaw: atan2(h.x - s.x, h.z - s.z) })
+      const fit = decoration(h, to.item)
+      if (!fit || fit.part !== to.part || fit.kind !== to.kind) return
+      settle(h, to.part, () => spend(to.item, fit.count), { act, id, part: to.part, kind: to.kind, yaw: atan2(h.x - s.x, h.z - s.z) })
     } else if (act === 'bare') {
-      const item = thing(to.part, to.kind)
-      if (!fits(item)) return tell('full')
-      settle(h, to.part, () => give(item, counted(item) ? pieces[to.part] : 1), { act, id, part: to.part })
+      if (!h[to.part] || h[to.part] !== to.kind) return
+      const item = thing(to.part, to.kind), count = needed(to.part, item)
+      if (!fits(item, count)) {
+        tell('full')
+        return
+      }
+      settle(h, to.part, () => give(item, count), { act, id, part: to.part })
     } else {
       if (!perform({ act, id })) return
       if (act === 'roll') empty()

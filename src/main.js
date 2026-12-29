@@ -14,7 +14,7 @@ import { stackPress, stepAlong } from './stackInput.js'
 import { quickPicker } from './quickPicker.js'
 import { walkChoices } from './walkChoices.js'
 import { homeLabel, sinkOffer, stoveOffer, teaOffer } from './homeActions.js'
-import { changeWear, collectRockets, fits, fitsSkewer, lostPlay, tryOnPair } from './lostPlan.js'
+import { changeWear, collectRockets, fits, fitsDecoration, fitsSkewer, lostPlay, tryOnPair } from './lostPlan.js'
 import { restingGrip } from './restingGrip.js'
 import { palPlay } from './pals.js'
 import { handoffPlay } from './handoff.js'
@@ -338,7 +338,7 @@ import { isRare, rareIds, rareSpots } from './rarePlan.js'
 import { cookPlay } from './cooking.js'
 import { breakfastDishes, kitchenCarton, mealPrompt } from './teaPlan.js'
 import { teaPlay } from './teaPlay.js'
-import { food, foodCount, fromFire, isFood, isRest, keeps, roomFor, single } from './foodPlan.js'
+import { food, foodCount, fromFire, isFood, isRest, keeps, roomFor } from './foodPlan.js'
 import { partForecast } from './partForecast.js'
 import { isPart } from './partPlan.js'
 import { dryBurs, finds as wildItems, handful, isFind, mouthful } from './foragePlan.js'
@@ -5984,7 +5984,7 @@ async function start(resumeView, intent, lobby) {
     open: (x, z) => !indoors(x, z) && (!player.waterAt(x, z) || bareIce(x, z)),
     ...homeMessages('snow'), empty: () => putInHand(null), moved: () => friends.moved(), sound: ambience.forage, puff: snow.puff,
     whole: (id, n) => isFind(id) ? s[id] >= n : !bag.lent.has(id) && bag.portions(id) >= n * food(id).portions,
-    fits: id => room(id) && !(single(id) && bag.portions(id)),
+    fits: (id, n) => fitsDecoration(s, bag, id, n),
     spend(id, n) {
       if (id === 'snowball') return void (s.hasSnowball = false)
       if (isFind(id)) s[id] -= n

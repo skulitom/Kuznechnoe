@@ -5,7 +5,7 @@ import { play } from '../src/gameMode.js'
 import { food, foodCount, foodIds, roomFor } from '../src/foodPlan.js'
 import { foodPlay } from '../src/foodPlay.js'
 import { pockets, quickItems } from '../src/items.js'
-import { changeClip, changeWear, collectRockets, fits, kinds, packedGear, roomToDress, space, tryOnPair } from '../src/lostPlan.js'
+import { changeClip, changeWear, collectRockets, fits, fitsDecoration, kinds, packedGear, roomToDress, space, tryOnPair } from '../src/lostPlan.js'
 import { inventoryGrid } from '../src/inventoryGrid.js'
 import { pocket } from '../src/pocket.js'
 import { rareIds } from '../src/rarePlan.js'
@@ -78,6 +78,22 @@ test('a returning rope counts towards the shopping limit until the host settles 
     assert.equal(meals.hasRoom('alenka'), reply === 'yes')
     assert.equal(load().portions(ropeId), Number(reply !== 'yes'))
   }
+})
+
+test('snowman decorations need space in their stack as well as a pocket', t => {
+  const { s, bag } = visit(t)
+  s.blueberries = 97
+  assert.ok(fitsDecoration(s, bag, 'blueberries', 2))
+  assert.equal(fitsDecoration(s, bag, 'blueberries', 3), false)
+  s.sticks = 29
+  const release = bag.reserve('sticks')
+  assert.equal(fitsDecoration(s, bag, 'sticks', 1), false)
+  release()
+  assert.ok(fitsDecoration(s, bag, 'sticks', 1))
+  bag.buyFood('ledyanka')
+  assert.equal(fitsDecoration(s, bag, 'ledyanka', 1), false)
+  bag.buyFood('alenka', (roomFor - 1) * food('alenka').portions)
+  assert.equal(fitsDecoration(s, bag, 'carrot', 1), false)
 })
 
 test('standing rockets stay put until there is room to take them back', t => {

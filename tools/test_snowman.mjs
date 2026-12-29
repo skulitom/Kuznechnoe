@@ -331,6 +331,38 @@ test('looking at a snowman offers only complete decorations, with the exact mate
   assert.ok(find().more.some(o => o.what.item === 'carrot'))
 })
 
+test('a stale snowman offer cannot turn other berries into the eyes we saw or use a vanished heap', () => {
+  const given = [], t = walk({ give: (...pair) => given.push(pair) })
+  const before = heap({ z: -1.2, balls: [.4, .3], eyes: 1 })
+  const [man] = place(t, before)
+  t.look(placed(man, 5, spots(man).eyes[0]))
+  const take = t.men.target()
+  assert.equal(take.act, 'bare')
+  place(t, { ...before, eyes: 2 })
+  assert.equal(t.men.use(take), undefined)
+  assert.equal(t.men.list[0].eyes, 2)
+  place(t)
+  for (const action of [take, { act: 'off', id: 1 }, { act: 'top', id: 2, onto: 1 }]) {
+    assert.equal(t.men.use(action), undefined)
+  }
+  assert.deepEqual(given, [])
+})
+
+test('the entire decoration must fit, including all three buttons', () => {
+  let room = 2
+  const given = [], t = walk({ give: (...pair) => given.push(pair), fits: (_, n) => n <= room })
+  const [man] = place(t, heap({ z: -1.2, balls: [.4, .3], eyes: 2, buttons: 1 }))
+  t.look(placed(man, 5, spots(man).buttons[0]))
+  const take = t.men.target()
+  assert.equal(take.part, 'buttons')
+  assert.equal(t.men.use(take), undefined)
+  assert.equal(man.buttons, 1)
+  room = 3
+  assert.equal(t.men.use(take), 'bare')
+  assert.deepEqual(given, [['blueberries', 3]])
+  assert.equal(man.buttons, 0)
+})
+
 test('a snowball tips the head, never knocks it down, and somebody puts it straight', () => {
   const t = walk(), { s, player, men } = t
   const [man] = place(t, heap({ z: -7, balls: [.42, .31, .23], nose: 1 }))

@@ -1,5 +1,6 @@
 import { camps, logsAt } from './firePlan.js'
 import { foodCount, isDevice, isRest, left, roomFor, single } from './foodPlan.js'
+import { handful, isFind } from './foragePlan.js'
 import { carried } from './items.js'
 import { isPaper } from './paperPlan.js'
 import { story } from './gameMode.js'
@@ -162,6 +163,14 @@ export function fits(s, bag, ...ids) {
     here.add(slotOf(id))
   }
   return here.size <= limit
+}
+
+// A snowman's eyes and buttons come off as one set. Never leave part
+// of a set behind just because its stack is nearly full.
+export function fitsDecoration(s, bag, id, n) {
+  if (!fits(s, bag, id)) return false
+  if (isFind(id)) return (s[id] ?? 0) + (bag.incoming?.get(id) ?? 0) + n <= handful[id]
+  return !(single(id) && bag.portions(id)) && foodCount(bag) + n <= roomFor
 }
 
 // The space freed by planting a rocket may have been filled on the walk.
