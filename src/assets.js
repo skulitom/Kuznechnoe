@@ -5,6 +5,17 @@ import { layouts, unpack } from './dataPack.js'
 export const asset = (path) => window.bundledAssets?.[path] || window.bundledAssets?.[path.replace(/\.avif$/, '.webp')] || './' + path
 // The published page has its own way to fetch these (src/downloads.js).
 export const download = (url, options) => globalThis.downloads ? globalThis.downloads.get(url, options) : fetch(url, options)
+// The game cannot start without these. A browser's own error for a failed download does not
+// say where in the game it happened, so raise one that does.
+export async function loadData(path, read) {
+  try {
+    const response = await download(asset(path))
+    if (!response.ok) throw new Error(response.status)
+    return await response[read]()
+  } catch (cause) {
+    throw new Error('Failed to load ' + path, { cause })
+  }
+}
 export const photoURL = (id) => asset('photos/' + id + '.jpg')
 export const previewURL = (id) =>
   import.meta.env?.PROD && !window.bundledAssets ? asset('previews/' + id + '.webp') : photoURL(id)
@@ -22,7 +33,5 @@ export async function binary(name) {
       // Recover from an interrupted or undecodable download using the raw file.
     }
   }
-  const raw = await download(asset(stem + '.bin'))
-  if (!raw.ok) throw new Error('Failed to load ' + stem)
-  return raw.arrayBuffer()
+  return loadData(stem + '.bin', 'arrayBuffer')
 }

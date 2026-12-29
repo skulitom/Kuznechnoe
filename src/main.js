@@ -106,7 +106,7 @@ import { together } from './together.js'
 import { crewLobby } from './crewLobby.js'
 import { closeInviteQR, networking } from './partyInvite.js'
 import { holdScripts } from './pageVersion.js'
-import { asset, binary, download, photoURL, previewURL } from './assets.js'
+import { asset, binary, loadData, photoURL, previewURL } from './assets.js'
 import {
   createElement,
   Box,
@@ -5792,7 +5792,7 @@ async function start(resumeView, intent, lobby) {
   const preview = previewWalker({ s, bag, slot: mySlot, reduced })
   const picture = walkPicture()
   let back
-  const townData = download(asset('geo/town.json')).then(r => r.json()).then(eastMap).then(town => {
+  const townData = loadData('geo/town.json', 'json').then(eastMap).then(town => {
     if (!startupFailed && !resumeView && openMapFirst(location.hash, story(), lastPlace(), hadGroup())) {
       makeMap(town)
       pinButtons(places, guide.choose)
@@ -7047,7 +7047,8 @@ function failed(e, lobby) {
   startupFailed = true
   opening?.stop()
   el('loading').classList.remove('overMap')
-  console.error(e)
+  // Logs it, and lets the published page report that the game did not start.
+  ;(globalThis.reportError ?? console.error)(e)
   closeTips()
   if (lobby?.open) return lobby.failed(tr('Не удалось загрузить посёлок. Проверьте подключение и повторите попытку.',
     'The town couldn’t load. Check your connection and try again.'))

@@ -4,7 +4,11 @@ import { letGo, paintOnDemand, pendingPaint } from './latePaint.js'
 // than a hundred of them. While the town is built, painters that need nothing
 // from the page work in the background instead. The page gets the texture at
 // once and the picture when it is dry.
-const newWorker = () => new Worker(new URL('./paintWorker.js', import.meta.url), { type: 'module' })
+const newWorker = () => {
+  // The painter could only fail there. The page paints instead.
+  if (!globalThis.OffscreenCanvas) throw Error('No OffscreenCanvas')
+  return new Worker(new URL('./paintWorker.js', import.meta.url), { type: 'module' })
+}
 
 export function paintShop(hire = newWorker, hands = 2) {
   const asked = new Map(), finished = [], load = new Map()
