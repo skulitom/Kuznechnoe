@@ -14,6 +14,7 @@ import { foodModel } from '../src/foodModel.js'
 import { foodPlay } from '../src/foodPlay.js'
 import { foragePlay } from '../src/forage.js'
 import { handful } from '../src/foragePlan.js'
+import { play } from '../src/gameMode.js'
 import { campLogs } from '../src/hearthView.js'
 import { hearthLevel, hearthReach, hearthWave } from '../src/hearthSound.js'
 import { fits, fitsSkewer, kinds, space } from '../src/lostPlan.js'
@@ -159,6 +160,7 @@ function camper(party = {}, state = {}) {
   const storage = () => ({ getItem: () => saved, setItem(_, text) { saved = text } }), bag = pocket(() => {}, storage, null), heard = [], lying = new Map()
   const s = { mode: 'walk', x: 500, z: 500, yaw: 0, pitch: .62, crouch: 0, jump: 0, bob: 0, season: 1, weather: 'clear', immersion: 0, ...state }, player = { ...clearing }
   const snow = snowPlay(s, player)
+  bag.bindForage(s)
   let meals, fire, toss
   const hold = item => {
     fire?.release()
@@ -298,6 +300,41 @@ function burning(c, wood = 8) {
   c.wait(12)
   return f
 }
+
+test('a save during skewering or the last bite keeps the meal and the returned stick together', t => {
+  play('tuesday')
+  t.after(() => play('explore'))
+  for (const [from, id] of Object.entries(onStick)) {
+    let row = JSON.stringify({ food: { [from]: 1 }, received: ['sticks'], provisions: { sticks: 2 } })
+    let writes = 0
+    const store = { getItem: () => row, setItem(_, text) {
+      if (writes++ > 0) throw new Error('Storage full')
+      row = text
+    } }
+    const load = () => pocket(undefined, () => store, null)
+    const bag = load(), s = { mode: 'walk', x: 0, z: 0, mealAge: Infinity }
+    bag.bindForage(s)
+    const fire = campfirePlay({ s, bag, player: { surface: () => 0 } })
+    writes = 0
+    assert.ok(fire.skewer(from))
+    assert.equal(writes, 1)
+    const cooked = load(), next = {}
+    cooked.bindForage(next)
+    assert.equal(next.sticks, 1)
+    assert.equal(cooked.portions(from), 0)
+    assert.equal(cooked.portions(id), food(id).portions)
+    assert.equal(cooked.toast(id), 0)
+    for (let left = food(id).portions; left; left--) {
+      writes = 0
+      assert.ok(cooked.usePortion(id, left === 1))
+      assert.equal(writes, 1)
+      const restored = {}, check = load()
+      check.bindForage(restored)
+      assert.equal(restored.sticks, left === 1 ? 2 : 1)
+      assert.equal(check.portions(id), left - 1)
+    }
+  }
+})
 
 test('the chosen mushroom goes on a stick in the bag before reaching a fire', () => {
   const id = 'fire-mushroom'

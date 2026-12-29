@@ -21,6 +21,7 @@ function walk(game = 'tuesday', links = {}) {
   play(game)
   const bag = pocket(() => {}, () => ({ getItem: () => null, setItem() {} }), null)
   const s = { mode: 'walk', x: 0, z: 0, yaw: 0, get dial() { return bag.dial } }
+  bag.bindForage(s)
   const hold = id => { s.food = id }
   const music = tapePlay({ s, bag, hold, ...links })
   const fire = campfirePlay({ s, bag, player: { surface: () => 0 }, hold, fits: (_, from) => fitsSkewer(s, bag, from) })

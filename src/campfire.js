@@ -184,11 +184,8 @@ export function campfirePlay({ s, player, bag, clear = () => true, drawn, hold =
   function skewer(from) {
     const id = skewerFor(s, bag, from)
     if (!id || busy() || s.mealAge < Infinity || !fits(id, from)) return false
-    if (!bag.eatFood(from)) return false
-    s.sticks--
+    if (!bag.makeSkewer(from)) return false
     s.toasts[id] = 0
-    bag.keepToast(id, 0)
-    bag.buyFood(id)
     hold(id)
     sound('skewer', s)
     return true
@@ -242,12 +239,11 @@ export function campfirePlay({ s, player, bag, clear = () => true, drawn, hold =
     if (s.roasting) bag.keepToast(s.food, s.toasts[s.food])
     s.roasting = false
   }
-  // The last bite has gone, and the bare stick is left. The loaf or the packet
-  // comes out again for the next one.
+  // The last bite has already returned the bare stick. The loaf or the
+  // packet comes out again for the next one.
   function after(id) {
     if (!isSkewer(id)) return null
     eaten++
-    gain(1)
     return Object.keys(onStick).find(from => onStick[from] === id && bag.portions(from)) ?? null
   }
 

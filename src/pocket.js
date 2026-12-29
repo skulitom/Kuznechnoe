@@ -20,7 +20,7 @@ import { dailyPapers, doorPapers, isPaper, looseIds, paperIds, paperSlot, stripI
 import { cats, albumCats, visitors } from './cats.js'
 import { periods } from './conditions.js'
 import { hiders } from './hiders.js'
-import { camps, isSkewer } from './firePlan.js'
+import { camps, isSkewer, skewerFor } from './firePlan.js'
 import { fishIds, isFish, rodId } from './fishPlan.js'
 import { catchPrice } from './fishMarket.js'
 import { isMushroom, mushroomIds } from './mushroomPlan.js'
@@ -2704,6 +2704,16 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       if (!meals.has(id)) return false
       return changeStock(id, -portions, required)
     },
+    // Use one stick and one portion in the same save as the new skewer.
+    // A stick from a parcel is part of the saved provisions too.
+    makeSkewer(from) {
+      const id = forage && skewerFor(forage, this, from)
+      if (!id) return false
+      carry(from, portions(from) - 1)
+      forage.sticks--
+      this.buyFood(id, food(id).portions, false, 0)
+      return true
+    },
     // The ingredient leaves in the same write that puts dinner on the
     // stove. Serving it moves the dish back to the bag in one write too.
     get pot() { return pot },
@@ -2728,6 +2738,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     // original. Never write an intermediate bag with both things missing.
     usePortion(id, last) {
       if (!meals.has(id)) return false
+      if (last && isSkewer(id) && forage) forage.sticks = Math.min(handful.sticks, (forage.sticks ?? 0) + 1)
       const result = id === 'tetrad' ? 'samolyotik' : last && remainder(id)
       if (!result) return changeStock(id, -1)
       carry(id, portions(id) - 1)
