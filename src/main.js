@@ -948,6 +948,7 @@ function pageLanguage() {
   syncDoor()
   syncJump()
   $('footer a').textContent = tr('© Участники OpenStreetMap', '© OpenStreetMap contributors')
+  el('visitCounts').textContent = tr('Счётчик', 'Visits')
   if (el('loading')) {
     $('#loading b').textContent = story() ? tr('Снова вторник', 'Tuesday Again') : t('Kuznechnoe')
     $('#loading span').textContent = tr('Загружаем посёлок…', 'Loading the landscape…')
