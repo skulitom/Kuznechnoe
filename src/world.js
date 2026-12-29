@@ -156,7 +156,7 @@ import { roadIndex } from './roads.js'
 import { approaches, routePlants } from './okunovka.js'
 import { landFiles, worldPictures } from './worldAssets.js'
 import { roomLamps } from './roomLamps.js'
-import { changePrograms, drawBehind, drawFirstRoom, drawLater, drawn, firstDraws, flatAtStart, largeFacades, lightsOf, nearestFirst, paintRoom, prepareFacades, queueRoomAtStart, roomAtStart, roomUploads, roomsAhead, sendBuffers, sized, surfacesOf } from './warmUp.js'
+import { changePrograms, drawBehind, drawFirstRoom, drawLater, drawn, firstDraws, flatAtStart, largeFacades, lightsOf, measureStreet, nearestFirst, paintRoom, prepareFacades, queueRoomAtStart, roomAtStart, roomUploads, roomsAhead, sendBuffers, sized, surfacesOf } from './warmUp.js'
 import { firstView, programQueue, visiblePrograms } from './programQueue.js'
 import { unpainted } from './latePaint.js'
 import { sightline } from './sightline.js'
@@ -1220,7 +1220,8 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
       if (home) samples.push(...details)
       progress.prepare?.('bedroom')
       await inTurns(drawFirstRoom(renderer, scene, camera, samples), rest, 8)
-      await drawn(gl, 20000)
+      const measure = firstTurn && s.mode === 'walk' ? measureStreet(seen, s) : undefined
+      await drawn(gl, 20000, measure)
       if (warmDesktop) for (const room of indoors) room.warmed = true
     }
     performance.mark('loading-opening')

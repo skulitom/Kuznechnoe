@@ -31,7 +31,7 @@ import { roadIndex } from '../src/roads.js'
 import { discard, quickSheets, sendSheet, upend } from '../src/sheetUpload.js'
 import { gridFaces, roomsAlong } from '../src/stretches.js'
 import { channels } from '../src/streams.js'
-import { drawn } from '../src/warmUp.js'
+import { drawn, measureStreet } from '../src/warmUp.js'
 import { outcropStones } from '../src/outcropStones.js'
 import { oldGroves } from '../src/oldTrees.js'
 import { ridgeDetails } from '../src/ridges.js'
@@ -347,6 +347,35 @@ test('the loading screen waits for the first picture, but not for ever', async (
   await drawn(stuck, 50)
   assert.equal(stuck.gone, 'mark')
   await drawn(lost)
+  const interrupted = gl(1)
+  await assert.rejects(drawn(interrupted, 3000, () => { throw Error('surface failed') }), /surface failed/)
+  assert.equal(interrupted.gone, 'mark')
+})
+
+test('the opening walk measures nearby ground only while waiting for the graphics card', async () => {
+  for (const polls of [1, 5]) {
+    const events = []
+    let checked = 0, slices = 0
+    const gl = {
+      TIMEOUT_EXPIRED: 1,
+      fenceSync: () => ({}),
+      flush() {},
+      clientWaitSync: () => ++checked < polls ? 1 : 0,
+      deleteSync() { events.push('released') },
+    }
+    const surfaces = {
+      prepareNear(x, z) {
+        assert.deepEqual([x, z], [21, -4])
+        assert.equal(events.at(-1), 'timer', 'use time already set aside for the next graphics check')
+        events.push('measure')
+        return ++slices === 2
+      },
+    }
+    await drawn(gl, 3000, measureStreet(surfaces, { x: 21, z: -4 }, async () => { events.push('timer') }))
+    assert.equal(slices, Math.min(2, polls))
+    assert.equal(checked, polls)
+    assert.equal(events.at(-1), 'released')
+  }
 })
 
 const terrain = read('geo/height.bin')

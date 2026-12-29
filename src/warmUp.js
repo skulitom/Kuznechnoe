@@ -44,10 +44,25 @@ export function laterShape() {
 export async function drawn(gl, patience = 3000, rest = pause) {
   const mark = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0), late = performance.now() + patience
   if (!mark) return rest()
-  gl.flush()
-  do await rest()
-  while (gl.clientWaitSync(mark, 0, 0) === gl.TIMEOUT_EXPIRED && performance.now() < late)
-  gl.deleteSync(mark)
+  try {
+    gl.flush()
+    do await rest()
+    while (gl.clientWaitSync(mark, 0, 0) === gl.TIMEOUT_EXPIRED && performance.now() < late)
+  } finally {
+    gl.deleteSync(mark)
+  }
+}
+
+// Between checks on the opening picture, measure the same ground
+// the walker's hands and feet will need. Start the normal timer first
+// so this work can use the wait without extending it.
+export function measureStreet(surfaces, { x, z }, rest = pause) {
+  let ready = false
+  return () => {
+    const waiting = rest()
+    if (!ready) ready = surfaces.prepareNear(x, z)
+    return waiting
+  }
 }
 
 // A question to the graphics card is only answered after everything it was sent before. During the walk

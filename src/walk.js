@@ -1855,8 +1855,12 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       sx = Math.sin(s.yaw)
     const axisX = (cx * right + sx * back) / norm,
       axisZ = (-sx * right + cx * back) / norm
+    // The opening picture has no elapsed time. Find the paving under
+    // a stationary walker before showing it, without playing a step up.
+    const placing = dt === 0 && put && tops && !right && !back && !vx && !vz && !vy && !s.jump &&
+      !s.bob && !grip && !s.swimming && !s.wading && !s.crouch && !duck
     // Even ticks: a sliver left over at the end would cost as much as a whole one.
-    const ticks = Math.ceil(dt * 120 - 0.1), t = dt / ticks
+    const ticks = placing ? 1 : Math.ceil(dt * 120 - 0.1), t = dt / ticks
     for (let i = 0; i < ticks; i++) {
       grace = Math.max(0, grace - t)
       queued = Math.max(0, queued - t)
@@ -2196,10 +2200,12 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       // Over the edge of a rock the boots lose it at once, at any pace. Steps beside it are steps.
       const off = drop > .06 && laid.y < next && rock?.near(s.x, s.z) && drop > .03 + 1.7 * Math.hypot(s.x - fromX, s.z - fromZ)
       if (!airborne && !off && drop <= stretch) {
-        stretch -= Math.abs(drop)
-        // Any sudden edge is eased, however low. An even slope is no edge.
-        if (Math.abs(drop) > Math.abs(lastDrop) + 0.012) stepOffset = clamp(stepOffset + drop - lastDrop, -0.36, 0.36)
-        lastDrop = drop
+        if (!placing) {
+          stretch -= Math.abs(drop)
+          // Any sudden edge is eased, however low. An even slope is no edge.
+          if (Math.abs(drop) > Math.abs(lastDrop) + 0.012) stepOffset = clamp(stepOffset + drop - lastDrop, -0.36, 0.36)
+          lastDrop = drop
+        }
       } else {
         if (!airborne) grace = 0.12
         // Keep absolute foot height across an edge. A pull-up replaces

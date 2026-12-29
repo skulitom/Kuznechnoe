@@ -67,6 +67,19 @@ test('whatever is drawn between the knees and the eyes stops a person on foot', 
   }
 })
 
+test('the opening view stands on the measured road without an extra step or camera dip', () => {
+  const { s, p, feet, go } = yard([box(20, 0, 0, 6, .078, 4)], [])
+  p.reset()
+  Object.assign(s, { x: 20, z: 1, jump: 0, arms: 1 })
+  p.step(0, 0, 0, false)
+  near(feet(), .078, 1e-6)
+  assert.deepEqual([s.x, s.z, s.bob], [20, 1, 0])
+  assert.equal(p.step(1 / 60, 0, 0, false), false, 'already at rest on the first live frame')
+  go(1.5, 0, -1)
+  assert.ok(s.z < -2)
+  assert.equal(feet(), 0)
+})
+
 test('feet stand on a road and on steps as they are drawn, and go over a kerb stone', () => {
   // A road, three steps up to a slab with a way down over its edge, and a kerb.
   const steps = [1, 2, 3].map(n => box(20, 0, -.3 * n, 2, .17 * n, .3))
