@@ -37,14 +37,14 @@ const gaps = Object.fromEntries(['living', 'nyusha', 'balcony', 'cactus', 'kitch
 // The hall opens into an irregular foyer. Ignore the internal partitions
 // there and keep every view out of the flat, including the stairwell.
 const entrance = framed(openings.find(o => o.vertical && o.at === flatEntry.x))
-gaps.hall = [...Object.values(windows), entrance]
+const panes = Object.values(windows)
+gaps.hall = [...panes, entrance]
 // Keep the whole width of the front door and the strip of windows
 // above it. Below the first landing the plaster stops short, so
 // also allow for both narrow rear corner joints.
 const door = stairEntry.x - halfWidth, halfPane = Math.max(...stairLights.map(light => light.half))
 const bottom = stairBay.sill, stairs = [-2 * halfWidth, .18 - flatDepth, 0, stairBack - flatDepth]
-gaps.stairs = [
-  entrance,
+const stairExits = [
   framed({ vertical: false, at: stairs[1], a: door - stairEntry.width / 2, b: door + stairEntry.width / 2,
     bottom, top: bottom + pitch }),
   framed({ vertical: false, at: stairs[1], a: -halfWidth - halfPane, b: -halfWidth + halfPane,
@@ -52,6 +52,12 @@ gaps.stairs = [
   ...[stairs[0], stairs[2]].map(edge =>
     framed({ vertical: false, at: stairs[3], a: edge, b: edge, bottom, top: bottom + pitch / 2 })),
 ]
+gaps.stairs = [entrance, ...stairExits]
+// The apartment door connects two interiors. A view of the street
+// through it must also line up with an opening on the far side.
+const viaDoor = gap => ({ ...gap, via: entrance })
+const landing = [...stairExits, ...panes.map(viaDoor)]
+const hallway = [...panes, ...stairExits.map(viaDoor)]
 // Only the outer walls must clear the near plane for this test. The
 // study is set back a little from the kitchen on the courtyard side.
 const shell = [flatEntry.x, rooms.computer[1], rooms.hall[2], rooms.balcony[3]]
@@ -80,6 +86,10 @@ function through({ vertical, at, a, b, bottom, top }, x, d, y) {
 const studyDoor = gaps.computer.find(gap => gap.at === rooms.computer[3])
 const studyWindow = gaps.computer.filter(gap => gap !== studyDoor)
 function exitsInReach(name, u, d) {
+  if (Math.abs(u - flatEntry.x) <= flatEntry.width && Math.abs(d - flatEntry.w) <= flatEntry.width / 2) {
+    if (name === 'stairs') return landing
+    if (name === 'hall') return hallway
+  }
   if (name !== 'computer') return gaps[name]
   const jamb = studyDoor.a - .08
   const width = jamb - (flatEntry.x + margin)
@@ -108,7 +118,11 @@ export function flatSight() {
           y = eye.y
           z = eye.z
           openingsInReach = exitsInReach(name, u, d)
-          ways = openingsInReach.map(gap => through(gap, u, d, y))
+          ways = openingsInReach.map(gap => {
+            const edges = through(gap, u, d, y)
+            if (gap.via) edges.push(...through(gap.via, u, d, y))
+            return edges
+          })
           return true
         }
       }
@@ -135,7 +149,9 @@ export function flatSight() {
     if (!room) return false
     view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
     frustum.setFromProjectionMatrix(view, camera.coordinateSystem, camera.reversedDepth)
-    for (const gap of openingsInReach) if (frustum.intersectsBox(gap.box)) return false
+    for (const gap of openingsInReach) {
+      if (frustum.intersectsBox(gap.box) && (!gap.via || frustum.intersectsBox(gap.via.box))) return false
+    }
     return true
   }
   return { update, hidden, closed, get active() { return !!room } }

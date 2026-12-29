@@ -118,6 +118,31 @@ test('only the landing with the flat entrance has a view through that door', () 
   }
 })
 
+test('the apartment door frames a second opening before a view reaches the street', () => {
+  const flat = flatSight(), lens = camera()
+  lens.fov = 7
+  lens.updateProjectionMatrix()
+  for (const u of [-.8, .8]) {
+    lens.position.copy(point(u, -.05))
+    assert.ok(flat.update(lens.position, lens))
+    const past = point(-Math.sign(u) * 120, -.05)
+    lens.lookAt(past)
+    lens.updateMatrixWorld()
+    assert.ok(flat.hidden(new T.Box3(past, past)), 'an open door still faces a solid wall')
+    assert.ok(flat.closed(lens))
+    const near = point(-u, -.05)
+    assert.ok(!flat.hidden(new T.Box3(near, near)), 'keep the other side of the door itself')
+    const pane = point(rooms.cactus[2], 1.55)
+    lens.lookAt(pane)
+    lens.updateMatrixWorld()
+    assert.ok(!flat.closed(lens))
+    const far = lens.position.clone().lerp(pane, 100)
+    assert.ok(!flat.hidden(new T.Box3(far, far)), 'keep the street through the window past the hall')
+  }
+  assert.ok(flat.update(point(.05, -.05), lens))
+  assert.ok(!flat.active, 'the near plane can cross the jamb')
+})
+
 test('every view rejected on a flight or landing hits actual stair concrete or plaster', () => {
   const scene = new T.Scene(), update = stairwell(scene, () => new T.Texture())
   scene.updateMatrixWorld(true)
