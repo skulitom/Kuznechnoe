@@ -64,7 +64,7 @@ Start with `npm test -- offers stack_input hand_history hints` and the affected 
 | Outdoors | [Rope](../tools/test_context_rope.py), [fishing](../tools/test_context_fishing.py), [campfire](../tools/test_context_fire.py), [animals](../tools/test_context_animals.py), [winter](../tools/test_context_winter.py) |
 | At home and in town | [Kitchen](../tools/test_context_home.py), [Grandma](../tools/test_context_grandma.py), [grocer](../tools/test_context_grocer.py), [Stepan](../tools/test_context_picker.py), [bins](../tools/test_context_bins.py), [carton](../tools/test_home_carton.py) with `--letter` |
 | Equipment and care | [Leaf](../tools/test_context_leaf.py), [footwear and workbenches](../tools/test_field_kit.py) with `--context`, [cassette player](../tools/test_fitting.py) with `--alone` |
-| Two players | [Recorder](../tools/test_crew_survey_step.py) and [cassette player](../tools/test_fitting.py) with `--friends`, [snowman](../tools/test_together.py) with `--snowman` |
+| Two players | [Recorder](../tools/test_crew_survey_step.py) and [cassette player](../tools/test_fitting.py) with `--friends`, [snowman](../tools/test_together.py) with `--snowman`, [rides, a shared sandcastle and basketball](../tools/test_together.py) with `--playground` |
 
 ## Trace a world download
 
