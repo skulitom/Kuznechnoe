@@ -63,7 +63,7 @@ const rollingSpeed = speed => speed < .1 ? 0 : speed
 // by whoever throws, so everybody sees the same arcs and the same landing.
 export function flight({ x, y, z, vx, vy, vz }, { surface, soil = surface, wallAt, roofTop, room = () => {}, touch, waterAt = () => {}, ice = () => false, bodies = [], snow = false, lively = false, rings, bins = [], air, brittle, solids, settle }) {
   const legs = [], feeler = {}, seen = touch?.(feeler, x, y, z, 0, -1, 0, .1) !== undefined, ground = seen ? soil : surface, hop = lively ? .8 : .55
-  let net
+  let net, swish
   let from = { x, y, z, vx, vy, vz }, t = 0, total = 0, knocks = 0, drops = 0, floats = false, landed = false, struck, bin, heap, broken
   // `air` is the pull on something that glides, until it first touches anything.
   let [ax, ay, az] = air ?? [0, -gravity, 0]
@@ -154,6 +154,7 @@ export function flight({ x, y, z, vx, vy, vz }, { surface, soil = surface, wallA
           // The net gives way and releases the ball back into the yard.
           net = hit.net
           turnTo((net.x - x) * 7 + .76 * net.fx, v.vy * .69, (net.z - z) * 7 + .76 * net.fz)
+          swish ??= legs.length
         } else {
           if (++knocks > 9) break
           rebound(v, hit, .64, .87)
@@ -325,7 +326,7 @@ export function flight({ x, y, z, vx, vy, vz }, { surface, soil = surface, wallA
     leg[1] -= y
     leg[2] -= z
   }
-  return { x, y: y - thick, z, legs, floats, struck, ...(bin && { bin: bin.i }), ...(broken && { broken }) }
+  return { x, y: y - thick, z, legs, floats, struck, ...(bin && { bin: bin.i }), ...(broken && { broken }), ...(rings?.length && { swish: swish ?? 0 }) }
 }
 
 // Holding the button draws the arm back, and letting go throws what is in the
@@ -468,7 +469,12 @@ export function tossPlay({ s, player, bag, rooms, basketball, hold, recycled = (
   // In a bin a thing leans along the wall, not into it.
   const leaning = (b, { x, z }) => atan2(x - b.x, z - b.z) + PI / 2
   const anyWay = () => random() * 6.28 - 3.14
-  const landed = (thing, end, a) => ({ ...thing, x: end.x, y: end.y, z: end.z, legs: end.legs, a: end.bin === undefined ? a : leaning(bins.find(b => b.i === end.bin), end), s: floor(random() * 1e6), ...(end.floats && { w: 1 }), ...(end.bin !== undefined && { b: end.bin }), ...(end.broken && { g: end.broken }) })
+  const landed = (thing, end, a) => ({
+    ...thing, x: end.x, y: end.y, z: end.z, legs: end.legs,
+    a: end.bin === undefined ? a : leaning(bins.find(b => b.i === end.bin), end), s: floor(random() * 1e6),
+    ...(end.floats && { w: 1 }), ...(end.bin !== undefined && { b: end.bin }),
+    ...(end.broken && { g: end.broken }), ...(end.swish !== undefined && { swish: end.swish }),
+  })
   function basket() {
     if (s.food !== 'myach' || !basketball || !quiet() || s.seat || s.jump || s.wading || s.fling < Infinity ||
         held !== undefined || eating() || !inHand()) return

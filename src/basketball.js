@@ -54,7 +54,24 @@ function through(from, span, ring) {
 }
 
 export function basketTime(item, rings, thick) {
-  if (item.k !== 'myach' || !item.legs || item.to != null) return
+  if (item.k !== 'myach' || !item.legs || item.to != null || item.swish === 0) return
+  // The solver splits the flight at the net. Use that instant, since
+  // replaying a rounded arc can put a rim shot on either side of the steel.
+  // Check the descending approach and the recorded position at a real hoop.
+  if (item.swish !== undefined) {
+    const before = item.legs[item.swish - 1], after = item.legs[item.swish]
+    // Velocity can be rounded to tenths, the time to milliseconds. The
+    // landing and the position relative to it each round to centimetres.
+    if (before?.length !== 7 || after?.length !== 7 || after[4] > 0 || before[4] - 9.81 * before[6] > .06) return
+    const x = item.x + after[0], y = item.y + after[1] + thick, z = item.z + after[2]
+    for (const ring of rings) {
+      if (abs(y - ring.y) > .006 || hypot(x - ring.x, z - ring.z) > ring.rim.radius - ring.rim.tube - ballRadius + .015) continue
+      const at = item.legs.slice(0, item.swish).reduce((t, leg) => t + (leg.length === 5 ? leg[3] : leg[6]), 0)
+      if (at > 0) return { at, ring }
+    }
+    return
+  }
+  // Older friends send just the path.
   let elapsed = 0
   for (const leg of item.legs) {
     if (leg.length === 7) {

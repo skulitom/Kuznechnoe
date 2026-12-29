@@ -1113,6 +1113,26 @@ test('shoot through all four station and school nets, share one score and recove
   }
 })
 
+test('rounding a rim shot for friends neither erases a swish nor turns a miss into a point', () => {
+  const rings = hoops(open.surface), ring = rings[0], distance = 1.36
+  const face = Math.atan2(ring.fx, ring.fz) - 1.25
+  const x = ring.x + distance * Math.sin(face), z = ring.z + distance * Math.cos(face)
+  const yaw = face + Math.atan2(-.36, distance)
+  for (const [offset, scores] of [[-.27, true], [-.09, false]]) {
+    const s = { mode: 'walk', x, z, yaw, pitch: Math.atan2(1.77 - ring.y + offset, distance) }
+    const court = basketball({ s, H: open.surface })
+    const { toss, bag, hold, lying, run } = thrower(s, open, undefined, [], { basketball: court })
+    bag.buyFood('myach')
+    hold('myach')
+    assert.equal(toss.shoot(0), 'myach')
+    const ball = lying.get(1), hit = basketTime(ball, rings, thick)
+    assert.equal(!!hit, scores)
+    if (hit) assert.equal(hit.at, ball.legs[0][6] + ball.legs[1][6])
+    run(5)
+    assert.equal(court.score(0), Number(scores))
+  }
+})
+
 test('a near miss rebounds off the rim and only descending rubber balls score', () => {
   const rings = hoops(open.surface), ring = rings[0]
   const drop = offset => {
@@ -1121,6 +1141,19 @@ test('a near miss rebounds off the rim and only descending rubber balls score', 
   }
   const inNet = drop(.03), rim = drop(.26)
   assert.ok(basketTime(inNet, rings, thick))
+  const { swish, ...older } = inNet
+  assert.equal(swish, 1)
+  assert.ok(basketTime(readThing(writeThing(older)), rings, thick))
+  // A long sequence of later deflections forces the coarser message format.
+  const legs = inNet.legs.slice(0, 2)
+  while (legs.length < 8) legs.push([-14.17, 10.03, 11.11, -15.31, -10.14, 14.16, .744])
+  const compact = writeThing({ ...inNet, legs, s: 932162, by: 2 })
+  assert.ok(compact.length < 410)
+  assert.equal(basketTime(readThing(compact), rings, thick)?.at, inNet.legs[0][6])
+  for (const bad of [-1, 1.1, '1', inNet.legs.length]) assert.equal(readThing(JSON.stringify({ ...inNet, swish: bad })), undefined)
+  assert.ok(!basketTime({ ...inNet, x: inNet.x + 1 }, rings, thick))
+  assert.ok(!basketTime({ ...inNet, y: inNet.y - 1 }, rings, thick))
+  assert.ok(!basketTime({ ...rim, swish: 1 }, rings, thick))
   assert.ok(!basketTime({ ...inNet, k: 'alenka' }, rings, thick))
   assert.ok(!basketTime({ ...inNet, to: 2 }, rings, thick))
   assert.ok(!basketTime(rim, rings, thick))
@@ -1132,4 +1165,11 @@ test('a near miss rebounds off the rim and only descending rubber balls score', 
   court.watch(inNet, 0, false, thick)
   court.watch({ ...inNet, asked: .03 }, 0, true, thick)
   assert.equal(court.score(0), 0)
+  const updates = [], host = basketball({ s: {}, H: open.surface, send: row => updates.push(row) })
+  const ball = readThing(writeThing(inNet))
+  ball.age = ball.time
+  host.watch(ball, 0, true, thick)
+  host.watch(ball, ball.time, true, thick)
+  assert.equal(host.score(0), 1)
+  assert.equal(updates.length, 1)
 })

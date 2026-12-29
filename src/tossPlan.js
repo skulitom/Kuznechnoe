@@ -70,7 +70,7 @@ export function writeThing(thing) {
   // Fits in one message however often it bounced.
   return text.length < 410 ? text : write(thing, 10)
 }
-function write({ x, y, z, k, n, r, dial, t, a, s, w, b, g, by, to, legs }, fine) {
+function write({ x, y, z, k, n, r, dial, t, a, s, w, b, g, by, to, legs, swish }, fine) {
   // Each letter snaps to the previous one. Centimetre rounding builds up
   // across a diagonal word until the next letter misses its place.
   const scale = blocks[k] ? 1000 : 100
@@ -85,7 +85,9 @@ function write({ x, y, z, k, n, r, dial, t, a, s, w, b, g, by, to, legs }, fine)
   return JSON.stringify({
     // Thin things on top of each other need their height to the millimetre.
     x: X, y: Math.round(y * 1000) / 1000, z: Z, k, ...(k === dialId && { dial }), ...(n > 1 && { n }), ...(r !== undefined && { r: trim(r) }), ...(t > 0 && { t: trim(t) }), a: trim(a ?? 0), s, ...(w && { w: 1 }), ...(b !== undefined && { b }), ...(g && { g }), ...(by !== undefined && { by }), ...(to !== undefined && { to }),
-    ...(legs?.length && { legs: legs.map(leg => leg.map((v, i) => i === (leg.length === 5 ? 3 : 6) ? Math.round(v * 1000) / 1000 : Math.round(v * fine) / fine)) }),
+    // Keep the point where the ball enters the net even on a long, compressed throw.
+    ...(legs?.length && { swish, legs: legs.map((leg, j) => leg.map((v, i) =>
+      trim(v, i === (leg.length === 5 ? 3 : 6) ? 1000 : swish && j === swish && i < 3 ? 100 : fine))) }),
   })
 }
 // A direct exchange carries the same portion, fitted dial or skewer as a
@@ -115,7 +117,11 @@ export function readThing(raw) {
     time += t
   }
   if (time > 24) return
+  const { swish } = p
+  if (swish !== undefined && (k !== 'myach' || !Number.isInteger(swish) || !inside(swish, 0, legs.length - 1) ||
+    swish && legs[swish - 1].length !== 7)) return
   return { x, y, z, k, n, ...(dial !== undefined && { dial }), ...(r !== undefined && { r }), ...(toast && { t: toast }), a, s, ...(w && { w: 1 }), ...(b !== undefined && { b }), ...(by !== undefined && { by }), ...(to !== undefined && { to }), ...(legs.length && { legs }), time,
+    ...(swish !== undefined && { swish }),
     // Glass breaks at the end of so many legs, and the pieces drop down from there.
     ...(g && { g, crash: legs.slice(0, g).reduce((sum, leg) => sum + spanOf(leg), 0) }),
     // The moment it first touches something.
