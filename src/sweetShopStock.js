@@ -476,11 +476,11 @@ function flowerCorner(kit) {
     const [u, y, v] = bunch[i], { color } = balloons[id]
     const a = knot[0] + u, b = knot[2] + v, rise = y - 0.17 - knot[1]
     // The string belongs to its balloon but doesn't obscure the seed packets.
-    offered(kit, id, [a, y - .15, b], [.245, .3, .245], () => {
+    offered(kit, id, [a, y - .17, b], [.25, .34, .25], () => {
       produce(a, y, b, .125, .15, .125, color)
       produce(a, y - .155, b, .016, .014, .016, color)
       cylinder(knot[0] + u / 2, knot[1] + rise / 2, knot[2] + v / 2, .0022, Math.hypot(rise, u, v), 0xf2efe6, -v / rise, -u / rise)
-    }, { open: true })
+    }, { open: true, pick: kit.hitFruit })
   }
   box(x - 0.2, 2.74, 0.98, 1.66, 0.38, 0.024, 0x2f5a2c)
   for (const s of [-1, 1]) { print('flowers', x - 0.2, 2.74, 0.98 + s * 0.015, 1.6, 0.343, 0, s, bright(1.12)); cylinder(x - 0.2 + s * 0.7, (2.93 + height) / 2, 0.98, 0.005, height - 2.93, chrome) }

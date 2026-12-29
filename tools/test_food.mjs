@@ -269,6 +269,30 @@ test('buy the exact toy or bunch on display, keep its colour and leave its neigh
   assert.deepEqual(seen, new Set(Object.keys(presents)))
 })
 
+test('a shopper can aim past the rounded side of one balloon to the colour in view', () => {
+  const { stalls, inside, blocked } = shops.sweetShop
+  const shop = stalls.find(s => s.goods.some(g => g.id === 'balloon-red'))
+  const centre = id => world(shop, shop.goods.find(g => g.id === id))
+  const red = centre('balloon-red'), green = centre('balloon-green')
+  function from(yaw, r, height) {
+    const eye = { x: red.x + r * Math.sin(yaw), y: shop.parent.matrixWorld.elements[13] + height, z: red.z + r * Math.cos(yaw) }
+    assert.ok(inside(eye.x, eye.z) && !blocked(eye.x, eye.z, shop))
+    return p => aimedWare(eye, Math.atan2(eye.x - p.x, eye.z - p.z),
+      Math.atan2(eye.y - p.y, Math.hypot(eye.x - p.x, eye.z - p.z)))
+  }
+  const crouch = from(41 * Math.PI / 48, .52, 1.15)
+  assert.equal(crouch(red)?.ware.id, 'balloon-red')
+  assert.equal(crouch(green)?.ware.id, 'balloon-green')
+  const stand = from(-35 * Math.PI / 48, 1.84, 1.62)
+  const knot = stand({ ...red, y: red.y - .167 })
+  assert.equal(knot?.ware.id, 'balloon-red')
+  takeWare(knot)
+  assert.notEqual(crouch(red)?.ware.id, 'balloon-red')
+  assert.equal(crouch(green)?.ware.id, 'balloon-green')
+  restock({ x: red.x + 60, z: red.z })
+  assert.equal(crouch(red)?.ware.id, 'balloon-red')
+})
+
 test('aiming low on a pile of identical boxed sets takes the top copy each time', () => {
   const [shop] = shops.umka.stalls
   const piles = shop.goods.filter(g => presents[g.id]?.title && g.h > .09)

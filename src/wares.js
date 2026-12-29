@@ -12,7 +12,9 @@ export function offered({ mark, since, hide, shop }, id, at, size, lay, more) {
   const before = mark()
   lay()
   const pieces = since(before)
-  shop.offer(id, ...at, size, { ...more, take: gone => hide(pieces, gone) })
+  const options = { ...more, take: gone => hide(pieces, gone) }
+  if (options.pick) options.pick = options.pick.bind(null, pieces)
+  shop.offer(id, ...at, size, options)
 }
 
 // Shop coordinates, like the builders: d grows towards the back wall. Goods
@@ -24,8 +26,9 @@ export function stall(parent, arm = 2.3) {
     goods, walls, shelves, parent, arm, reach: 0,
     // The middle of the base, the size and the turn. Whatever isn't for sale
     // still hides what is behind it. `take` puts the pack away or back, and
-    // `refill` is how many seconds a machine needs to serve another.
-    offer(id, x, y, d, [w, h, l], { angle = 0, open = false, behind = false, price, take, refill, arm: reach = shop.arm } = {}) {
+    // `refill` is how many seconds a machine needs to serve another. A
+    // round item can refine the box hit with its own surface distance.
+    offer(id, x, y, d, [w, h, l], { angle = 0, open = false, behind = false, price, take, refill, pick, arm: reach = shop.arm } = {}) {
       const sold = isFood(id)
       if (!sold && behind) return
       // Packs tend to be added a shelf at a time. Bound consecutive groups
@@ -39,7 +42,7 @@ export function stall(parent, arm = 2.3) {
       shop.reach = max(shop.reach, reach)
       goods.push({
         id: sold ? id : null, price: sold ? price ?? food(id).price : 0, x, y: y + h / 2, z: -d,
-        w: w / 2, h: h / 2, l: l / 2, sin: sin(angle), cos: cos(angle), open, take, refill, reach, gone: false,
+        w: w / 2, h: h / 2, l: l / 2, sin: sin(angle), cos: cos(angle), open, take, refill, reach, gone: false, pick,
       })
     },
     // Counters and backs of shelves that nobody can see through.
@@ -117,8 +120,16 @@ export function aimedWare(from, yaw, pitch, slack = .035) {
         if (x * x + y * y + z * z > (g.reach + .25) ** 2) continue
         // Only from the side it faces.
         if (!g.open && x * g.sin + z * g.cos < 0) continue
-        const { near, gap } = meet(g, eye, look)
+        let { near, gap } = meet(g, eye, look)
         if (near > g.reach) continue
+        if (g.pick && !gap && near < end) {
+          const at = g.pick(eye, look)
+          // An empty corner can still be a near miss, but cannot hide
+          // a direct hit on another colour behind it.
+          if (at === Infinity) gap = Number.EPSILON
+          else if (at > g.reach) continue
+          else near = at
+        }
         if (!gap && near < end) {
           end = near
           hit = g

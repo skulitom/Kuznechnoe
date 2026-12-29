@@ -3,6 +3,8 @@ import { putAway } from './putAway.js'
 import { floorShade } from './shopFloorShade.js'
 import { atOnce } from './frameBudget.js'
 
+const ray = new T.Raycaster(), hits = []
+
 // Local y is measured from the floor and d increases towards the back wall.
 // Batch fixtures, merchandise and printed faces without individual draw calls.
 // Rooms seen from close by ask for rounder cylinders and spheres.
@@ -29,6 +31,23 @@ export function batch(group, { sides = 10, ball = [9, 7] } = {}) {
   }
   function produce(x, y, d, w, h, l, color, tilt = 0, roll = 0) {
     fruit.push([x, y, -d, w, h, l, color, 0, tilt, roll])
+  }
+  // After a shelf box passes the aim test, check just the round pieces
+  // of this item in shop coordinates, without casting through the whole batch.
+  let probe
+  function hitFruit(pieces, eye, look) {
+    const kind = lists.indexOf(fruit), mesh = meshes.get(kind)
+    if (!mesh) return Infinity
+    probe ??= new T.Mesh(mesh.geometry, mesh.material)
+    ray.set(eye, look)
+    for (const [k, i] of pieces) if (k === kind) {
+      mesh.getMatrixAt(i, probe.matrixWorld)
+      probe.raycast(ray, hits)
+    }
+    let near = Infinity
+    for (const hit of hits) near = Math.min(near, hit.distance)
+    hits.length = 0
+    return near
   }
   function panel(map, pts, uv = [0, 0, 1, 1], color = 0xffffff) {
     if (!faces.has(map)) faces.set(map, { p: [], uv: [], colors: [], indices: [] })
@@ -165,7 +184,7 @@ export function batch(group, { sides = 10, ball = [9, 7] } = {}) {
     }
   }
   return {
-    box, cylinder, produce, panel, floorPanel, sheet, label, steps, finish: () => atOnce(steps()), mark, since, hide: putAway(meshes),
+    box, cylinder, produce, hitFruit, panel, floorPanel, sheet, label, steps, finish: () => atOnce(steps()), mark, since, hide: putAway(meshes),
     get boxMesh() { return meshes.get(lists.indexOf(cubes)) },
   }
 }
