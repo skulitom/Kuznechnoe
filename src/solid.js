@@ -188,26 +188,33 @@ export function solidThings() {
     },
 
     // ---- When something is taken away ----
-    // What lay on the box `was`, and how far down it comes now, together with all on top of it.
-    // `items` are the lying things by number.
-    falling(was, items) {
-      const moved = []
-      const down = (o, low) => {
-        for (const [id, item] of items) {
-          if (id < 0 || !item.k || item.w || item.g || item.b !== undefined || moved.some(m => m.id === id)) continue
-          if (!on(o, item.x, item.y, item.z)) continue
-          // On to whatever else is under it, or as low as that lay.
-          let y = low
-          for (const b of near(item.x, item.z)) if (!b.base && b.id !== id && b.top < item.y + hair && b.top > y && away(b, item.x, item.z) < brim && !moved.some(m => m.id === b.id)) y = b.top
-          for (const m of moved) if (m.top < item.y && m.top > y && away(m, item.x, item.z) < brim) y = m.top
-          if (item.y - y < .003) continue
-          const b = box(item.k, item)
-          moved.push({ ...b, id, item, from: item.y, y, top: y + b.top - b.y })
-          down(b, y)
-        }
+    // Friends can take several things out of one pile between steps. Work upwards
+    // through the old pile, including the missing boxes, so each thing falls once.
+    falling(gone) {
+      // Normally the car or log moves without anything on top.
+      if (gone.length === 1) {
+        let loaded = false
+        for (const b of boxes.values()) if (b.of && on(gone[0], b.x, b.y, b.z)) { loaded = true; break }
+        if (!loaded) return []
       }
-      down(was, was.low ?? was.y)
-      return moved.map(({ id, item, from, y }) => ({ id, item, from, y }))
+      const pile = gone.slice(), gaps = [], moved = new Map()
+      for (const b of boxes.values()) if (b.of && b.id >= 0) pile.push(b)
+      pile.sort((a, b) => a.y - b.y)
+      for (const b of pile) {
+        const { x, y: from, z, id } = b
+        const item = boxes.get(id) === b && b.of
+        let y = item ? Infinity : b.low ?? from
+        for (const { under, low } of gaps) if (low < y && under.y < from && on(under, x, from, z)) y = low
+        if (item) {
+          if (y === Infinity) continue
+          // Stop on whatever is still underneath, at its new height if it fell too.
+          for (const o of near(x, z)) if (!o.base && o.y < from && o.top < from + hair && away(o, x, z) < brim) y = max(y, moved.get(o.id)?.top ?? o.top)
+          if (from - y < .003) continue
+          moved.set(id, { id, item, from, y, top: y + b.top - from })
+        }
+        gaps.push({ under: b, low: y })
+      }
+      return [...moved.values()]
     },
   }
 }

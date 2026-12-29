@@ -183,6 +183,41 @@ test('when the lowest is taken the others come down, for everybody', () => {
   assert.equal([...toss.solid.ids()].length, 0)
 })
 
+test('friends picking up several supports in one step leave no gaps in the pile', () => {
+  for (const order of [[0, 1, 2, 3, 4], [4, 3, 2, 1, 0], [1, 4, 2, 0, 3]]) {
+    for (const take of [[0, 1], [1, 2], [0, 2], [0, 1, 3]]) {
+      const { lay, items, lying, toss, run } = thrower()
+      for (const i of order) lay({ k: 'kirpich', x: 0, y: .125 * i, z: -.9, a: 0, s: 70 + i, r: 5 })
+      run(.02)
+      for (const i of take) lying.delete(order.indexOf(i) + 1)
+      run(.02)
+      const kept = order.filter(i => !take.includes(i)).sort()
+      const pile = () => items().sort((a, b) => a.y - b.y).map(o => [o.s, o.y])
+      const expected = kept.map((i, j) => [70 + i, .125 * j])
+      assert.deepEqual(pile(), expected, JSON.stringify({ order, take }))
+      assert.deepEqual([...toss.solid.ids()], [...lying.keys()], 'no old supports for a frame')
+      for (const o of items()) {
+        const drop = .125 * (o.s - 70) - o.y
+        assert.equal(o.legs?.length ?? 0, drop ? 1 : 0)
+        assert.equal(o.legs?.[0][1] ?? 0, Math.round(drop * 100) / 100, 'one fall over the full distance')
+      }
+      run(1)
+      assert.deepEqual(pile(), expected)
+    }
+  }
+})
+
+test('a pickup just as the car moves leaves the rest of the pile on the ground', () => {
+  const car = { x: 0, z: -.9, a: 0, y: .5, top: 1.5, low: 0, u: 2.1, v: .85 }
+  const { lay, items, lying, run } = thrower({ more: { bases: () => [['car', car]] } })
+  for (let i = 0; i < 3; i++) lay({ k: 'kirpich', x: 0, y: 1.5 + i * .125, z: -.9, a: 0, s: 80 + i, r: 5 })
+  run(.02)
+  car.x = 4
+  lying.delete(1)
+  run(1)
+  assert.deepEqual(items().map(o => o.y).sort(), [0, .125])
+})
+
 test('only one of a group lets things down, and the town of somebody else leaves them alone', () => {
   const { put, look, items, lying, run } = thrower({ hosting: false })
   look(0, -.9)
