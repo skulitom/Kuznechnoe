@@ -1,4 +1,4 @@
-import { schoolId, stadiumLid, stadiumObstacles } from './stadiumPlan.js'
+import { schoolId, exerciseRails, field, sportLift, stadiumLid, stadiumObstacles } from './stadiumPlan.js'
 import { yardGate } from './yardGate.js'
 import { mast, galleryRails } from './mastPlan.js'
 import { schoolFrontObstacles } from './schoolFrontPlan.js'
@@ -8,6 +8,7 @@ import { armRecovery, climbingEffort, gripFactor } from './remedy.js'
 import { shopId as marketId, lid as marketLid, shopBlocked, shopCoords, doorPlanes, inShop } from './marketPlan.js'
 import { hatch } from './pioneerGreen.js'
 import { pionerskaya, streetObstacles } from './pionerskayaPlan.js'
+import { eastBars, eastRails, frames } from './rungPlan.js'
 import { crossRung, grabRung, nextRung } from './monkeyBars.js'
 import { molodyozhnaya, pullBars, streetObstacles as youthObstacles } from './molodyozhnayaPlan.js'
 import { yubileynaya, yubileynayaObstacles } from './yubileynayaPlan.js'
@@ -38,7 +39,7 @@ import { isRedrawn, longHouses, southObstacles } from './southRoadPlan.js'
 import { stationRoadsObstacles } from './stationRoadsPlan.js'
 import { lakePlan, lanePlan, plotPlan, roadPlan, gardenFences } from './upperPlots.js'
 import { lakeApproach } from './lakeRoad.js'
-import { centralObstacles, iceLevel, onRink } from './centralPlan.js'
+import { centralObstacles, gymPoint, gymAngle, bars as exerciseBars, iceLevel, onRink } from './centralPlan.js'
 import { creekObstacles } from './creekPlan.js'
 import { cornerHuts, dormId, dormPorch } from './crossroads.js'
 import { elevations } from './frontage.js'
@@ -356,7 +357,19 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
   const barBase = terrain ?? (() => 0)
   const bars = data.beach ? barRows(barBase) : []
   if (sportsGround) bars.push(...barRows(barBase, pullBars))
-  const monkeyBars = data.buildings.some(([id]) => id === 60382270)
+  const monkeyBars = frames.filter(frame => data.buildings.some(([id]) => id === frame.id))
+  if (monkeyBars.includes(eastBars))
+    bars.push(...barRows(barBase, { at: [eastBars.x, eastBars.z], angle: eastBars.angle, rails: eastRails }))
+  // Keep the low parallel bars clear for walking. The higher rails
+  // have room for the full hang with bent knees, even on a snowy pad.
+  if (hasStation) for (const [u, v, width, h] of exerciseBars) if (h >= 1.7) {
+    const [x, z] = gymPoint(u + width / 2, v)
+    bars.push({ x, z, width, y: barBase(...gymPoint(u, v)) + h, a: gymAngle })
+  }
+  if (hasStadium) for (const [u, from, to, h] of exerciseRails) if (h >= 1.7) {
+    const [x, z] = field.point(u, (from + to) / 2)
+    bars.push({ x, z, width: to - from, y: field.height + sportLift + h, a: field.angle + Math.PI / 2 })
+  }
   for (const p of beach.obstacles) index(p)
   if (terrain) for (const rail of galleryRails(terrain(mast.x, mast.z))) index(rail)
   const powerFence = powerBoundary(data)
@@ -1101,8 +1114,8 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
   }
   function barAction(other) {
     if (grip || s.climb || vy || s.onShoulders || Number.isFinite(roofY)) return
-    if (monkeyBars && s.mode === 'walk' && !s.target && !s.seat && !s.hang && !s.jump && !s.swimming && !s.wading && !s.onIce) {
-      const rung = grabRung(s, surface, barBase, other)
+    if (monkeyBars.length && s.mode === 'walk' && !s.target && !s.seat && !s.hang && !s.jump && !s.swimming && !s.wading && !s.onIce) {
+      const rung = grabRung(s, surface, barBase, other, monkeyBars)
       if (rung) return rung
     }
     if (bars.length) return findBar(bars, s, surface, other)

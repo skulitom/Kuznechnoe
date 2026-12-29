@@ -18,8 +18,8 @@ export function barPoint(u, v = 0, { at: [x, z], angle } = beachBar) {
 }
 export function barRows(terrain, frame = beachBar) {
   const base = terrain(...frame.at)
-  return frame.rails.map(({ from, to, height }) => {
-    const [x, z] = barPoint((from + to) / 2, 0, frame)
+  return frame.rails.map(({ from, to, height, v = 0 }) => {
+    const [x, z] = barPoint((from + to) / 2, v, frame)
     return { x, z, a: frame.angle, width: to - from, y: base + height }
   })
 }

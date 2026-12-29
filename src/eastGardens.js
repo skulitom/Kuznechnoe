@@ -1,3 +1,4 @@
+import { eastBars, eastRails } from './rungPlan.js'
 import { parked, eastTrees, rings, fence, climbingFrame, playPosts, bench, pole } from './eastLayout.js'
 
 import { onPorchPath } from './lane.js'
@@ -310,14 +311,14 @@ export function eastGardens({
       const p = local(u, 0, w)
       shade(p.x, p.z, 0.439, 0.292)
     }
-    for (const w of [-0.693, 0.693]) {
-      tube([-0.33, 2.08, w], [0.93, 2.08, w], 0x467343)
-      tube([-1.74, 1.84, w], [-0.33, 1.84, w], 0xb49134)
+    for (const { from, to, v, height } of eastRails) {
+      tube([to, eastBars.y, v], [.93, eastBars.y, v], 0x467343)
+      tube([from, height, v], [to, height, v], 0xb49134)
     }
     for (let j = 0; j < 8; j++)
       tube([-0.33, 0.261 + j * 0.248, -0.693], [-0.33, 0.261 + j * 0.248, 0.693], 0xbca237)
     for (let j = 0; j < 5; j++)
-      tube([-0.33 + j * 0.315, 2.08, -0.693], [-0.33 + j * 0.315, 2.08, 0.693], 0x3e7a52)
+      tube([-.33 + j * eastBars.step, eastBars.y, -.693], [-.33 + j * eastBars.step, eastBars.y, .693], 0x3e7a52)
     tube([0.93, 1.43, 0.693], [2.08, 1.43, 0.693], 0x315d92)
   }
 }

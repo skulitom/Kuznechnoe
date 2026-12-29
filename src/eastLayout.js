@@ -1,3 +1,4 @@
+import { eastFrame } from './rungPlan.js'
 import { cars as gardenCars } from './gardenStreetsPlan.js'
 import { homeCars } from './tsentralnayaHomesPlan.js'
 import { retailCar, shopObstacles } from './retailPlan.js'
@@ -120,7 +121,7 @@ export const rings = [
 ]
 export const bench = [984.7, 3.3, 0.372]
 export const fence = [917.74, 1120.54, -0.424]
-export const climbingFrame = [1153.8, -60.5, 0.369]
+export const climbingFrame = eastFrame
 export const playPosts = [
   [-1.74, -0.693, 1.84, 0xd2a13c],
   [-0.33, -0.693, 2.08, 0x9d362b],

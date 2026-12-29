@@ -1,14 +1,17 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readHeights, readTown } from './townData.mjs'
-import { sampler } from '../src/paving.js'
+import { walkingTerrain } from '../src/terrainPlan.js'
 import { walker } from '../src/walk.js'
 import { position, readPosition } from '../src/walkParty.js'
 import { frameBars, barHeight, spacing, rungReach } from '../src/monkeyBars.js'
+import { eastBars, hallBars, eastRails } from '../src/rungPlan.js'
+import { exerciseRails, field, sportLift } from '../src/stadiumPlan.js'
+import { bars, gymAngle, gymPoint } from '../src/centralPlan.js'
 import { pullBars } from '../src/molodyozhnayaPlan.js'
 import { handsOnBar, barPoint } from '../src/pullUpBar.js'
 
-const town = readTown(), H = sampler(readHeights()), dt = 1 / 60
+const town = readTown(), H = walkingTerrain(readHeights(), town).H, dt = 1 / 60
 const [cx, cz, a] = frameBars, y = H(cx, cz) + barHeight
 const u = p => ((p.x - cx) * Math.cos(a) + (p.z - cz) * Math.sin(a)) / spacing
 function visitor([x, z], yaw, season = 1) {
@@ -171,5 +174,93 @@ test('starting to back up during a friend’s reach leaves room even with late p
       b.step(-1, one)
       assert.ok(Math.hypot(b.s.x - a.s.x, b.s.z - a.s.z) > .8, [delay, i].join(' '))
     }
+  }
+})
+
+test('both shorter ladders keep real hands on real rungs in both directions, including on a shared walk', () => {
+  for (const row of [hallBars, eastBars]) for (const dir of [1, -1]) {
+    const high = H(row.x, row.z) + row.y
+    const { x, z } = row.point(dir > 0 ? row.first : row.last)
+    const { p, s, step, seen } = visitor([x, z], -row.angle - dir * Math.PI / 2, dir > 0 ? 1 : 3)
+    assert.ok(p.useBar(), row.id)
+    assert.equal(s.hang.rung?.dir, dir)
+    assert.equal(s.hang.rung.end, false)
+    for (let i = 0; i < 160; i++) {
+      step(-1)
+      const remote = seen()
+      assert.ok(remote?.hang)
+      const hands = handsOnBar(s.hang)
+      assert.ok(hands.some(hand => Math.abs(hand.y - high) < .0001))
+      for (const hand of hands) {
+        const grip = rungReach(remote, remote.hang[1], hand.side)
+        assert.ok(grip && Math.abs(high - grip.drop - hand.y) < .005)
+        if (hand.y < high - .0001) continue
+        const at = row.along(hand) / row.step
+        assert.ok(Math.abs(at - Math.round(at)) < .0001, at)
+        assert.ok(at >= row.first - 1.01 && at <= row.last + 1.01)
+      }
+      assert.ok(!p.start(s.x, s.z, 0).error)
+    }
+    assert.ok(s.hang.rung.end)
+    p.useBar()
+    for (let i = 0; i < 45; i++) step()
+    assert.ok(!s.hang && !s.jump && !p.start(s.x, s.z, 0).error)
+  }
+})
+
+test('at the House of Culture two friends can share a frame but neither can reach through the other', () => {
+  const ends = [1, -1].map(dir => {
+    const { x, z } = hallBars.point(dir > 0 ? hallBars.first : hallBars.last)
+    return visitor([x, z], -hallBars.angle - dir * Math.PI / 2)
+  })
+  for (const a of ends) assert.ok(a.p.useBar())
+  const [a, b] = ends
+  for (let i = 0; i < 90; i++) {
+    a.step(-1, [{ ...b.seen(), slot: 1 }], 0)
+    b.step(-1, [{ ...a.seen(), slot: 0 }], 1)
+    assert.ok(a.s.hang && b.s.hang)
+    assert.ok(Math.hypot(a.s.x - b.s.x, a.s.z - b.s.z) > .8)
+  }
+  assert.ok(a.s.hang.rung.i < b.s.hang.rung.i)
+})
+
+test('the short ladder at No. 8 is single-file and opens up as soon as a friend drops', () => {
+  const [a, b] = [eastBars.first, eastBars.last].map((i, n) => {
+    const { x, z } = eastBars.point(i)
+    return visitor([x, z], -eastBars.angle + (n ? 1 : -1) * Math.PI / 2)
+  })
+  assert.ok(a.p.useBar())
+  assert.ok(!b.p.useBar([{ ...a.seen(), slot: 0 }]))
+  a.p.jump()
+  assert.ok(b.p.useBar([{ ...a.seen(), slot: 0 }]))
+  assert.equal(b.s.hang.rung.frame, eastBars)
+})
+
+test('every full-height bar at the rink, stadium and Gagarina 8 fits a pull-up and a safe dismount', () => {
+  const rails = []
+  for (const [u, v, width, h] of bars) if (h > 1.6)
+    rails.push([...gymPoint(u + width / 2, v), gymAngle, H(...gymPoint(u, v)) + h])
+  for (const [u, from, to, h] of exerciseRails) if (h > 1.6)
+    rails.push([...field.point(u, (from + to) / 2), field.angle + Math.PI / 2, field.height + sportLift + h])
+  for (const { from, to, v, height } of eastRails) {
+    const at = [eastBars.x, eastBars.z]
+    rails.push([...barPoint((from + to) / 2, v, { at, angle: eastBars.angle }), eastBars.angle, H(...at) + height, Math.sign(v)])
+  }
+  assert.equal(rails.length, 9)
+  for (const [x, z, angle, y, side = 1] of rails) {
+    const at = barPoint(0, side * .52, { at: [x, z], angle })
+    const { p, s, seen, step } = visitor(at, Math.atan2(at[0] - x, at[1] - z))
+    assert.ok(p.useBar(), [x, z].join(' '))
+    assert.ok(!s.hang.rung)
+    assert.ok(Math.abs(s.hang.y - y) < .001, [x, z, s.hang.y, y].join(' '))
+    for (const hand of handsOnBar(s.hang))
+      assert.ok(Math.abs((hand.x - x) * Math.sin(angle) - (hand.z - z) * Math.cos(angle)) < .001)
+    assert.ok(p.useBar())
+    for (let i = 0; i < 110; i++) step()
+    assert.ok(seen().hang)
+    assert.equal(s.hang.count, 1)
+    p.jump()
+    for (let i = 0; i < 50; i++) step()
+    assert.ok(!s.hang && !p.start(s.x, s.z, 0).error)
   }
 })

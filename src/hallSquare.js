@@ -1,3 +1,4 @@
+import { hallBars } from './rungPlan.js'
 import { openBin } from './openBin.js'
 import { addCrown, dandelion } from './treePlacement.js'
 import { plantedTrees } from './squareTrees.js'
@@ -282,8 +283,8 @@ function playYard({ H, rod, solid, roof, gravel, strip, footway, plants, roadLoo
     const house = equipment === playHouse
     if (!house) {
       for (let i = 1; i <= 7; i++) {
-        const t = a * (i / 4 - 1)
-        rod(p(t, 2.055, -b), p(t, 2.055, b), 0.026, yellow)
+        const t = hallBars.step * (i - 4)
+        rod(p(t, hallBars.y, -b), p(t, hallBars.y, b), 0.026, yellow)
       }
     }
     for (const side of [-1, 1]) {
@@ -303,7 +304,7 @@ function playYard({ H, rod, solid, roof, gravel, strip, footway, plants, roadLoo
         for (let i = 1; i <= 7; i++) {
           rod(p(x, i * 0.286, -b), p(x, i * 0.286, b), 0.031, i % 2 ? yellow : blue)
         }
-        rod(p(-a, 2.055, side * b), p(a, 2.055, side * b), 0.045, blue)
+        rod(p(-a, hallBars.y, side * b), p(a, hallBars.y, side * b), 0.045, blue)
       }
     }
   }
