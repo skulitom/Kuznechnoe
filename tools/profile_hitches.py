@@ -204,6 +204,7 @@ def breakdown(row):
     gpu = {i: f['gpu'] for i, f in enumerate(frames) if f['gpu'] is not None}
     require(all(math.isfinite(t) and t >= 0 for t in gpu.values()), 'Invalid GPU timer sample')
     peak = max(gpu, key=gpu.get, default=None)
+    draws = {i: f['drawMs'] for i, f in enumerate(frames) if f.get('drawMs') is not None}
     waits = {i: f['uniformWaitMs'] for i, f in enumerate(frames) if f.get('uniformReads')}
     slow = max(waits, key=waits.get, default=None)
     worst = max(range(len(gaps)), key=gaps.__getitem__)
@@ -213,7 +214,17 @@ def breakdown(row):
             'outside': max(0, gaps[worst] - sum(frame[p] for p in parts)),
             'phaseUniformReads': sum(f.get('uniformReads', 0) for f in frames),
             'uniformIndex': slow, 'maxUniformWaitMs': waits.get(slow),
+            'drawIndex': max(draws, key=draws.get, default=None),
             'gpuSamples': len(gpu), 'gpuIndex': peak, 'maxGpuMs': gpu.get(peak)}
+
+
+def at_frame(row, index):
+    # The camera may already have turned by the time the result arrives.
+    label = f'at frame index {index}'
+    pose = row['frames'][index].get('pose')
+    if pose:
+        label += f" (x {pose['x']}, z {pose['z']}, heading {pose['heading']}°)"
+    return label
 
 
 def draw_times(row):
@@ -615,17 +626,18 @@ def measure(browser, base, args, freeze_reports=None):
                               f"completed by {row['redrawMs']:.1f} ms", file=sys.stderr)
                     if args.diagnostics:
                         times = draw_times(row)
+                        worst = row['slowest'] = breakdown(row)
                         if times:
                             timings['maxDrawMs'] = max(times)
-                            print(f"  {len(times)} completed software draws, slowest {max(times):.1f} ms", file=sys.stderr)
-                        worst = row['slowest'] = breakdown(row)
+                            print(f"  {len(times)} completed software draws, slowest {max(times):.1f} ms "
+                                  f"{at_frame(row, worst['drawIndex'])}", file=sys.stderr)
                         if worst['phaseUniformReads']:
                             print(f"  {worst['phaseUniformReads']} uniform lookups inside draws, slowest "
-                                  f"{worst['maxUniformWaitMs']:.1f} ms at frame index {worst['uniformIndex']}", file=sys.stderr)
+                                  f"{worst['maxUniformWaitMs']:.1f} ms {at_frame(row, worst['uniformIndex'])}", file=sys.stderr)
                         if worst['gpuSamples']:
                             timings['maxGpuMs'] = worst['maxGpuMs']
                             print(f"  Slowest measured GPU render {worst['maxGpuMs']:.1f} ms "
-                                  f"at frame index {worst['gpuIndex']}", file=sys.stderr)
+                                  f"{at_frame(row, worst['gpuIndex'])}", file=sys.stderr)
                         print("  Longest gap (ms) " + ' '.join(f"{part} {worst[part]:.1f}"
                               for part in ('update', 'prepare', 'render', 'finish', 'outside')) +
                               f"   GPU samples {worst['gpuSamples']}/{len(row['gaps'])}", file=sys.stderr)

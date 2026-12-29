@@ -3,6 +3,7 @@
 (gl, now = () => performance.now()) => {
   const timer = gl.getExtension('EXT_disjoint_timer_query_webgl2')
   const queries = [], completions = []
+  let queryLimit = 512
   let frame, started, last, stamp, pending, drawing
   // A linked shader can still wait for earlier GPU work when Three first
   // asks for its uniforms. Count just those calls made while rendering.
@@ -25,16 +26,29 @@
     last = end
   }
   return {
+    // A walk to the door can exhaust a whole visit's timer allowance.
+    // Give the way back and each turn their own budget. Keep the queries
+    // until close() so even a long route never polls during play.
+    phase() { queryLimit = queries.length + 2048 },
     begin(time) {
       stamp = time
       frame = { update: 0, prepare: 0, render: 0, finish: 0, gpu: null, calls: 0, triangles: 0 }
       started = last = now()
     },
     updated() { mark('update') },
-    submit() {
+    submit(features, state) {
       mark('prepare')
+      if (state?.mode === 'walk') {
+        const { x, z, yaw, pitch, fov } = state
+        const tenths = 1800 / Math.PI
+        frame.pose = {
+          x: Math.round(100 * x) / 100, z: Math.round(100 * z) / 100,
+          heading: ((Math.round(-yaw * tenths) % 3600 + 3600) % 3600) / 10,
+          pitch: Math.round(pitch * tenths) / 10, fov,
+        }
+      }
       drawing = true
-      if (timer && queries.length < 512) {
+      if (timer && queries.length < queryLimit) {
         pending = gl.createQuery()
         if (pending) gl.beginQuery(timer.TIME_ELAPSED_EXT, pending)
       }

@@ -134,6 +134,47 @@ test('GPU probes read only available times after sampling and release pending or
   }
 })
 
+test('a timed draw keeps its own location even if the next callback has moved on', async () => {
+  const gl = timer(), trace = probe(gl)
+  const state = { mode: 'walk', x: 1208.396, z: 84.732, yaw: Math.PI / 6, pitch: Math.PI / 12, fov: 56 }
+  trace.begin(1)
+  trace.updated()
+  trace.submit({}, state)
+  trace.submitted({ calls: 6, triangles: 10 }, { width: 160, height: 90 })
+  const original = trace.sample(1)
+  state.x = 22
+  trace.begin(2)
+  trace.updated()
+  trace.end()
+  assert.equal(trace.sample(2).pose, undefined)
+  await trace.close()
+  assert.deepEqual(original.pose, { x: 1208.4, z: 84.73, heading: 330, pitch: 15, fov: 56 })
+})
+
+test('a long walk leaves timers for the return and the final turn without polling during play', async () => {
+  const gl = timer(), trace = probe(gl)
+  function draw(n) {
+    trace.begin(n)
+    trace.updated()
+    trace.submit()
+    trace.submitted({ calls: 1, triangles: 2 }, { width: 1, height: 1 })
+    trace.end()
+    return trace.sample(n)
+  }
+  trace.phase()
+  for (let i = 0; i < 2047; i++) draw(i)
+  const last = draw(2047), capped = draw(2048)
+  trace.phase()
+  const turn = draw(2049)
+  assert.ok(!gl.calls.some(([op]) => op === 'read'))
+  gl.ready = true
+  await trace.close()
+  assert.equal(last.gpu, 1.23)
+  assert.equal(capped.gpu, null)
+  assert.equal(turn.gpu, 1.23)
+  assert.equal(gl.calls.filter(([op]) => op === 'drop').length, 2049)
+})
+
 const run = Function('window', 'document', 'performance', 'requestAnimationFrame', 'setTimeout', 'KeyboardEvent',
   'render_game_to_text', 'PointerEvent', 'return (' + readFileSync(new URL('hitchProbe.js', import.meta.url), 'utf8') + ')')
 

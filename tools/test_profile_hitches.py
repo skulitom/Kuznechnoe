@@ -228,6 +228,13 @@ class TestHitches(unittest.TestCase):
         self.assertEqual((worst['index'], worst['outside'], worst['gpuSamples']), (1, 5, 1))
         self.assertEqual(worst['phaseUniformReads'], 0)
         self.assertIsNone(worst['maxUniformWaitMs'])
+        self.assertIsNone(worst['drawIndex'])
+        self.assertEqual(profile.at_frame(row, 1), 'at frame index 1')
+        row['frames'][0] = dict(frame, drawMs=1200, pose=dict(x=1197, z=84, heading=200))
+        row['frames'][2] = dict(frame, drawMs=150)
+        slow_draw = profile.breakdown(row)['drawIndex']
+        self.assertEqual(slow_draw, 0)
+        self.assertEqual(profile.at_frame(row, slow_draw), 'at frame index 0 (x 1197, z 84, heading 200°)')
         row['frames'][0] = dict(frame, uniformReads=2, uniformWaitMs=2)
         row['frames'][2] = dict(frame, uniformReads=1, uniformWaitMs=3.5)
         worst = profile.breakdown(row)

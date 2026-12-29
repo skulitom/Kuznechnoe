@@ -51,6 +51,7 @@ async ({scenario, entrance, finger, courtyard, upstairs, arrivals}) => {
     let stamp = await frame()
     while (performance.now() - window.walkReady < delay) stamp = await frame()
     // Start immediately before the input, then sample after each game frame.
+    profile?.phase?.()
     let last = performance.now()
     const inputAfterReadyMs = last - window.walkReady
     async function step() {

@@ -963,7 +963,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
       }
     }
     const profile = window.walkProfiler ?? features.diagnostics?.recording
-    profile?.submit(features)
+    profile?.submit(features, state)
     const stop = profile?.trace?.(renderer, lake.target)
     try {
       if (gesture) {
