@@ -165,7 +165,7 @@ test('completion includes queue time even on a responsive loop, and stale fences
   assert.equal(log.count, 1)
 })
 
-test('only the last hundred events stay in the tab', () => {
+test('the longest gameplay pause stays in the tab alongside the latest 99 events', () => {
   const { log, paint, advance } = setup()
   log.ready(false)
   log.set(true)
@@ -176,11 +176,50 @@ test('only the last hundred events stay in the tab', () => {
     advance(i === 0 ? 4000 : 500)
   }
   log.set(false)
-  assert.equal(log.longestMs, 535)
+  assert.equal(log.longestMs, 4035)
   const { total, events } = log.report()
   assert.equal(total, 109)
   assert.equal(events.length, 100)
-  assert.equal(events[0].frame, 10)
+  assert.equal(events[0].frame, 1)
+  assert.equal(events[0].durationMs, 4035)
+  assert.deepEqual(events.slice(1).map(e => e.frame), Array.from({ length: 99 }, (_, i) => i + 11))
+  log.set(true)
+  paint()
+  advance(4000)
+  paint()
+  const newer = log.report().events
+  assert.equal(newer.length, 100)
+  assert.equal(newer[0].frame, 11)
+  assert.equal(newer.at(-1).durationMs, 4035, 'the newest equal pause wins')
+  advance(6000)
+  paint()
+  assert.equal(log.longestMs, 6035)
+  assert.equal(log.report().events[0].frame, 12)
+})
+
+test('a late draw can be the worst gameplay event even after longer waits in Settings', async () => {
+  let settings = false
+  const { log, paint, advance } = setup(() => settings)
+  log.ready(true)
+  log.set(true)
+  const done = Promise.resolve()
+  paint(done)
+  for (let i = 0; i < 40; i++) paint()
+  settings = true
+  paint()
+  await done
+  for (let i = 0; i < 105; i++) {
+    advance(2000)
+    paint()
+  }
+  const { total, events } = log.report()
+  assert.equal(total, 106)
+  assert.equal(events.length, 100)
+  assert.equal(events[0].kind, 'draw completion')
+  assert.equal(events[0].durationMs, 1435)
+  assert.ok(!events[0].settingsOpen)
+  assert.ok(events.slice(1).every(e => e.settingsOpen && e.durationMs === 2035))
+  assert.equal(log.longestMs, 2035, 'the display still includes the retained Settings intervals')
 })
 
 test('the recorder distinguishes a stall within a draw and keeps only anonymous counts', () => {

@@ -94,6 +94,7 @@ function traceDraws(renderer, frame, now, mirror) {
 
 export function freezeLog(state, now = () => performance.now(), notify, inSettings) {
   const entries = []
+  let longestPlay
   let enabled = false, renderer, start, current, previous, stopTracing, serial = 0, total = 0
   let returnedAt, viaPause = false
   function reset() {
@@ -117,8 +118,12 @@ export function freezeLog(state, now = () => performance.now(), notify, inSettin
   }
   function record(frame, kind, duration) {
     if (duration < limit) return
-    if (entries.length === capacity) entries.shift()
-    entries.push({ ...frame, kind, durationMs: ms(duration) })
+    const event = { ...frame, kind, durationMs: ms(duration) }
+    // Keep the worst gameplay pause even if the walk back to Settings
+    // fills the log. Prefer a newer example when the times are equal.
+    if (!event.settingsOpen && (!longestPlay || event.durationMs >= longestPlay.durationMs)) longestPlay = event
+    if (entries.length === capacity) entries.splice(entries[0] === longestPlay ? 1 : 0, 1)
+    entries.push(event)
     total++
     notify?.(entries.length)
   }

@@ -144,7 +144,7 @@ Use ordinary timing to confirm a change since the diagnostics themselves add som
 
 Open **Settings → Display** and turn on **Record freezes**. Reproduce the pause, then return to the same tab. The **Save freeze report (JSON)** button shows the event count and the longest interval currently in the file. Recording starts after loading. Turning it off stops collection and preserves the report until the page reloads. Nothing is sent automatically.
 
-The report keeps the 100 most recent events of 250 ms or longer. It includes rounded in-game positions and headings, sky and season, selected actions, timing phases, draw counts and the dimensions of the rendered view. It excludes screenshots, names, chat, key presses and saved progress. Review the file before sharing.
+The report holds up to 100 events of 250 ms or longer. When full, it keeps the longest interval outside Settings and fills the remaining places with the most recent events. If two intervals tie, it keeps the newer example. This preserves an early freeze even if many shorter pauses follow. The file includes rounded in-game positions and headings, sky and season, selected actions, timing phases, draw counts and the dimensions of the rendered view. It excludes screenshots, names, chat, key presses and saved progress. Review the file before sharing.
 
 `settingsOpen` marks a frame that started in Settings. For ten seconds after returning, `sinceSettingsMs` measures from the first recorded frame back, which has a value of zero. If `settingsViaPause` is present, the player visited Settings from the Escape menu and the timer starts when play resumes. These optional fields describe when the frame started, even if a slow draw finished several seconds later.
 
