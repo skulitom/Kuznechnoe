@@ -600,6 +600,28 @@ test('automatic dawn cancels a pending vote and resets just the shared town when
   assert.deepEqual(guest.town(), untouched)
 })
 
+for (const relay of [false, true]) test('dawn overtakes a guest throw on ' + (relay ? 'a relay' : 'a direct connection'), async t => {
+  gameMode.play('tuesday')
+  net.peerjs = !relay
+  t.after(() => { net.peerjs = true })
+  const host = browser(0).open(), guest = browser(6).open()
+  guest.join(await invite(host))
+  await reunited(host, guest)
+  const point = { x: 6, y: 10, z: 2 }
+  let credits = 0
+  assert.ok(guest.friends.toss({ ...point, k: 'leaves', n: 1, a: 0, s: 2 }, () => credits++))
+  assert.ok(guest.friends.toss({ ...point, k: 'cap', s: 3 }))
+  assert.ok(host.friends.rollover())
+  assert.ok(await host.sleep())
+  assert.ok(await guest.sleep())
+  host.watch.value = '2 0'
+  await until(() => guest.watch.value === host.watch.value)
+  assert.ok(guest.friends.toss({ ...point, k: 'sticks', n: 1, a: 0, s: 4 }))
+  await until(() => host.town().things.includes('sticks') && ![...guest.friends.drops.keys()].some(id => id < 0))
+  for (const p of [host, guest]) assert.deepEqual(p.town().things, ['cap', 'sticks'])
+  assert.equal(credits, 0)
+})
+
 test('alone, a new morning puts everything back, and it stays that way', async () => {
   const home = browser(0), me = home.open()
   me.use('baikal', 105)

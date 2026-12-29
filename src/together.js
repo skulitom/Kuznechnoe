@@ -137,6 +137,7 @@ export function together({ lobby, journal, bagSaved, keepSky, watch, world, s, p
         s.planted = []
         onTown(ownTown())
       } else if (!newDay(led)) return false
+      if (clock) party.dawn()
       if (calendar && party.active) calendar.enter(next)
       return true
     }

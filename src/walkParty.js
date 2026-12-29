@@ -654,7 +654,7 @@ export function walkParty(game) {
   // off the items that travel to other walkers or to a saved town.
   function reserve(r, id, item) {
     const release = game.onReserve?.(item)
-    if (!release && item.asked === undefined) return
+    if (!release && item.asked === undefined && (id <= 0 || !story())) return
     // Earlier hosts say nothing when a pickup is out of reach.
     const timer = id > 0 && !r.links.get(0)?.pickups ? setTimeout(() => free(r, id), 1500) : null
     r.reserved.set(id, () => {
@@ -676,6 +676,24 @@ export function walkParty(game) {
     for (const release of r.reserved.values()) release()
     r.reserved.clear()
   }
+  // The host sweeps its ground at dawn. A guest may still be waiting
+  // for a catch, throw or rocket from the night before. Hats survive.
+  // Leave the throw queue in order for the host's unnumbered refusals.
+  const inFlight = (r, item) => r.items.get(-item.s - 1) === item
+  function dawn() {
+    const r = room
+    if (!r || r.host) return
+    if (r.placing) {
+      r.oldPlacements++
+      r.placing = false
+      free(r, 0)
+    }
+    for (const [id, item] of r.items) {
+      if (isHat(item.k) || id > 0 && !r.reserved.has(id)) continue
+      r.items.delete(id)
+      free(r, id)
+    }
+  }
   function confirmThrow(item) {
     const done = item.confirmed
     delete item.confirmed
@@ -685,7 +703,7 @@ export function walkParty(game) {
   function giveBack(r) {
     freeAll(r)
     const { flying, placing } = r
-    for (const lost of flying) game.onReturn?.(lost)
+    for (const lost of flying) if (inFlight(r, lost)) game.onReturn?.(lost)
     if (placing) game.onPickup?.({})
   }
   // Stop taking part. The connections are still there for a last word.
@@ -848,6 +866,7 @@ export function walkParty(game) {
     r.reserved = new Map()
     if (!host && Array.isArray(before?.things)) r.things = sharedGround(before.things)
     r.flying = []
+    r.oldPlacements = 0
     const active = () => room === r
     function status(kind) {
       if (!active() || r.state === kind) return
@@ -1147,7 +1166,7 @@ export function walkParty(game) {
         // removes an ID, so simultaneous pickups have a single winner.
         if (host && link.ready && data.startsWith('drop ')) {
           const point = readDrop(data.slice(5))
-          if (point && withinReach(point, JSON.parse(link.pose)) && put(point)) conn.send('placed')
+          if (!link.sunrise && point && withinReach(point, JSON.parse(link.pose)) && put(point)) conn.send('placed')
           else conn.send('returned')
           return
         }
@@ -1158,7 +1177,7 @@ export function walkParty(game) {
           link.tosses = Math.min(8, (link.tosses ?? 8) + (now - (link.tossed ?? now)) * .004)
           link.tossed = now
           const near = item && Math.hypot(item.x - pose.x, item.z - pose.z) < 160 && Math.abs(item.y - pose.y) < 60
-          if (!near || link.tosses < 1 || !put({ ...item, by: number(link.id) })) conn.send('back')
+          if (!near || link.sunrise && !isHat(item.k) || link.tosses < 1 || !put({ ...item, by: number(link.id) })) conn.send('back')
           else link.tosses--
           return
         }
@@ -1218,7 +1237,12 @@ export function walkParty(game) {
             free(r, Number(data.slice(7)))
             return
           }
-          if (r.placing && (data === 'placed' || data === 'returned')) {
+          if (data === 'placed' || data === 'returned') {
+            if (r.oldPlacements) {
+              r.oldPlacements--
+              return
+            }
+            if (!r.placing) return
             r.placing = false
             free(r, 0)
             if (data === 'returned') game.onPickup?.({})
@@ -1231,8 +1255,10 @@ export function walkParty(game) {
           if (data.startsWith('home ')) return void game.onHome?.(data.slice(5))
           if (data === 'back') {
             const lost = r.flying.shift()
-            if (lost) free(r, -lost.s - 1)
-            if (lost && r.items.delete(-lost.s - 1)) game.onReturn?.(lost)
+            if (!lost || !inFlight(r, lost)) return
+            free(r, -lost.s - 1)
+            r.items.delete(-lost.s - 1)
+            game.onReturn?.(lost)
             return
           }
           const item = /^item ([1-9]\d{0,9}) (.+)$/.exec(data)
@@ -1242,13 +1268,14 @@ export function walkParty(game) {
             // My own throw is already in the air. It only gets its number.
             const mine = thing.k && thing.by === number(r.slot) && r.flying[0]?.s === thing.s && r.flying.shift()
             if (mine) {
+              if (!inFlight(r, mine)) return
               r.items.delete(-mine.s - 1)
               free(r, -mine.s - 1)
               confirmThrow(mine)
             }
             // A pending throw has only a temporary ID. At the limit the host can
             // fill the last place first and send our throw back straight after.
-            if (r.items.size - r.flying.length < capacity) {
+            if (r.items.size < capacity || r.items.size - r.flying.filter(item => inFlight(r, item)).length < capacity) {
               r.items.set(id, mine || thing)
               game.onItems?.(mine ? undefined : thing)
             }
@@ -1361,14 +1388,22 @@ export function walkParty(game) {
         // the host says who asks, who would rather not, and when it comes.
         if (data.startsWith('dawn ')) {
           const [, word, who, round] = link.ready && /^dawn ([a-z]{2,4})(?: ([0-3]))?(?: #([1-9]\d{0,8}))?$/.exec(data) || []
-          if (word === 'auto') {
-            if (!host && game.onWatch && who === undefined && !round) {
+          // The echo travels behind all of this guest's earlier actions
+          // on the same ordered connection, even when dawn overtakes them.
+          if (word === 'seen') {
+            if (host && who === undefined && round && round === link.sunrise) link.sunrise = undefined
+            return
+          }
+          if (word === 'auto' || word === 'now') {
+            if (!host && who === undefined) {
+              if (round) conn.send(dawnMessage('seen', round))
+              if (word === 'auto' && !game.onWatch) return
               link.dawn = undefined
               game.onDawn?.(word)
             }
             return
           }
-          if (!word || !(host ? ['ask', 'yes', 'no'] : ['ask', 'no', 'late', 'off', 'now']).includes(word)) return
+          if (!word || !(host ? ['ask', 'yes', 'no'] : ['ask', 'no', 'late', 'off']).includes(word)) return
           if (host) {
             // The previous answer may still be in flight when a new question
             // opens. Before seeing a number a guest can still ask or cancel
@@ -1973,7 +2008,8 @@ export function walkParty(game) {
       r.started = Date.now()
       // Says who is coming back. The invite itself is checked afterwards.
       r.conn = peer.connect(pass.id, { serialization: 'raw', reliable: true, metadata: { me: r.me, slot: r.slot,
-        deedReceipts: true, snowReceipts: true, teaReceipts: true, pickups: true, dawnRounds: true, ...(r.back && { face: number(r.slot) }) } })
+        deedReceipts: true, snowReceipts: true, teaReceipts: true, pickups: true, dawnRounds: true, dawnAck: true,
+        ...(r.back && { face: number(r.slot) }) } })
       old?.close()
       attach(r.conn, peer)
     }
@@ -2167,6 +2203,7 @@ export function walkParty(game) {
     },
     // Everything lies where it lay, after a refresh and on the next visit.
     lying: () => lying().map(([, text]) => text),
+    dawn,
     // A hat left for a friend survives dawn. Loading a save replaces everything.
     sweep(keepHats = false) {
       for (const [id, item] of [...local]) if (!keepHats || !isHat(item.k)) take(id, nobody)
@@ -2181,12 +2218,16 @@ export function walkParty(game) {
     tellDawn(word, to) {
       if (!room?.host) return
       const round = word.startsWith('ask ') ? String(++dawnRound) : undefined
+      const sunrise = game.onWatch && (word === 'now' || word === 'auto') ? String(++dawnRound) : undefined
       for (const link of room.links.values()) {
         if (!link.ready || !link.conn.open || to !== undefined && number(link.id) !== to) continue
         // Earlier editions understand only the original unnumbered question.
         link.dawn = link.conn.metadata?.dawnRounds === true ? round : undefined
         link.asked = word === 'ask ' + number(link.id)
-        link.conn.send(dawnMessage(word, link.dawn))
+        if (sunrise && link.conn.metadata?.dawnAck === true) {
+          link.sunrise = sunrise
+          link.conn.send(dawnMessage(word, sunrise))
+        } else link.conn.send(dawnMessage(word, link.dawn))
       }
     },
     layOut(texts) {

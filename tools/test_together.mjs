@@ -1942,6 +1942,62 @@ test('a guest sees their own throw at once and gets it back if it was refused', 
   assert.ok(!guest.toss({ ...thrown, r: 99 }))
 })
 
+test('dawn expires guest pickups, throws and rockets without taking hats or fresh reservations', t => {
+  t.mock.timers.enable({ apis: ['setInterval', 'setTimeout'] })
+  for (const reply of ['accepted', 'refused', 'lost']) {
+    const peer = new EventEmitter(), c = connection(), returned = [], picked = []
+    let held = 0, credits = 0
+    peer.connect = () => c
+    peer.destroy = () => {}
+    const guest = walkParty({
+      makePeer: () => peer, changed() {}, receive() {}, sample: () => base,
+      onReserve() { held++; return () => held-- },
+      onReturn: item => returned.push(item.k), onPickup: item => picked.push(item.k ?? 'rocket'),
+    })
+    t.after(() => guest.leave())
+    guest.start(code)
+    peer.emit('open')
+    c.emit('open')
+    const send = text => c.emit('data', text)
+    send('welcome 2')
+    send(JSON.stringify(base))
+    const rocket = { x: 0, y: 0, z: -1 }
+    send('item 1 ' + JSON.stringify({ ...thrown, by: 1 }))
+    send('item 2 ' + JSON.stringify({ ...rocket, k: 'brim', s: 11 }))
+    assert.ok(guest.pickUp(1))
+    assert.ok(guest.toss(thrown, () => credits++))
+    assert.ok(guest.toss({ ...rocket, k: 'cap', s: 900 }))
+    assert.ok(guest.dropRocket(rocket))
+    assert.equal(held, 4)
+    guest.dawn()
+    guest.dawn()
+    assert.equal(held, 1)
+    assert.deepEqual([...guest.drops.keys()], [2, -901])
+    if (reply === 'lost') {
+      c.close()
+      assert.deepEqual(returned, ['cap'])
+    } else {
+      // Reuse the very same throw seed and rocket spot before either reply.
+      assert.ok(guest.toss(thrown, () => credits++))
+      assert.ok(guest.dropRocket(rocket))
+      send('taken 1 2')
+      send(reply === 'accepted' ? 'item 3 ' + JSON.stringify({ ...thrown, by: 2 }) : 'back')
+      send('returned')
+      assert.equal(held, 3)
+      assert.equal(credits, 0)
+      assert.deepEqual([...guest.drops.keys()], [2, -901, -thrown.s - 1])
+      send('back')
+      assert.deepEqual(returned, ['cap'])
+      send('item 4 ' + JSON.stringify({ ...thrown, by: 2 }))
+      send('placed')
+      assert.equal(credits, 1)
+      assert.deepEqual([...guest.drops.keys()], [2, 4])
+    }
+    assert.equal(held, 0)
+    assert.deepEqual(picked, [])
+  }
+})
+
 test('a pending hat never hides the last confirmed drop and comes back just once if refused', t => {
   const peer = new EventEmitter(), c = connection(), returned = []
   peer.connect = () => c

@@ -368,7 +368,7 @@ test('only the host can announce the time or start an automatic morning', async 
 
 test('morning votes still accept an earlier guest and an immediate change of mind', async () => {
   const words = [], heard = [], legacy = []
-  const host = person({}, { onDawn(word, by) {
+  const host = person({}, { onWatch() {}, onDawn(word, by) {
     words.push([word, by])
     if (word === 'ask') host.party.tellDawn('ask ' + by)
   } })
@@ -378,6 +378,7 @@ test('morning votes still accept an earlier guest and an immediate change of min
       const peer = makePeer(id), connect = peer.connect
       peer.connect = (to, options) => {
         delete options.metadata.dawnRounds
+        delete options.metadata.dawnAck
         const channel = connect(to, options)
         channel.on('data', message => { if (message.startsWith('dawn ')) legacy.push(message) })
         return channel
@@ -399,6 +400,10 @@ test('morning votes still accept an earlier guest and an immediate change of min
     assert.ok(current.party.askDawn('no'))
     await until(() => words.length >= 3)
     assert.deepEqual(words.slice(1, 3), [['ask', 1], ['no', 1]])
+    host.party.tellDawn('now')
+    await until(() => legacy.includes('dawn now') && heard.includes('now'))
+    assert.ok(earlier.party.toss({ x: base.x, y: 27, z: base.z, k: 'leaves', n: 1, a: 0, s: 4 }))
+    await until(() => host.party.drops.size === 1)
   } finally {
     for (const p of [earlier, current, host]) p.party.leave()
   }
