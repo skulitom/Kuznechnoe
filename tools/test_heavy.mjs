@@ -208,6 +208,52 @@ test('two carry the log to a fire, one alone lifts an end and walks off without 
   assert.deepEqual([late.s.heavy.log.x, late.s.heavy.log.z, late.s.heavy.log.fire], [logHome.x, logHome.z, 0])
 })
 
+test('the host can send the landing before either set of hands lets go on this screen', () => {
+  for (const fire of [0, 7]) {
+    const { people: [a, b, watching], goTo, wait } = party(3)
+    const log = { x: fire ? 631.7 : 641.7, z: -140, a: .5, fire }
+    for (const p of [a, b, watching]) Object.assign(p.s.heavy.log, { x: log.x - .6, z: log.z })
+    for (const p of [a, b]) {
+      goTo(p, 'log', p.slot)
+      p.play.use()
+    }
+    wait(.2)
+    for (const p of [b, watching]) {
+      const { play, s } = p
+      // A new report replaces the earlier one, and a stationary log is never sent twice.
+      play.match(writeHeavy({ log: { ...log, x: log.x - .3, fire: 0 }, car: 0 }))
+      play.match(writeHeavy({ log, car: 0 }))
+      play.step(.05)
+      if (fire) {
+        assert.equal(s.hold, null)
+        assert.deepEqual(s.heavy.log, log)
+      } else assert.ok(s.heavy.lift.every(l => l > .5))
+      p.others.find(q => q.slot === a.slot).hold = null
+      play.step(.05)
+      assert.deepEqual(s.heavy.log, log)
+      assert.equal(s.hold, !fire && p === b ? 'log' : null)
+    }
+  }
+})
+
+test('taking over before the first frame after a landing does not feed the same log twice', () => {
+  let guest = true
+  const { people: [a, b], fires: [fire], goTo, wait } = party(2, { guest: () => guest })
+  for (const p of [a, b]) {
+    Object.assign(p.s.heavy.log, { x: fire.x, z: fire.z })
+    goTo(p, 'log', p.slot)
+    p.play.use()
+  }
+  wait(.2)
+  fire.wood += 12
+  b.play.match(writeHeavy({ log: { ...a.s.heavy.log, fire: fire.id }, car: 0 }))
+  guest = false
+  b.others = []
+  b.play.step(.05)
+  assert.equal(fire.wood, 16)
+  assert.equal(b.s.heavy.log.fire, fire.id)
+})
+
 test('a log carried head first goes on the fire as soon as its end is there', () => {
   const { people: [a, b], wait, goTo, fires: [fire] } = party(2)
   goTo(a, 'log', 0)

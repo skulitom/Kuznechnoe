@@ -7,7 +7,7 @@ const near = (p, x, z, r) => hypot(p.x - x, p.z - z) < r
 // where the car and the log end up, and tells the others.
 export function heavyPlay({ s, player, friends = () => [], slot = () => 0, guest = () => false, empty = () => {}, sound = () => {}, fires = () => [], feed = () => {}, reduced = false }) {
   const state = s.heavy = { log: { ...logHome, fire: 0 }, lift: [0, 0], car: 0, sway: 0, stone: 0, crew: 0 }
-  let beat = 0, carried = false, was = 0, told = 0, outline
+  let beat = 0, carried = false, was = 0, told = 0, outline, landing
   s.hold = null
 
   const busy = () => s.mode !== 'walk' || s.swimming || s.seat || s.jump || s.onShoulders || s.hang || s.binoculars || player.climbing
@@ -166,8 +166,15 @@ export function heavyPlay({ s, player, friends = () => [], slot = () => 0, guest
       s.z += b.z - a.z
     }
 
-    const bearers = crew('log'), { log } = state
+    const { log } = state, bearers = log.fire ? [] : crew('log')
+    // A stationary log is sent just once. Its last position may have
+    // arrived before the pose that lets go of it.
+    if (landing && bearers.length < 2) {
+      Object.assign(log, landing)
+      landing = null
+    }
     if (bearers.length === 2) {
+      if (landing && !guest()) landing = null
       // Keep each end with whoever took it.
       const [p, q] = bearers, along = (q.x - p.x) * cos(log.a) + (q.z - p.z) * sin(log.a)
       Object.assign(log, along < 0 ? between(q, p) : between(p, q))
@@ -175,8 +182,8 @@ export function heavyPlay({ s, player, friends = () => [], slot = () => 0, guest
     } else if (carried) {
       carried = false
       sound('logDrop', log)
-      const fire = fireBy()
-      if (fire && !guest()) {
+      const fire = !guest() && !log.fire && fireBy()
+      if (fire) {
         Object.assign(log, { x: fire.x, z: fire.z, fire: fire.id })
         feed(fire)
       }
@@ -213,7 +220,11 @@ export function heavyPlay({ s, player, friends = () => [], slot = () => 0, guest
     match(text) {
       const next = readHeavy(text)
       if (!next) return false
-      if (crew('log').length < 2) Object.assign(state.log, next.log)
+      if (next.log.fire || crew('log').length < 2) {
+        Object.assign(state.log, next.log)
+        landing = null
+        if (next.log.fire && s.hold === 'log') s.hold = null
+      } else landing = next.log
       // The car goes there smoothly, or is there at once for whoever has just come.
       told = next.car
       if (abs(told - state.car) > .3) state.car = told
@@ -223,6 +234,7 @@ export function heavyPlay({ s, player, friends = () => [], slot = () => 0, guest
     fresh() {
       Object.assign(state.log, logHome, { fire: 0 })
       state.car = told = 0
+      landing = null
       s.hold = null
       s.ladderDown = carried = false
     },
