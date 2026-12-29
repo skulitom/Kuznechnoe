@@ -45,6 +45,13 @@ export const logHome = { x: 648.2, z: -137.2, a: .5 }
 export const logLength = 2 * logHalf + .1, reach = 2 * logHalf + .72
 export const logEnd = ({ x, z, a }, end) => ({ x: x + end * logHalf * cos(a), z: z + end * logHalf * sin(a) })
 export const between = (p, q) => ({ x: (p.x + q.x) / 2, z: (p.z + q.z) / 2, a: atan2(q.z - p.z, q.x - p.x) })
+// The log can turn as the bearers move. The car moves lengthwise, so
+// even two pictures at different stages of a push agree on its sides.
+export function sameGrip(kind, p, q) {
+  if (kind === 'log') return hypot(p.x - q.x, p.z - q.z) < reach / 2
+  const base = kind === 'car' ? rut : lid
+  return (local(base, p.x, p.z)[1] < 0) === (local(base, q.x, q.z)[1] < 0)
+}
 export function places(kind, state) {
   if (kind === 'log') return [-1, 1].map(end => {
     const { x, z, a } = state.log, d = logHalf + .36

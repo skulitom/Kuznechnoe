@@ -21,12 +21,12 @@ function party(count = 2, more = {}) {
     return { s, own, slot, others: [] }
   })
   const fires = [{ id: 7, x: 631.7, z: -140, y: 5, wood: 4 }]
-  for (const p of people) p.play = heavyPlay({ s: p.s, player: p.own, friends: () => p.others, guest: () => p.slot > 0, fires: () => fires, feed: f => { f.wood += 12 }, reduced: true, ...more })
+  for (const p of people) p.play = heavyPlay({ s: p.s, player: p.own, friends: () => p.others, slot: () => p.slot, guest: () => p.slot > 0, fires: () => fires, feed: f => { f.wood += 12 }, reduced: true, ...more })
   const share = () => {
     for (const p of people) p.others = people.filter(q => q !== p && !q.gone).map(q => {
       const pose = readPosition(JSON.stringify(position({ mealAge: Infinity, fling: Infinity, snowballAge: Infinity, ...q.s }, q.own)))
       assert.ok(pose, 'the pose is understood')
-      return pose
+      return { ...pose, slot: q.slot }
     })
     for (const p of people.slice(1)) assert.ok(p.play.match(people[0].play.row()))
   }
@@ -37,6 +37,45 @@ function party(count = 2, more = {}) {
   }
   return { people, fires, wait, goTo, share }
 }
+
+test('simultaneous grabs count each grip once, even when the other players arrive in reverse order', () => {
+  for (const kind of ['car', 'stone', 'log']) for (const both of [false, true]) {
+    const { people, share, goTo } = party(4)
+    for (const p of people) {
+      goTo(p, kind, both && p.slot === 2 ? 1 : 0)
+      assert.equal(p.play.use(), kind)
+    }
+    share()
+    for (const p of people) {
+      p.others.reverse()
+      p.play.step(.1)
+      assert.equal(p.s.hold, p.slot === 0 || both && p.slot === 2 ? kind : null)
+      const state = p.s.heavy
+      if (kind === 'car') assert.equal(state.crew, both ? 2 : 1)
+      if (kind === 'stone') assert.equal(state.stone === 1, both)
+      if (kind === 'log') {
+        assert.equal(state.lift.every(h => h > .5), both)
+        assert.ok(hypot(state.log.x - logHome.x, state.log.z - logHome.z) < .02)
+      }
+    }
+    for (const p of people) for (const q of people) if (p !== q)
+      assert.ok(hypot(p.s.x - q.s.x, p.s.z - q.s.z) > .6, kind)
+  }
+})
+
+test('losing a grip cannot step through a fence', () => {
+  const { people, wait, goTo } = party()
+  for (const p of people) {
+    goTo(p, 'log', 0)
+    p.play.use()
+  }
+  const { own, s } = people[1], { x, z } = s
+  const distance = (a, b) => hypot(x - a, z - b)
+  own.blockedAt = (a, b) => distance(a, b) > .2 && distance(a, b) < .5
+  wait(.15)
+  assert.equal(s.hold, null)
+  assert.ok(distance(s.x, s.z) <= .2)
+})
 
 test('one can only rock the car, two push it out, and everybody agrees where it is', () => {
   const { people: [a, b, late], wait, goTo } = party(3)

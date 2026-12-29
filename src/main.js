@@ -6055,7 +6055,7 @@ async function start(resumeView, intent, lobby) {
         tell(tr('Пыль смыта. Максимум здоровья восстановлен.', 'Dust rinsed away. Maximum health restored.'))
       if (what === 'flush') tip('hands', [Hand, Droplets], tr('А руки помыть?', 'Now wash your hands'))
     } })
-  heavy = heavyPlay({ s, player, reduced, friends: company, guest,
+  heavy = heavyPlay({ s, player, reduced, friends: company, slot: mySlot, guest,
     empty: () => putInHand(null), sound: ambience.forage, fires: campfire.around, feed: campfire.feed })
   const groundAt = (x, z, stand = player.stand(x, z)) => underfoot({ x, z, season: s.season }, false, stand)
   player.groundAt = groundAt

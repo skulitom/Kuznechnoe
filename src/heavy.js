@@ -1,21 +1,31 @@
-import { between, carAt, carBlocks, carOutline, handsOn, ladder, lid, logHome, logLength, places, reach, readHeavy, writeHeavy } from './heavyPlan.js'
+import { between, carAt, carBlocks, carOutline, handsOn, ladder, lid, logHome, logLength, places, reach, readHeavy, sameGrip, writeHeavy } from './heavyPlan.js'
 
 const { sin, cos, hypot, abs, max, min, PI } = Math
 const near = (p, x, z, r) => hypot(p.x - x, p.z - z) < r
 
 // Who has hold of what is part of everybody's pose. The host works out from it
 // where the car and the log end up, and tells the others.
-export function heavyPlay({ s, player, friends = () => [], guest = () => false, empty = () => {}, sound = () => {}, fires = () => [], feed = () => {}, reduced = false }) {
+export function heavyPlay({ s, player, friends = () => [], slot = () => 0, guest = () => false, empty = () => {}, sound = () => {}, fires = () => [], feed = () => {}, reduced = false }) {
   const state = s.heavy = { log: { ...logHome, fire: 0 }, lift: [0, 0], car: 0, sway: 0, stone: 0, crew: 0 }
   let beat = 0, carried = false, was = 0, told = 0, outline
   s.hold = null
 
   const busy = () => s.mode !== 'walk' || s.swimming || s.seat || s.jump || s.onShoulders || s.hang || s.binoculars || player.climbing
-  const crew = kind => [...friends().filter(p => p.hold === kind), ...(s.hold === kind ? [s] : [])]
+  const number = p => p === s ? slot() : p.slot
+  // A grip can be taken on several screens before the first pose arrives.
+  // Count only the lowest slot at each one, even before the others let go.
+  function crew(kind) {
+    const all = friends().filter(p => p.hold === kind)
+    if (s.hold === kind) all.push(s)
+    if (all.length < 2) return all
+    all.sort((p, q) => number(p) - number(q))
+    const first = all[0], other = all.find(p => !sameGrip(kind, first.told ?? first, p.told ?? p))
+    return other ? [first, other] : [first]
+  }
   // The nearest of the two places that nobody has taken.
   function place(kind, r) {
     const mates = friends().filter(p => p.hold === kind)
-    return places(kind, state).filter(p => near(p, s.x, s.z, r) && !mates.some(m => near(m, p.x, p.z, .5)))
+    return places(kind, state).filter(p => near(p, s.x, s.z, r) && !mates.some(m => sameGrip(kind, p, m.told ?? m)))
       .sort((p, q) => hypot(p.x - s.x, p.z - s.z) - hypot(q.x - s.x, q.z - s.z))[0]
   }
   const ahead = (p, least) => {
@@ -76,10 +86,26 @@ export function heavyPlay({ s, player, friends = () => [], guest = () => false, 
     release()
     return [right, back]
   }
+  // Slot zero always keeps its grip. Leave the other three different
+  // places to step back to, away from the neighbouring grip.
+  function stepBack() {
+    const [left, right] = places(s.hold, state)
+    const at = sameGrip(s.hold, left, s) ? left : right
+    release()
+    const me = slot(), back = me === 3 ? 1.44 : .72, side = me === 2 ? (at === left ? -.72 : .72) : 0
+    const dx = back * sin(at.yaw) + side * cos(at.yaw), dz = back * cos(at.yaw) - side * sin(at.yaw)
+    const x = s.x + dx, z = s.z + dz, y = player.surface(s.x, s.z)
+    if (friends().some(p => near(p.told ?? p, x, z, .6))) return
+    for (let i = 1; i <= 10; i++) {
+      const a = s.x + dx * i / 10, b = s.z + dz * i / 10
+      if (player.blockedAt(a, b, y + .4) || abs(player.surface(a, b) - y) > .4 || player.waterAt?.(a, b)) return
+    }
+    player.stepTo({ x, z })
+  }
   // Nobody can walk away with one end only.
   function tether() {
     if (s.hold !== 'log') return
-    const other = friends().find(p => p.hold === 'log'), mate = other?.told ?? other
+    const other = crew('log').find(p => p !== s), mate = other?.told ?? other
     if (!mate) return
     const dx = s.x - mate.x, dz = s.z - mate.z, d = hypot(dx, dz)
     if (d > reach + 1.6) return release()
@@ -94,6 +120,7 @@ export function heavyPlay({ s, player, friends = () => [], guest = () => false, 
 
   function step(dt) {
     if (s.hold && busy()) release()
+    if (s.hold && !crew(s.hold).includes(s)) stepBack()
     tether()
     const before = JSON.stringify([state.lift, state.car, state.sway, state.stone, state.log, s.ladder]), ease = k => reduced ? 1 : 1 - Math.exp(-dt * k)
     beat += dt
@@ -131,7 +158,7 @@ export function heavyPlay({ s, player, friends = () => [], guest = () => false, 
       s.z += b.z - a.z
     }
 
-    const bearers = crew('log').slice(0, 2), { log } = state
+    const bearers = crew('log'), { log } = state
     if (bearers.length === 2) {
       // Keep each end with whoever took it.
       const [p, q] = bearers, along = (q.x - p.x) * cos(log.a) + (q.z - p.z) * sin(log.a)
