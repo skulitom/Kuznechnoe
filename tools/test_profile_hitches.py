@@ -326,6 +326,47 @@ class TestHitches(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'Spins missed'):
             profile.validate('power', data)
 
+    def test_arrivals_follow_the_same_links_twice_in_order_on_one_summer_night(self):
+        def point(link):
+            return dict(walk(link), timeOfDay='night', season='Summer', weather='overcast',
+                        room='nyusha' if link == profile.upstairs else None)
+
+        start = point(profile.street)
+        places = ('station', 'storefront', 'power', 'church', 'swim', 'quarry')
+        links = {name: profile.starts[name] for name in places}
+        links.update(upstairs=profile.upstairs, porch=profile.porch, street=profile.street)
+        rows = {}
+        previous = start
+        for visit in ('first', 'repeat'):
+            for name, link in links.items():
+                end = point(link)
+                rows[f'{visit}-{name}'] = dict(sample(end), start=previous.copy(), gaps=[16] * 14,
+                                                submitMs=20, redrawMs=65)
+                previous = end
+        data = {'start': start, 'results': rows}
+        profile.validate('arrivals', data)
+        # A slow destination may need more than 14 frames to appear.
+        with patch.dict(rows['first-power'], gaps=[16] * 40, redrawMs=630):
+            profile.validate('arrivals', data)
+        for name, change in (
+            ('first-station', dict(start=point(profile.porch))),
+            ('repeat-storefront', dict(end=point(profile.street))),
+            ('first-upstairs', dict(end=dict(point(profile.upstairs), room=None))),
+            ('first-porch', dict(end=dict(point(profile.porch), weather='clear'))),
+            ('repeat-power', dict(gaps=[16] * 13)),
+            ('first-street', dict(submitMs=80)),
+            ('repeat-swim', dict(redrawMs=240)),
+            ('first-church', dict(redrawMs=None)),
+        ):
+            with self.subTest(name=name), patch.dict(rows[name], change), self.assertRaises(ValueError):
+                profile.validate('arrivals', data)
+        rows['first-power'] = rows.pop('first-power')
+        with self.assertRaisesRegex(ValueError, 'order'):
+            profile.validate('arrivals', data)
+        del rows['first-power']
+        with self.assertRaises(ValueError):
+            profile.validate('arrivals', data)
+
     def test_flat_requires_both_visits_light_switches_and_returns(self):
         outside = dict(walk(profile.starts['flat']), room=None, flashlight=False)
         inside = dict(walk(profile.upstairs), room='nyusha', flashlight=True)

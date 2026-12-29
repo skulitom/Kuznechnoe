@@ -1,6 +1,6 @@
 // Evaluated by profile_hitches.py after the walk is ready. Drive the page
 // from inside the frame loop so the test runner's IPC never paces the walk.
-async ({scenario, entrance, finger, courtyard, upstairs}) => {
+async ({scenario, entrance, finger, courtyard, upstairs, arrivals}) => {
   const frame = () => new Promise(requestAnimationFrame)
   const gestures = scenario === 'stadium' || scenario === 'church'
   const snacks = scenario === 'actions' || scenario === 'tuesday-actions'
@@ -10,7 +10,8 @@ async ({scenario, entrance, finger, courtyard, upstairs}) => {
     const game = JSON.parse(render_game_to_text())
     const {mode, heading, x, z, timeOfDay, shop, apartment, flashlight, weather, elevation} = game
     const view = {mode, heading, x, z, timeOfDay, shop}
-    if (snacks || returning || ['stairs', 'inventory'].includes(scenario)) Object.assign(view, {weather, season: game.season})
+    if (snacks || returning || ['stairs', 'inventory', 'arrivals'].includes(scenario)) Object.assign(view, {weather, season: game.season})
+    if (scenario === 'arrivals') view.room = apartment.room
     if (scenario === 'inventory') {
       const dialog = document.querySelector('dialog[open]')
       view.page = dialog ? dialog.querySelector('.screen')?.dataset.page ?? 'other' : null
@@ -86,12 +87,12 @@ async ({scenario, entrance, finger, courtyard, upstairs}) => {
 
   // A game-loop tick can skip the scene while the previous draw is still
   // on the GPU. Fence just the first real scene submission after input.
-  function firstDraw(name) {
+  function firstDraw(name, ready = () => true) {
     const gl = document.querySelector('#world').getContext('webgl2')
     let started, submitMs, redrawMs, pending
     function submitted(info, canvas) {
       profile?.submitted(info, canvas)
-      if (!info.calls || submitMs != null) return
+      if (!info.calls || submitMs != null || !ready()) return
       submitMs = performance.now() - started
       const mark = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)
       if (!mark) return
@@ -135,18 +136,22 @@ async ({scenario, entrance, finger, courtyard, upstairs}) => {
     }
   }
 
-  async function switchWeather(name, weather) {
-    const button = document.querySelector('#menu [data-weather="' + weather + '"]')
-    if (!button || button.closest('[hidden]') || button.disabled) throw Error('Unavailable weather: ' + weather)
-    const response = firstDraw(name)
+  async function throughRedraw(name, input, frames, ready) {
+    const response = firstDraw(name, ready)
     await measure(name, async step => {
-      button.click()
+      input()
       let complete = false
-      for (let i = 0; i < 12 || !complete; i++) {
+      for (let i = 0; i < frames || !complete; i++) {
         await step()
         complete = response.complete()
       }
     }, 0, response)
+  }
+
+  async function switchWeather(name, weather) {
+    const button = document.querySelector('#menu [data-weather="' + weather + '"]')
+    if (!button || button.closest('[hidden]') || button.disabled) throw Error('Unavailable weather: ' + weather)
+    await throughRedraw(name, () => button.click(), 12)
   }
 
   if (['turn', 'spins', 'power', 'weave', 'market'].includes(scenario)) {
@@ -523,6 +528,20 @@ async ({scenario, entrance, finger, courtyard, upstairs}) => {
         await walk(step, hold, stairs, 291.8, 16)
         await walk(step, hold, [[1207.146, 86.854], [1204.94, 86.38]], 111.8, 15)
       })
+    }
+  } else if (scenario === 'arrivals') {
+    // Keep the renderer alive between links. Loading a new game at each
+    // destination would prepare its first view behind a loading screen.
+    for (const visit of ['first', 'repeat']) {
+      for (const [place, link] of Object.entries(arrivals)) {
+        // Setting the hash queues a navigation event. Do not mistake
+        // a final frame from the old view for the destination.
+        let arrived = false
+        await throughRedraw(visit + '-' + place, () => {
+          window.addEventListener('hashchange', () => { arrived = true }, { once: true })
+          window.location.hash = 'walk=' + link
+        }, 14, () => arrived)
+      }
     }
   } else if (scenario === 'flat') {
     // Visit the exact same upstairs view twice. Measure the action and

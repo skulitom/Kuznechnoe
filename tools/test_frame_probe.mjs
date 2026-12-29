@@ -137,6 +137,58 @@ test('GPU probes read only available times after sampling and release pending or
 const run = Function('window', 'document', 'performance', 'requestAnimationFrame', 'setTimeout', 'KeyboardEvent',
   'render_game_to_text', 'PointerEvent', 'return (' + readFileSync(new URL('hitchProbe.js', import.meta.url), 'utf8') + ')')
 
+test('an arrival ignores the old street and waits for the new view even after fourteen frames', async () => {
+  for (const diagnostics of [false, true]) {
+    let clock = 0, elapsed = 0, changed, poll, released = 0
+    const now = () => clock, links = []
+    const gl = {
+      TIMEOUT_EXPIRED: 1, CONDITION_SATISFIED: 2,
+      getExtension: () => null, isContextLost: () => false, flush() {},
+      fenceSync: () => ({ ready: clock + 320 }),
+      clientWaitSync: mark => clock < mark.ready ? gl.TIMEOUT_EXPIRED : gl.CONDITION_SATISFIED,
+      deleteSync() { released++ },
+    }
+    const browser = {
+      walkReady: 0,
+      location: { set hash(link) { elapsed = 0; links.push(link) } },
+      addEventListener(name, callback, options) {
+        assert.equal(name, 'hashchange')
+        assert.ok(options.once)
+        changed = callback
+      },
+    }
+    if (diagnostics) browser.walkProfiler = probe(gl, now)
+    function frame(done) {
+      clock += 20
+      const check = poll
+      poll = null
+      check?.()
+      const profile = browser.walkProfiler
+      profile?.begin(clock)
+      profile?.updated()
+      // One last view of the old street, then a tick without a draw.
+      if (++elapsed === 2) changed()
+      else if (profile) {
+        profile.submit()
+        profile.submitted({calls: 1, triangles: 2}, {width: 20, height: 20})
+      }
+      profile?.end()
+      done(clock)
+    }
+    const document = { querySelector: () => ({ getContext: () => gl }) }
+    const play = run(browser, document, {now}, frame, callback => { poll = callback }, class {},
+      () => JSON.stringify({ apartment: { room: null } }))
+    const { results } = await play({ scenario: 'arrivals', arrivals: { station: 'a', street: 'b' } })
+    assert.deepEqual(links, ['walk=a', 'walk=b', 'walk=a', 'walk=b'])
+    assert.equal(released, 4)
+    for (const row of Object.values(results)) {
+      assert.equal(row.submitMs, 60)
+      assert.equal(row.redrawMs, 380)
+      assert.equal(row.gaps.length, 19)
+    }
+  }
+})
+
 test('station weather timings follow the first submitted draw through skipped frames and a pending fence', async () => {
   for (const diagnostics of [false, true]) {
     let clock = 0, weather = 'clear', menu = false, pending, sinceClick = 0, fences = 0, released = 0

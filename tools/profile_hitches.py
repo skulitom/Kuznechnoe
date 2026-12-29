@@ -16,7 +16,7 @@ default_cases = ('turn', 'sprint', 'shop', 'night')
 looking = ('turn', 'spins', 'power', 'weave', 'market', 'stairs')
 snacks = ('actions', 'tuesday-actions')
 returns = ('resume', 'pause-resume')
-summer_nights = ('actions', 'stairs', 'inventory') + returns
+summer_nights = ('actions', 'stairs', 'inventory', 'arrivals') + returns
 porch = '61.12222657,29.88245054,111.801,15.255,65'  # the missing-cat poster at the front door
 street = '61.120568,29.881136,238,4,56'  # southwest walk after Settings
 entrance = '61.12283027,29.88452301,311.6177,1.2,68'  # Pyaterochka
@@ -24,6 +24,7 @@ upstairs = '61.12212793,29.88260168,211.8,12,73,25'  # Nyusha’s room
 starts = {
     **dict.fromkeys(snacks, porch),
     'stairs': porch,
+    'arrivals': street,
     **dict.fromkeys(returns, street),
     'inventory': street,
     'swim': '61.13662290,29.84476526,180,9,67',  # Okunovka Beach
@@ -45,6 +46,8 @@ starts = {
     'storm-shop': entrance,
     'night': '61.12220847,29.88232697,206.7,4,72',
 }
+arrivals = {name: starts[name] for name in ('station', 'storefront', 'power', 'church', 'swim', 'quarry')}
+arrivals.update(upstairs=upstairs, porch=porch, street=street)
 screens = {'desktop': (1280, 720), 'mobile': (390, 844)}
 frame_probe = Path(__file__).with_name('frameProbe.js').read_text(encoding='utf-8')
 probe = Path(__file__).with_name('hitchProbe.js').read_text(encoding='utf-8')
@@ -157,7 +160,8 @@ def visit(browser, base, scenario, device, cpu, timeout, diagnostics=False, requ
         page.evaluate("""args => { (""" + probe + """)(args).then(
           result => window.measurement = result, error => window.measurement = {error:String(error)}) }""",
                       {'scenario': scenario, 'finger': finger, 'entrance': entrance,
-                       'courtyard': starts['flat'], 'upstairs': upstairs})
+                       'courtyard': starts['flat'], 'upstairs': upstairs,
+                       'arrivals': arrivals if scenario == 'arrivals' else None})
         result = page.wait_for_function('window.measurement', polling=250).json_value()
         if errors or 'error' in result:
             raise ValueError(errors or result['error'])
@@ -434,6 +438,21 @@ def validate(scenario, data):
                     distance(inside, dict(x=1213.54, z=95.195)) < .6, f'Missed the study doorway: {inside}')
             require(not yard['step'] and not yard['room'] and distance(yard, dict(x=1204.94, z=86.38)) < .6,
                     f'Did not walk back outside: {yard}')
+    elif scenario == 'arrivals':
+        visits = {f'{visit}-{name}': link for visit in ('first', 'repeat') for name, link in arrivals.items()}
+        require(list(rows) == list(visits), 'Incomplete arrivals or wrong visit order')
+        previous = street
+        for name, link in visits.items():
+            row = rows[name]
+            require(len(row['gaps']) >= 14, f'Incomplete {name} arrival')
+            submit, redraw = row.get('submitMs'), row.get('redrawMs')
+            require(submit is not None and redraw is not None and 0 <= submit <= redraw <= sum(row['gaps']) + 1
+                    and redraw > 0, f'Invalid {name} redraw timing')
+            check_view(row['start'], previous)
+            check_view(row['end'], link)
+            room = 'nyusha' if link == upstairs else None
+            require(row['end']['room'] == room, f'Wrong room at {name}')
+            previous = link
     elif scenario == 'flat':
         for visit in ('first', 'repeat'):
             inside, outside = rows[visit], rows[visit + '-return']
