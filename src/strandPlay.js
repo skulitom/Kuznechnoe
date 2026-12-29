@@ -21,15 +21,22 @@ const clamp = u => max(0, min(1, u))
 
 // The last sample still on this side of the edge. Even at a junction the
 // line has to stay on open ground for its whole length.
-export function traceStrand(from, to, blocked, arc = false) {
-  const steps = Math.ceil(between(from, to) / .1)
+export function traceStrand(from, to, blocked, arc = false, nearPanel) {
+  // A thin panel has just 3 cm clearance on each side. A canopy can be
+  // only 2.5 cm thick. Include the steepest part of the arc at either end.
+  const dx = to.x - from.x, dy = to.y - from.y, dz = to.z - from.z, bend = arc ? 8 : 0
+  const steps = max(1, Math.ceil(between(from, to) / .1))
+  const fine = Math.ceil(max(hypot(dx, dz) / .055, (Math.abs(dy) + bend) / .024) / steps)
   let last = from
   for (let i = 1; i <= steps; i++) {
-    const t = i / steps, x = from.x + t * (to.x - from.x), z = from.z + t * (to.z - from.z)
-    const y = from.y + t * (to.y - from.y) + (arc ? 8 * t * (1 - t) : 0)
-    if (!openGround(x, z)) return { to: last, edge: true }
-    if (blocked(x, y, z)) return { to: last, wall: true }
-    last = { x, y, z }
+    const n = fine > 1 && (!nearPanel || nearPanel(last.x, last.z)) ? fine : 1
+    for (let j = 1; j <= n; j++) {
+      const t = (i - 1 + j / n) / steps, x = from.x + t * dx, z = from.z + t * dz
+      const y = from.y + t * dy + bend * t * (1 - t)
+      if (!openGround(x, z)) return { to: last, edge: true }
+      if (blocked(x, y, z)) return { to: last, wall: true }
+      last = { x, y, z }
+    }
   }
   return { to }
 }
@@ -93,7 +100,7 @@ export function strandPlay({ s, player, learned, eye, friends, sound, reduced, f
       // An accessory in the bag must never steal a hand action or a held shot.
       const rank = packed ? dot : 1 + dot
       if (dot < (touch ? .76 : cos(.067 + min(.26, .42 / d))) || rank <= score || packed && !canBorrow(tool)) continue
-      if (traceStrand(from, site, player.snowBlocked, !touch && arched(site)).to !== site) continue
+      if (traceStrand(from, site, player.snowBlocked, !touch && arched(site), player.nearPanel).to !== site) continue
       score = rank
       best = site
     }
@@ -147,7 +154,7 @@ export function strandPlay({ s, player, learned, eye, friends, sound, reduced, f
     if (!kind) return false
     const length = reach[kind], flat = length * cos(s.pitch)
     const miss = { x: s.x - flat * sin(s.yaw), y: from.y - length * sin(s.pitch), z: s.z - flat * cos(s.yaw) }
-    const { to, edge } = site ? { to: site } : traceStrand(from, miss, player.snowBlocked)
+    const { to, edge } = site ? { to: site } : traceStrand(from, miss, player.snowBlocked, false, player.nearPanel)
     const duration = .16 + between(from, to) / 54
     shot = { kind, site, edge, to, age: 0, duration, borrowed }
     s.cast = [to.x, to.y, to.z, 0, arched(site) ? -2 : -1]

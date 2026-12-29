@@ -2565,6 +2565,13 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       }
       return point
     },
+    // Thin boards and overhead sheets are in these two grids. Their bounds
+    // include half a metre of padding, enough to refine a nearby flight step.
+    nearPanel(x, z) {
+      const key = cell(x) * 256 + cell(z)
+      const close = b => x >= b.west && x <= b.east && z >= b.north && z <= b.south
+      return grid.get(key)?.some(close) || hanging.get(key)?.some(close)
+    },
     // The way of anything thrown: walls, and roofs from above or ceilings from below. `faces`
     // says that it also meets whatever is drawn.
     snowBlocked(x, y, z, faces) {

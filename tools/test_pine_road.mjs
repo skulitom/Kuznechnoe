@@ -6,8 +6,9 @@ import { roadLampSites } from '../src/lampPosts.js'
 import { places } from '../src/places.js'
 import {
   alongside, beside, emptyOpenings, gabions, gradePineRoad, growth, hall, hallBack, hallDoor, hallId, hallWindows, lane, layby,
-  onPineRoad, parking, path, pineRoad, rail, wings,
+  onPineRoad, parking, parkingAngle, path, pineRoad, rail, wings,
 } from '../src/pineRoadPlan.js'
+import { traceStrand } from '../src/strandPlay.js'
 import { gradeTsentralnaya } from '../src/tsentralnayaPlan.js'
 import { walker } from '../src/walk.js'
 
@@ -115,6 +116,24 @@ test('walls and crates are solid', () => {
   assert.ok(player.start((x + X) / 2, (z + Z) / 2, 0).error)
   assert.ok(rail.offset > 7.5 / 2 && Math.abs(layby.offset) - layby.width / 2 < 3.2)
   assert.ok(alongside(...beside(12, -7)).every((v, i) => Math.abs(v - [12, -7][i]) < 0.01))
+})
+
+test('a cast stops at the parking sign and the sloping sheet above the entrance', () => {
+  const { snowBlocked, nearPanel } = walker(town, {}, true, H, H)
+  const c = Math.cos(parkingAngle), s = Math.sin(parkingAngle)
+  const bySign = (u, w) => ({
+    x: parking[0] + u * c - w * s, z: parking[1] + u * s + w * c, y: H(...parking) + 2.35,
+  })
+  // Cross the sign off-centre, clear of the supporting pole, then miss the edge.
+  for (const u of [-.64, -.21, .21, .64]) {
+    const ray = traceStrand(bySign(u, 1.09), bySign(u, -.4), snowBlocked, false, nearPanel)
+    assert.equal(!!ray.wall, Math.abs(u) < .32)
+  }
+  const [x, z] = hall.at(6.3, .91), from = { x, z, y: hall.base + 1.8 }
+  for (const arc of [false, true]) {
+    const hit = traceStrand(from, { x: x + .12, z, y: from.y + (arc ? 0 : 1.99) }, snowBlocked, arc, nearPanel)
+    assert.ok(hit.wall && hit.to.y > hall.base + 2.7 && hit.to.y < hall.base + 2.9)
+  }
 })
 
 test('both viewpoints stand in the open and face a building', () => {
