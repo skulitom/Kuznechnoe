@@ -362,7 +362,7 @@ export function sledPlay({ s, player, friends = () => [], slot = () => 0, indoor
   }
 
   // How fast the friends on foot go.
-  const walking = p => p.seatYaw == null && !p.swimming && !p.climbing && !p.jumping && !p.onShoulders && !p.hang
+  const walking = p => p.seatYaw == null && !p.swimming && !p.climbing && !p.jumping && !p.onShoulders && !p.hang && !p.hold
   const onFoot = () => friends().map(p => p.told ?? p).filter(walking).map(p => ({ ...p, pace: walks.get(p.slot)?.pace ?? 0 }))
   // Test the same reach for the hands and the push, including the
   // rider at the far end of a train, who may be around a corner.
