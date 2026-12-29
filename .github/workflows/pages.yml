@@ -44,6 +44,11 @@ jobs:
           key: webp-${{ runner.os }}-${{ hashFiles('tools/pagesAssets.mjs', 'src/sceneAssets.js', 'package-lock.json', 'public/geo/*.png', 'public/geo/ground.jpg', 'public/photos/**', 'public/textures/**') }}
           restore-keys: webp-${{ runner.os }}-
       - run: npm run build
+      # The site root's script counts visits anonymously (https://skulitom.github.io/stats.html).
+      # Added only here, so local builds and the offline edition for friends carry no counter.
+      - run: |
+          sed -i 's#</head>#<script defer src="/stats.js"></script></head>#' dist/index.html
+          grep -q 'src="/stats.js"' dist/index.html
       - uses: actions/upload-pages-artifact@v5
         with:
           path: dist
