@@ -1,6 +1,6 @@
 import { cartonAt, flatDepth, flatStep, furniture, roomAt } from './flatPlan.js'
 import { halfWidth, rise, stairBay, stairLocal, stairPoint } from './stairPlan.js'
-import { kitchenStores, slide, swing, hits } from './kitchenDoors.js'
+import { kitchenStores, slide, swing, sweeps } from './kitchenDoors.js'
 export { kitchenStores, slide, swing, kitchenBlocked } from './kitchenDoors.js'
 
 const floor = () => stairBay.sill + flatStep * rise
@@ -94,10 +94,7 @@ export function kitchenClear(s, index, others = [], opening = !s[kitchenStores[i
   if (!opening && !store.hinge) return true
   for (const pose of [s, ...others]) {
     const p = local(pose)
-    if (!p) continue
-    if (!store.hinge) {
-      if (hits(store, 1, p.x, p.d)) return false
-    } else for (let i = 1; i <= 12; i++) if (hits(store, i / 12, p.x, p.d)) return false
+    if (p && sweeps(store, p.x, p.d)) return false
   }
   return true
 }

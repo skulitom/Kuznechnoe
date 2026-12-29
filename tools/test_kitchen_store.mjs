@@ -65,6 +65,24 @@ test('a drawer stops at knees, cannot open through a friend and clears the aisle
   assert.ok(!blocked())
 })
 
+test('the cupboard checks the arc of its outside corner even between frames', () => {
+  const s = stand(1.53, -4.15), friend = stand(1.01749, -3.78633)
+  const door = kitchenStores[2]
+  assert.ok(!stairBlocked(friend.x, friend.z, s))
+  // Six frames at 30 Hz. The corner grazes the walker here, although
+  // both the closed and fully open door miss them.
+  s[door.at] = 6 / (30 * .38)
+  assert.ok(stairBlocked(friend.x, friend.z, s))
+  for (const opening of [true, false]) {
+    s[door.open] = opening
+    s[door.at] = +!opening
+    assert.ok(!stairBlocked(friend.x, friend.z, s))
+    assert.ok(!kitchenClear(s, 2, [friend], opening))
+    assert.ok(!advanceKitchen(s, .1, true, [friend]))
+    assert.ok(advanceKitchen(s, .1, true, [stand(1.01949, -3.78633)]))
+  }
+})
+
 test('a second keypress or delayed tap on a handle never takes newly exposed contents', () => {
   const s = stand(1.53, -4.15)
   const mark = { getBoundingClientRect: () => ({ left: 20, top: 30, width: 16, height: 16 }) }
