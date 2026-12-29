@@ -50,16 +50,18 @@ function distance(X, Z, out, lo, hi) {
   return Math.hypot(u - t * cs, v - t * sn)
 }
 
-function blocked(X, Z, s, clearance, terrain, radius = .42) {
+// A moving leaf must leave as much room as a stationary one.
+const body = .42, halfDepth = .04, room = body + halfDepth
+function blocked(X, Z, s, clearance, terrain, radius = body) {
   if (Math.abs(X - hx) > 3 || Math.abs(Z - hz) > 3) return false
   const a = angle(s.yardGateSwing || 0)
-  if (distance(X, Z, s.yardGateOut, a, a) >= radius + .04) return false
+  if (distance(X, Z, s.yardGateOut, a, a) >= radius + halfDepth) return false
   const y = clearance - level(terrain)
   return y < top && (radius > .1 || y >= bottom)
 }
 
 function clear(open, out, others = []) {
-  return !others.some(p => distance(p.x, p.z, out, 0, turn) < .455)
+  return !others.some(p => distance(p.x, p.z, out, 0, turn) < room)
 }
 
 // The host can check another player's request without their camera.
@@ -68,7 +70,7 @@ function valid(s, open, out, others) {
   if (out !== (open ? outward(s.x, s.z) : !!s.yardGateOut)) return false
   const a = open ? 0 : turn
   return distance(s.x, s.z, out, a, a) <= 2.45 &&
-    distance(s.x, s.z, out, 0, turn) >= .455 && clear(open, out, others)
+    distance(s.x, s.z, out, 0, turn) >= room && clear(open, out, others)
 }
 
 function action(s, eyeY, terrain) {
@@ -102,7 +104,7 @@ function advance(s, dt, reduced, others = []) {
   if (old === target) return false
   const next = reduced ? target : old + Math.sign(target - old) * Math.min(dt * 1.4, Math.abs(target - old))
   const lo = angle(Math.min(old, next)), hi = angle(Math.max(old, next))
-  const stops = p => distance(p.x, p.z, s.yardGateOut, lo, hi) < .455
+  const stops = p => distance(p.x, p.z, s.yardGateOut, lo, hi) < room
   if (stops(s) || others.some(stops)) return false
   s.yardGateSwing = next
   return true

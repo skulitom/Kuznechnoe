@@ -38,13 +38,16 @@ export function household({
     if (!settle && open !== s.yardGateOpen) sound('clunk', yardGate.handle(s, terrain))
     if (open || settle) s.yardGateOut = out
     s.yardGateOpen = open
-    if (settle || reduced) s.yardGateSwing = +open
+    if (settle) s.yardGateSwing = +open
+    else if (reduced) yardGate.advance(s, 0, true, others())
   }
   function move(i, open, settle) {
     const store = kitchenStores[i]
     if (!settle && open !== s[store.open]) sound('clunk', kitchenPoint(i, open ? 'open' : 'close'))
     s[store.open] = open
-    if (settle || reduced) s[store.at] = +open
+    // A live reply may arrive after somebody moved into the aisle.
+    // Leave it to advanceKitchen to finish once they step away.
+    if (settle || reduced && kitchenClear(s, i, others(), open)) s[store.at] = +open
   }
   function change(act, i, pose) {
     const local = pose === s, crowd = local ? others() : others().filter(p => p.slot !== pose.slot)

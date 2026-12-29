@@ -103,6 +103,18 @@ test('nobody in the arc is swept aside, including on a reduced-motion turn', () 
   assert.equal(s.yardGateSwing, 0)
 })
 
+test('a gate cannot close into the last few millimetres of a walker’s clearance', () => {
+  for (const side of [-1, 1]) {
+    const s = { ...pose(.77, -side * 1.45), yardGateOpen: false, yardGateOut: side > 0, yardGateSwing: 1 }
+    const friend = pose(0, -side * .458)
+    assert.ok(!gate.blocked(friend.x, friend.z, s, -Infinity, H))
+    assert.ok(gate.blocked(friend.x, friend.z, { ...s, yardGateSwing: 0 }, -Infinity, H))
+    assert.ok(!gate.clear(false, s.yardGateOut, [friend]))
+    assert.ok(!gate.advance(s, 1, true, [friend]))
+    assert.ok(gate.advance(s, 1, true))
+  }
+})
+
 test('the open gate clears a walking route between the lane and the sheds without removing the fence', () => {
   const s = pose(0, 1.7), player = walker(town, s, true, H, H)
   const distance = () => (s.z - gate.z) * Math.cos(a) - (s.x - gate.x) * Math.sin(a)

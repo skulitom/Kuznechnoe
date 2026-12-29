@@ -193,3 +193,40 @@ test('the garden gate opens away from the caller and stays clear of the host and
     assert.equal(guest.s.yardGateSwing, 0)
   }
 })
+
+test('a late drawer or cupboard stops for anybody who stepped in before a reduced-motion update', () => {
+  for (const [index, store] of kitchenStores.entries()) for (const visitor of [false, true]) {
+    const host = walker(), guest = walker(1)
+    assert.ok(host.use(open(index)))
+    const person = visitor ? {} : guest.s
+    if (visitor) guest.nearby.push(person)
+    Object.assign(person, spot([1, store.d]))
+    assert.ok(guest.match(host.sent.at(-1)))
+    assert.equal(guest.row(), host.row())
+    assert.equal(guest.s[store.at], 0)
+    assert.ok(!guest.use(take(index)))
+    Object.assign(person, spot([1.53, -4.15]))
+    assert.ok(advanceKitchen(guest.s, .01, true, guest.nearby))
+    assert.equal(guest.s[store.at], 1)
+  }
+})
+
+test('a late reduced-motion gate waits for a visitor in either swing before opening or closing', () => {
+  for (const side of [-1, 1]) for (const opening of [false, true]) {
+    const host = walker(), guest = walker(1)
+    Object.assign(host.s, gate(side))
+    assert.ok(host.use({ act: 'gate', open: false }))
+    if (!opening) {
+      assert.ok(guest.match(host.row()))
+      assert.ok(host.use({ act: 'gate', open: true }))
+    }
+    const [x, z] = yardGate.point(0, host.s.yardGateOut ? .9 : -.9)
+    guest.nearby.push({ x, z, y: 10 })
+    assert.ok(guest.match(host.sent.at(-1)))
+    assert.equal(guest.row(), host.row())
+    assert.equal(guest.s.yardGateSwing, +!opening)
+    guest.nearby.length = 0
+    assert.ok(yardGate.advance(guest.s, .01, true))
+    assert.equal(guest.s.yardGateSwing, +opening)
+  }
+})
