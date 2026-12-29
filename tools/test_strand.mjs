@@ -10,7 +10,7 @@ import { hookId, wireId } from '../src/strandTools.js'
 import { strandPlay, strandShots, traceStrand } from '../src/strandPlay.js'
 import { strandSites } from '../src/strandSites.js'
 import { oldNorth, openGround } from '../src/outskirts.js'
-import { passOn, position, readPosition } from '../src/walkParty.js'
+import { dressPosition, passOn, position, readPosition } from '../src/walkParty.js'
 import { tossPlay } from '../src/toss.js'
 import { eyeHeight, walker } from '../src/walk.js'
 import { sampler } from '../src/paving.js'
@@ -80,6 +80,25 @@ test('the interaction borrows the right pocket tool through impact and retractio
   assert.ok(s.foldOpen)
   assert.deepEqual(draws, [wireId, hookId])
   assert.deepEqual(returns, draws)
+})
+
+test('opening the map retracts the borrowed hook and shows friends the original item', () => {
+  const { s, player, aim, fire, step } = visit(418, -97, {
+    canBorrow: id => id === hookId,
+    borrow: id => { s.food = id; return true },
+    release: () => { s.food = 'alenka' },
+  })
+  const at = site('latch')
+  aim(at, 'alenka')
+  assert.ok(fire(at))
+  const last = position(s, player)
+  assert.ok(last.cast)
+  s.mode = 'map'
+  step(.04)
+  assert.equal(s.cast, null)
+  const friend = readPosition(passOn(JSON.stringify(dressPosition(last, s))))
+  assert.equal(friend.cast, undefined)
+  assert.equal(friend.food, 'alenka')
 })
 
 test('a stale pocket prompt cannot draw a missing tool, aim through a wall, or fire a miss', () => {

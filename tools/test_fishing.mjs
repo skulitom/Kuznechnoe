@@ -11,7 +11,7 @@ import { fishView } from '../src/fishView.js'
 import { dice } from '../src/synth.js'
 import { trailWalker } from '../src/trailWalker.js'
 import { foodIds } from '../src/foodPlan.js'
-import { poseActions, position, readPosition } from '../src/walkParty.js'
+import { dressPosition, passOn, poseActions, position, readPosition } from '../src/walkParty.js'
 
 // A lake to the north of z = -1, deeper further out.
 const lake = (x, z) => z < -1 ? { level: -.3, depth: Math.min(1, (-1 - z) / 4.5) } : null
@@ -357,6 +357,21 @@ test('friends are sent the line in a few numbers, and nonsense is refused', () =
   assert.ok(lineOut('waiting') && lineOut('back') && !lineOut('caught') && !lineOut('swing') && !lineOut('ready'))
   assert.deepEqual([...inPieces, ...wholeFish].sort(), [...fishIds].sort())
   assert.ok(isFish('okun') && !isFish('toString') && !isFish(undefined))
+})
+
+test('opening the map reels in the line for friends without moving the rod to the map camera', () => {
+  const t = angler({ state: { crouch: 0, jump: 0, immersion: 0 } })
+  t.cast()
+  const step = position(t.s, { surface: () => 0, climbing: false, onRoof: false })
+  const seen = () => readPosition(passOn(JSON.stringify(step)))
+  assert.equal(seen().line, 'waiting')
+  t.s.mode = 'map'
+  t.run(1)
+  dressPosition(step, { ...t.s, x: 450, z: 300 })
+  const friend = seen()
+  assert.equal(friend.line, undefined)
+  assert.equal(friend.food, rodId)
+  assert.deepEqual([friend.x, friend.z], [0, 0])
 })
 
 test('a friend sees the whole of it in the pose, and hears it', () => {

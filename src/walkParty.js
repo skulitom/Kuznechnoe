@@ -160,6 +160,15 @@ export function dressPosition(step, s) {
   // A raised hand can come down and a belay can end while the map stays open.
   set('up', s.offer || (s.tied ? 'tied' : undefined))
   set('upTo', greetings.includes(s.offer) && s.offerTo != null ? s.offerTo : undefined)
+  // Retracting a line can also put a borrowed tool back in a pocket.
+  // Show the item that came back into the hand at the original spot.
+  if (s.mode !== 'walk' && (step.cast && !s.cast || step.line && s.line?.stage === 'ready')) {
+    delete step.cast
+    delete step.line
+    delete step.food
+    delete step.left
+    Object.assign(step, held(s))
+  }
   // The walker may start or stop hiding without leaving the map.
   set('hid', s.hid ? true : undefined)
   set('h', s.hid ? s.hideRound : undefined)
