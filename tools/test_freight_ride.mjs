@@ -77,6 +77,29 @@ test('a saved box stays personal, survives dawn and another shipment, then retur
   assert.ok(!load().freight && load().knows('freight') && ride().error)
 })
 
+test('simultaneous freight passengers leave room for one another, including a friend still moving on screen', () => {
+  const riders = [0, 1, 2, 3].map(slot => ({ x: s.x + slot, z: s.z, slot }))
+  function arrive(p, party) {
+    const { load } = file({ freight: { id: 'alenka', source: from } })
+    const bag = load()
+    const ride = boardFreight(s, bag, [a, b], player, party.filter(q => p.slot !== q.slot), null, p.slot)
+    assert.ok(ride.at && !load().freight)
+    return ride.at
+  }
+  function separate(places) {
+    for (const [i, p] of places.entries()) for (const q of places.slice(i + 1))
+      assert.ok(Math.hypot(p.x - q.x, p.z - q.z) >= 1)
+  }
+  const first = riders.map(p => arrive(p, riders))
+  separate(first)
+  // The third player walks to the first player's usual spot. The other
+  // three board before any of their arrivals make it to another screen.
+  for (const position of [first[0], { told: first[0] }]) {
+    const party = riders.map(p => p.slot === 2 ? { ...p, ...position } : p)
+    separate(party.map(p => p.slot === 2 ? first[0] : arrive(p, party)))
+  }
+})
+
 test('coordinates alone cannot create a route, and Explore never has a return label', () => {
   const freight = { id: 'alenka', source: from }
   for (const extra of [{ bay: false }, { railway: 2 }, { matched: false }, { postmarks: {} },

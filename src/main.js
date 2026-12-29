@@ -1855,7 +1855,7 @@ function rideRoom(home) {
 let blockedOnEntry, blockedInBag, freightBlocked
 function rideInParcel(blocked = freightBlocked) {
   if (friends.waiting || turningDay) return
-  const ride = boardFreight(s, bag, collectionBins, player, friends.others, blocked || returnBlocked('freight'))
+  const ride = boardFreight(s, bag, collectionBins, player, friends.others, blocked || returnBlocked('freight'), friends.slot)
   if (ride.error) return ride.error
   if (s.paper === 'freight') putInHand(null, 'stow')
   modal.close()

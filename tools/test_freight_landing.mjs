@@ -54,6 +54,24 @@ test('every source in town can receive a party on dry ground looking into the ac
   }
 })
 
+test('a friend blocking two adjacent places leaves three distinct freight arrivals', () => {
+  const s = { x: 1206, z: 90, mode: 'walk', yaw: 0, pitch: 0, season: 1, weather: 'clear' }
+  const player = walker(town, s, true, ground, H)
+  for (const b of bins) {
+    const first = freightLanding(b, player), second = freightLanding(b, player, [first])
+    if (Math.hypot(first.x - second.x, first.z - second.z) >= 2) continue
+    const between = { x: (first.x + second.x) / 2, z: (first.z + second.z) / 2 }
+    const group = [0, 1, 2, 3].map(slot => ({ slot, x: b.x + 20, z: b.z }))
+    group[0].told = between
+    const arrived = [between]
+    for (let slot = 1; slot < partySize; slot++) {
+      const at = freightLanding(b, player, group.filter(p => p.slot !== slot), slot)
+      assert.ok(at && arrived.every(p => Math.hypot(at.x - p.x, at.z - p.z) >= 1), String(b.i))
+      arrived.push(at)
+    }
+  }
+})
+
 test('no arrival beyond an obstruction, on ice or on an occupied platform', () => {
   const s = { x: 1206, z: 90, mode: 'walk', yaw: 0, pitch: 0, season: 3, weather: 'clear' }
   const player = walker(town, s, true, ground, H)
