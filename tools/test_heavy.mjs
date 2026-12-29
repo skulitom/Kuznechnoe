@@ -77,6 +77,28 @@ test('losing a grip cannot step through a fence', () => {
   assert.ok(distance(s.x, s.z) <= .2)
 })
 
+test('a delayed pull on the log respects the ground between the two footsteps', () => {
+  for (const ground of ['fence', 'ditch', 'lake', 'bridge', 'ice', 'step']) {
+    const { people: [a, b], goTo, share } = party()
+    a.s.heavy.log.a = b.s.heavy.log.a = 0
+    for (const p of [a, b]) {
+      goTo(p, 'log', p.slot)
+      p.play.use()
+    }
+    const { x } = a.s, middle = u => u > x + .2 && u < x + .8
+    a.s.season = ground === 'ice' ? 3 : 0
+    a.own.blockedAt = u => ground === 'fence' && middle(u)
+    a.own.surface = u => middle(u) && ground === 'ditch' ? 4 : ground === 'step' && u > x + .2 ? 5.2 : 5
+    if (['lake', 'bridge', 'ice'].includes(ground))
+      a.own.waterAt = u => middle(u) && { level: ground === 'bridge' ? 3 : 5, depth: 1 }
+    b.s.x += 1.2
+    share()
+    a.play.step(.05)
+    if (['fence', 'ditch', 'lake'].includes(ground)) assert.equal(a.s.x, x, ground)
+    else assert.ok(a.s.x > x + 1, ground)
+  }
+})
+
 test('one can only rock the car, two push it out, and everybody agrees where it is', () => {
   const { people: [a, b, late], wait, goTo } = party(3)
   goTo(a, 'car', 0)

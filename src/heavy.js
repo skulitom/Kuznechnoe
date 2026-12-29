@@ -86,6 +86,18 @@ export function heavyPlay({ s, player, friends = () => [], slot = () => 0, guest
     release()
     return [right, back]
   }
+  // A delayed pull can cover more than a metre. Check the whole step,
+  // including any narrow fence or ditch before the landing.
+  function clearStep(dx, dz) {
+    const y = player.surface(s.x, s.z), steps = Math.ceil(hypot(dx, dz) / .1)
+    for (let i = 1; i <= steps; i++) {
+      const x = s.x + dx * i / steps, z = s.z + dz * i / steps, ground = player.surface(x, z)
+      if (abs(ground - y) > .4 || player.blockedAt(x, z, y + .4)) return false
+      const lake = player.waterAt?.(x, z)
+      if (s.season !== 3 && lake?.depth >= .9 && ground <= lake.level + .04) return false
+    }
+    return true
+  }
   // Slot zero always keeps its grip. Leave the other three different
   // places to step back to, away from the neighbouring grip.
   function stepBack() {
@@ -94,13 +106,9 @@ export function heavyPlay({ s, player, friends = () => [], slot = () => 0, guest
     release()
     const me = slot(), back = me === 3 ? 1.44 : .72, side = me === 2 ? (at === left ? -.72 : .72) : 0
     const dx = back * sin(at.yaw) + side * cos(at.yaw), dz = back * cos(at.yaw) - side * sin(at.yaw)
-    const x = s.x + dx, z = s.z + dz, y = player.surface(s.x, s.z)
+    const x = s.x + dx, z = s.z + dz
     if (friends().some(p => near(p.told ?? p, x, z, .6))) return
-    for (let i = 1; i <= 10; i++) {
-      const a = s.x + dx * i / 10, b = s.z + dz * i / 10
-      if (player.blockedAt(a, b, y + .4) || abs(player.surface(a, b) - y) > .4 || player.waterAt?.(a, b)) return
-    }
-    player.stepTo({ x, z })
+    if (clearStep(dx, dz)) player.stepTo({ x, z })
   }
   // Nobody can walk away with one end only.
   function tether() {
@@ -112,7 +120,7 @@ export function heavyPlay({ s, player, friends = () => [], slot = () => 0, guest
     const fit = max(reach - .3, min(reach + .12, d))
     if (d < .2 || abs(fit - d) < .001) return
     const x = mate.x + dx / d * fit, z = mate.z + dz / d * fit
-    if (!player.blockedAt(x, z, player.surface(s.x, s.z) + .4)) {
+    if (clearStep(x - s.x, z - s.z)) {
       s.x = x
       s.z = z
     }
