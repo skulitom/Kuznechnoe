@@ -11,6 +11,7 @@ import { pocket } from '../src/pocket.js'
 import { rareIds } from '../src/rarePlan.js'
 import { ropeId } from '../src/ropePlan.js'
 import { ropePlay } from '../src/ropes.js'
+import { kitchenCarton } from '../src/teaPlan.js'
 
 function visit(t, data = {}, game = 'tuesday') {
   play(game)
@@ -21,6 +22,23 @@ function visit(t, data = {}, game = 'tuesday') {
   const groceries = n => foodIds.slice(0, n).forEach(id => bag.buyFood(id))
   return { bag, load, s, groceries }
 }
+
+test('the first empty needs one pocket, shared with other empties even in transit', t => {
+  const { s, bag, load, groceries } = visit(t)
+  groceries(space(bag))
+  const { food: id, packKey } = kitchenCarton
+  const meals = foodPlay({ s, bag, fits: id => fits(s, bag, id) })
+  assert.equal(meals.stow(id, packKey), false)
+  assert.equal(load().swept(packKey), false)
+  bag.eatFood(foodIds[0], bag.portions(foodIds[0]))
+  const release = bag.reserve('rest-buratino')
+  assert.ok(meals.stow(id, packKey))
+  release()
+  bag.buyFood('rest-buratino')
+  assert.ok(fits(s, bag, 'rest-alenka'))
+  assert.equal(kinds(s, bag).length, space(bag))
+  assert.equal(load().portions(id), 1)
+})
 
 function folding(t, pages) {
   const { s, bag, load, groceries } = visit(t, { food: { tetrad: pages } })

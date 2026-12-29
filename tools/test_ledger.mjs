@@ -62,6 +62,18 @@ test('the book records successful payments only, separately from the opening bal
   assert.equal(load().ledger, null)
 })
 
+test('the hundredth bottle survives a reload and is paid for exactly once', () => {
+  const { load } = wallet({ crafts: { ledger: 2 }, roubles: 0, food: { 'rest-buratino': 99, buratino: 1 } })
+  const bag = load()
+  assert.ok(bag.usePortion('buratino', true))
+  assert.equal(bag.portions('rest-buratino'), 100)
+  const back = load()
+  assert.equal(back.portions('rest-buratino'), 100)
+  assert.equal(back.returnContainers(), 100 * containerRate)
+  assert.equal(load().returnContainers(), 0)
+  assert.equal(load().roubles, 100 * containerRate)
+})
+
 test('station returns work before registration and count only owned empty bottles, jars and tins', () => {
   const keep = { buratino: 2, 'rest-smetana': 1, 'rest-treugolnik': 1, 'rest-alenka': 1, 'rest-mishka': 1 }
   const { load, store } = wallet({ crafts: { ledger: 2 }, roubles: 3,

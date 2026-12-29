@@ -524,8 +524,9 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   let rockets = Number.isSafeInteger(data.rockets) && data.rockets > 0 ? data.rockets : 0
   let sparklers = Number.isSafeInteger(data.sparklers) && data.sparklers > 0 ? data.sparklers : 0
   const crackers = Object.fromEntries(crackerIds.map(id => [id, Number.isSafeInteger(data[id]) && data[id] > 0 ? data[id] : 0]))
+  // Empties share one pocket and are outside the grocery packet limit.
   const meals = new Map(foodIds.filter(id => id !== deckId && Number.isSafeInteger(data.food?.[id]) && data.food[id] > 0)
-    .map(id => [id, Math.min(data.food[id], (single(id) ? 1 : roomFor) * food(id).portions)]))
+    .map(id => [id, isRest(id) ? data.food[id] : Math.min(data.food[id], (single(id) ? 1 : roomFor) * food(id).portions)]))
   let dialParts = readSockets(data.dialParts)
   // What is only carried for now, and belongs to the walk. It is never saved.
   const lent = new Set(), keepable = () => Object.fromEntries([...meals].filter(([id]) => !lent.has(id)))
@@ -2661,7 +2662,9 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     takeEmpty(id, key) {
       if (!story() || swept.has(key) || food(id)?.way !== 'rest') return false
       if (key === kitchenCarton.packKey ? id !== kitchenCarton.food : !validBin(key)) return false
-      const before = portions(id), undo = clips.beforePickup(id)
+      const before = portions(id)
+      if (!Number.isSafeInteger(before + 1)) return false
+      const undo = clips.beforePickup(id)
       swept.add(key)
       meals.set(id, before + 1)
       if (save(true)) return true

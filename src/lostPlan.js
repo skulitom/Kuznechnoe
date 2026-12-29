@@ -1,5 +1,5 @@
 import { camps, logsAt } from './firePlan.js'
-import { foodCount, isDevice, isRest, left, roomFor, single } from './foodPlan.js'
+import { foodCount, isDevice, left, roomFor, single } from './foodPlan.js'
 import { handful, isFind } from './foragePlan.js'
 import { carried } from './items.js'
 import { isPaper } from './paperPlan.js'
@@ -167,7 +167,7 @@ export function fits(s, bag, ...ids) {
   const worn = new Set(Object.values(bag.wornTools(ids)))
   for (const id of ids) {
     if (bag.incoming?.has(id) && single(id)) return false
-    if (light(id) || isRest(id)) continue
+    if (light(id)) continue
     if (worn.delete(id) && !(id === 'lens' ? bag.lenses : bag.amount(id))) continue
     here.add(slotOf(id))
   }
