@@ -61,6 +61,14 @@ test('a second dandelion or bur goes in the bag with the first still in hand', (
   }
 })
 
+test('bare hands and the sling both stop at a thin barrier', () => {
+  for (const [grade, x] of [[0, .65], [1, 1.5]]) {
+    const player = { wallAt: (u, y, z) => Math.abs(Math.hypot(u, y - 1.12, z) - .45) <= .03 }
+    assert.deepEqual(incoming(grade, { x, player }).run(), [])
+    assert.deepEqual(incoming(grade, { x }).run(), [7])
+  }
+})
+
 test('the added reach stops at walls, indoor faces and piled objects', () => {
   const wall = x => x > .45 && x < .7
   for (const obstruction of [

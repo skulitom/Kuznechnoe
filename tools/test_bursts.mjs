@@ -37,6 +37,16 @@ function launcher(store = null) {
   return { bag, s, player, show, heard, sent }
 }
 
+test('the fuse of a planted rocket cannot be reached through a thin fence', () => {
+  const { s, player, show } = launcher()
+  const point = { x: s.x, y: 7, z: -1.8 }
+  s.planted = [point]
+  assert.equal(show.target(), point)
+  player.snowBlocked = (x, y, z) => Math.abs(z + .81) <= .03
+  assert.equal(show.target(), undefined)
+  assert.deepEqual(s.planted, [point])
+})
+
 test('every palette is bright, and its colours are far enough from grey', () => {
   assert.ok(palettes.length >= 10)
   assert.equal(new Set(palettes.map(p => p.stars.join())).size, palettes.length)

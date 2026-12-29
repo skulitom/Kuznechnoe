@@ -2,6 +2,7 @@ import { bounds, edgeNormal, openGround } from './outskirts.js'
 import { story } from './gameMode.js'
 import { partySize } from './partyPlayers.js'
 import { canPickUp } from './tossPlan.js'
+import { clearLine } from './clearLine.js'
 import { club, clubPoint } from './plazas.js'
 import { apart, freshSeed, isRareKind, paletteOf, styleOf } from './burstPlan.js'
 import { isRare, rareNumber } from './rarePlan.js'
@@ -53,6 +54,7 @@ export function nearbyThing(drops, s, player, slot) {
     const d = Math.hypot(dx, dz)
     // Of those that lie on each other it is the upper one.
     if (d >= best + .03 || (d > best - .03 && item.y < drops.get(nearest).y) || (d > .65 && -dx * Math.sin(s.yaw) - dz * Math.cos(s.yaw) < .42 * d)) continue
+    if (player.wallAt && !clearLine(player.wallAt, s, item, pose.y + 1.12 - .5 * (s.crouch ?? 0), item.y + .12)) continue
     nearest = id
     best = d
   }
@@ -173,17 +175,11 @@ export function fireworks({ s, player, bag, inside, sound, send, ringEars }) {
       const d = Math.hypot(dx, dz)
       const ahead = d ? (-dx * Math.sin(s.yaw) - dz * Math.cos(s.yaw)) / d : 1
       const score = d + 3 * (1 - ahead)
-      if (score >= best || (d > (direct ? .3 : .6) && ahead < (direct ? .95 : 0)) || hidden(p, dx, dz)) continue
+      if (score >= best || (d > (direct ? .3 : .6) && ahead < (direct ? .95 : 0)) || !clearLine(player.snowBlocked, s, p, p.y + .45)) continue
       nearest = p
       best = score
     }
     return nearest
-  }
-  function hidden(p, dx, dz) {
-    for (let i = 1; i < 10; i++) {
-      if (player.snowBlocked(s.x + dx * i / 10, p.y + .45, s.z + dz * i / 10)) return true
-    }
-    return false
   }
   // Leaves room around those still standing and those about to take off.
   const crowded = p => [...s.planted, ...shells.filter(h => h.age < 0)].some(q =>

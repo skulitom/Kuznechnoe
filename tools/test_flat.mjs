@@ -13,6 +13,7 @@ import {
 } from '../src/stairPlan.js'
 import { flatStep, flatDepth, flatBlocked, furniture, rooms, yardWindows, cactusWindow, casements, screen, wallScreen } from '../src/flatPlan.js'
 import { foodPlay } from '../src/foodPlay.js'
+import { nearbyThing } from '../src/fireworks.js'
 import { cells } from '../src/flatFabrics.js'
 import { textileCells } from '../src/flatTextiles.js'
 import { tileCells } from '../src/flatTiles.js'
@@ -130,6 +131,18 @@ test('only the right door on landing two opens, and its threshold is safe from e
   assert.ok(s.apartmentOut)
   apartmentDoor.advance(s, 1, false)
   assert.ok(move(0, -1, 0.54)[0] < halfWidth - 0.35)
+})
+
+test('a dropped snack is within reach from the landing only through an open apartment door', () => {
+  const { p, s } = stairVisit()
+  const [x, z] = stairPoint(halfWidth - .75, -flatDepth)
+  Object.assign(s, { x, z, yaw: -stairBay.angle - Math.PI / 2, stairStep: flatStep, jump: 0 })
+  const [u, v] = stairPoint(halfWidth + .8, -flatDepth)
+  const drops = new Map([[1, { x: u, z: v, y: p.surface(u, v), k: 'alenka', r: 4, age: 1, time: .1 }]])
+  assert.equal(nearbyThing(drops, s, p), undefined)
+  assert.ok(apartmentDoor.use(s))
+  apartmentDoor.advance(s, 1, false)
+  assert.equal(nearbyThing(drops, s, p), 1)
 })
 
 test('leaving the apartment door open from inside keeps the stairs clear in both directions', () => {

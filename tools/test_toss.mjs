@@ -642,6 +642,15 @@ test('only what has come to rest within reach can be picked up', () => {
   assert.equal(nearbyThing(items, s, player), 4, 'a swimmer reaches what floats')
 })
 
+test('the fallback pickup skips a closer object on the other side of a wall', () => {
+  const player = { surface: () => 0, wallAt: (x, y, z) => x < .25 && Math.abs(z + .7) <= .03 }
+  const s = { mode: 'walk', x: 0, z: 0, yaw: 0, jump: 0 }
+  const drops = new Map([[1, { x: 0, y: 0, z: -1.2 }], [2, { x: 1.2, y: 0, z: -1.2 }]])
+  assert.equal(nearbyThing(drops, s, player), 2)
+  drops.delete(2)
+  assert.equal(nearbyThing(drops, s, player), undefined)
+})
+
 test('a full hand or bag leaves it on the ground', () => {
   const { s, bag, toss } = thrower()
   for (let i = 0; i < roomFor; i++) bag.buyFood('alenka')

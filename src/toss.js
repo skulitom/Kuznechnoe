@@ -24,6 +24,7 @@ import { hand, meets, rebound } from './rooms.js'
 import { leavesAt, throwWay } from './throwPose.js'
 import { sizeOf, solidThings } from './solid.js'
 import { withinReach } from './fireworks.js'
+import { clearLine } from './clearLine.js'
 import { story } from './gameMode.js'
 import { edgeNormal, openGround } from './outskirts.js'
 
@@ -555,7 +556,7 @@ export function tossPlay({ s, player, bag, rooms, hold, recycled = () => {}, sto
     sound('toss', s)
     return thing.k
   }
-  // The sling has to reach the moving item from the chest. Check the drawn
+  // A catch has to reach the moving item from the chest. Check the drawn
   // room, things stacked on the floor, and the collision walls in between.
   function clearCatch(dx, high, dz, y) {
     const dy = high - 1.12 + .5 * (s.crouch ?? 0), from = y - dy, far = hypot(dx, dy, dz)
@@ -563,9 +564,7 @@ export function tossPlay({ s, player, bag, rooms, hold, recycled = () => {}, sto
     const ux = dx / far, uy = dy / far, uz = dz / far
     if (rooms?.touch?.(feeler, s.x, from, s.z, ux, uy, uz, far) || solid.seen(s.x, from, s.z, ux, uy, uz, far)) return false
     const blocked = player.snowBlocked ?? player.wallAt
-    for (let d = .1; d < far; d += .1)
-      if (blocked?.(s.x + ux * d, from + uy * d, s.z + uz * d)) return false
-    return true
+    return !blocked || clearLine(blocked, s, { x: s.x + dx, z: s.z + dz }, from, y)
   }
   function slingFree(item) {
     if (item.lit || item.k === 'sparklers' && item.r > 0 || s.sparkTime || s.crackerLit > 0) return false
@@ -588,7 +587,7 @@ export function tossPlay({ s, player, bag, rooms, hold, recycled = () => {}, sto
     const [a, , b] = item.legs[0], fx = item.x + a - s.x, fz = item.z + b - s.z
     if (!(far < handReach + 1 && high > .35 && high < 2.15 && (-fx * sin(s.yaw) - fz * cos(s.yaw)) / hypot(fx, fz) > .3)) return
     const carrying = heldItem(s) || inHand()
-    if (!carrying && far < handReach) return true
+    if (!carrying && far < handReach) return clearCatch(dx, high, dz, y)
     const grade = bag.craftGrade?.('sling')
     if (!grade || carrying && grade !== 2 || !slingFree(item)) return
     // Don't scoop up a sliding item or one that's already moving away.
@@ -728,6 +727,8 @@ export function tossPlay({ s, player, bag, rooms, hold, recycled = () => {}, sto
     const feet = player.surface(s.x, s.z) + s.jump, y = feet + eyeHeight(s), c = cos(s.pitch), way = [-sin(s.yaw) * c, -sin(s.pitch), -cos(s.yaw) * c]
     const hit = solid.seen(s.x, y, s.z, ...way, 2.6)
     if (!hit || !(hit.box.id > 0) || drops().get(hit.box.id) !== hit.box.of || !canPickUp(hit.box.of, self()) || !withinReach(hit.box.of, { x: s.x, y: feet, z: s.z })) return
+    const point = { x: s.x + way[0] * hit.distance, z: s.z + way[2] * hit.distance }
+    if (player.wallAt && !clearLine(player.wallAt, s, point, y, y + way[1] * hit.distance)) return
     return rooms?.touch?.(feeler, s.x, y, s.z, ...way, hit.distance)?.distance < hit.distance - .05 ? undefined : hit.box.id
   }
 

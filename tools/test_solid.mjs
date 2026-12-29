@@ -168,6 +168,21 @@ test('only one of a group lets things down, and the town of somebody else leaves
   assert.deepEqual(other.items().map(i => i.y), [0, .125])
 })
 
+test('a closed door blocks a direct look at a dropped item until it opens', () => {
+  let closed = false
+  const ground = { ...flat, wallAt: (x, y, z) => closed && Math.abs(z + .45) <= .03 }
+  const { look, put, items, toss } = thrower({ ground })
+  look(0, -1.2)
+  put('kirpich')
+  const [item] = items()
+  look(item.x, item.z, .05)
+  assert.equal(toss.aimed(), 1)
+  closed = true
+  assert.equal(toss.aimed(), undefined)
+  closed = false
+  assert.equal(toss.aimed(), 1)
+})
+
 test('the eyes pick from a pile, and a friend sees nothing of it as a throw', () => {
   const { put, look, items, toss, run, s } = thrower()
   look(0, -.9)
