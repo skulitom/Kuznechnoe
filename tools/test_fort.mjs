@@ -52,6 +52,38 @@ test('two walls carry a roof, and it comes down flat when one is taken away', ()
   assert.ok(carried(build(walls[0], up(1.55 - (wide + thick) / 2, 4.5 + span / 2, 3)), roof).holds)
 })
 
+test('a falling roof clears the wall left standing, whichever support is lifted', () => {
+  for (const n of [0, 3]) {
+    const list = build(...walls, roof)
+    assert.ok(apply(list, { act: 'lift', n }, 0))
+    assert.equal(list[4].at, 'flat')
+    assert.ok(fits(list, list[4], 4))
+    assert.deepEqual(readFort(writeFort(list)), list)
+    assert.deepEqual(list[n === 0 ? 3 : 0], walls[n === 0 ? 0 : 1])
+  }
+})
+
+test('a falling roof finds the narrow landing in the kitchen or returns to the sofa if boxed in', () => {
+  const near = build(up(2.8, -3.6, 1), up(2.05, -3.6, 1), { at: 'roof', x: 2.425, d: -3.6, turn: 1 })
+  assert.ok(apply(near, { act: 'lift', n: 3 }, 2))
+  assert.equal(near[4].at, 'flat')
+  assert.ok(fits(near, near[4], 4))
+  assert.deepEqual(readFort(writeFort(near)), near)
+  const tight = build(up(.8, -4.4, 1), up(1.55, -4.4, 1), { at: 'roof', x: 1.175, d: -4.4, turn: 1 },
+    up(.8, -3.74, 1), up(1.925, -4.005, 2), up(1.265, -4.005, 2))
+  assert.ok(apply(tight, { act: 'lift', n: 3 }, 2))
+  assert.equal(tight[4].at, 'home')
+  assert.equal(heldBy(tight, 2), 3)
+})
+
+test('a corner can support a roof only where there is room for the whole cushion', () => {
+  const list = build(up(.05, 1.65, 0), up(-.345, 2.025, 1))
+  const cramped = { at: 'roof', x: .05, d: 2.025, turn: 0 }
+  assert.ok(carried(list, cramped).holds)
+  assert.ok(!fits(list, cramped))
+  assert.ok(!joints(list, 4).some(p => p.at === 'roof' && p.x === cramped.x && p.d === cramped.d && p.turn === cramped.turn))
+})
+
 test('everything next to a wall that is offered really fits, and makes a closed house', () => {
   const list = build(...walls, roof), spots = joints(list, 1)
   assert.ok(spots.length > 5 && spots.every(p => fits(list, p, 1)))

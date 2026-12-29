@@ -47,19 +47,20 @@ export function carried(list, { x, d, turn }) {
   return { sides, ends, holds: sides.length === 2 || sides.length === 1 && ends.length > 0 }
 }
 
-const playrooms = ['living', 'balcony', 'nyusha', 'cactus', 'computer', 'kitchen'], margin = 0.07
+const playrooms = ['living', 'balcony', 'nyusha', 'cactus', 'computer', 'kitchen'].map(name => rooms[name])
+const margin = .07, squeeze = .06
+const roomFor = (x, d, u = 0, v = 0) => playrooms.find(([l, a, r, b]) => x - u > l + margin && x + u < r - margin && d - v > a + margin && d + v < b - margin)
 export function fits(list, piece, but = -1) {
-  const others = list.filter((p, i) => i !== but && p.at === piece.at)
-  if (piece.at !== 'flat' && others.some(p => overlap(p, piece))) return false
-  if (piece.at === 'roof') return carried(list.filter((_, i) => i !== but), piece).holds
+  if (piece.at !== 'flat' && list.some((p, i) => i !== but && p.at === piece.at && overlap(p, piece))) return false
   const [u, v] = half(piece), { x, d } = piece
-  if (!playrooms.some(name => { const [l, a, r, b] = rooms[name]; return x - u > l + margin && x + u < r - margin && d - v > a + margin && d + v < b - margin })) return false
+  if (!roomFor(x, d, u, v)) return false
   for (const name in furniture) {
     const [l, a, r, b] = furniture[name]
     if (x + u > l && x - u < r && d + v > a && d - v < b) return false
   }
+  if (piece.at === 'roof') return carried(list.filter((_, i) => i !== but), piece).holds
   // One that stands and one that lies keep clear of each other, but a floor may be a tight fit.
-  return !list.some((p, i) => i !== but && p.at === (piece.at === 'up' ? 'flat' : 'up') && overlap(p, piece, 0.06))
+  return !list.some((p, i) => i !== but && p.at === (piece.at === 'up' ? 'flat' : 'up') && overlap(p, piece, squeeze))
 }
 // Up to six cushions make a mattress. Two neighbours side by side
 // support the same layer. A stepped pile can reach up from just one side.
@@ -122,9 +123,67 @@ export function apply(list, { act, n, piece }, slot) {
   settle(list)
   return true
 }
-// What nothing holds up any more falls down flat.
+const slide = hypot(long, wide)
+// On each axis the closest clear position is the starting point or an
+// edge. Try the edge and either side at the precision shared with friends.
+function nearest(origin, edges) {
+  const values = new Set([origin])
+  for (const edge of edges) {
+    if (abs(edge - origin) > slide + .001) continue
+    const at = mm(edge)
+    for (let n = at - 1; n <= at + 1; n++) values.add(n / 1000)
+  }
+  return [...values].sort((a, b) => abs(a - origin) - abs(b - origin))
+}
+
+// Let the roof turn or slide up to its own diagonal in the same room.
+// As with a placement by hand, it goes home only if there is no room.
+function fall(list, i, roof) {
+  const room = roomFor(roof.x, roof.d)
+  let best = { at: 'home' }, distance = slide + 1e-9
+  if (!room) return best
+  const turns = [roof.turn, (roof.turn + 1) % 4]
+  for (const turn of turns) {
+    const piece = { ...roof, at: 'flat', turn }
+    if (fits(list, piece, i)) return piece
+  }
+  const [l, a, r, b] = room
+  const obstacles = Object.values(furniture).filter(([left, top, right, bottom]) => left < r && right > l && top < b && bottom > a)
+  for (const wall of list) if (wall.at === 'up') {
+    const [u, v] = half(wall)
+    obstacles.push([wall.x - u + squeeze, wall.d - v + squeeze, wall.x + u - squeeze, wall.d + v - squeeze])
+  }
+  for (const turn of turns) {
+    const [u, v] = half({ at: 'flat', turn })
+    const xs = [l + margin + u, r - margin - u], ds = [a + margin + v, b - margin - v]
+    for (const [left, top, right, bottom] of obstacles) {
+      xs.push(left - u, right + u)
+      ds.push(top - v, bottom + v)
+    }
+    // Discard blocked strips, leaving exact edge contacts to fits().
+    const epsilon = 1e-9
+    const depths = nearest(roof.d, ds).filter(d => d - v > a + margin && d + v < b - margin)
+    for (const x of nearest(roof.x, xs)) {
+      if (abs(x - roof.x) >= distance) break
+      if (x - u <= l + margin || x + u >= r - margin) continue
+      const strip = obstacles.filter(([left, , right]) => x + u > left + epsilon && x - u < right - epsilon)
+      for (const d of depths) {
+        if (strip.some(bounds => d + v > bounds[1] + epsilon && d - v < bounds[3] - epsilon)) continue
+        const far = hypot(x - roof.x, d - roof.d)
+        if (far >= distance) break
+        const piece = { at: 'flat', x, d, turn }
+        if (!fits(list, piece, i)) continue
+        best = piece
+        distance = far
+        break
+      }
+    }
+  }
+  return best
+}
+
 export function settle(list) {
-  list.forEach((p, i) => { if (p.at === 'roof' && !carried(list, p).holds) list[i] = { ...p, at: 'flat' } })
+  list.forEach((p, i) => { if (p.at === 'roof' && !carried(list, p).holds) list[i] = fall(list, i, p) })
 }
 
 // Under every roof there is room for one, who looks out of the open end.
