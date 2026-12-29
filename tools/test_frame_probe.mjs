@@ -151,6 +151,46 @@ test('a timed draw keeps its own location even if the next callback has moved on
   assert.deepEqual(original.pose, { x: 1208.4, z: 84.73, heading: 330, pitch: 15, fov: 56 })
 })
 
+test('a second town draw is counted only for the lake and stays inside one frame timer', async () => {
+  let clock = 0, target = null
+  const gl = timer(), trace = probe(gl, () => clock), lake = {}
+  const renderer = {
+    info: { render: {} },
+    getRenderTarget: () => target,
+    render(scene, eye) {
+      if (!target) {
+        target = eye
+        this.render(scene, eye)
+        target = null
+      }
+      clock += target ? 17 : 4
+      Object.assign(this.info.render, { calls: target ? 5 : 20, triangles: target ? 40 : 80 })
+      return scene
+    },
+  }
+  const original = renderer.render
+  function draw(t, eye) {
+    trace.begin(t)
+    trace.updated()
+    trace.submit()
+    const stop = trace.trace(renderer, lake)
+    assert.equal(renderer.render('town', eye), 'town')
+    stop()
+    assert.equal(renderer.render, original)
+    trace.submitted(renderer.info.render, { width: 2, height: 1 })
+    trace.end()
+    return trace.sample(t)
+  }
+  const water = draw(1, lake), other = draw(2, {})
+  assert.deepEqual(water.reflection, { ms: 17, calls: 5, triangles: 40 })
+  assert.deepEqual([water.render, water.calls, water.triangles], [21, 20, 80])
+  assert.equal(other.reflection, null)
+  assert.deepEqual(gl.calls.map(c => c[0]), ['begin', 'end', 'begin', 'end'])
+  gl.ready = true
+  await trace.close()
+  assert.equal(water.gpu, 1.23)
+})
+
 test('a long walk leaves timers for the return and the final turn without polling during play', async () => {
   const gl = timer(), trace = probe(gl)
   function draw(n) {

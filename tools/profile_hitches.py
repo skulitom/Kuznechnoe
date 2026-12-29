@@ -205,6 +205,7 @@ def breakdown(row):
     require(all(math.isfinite(t) and t >= 0 for t in gpu.values()), 'Invalid GPU timer sample')
     peak = max(gpu, key=gpu.get, default=None)
     draws = {i: f['drawMs'] for i, f in enumerate(frames) if f.get('drawMs') is not None}
+    reflections = [f['reflection'] for f in frames if 'reflection' in f]
     waits = {i: f['uniformWaitMs'] for i, f in enumerate(frames) if f.get('uniformReads')}
     slow = max(waits, key=waits.get, default=None)
     worst = max(range(len(gaps)), key=gaps.__getitem__)
@@ -212,6 +213,7 @@ def breakdown(row):
     frame = frames[worst]
     return {'index': worst, 'gap': gaps[worst], **frame,
             'outside': max(0, gaps[worst] - sum(frame[p] for p in parts)),
+            'phaseReflections': sum(r is not None for r in reflections) if reflections else None,
             'phaseUniformReads': sum(f.get('uniformReads', 0) for f in frames),
             'uniformIndex': slow, 'maxUniformWaitMs': waits.get(slow),
             'drawIndex': max(draws, key=draws.get, default=None),
@@ -224,6 +226,8 @@ def at_frame(row, index):
     pose = row['frames'][index].get('pose')
     if pose:
         label += f" (x {pose['x']}, z {pose['z']}, heading {pose['heading']}°)"
+    if row['frames'][index].get('reflection'):
+        label += ' with water reflection'
     return label
 
 

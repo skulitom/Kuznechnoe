@@ -221,6 +221,17 @@ class TestHitches(unittest.TestCase):
         del frames[0]['drawMs']
         self.assertEqual(profile.draw_times(row), [])
 
+    def test_reflections_follow_the_submitted_picture(self):
+        frame = dict(update=1, prepare=2, render=4, finish=3, gpu=None)
+        row = dict(gaps=[15, 44, 19], frames=[frame, frame, frame])
+        self.assertIsNone(profile.breakdown(row)['phaseReflections'])
+        row['frames'][1] = dict(frame, reflection=None)
+        self.assertEqual(profile.breakdown(row)['phaseReflections'], 0)
+        row['frames'][2] = dict(frame, gpu=63, reflection=dict(ms=2, calls=13, triangles=200))
+        result = profile.breakdown(row)
+        self.assertEqual((result['index'], result['phaseReflections']), (1, 1))
+        self.assertEqual(profile.at_frame(row, result['gpuIndex']), 'at frame index 2 with water reflection')
+
     def test_diagnostics_follow_the_longest_interval(self):
         frame = dict(update=1, prepare=2, render=4, finish=3, gpu=None)
         row = dict(gaps=[15, 44, 19], frames=[frame, dict(frame, render=33, gpu=24), frame])

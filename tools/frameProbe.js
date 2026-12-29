@@ -53,6 +53,22 @@
         if (pending) gl.beginQuery(timer.TIME_ELAPSED_EXT, pending)
       }
     },
+    // A turn can draw the town twice. Read the nested counters before
+    // Three reuses them. Keep one GPU timer around the whole picture.
+    trace(renderer, mirror) {
+      if (!mirror) return
+      const render = renderer.render
+      frame.reflection = null
+      renderer.render = function (...args) {
+        if (renderer.getRenderTarget() !== mirror) return render.apply(this, args)
+        const start = now()
+        const result = render.apply(this, args)
+        const { calls, triangles } = renderer.info.render
+        frame.reflection = { ms: now() - start, calls, triangles }
+        return result
+      }
+      return () => { renderer.render = render }
+    },
     submitted(info, canvas) {
       drawing = false
       if (pending) {
