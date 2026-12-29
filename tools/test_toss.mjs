@@ -15,6 +15,7 @@ import { fits, headReserved, kinds, space } from '../src/lostPlan.js'
 import { cleanupBonus, pocket, recyclingRate } from '../src/pocket.js'
 import { snowPlay } from '../src/snowPlay.js'
 import { binAhead, bins, openings, urns } from '../src/bins.js'
+import { basketball, basketTime, hoops } from '../src/basketball.js'
 import { flight, gripSound, thick, tossPlay } from '../src/toss.js'
 import { along, askFor, flingTime, fullTime, isThing, knocks, power, readThing, speedOf, tapTime, things, writeThing } from '../src/tossPlan.js'
 import { deckId } from '../src/tapeList.js'
@@ -1048,4 +1049,68 @@ test('an ordinary lid takes only the held carton and leaves the rest in the bag'
   assert.equal(toss.binOne(k), 'full')
   assert.equal(bag.portions(k), 1)
   assert.equal(s.food, k)
+})
+
+test('shoot through either station net, share one score and recover the same ball after the rebound', () => {
+  for (const ring of hoops(open.surface)) for (const distance of [1.55, 3, 5, 7.35]) {
+    const x = ring.x + distance * ring.fx, z = ring.z + distance * ring.fz
+    const s = { mode: 'walk', x, z, yaw: Math.atan2(ring.fx, ring.fz), pitch: -Math.atan2(ring.y - 1.77, distance) }
+    const noises = [], updates = [], angles = []
+    const hinges = new Map([[ring.key, q => angles.push(q)]])
+    const court = basketball({ s, H: open.surface, hinges, sound: k => noises.push(k), send: text => updates.push(text) })
+    const { toss, bag, hold, lying, run } = thrower(s, open, undefined, [], { basketball: court })
+    assert.ok(!toss.basket())
+    bag.buyFood('myach')
+    hold('myach')
+    assert.equal(toss.basket().id, ring.id)
+    assert.ok(!toss.shoot(1 - ring.id))
+    assert.equal(toss.shoot(ring.id), 'myach')
+    assert.equal(toss.shoot(ring.id), undefined)
+    const ball = lying.get(1)
+    assert.ok(ball)
+    const hit = basketTime(ball, court.rings, thick)
+    assert.equal(hit?.ring.id, ring.id)
+    assert.ok(hit.at > .7 && hit.at < 1.5)
+    assert.equal(court.score(ring.id), 0)
+    run(3)
+    assert.equal(bag.portions('myach'), 0)
+    assert.deepEqual(noises, ['swishNet'])
+    assert.ok(angles.some(q => Math.abs(q) > .1) && angles.at(-1) === 0)
+    assert.equal(updates.length, 1)
+    assert.equal(court.score(ring.id), 1)
+    const follower = basketball({ s, H: open.surface, guest: () => true, send: assert.fail })
+    assert.equal(follower.requested('9'), false)
+    assert.ok(!follower.match('[1.5,2]') && !follower.match('[0,1,2]') && !follower.match('x'))
+    assert.ok(follower.match(updates[0]))
+    assert.equal(follower.score(ring.id), 1)
+    assert.equal(follower.score(1 - ring.id), 0)
+    run(8)
+    assert.equal(lying.size, 1)
+    assert.ok(Math.hypot(ball.x - ring.x, ball.z - ring.z) > .5)
+    toss.collect(ball)
+    assert.equal(bag.portions('myach'), 1)
+    court.fresh()
+    assert.equal(court.row(), '[0,0]')
+  }
+})
+
+test('a near miss rebounds off the rim and only descending rubber balls score', () => {
+  const rings = hoops(open.surface), ring = rings[0]
+  const drop = offset => {
+    const end = flight({ x: ring.x + offset, y: 3.36, z: ring.z, vx: 0, vy: 0, vz: 0 }, { ...open, rings, lively: true })
+    return readThing(writeThing({ ...end, k: 'myach', r: 1, a: 0, s: 7 }))
+  }
+  const inNet = drop(.03), rim = drop(.26)
+  assert.ok(basketTime(inNet, rings, thick))
+  assert.ok(!basketTime({ ...inNet, k: 'alenka' }, rings, thick))
+  assert.ok(!basketTime({ ...inNet, to: 2 }, rings, thick))
+  assert.ok(!basketTime(rim, rings, thick))
+  assert.ok(rim.legs[1][4] > 0 && rim.legs[1][3] > 0)
+  const under = { k: 'myach', x: ring.x, y: 0, z: ring.z, legs: [[0, 1, 0, 0, 8, 0, .36]] }
+  assert.ok(!basketTime(under, rings, thick))
+  const court = basketball({ s: {}, H: open.surface, send: assert.fail })
+  inNet.age = 2
+  court.watch(inNet, 0, false, thick)
+  court.watch({ ...inNet, asked: .03 }, 0, true, thick)
+  assert.equal(court.score(0), 0)
 })

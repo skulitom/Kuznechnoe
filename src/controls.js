@@ -16,7 +16,7 @@ export function controlActivity(s, offer, company, tale) {
   const { kind, what } = offer ?? {}
   if (kind === 'cast' || kind === 'fish') return 'water'
   if (kind === 'rope' || kind === 'edge' || kind === 'tin') return 'climb'
-  if (kind === 'cycle' || kind === 'bar' || kind === 'playground' || kind === 'sandcastle') return 'roam'
+  if (kind === 'cycle' || kind === 'bar' || kind === 'hoop' || kind === 'playground' || kind === 'sandcastle') return 'roam'
   if (['help', 'pal', 'belay', 'aidFriend'].includes(kind) || kind === 'strand' && what?.act === 'rescue') return 'company'
   if (['sled', 'downhill', 'snow', 'lump', 'cleats'].includes(kind) || kind === 'footwear' && offer.subject !== 'bog') return 'winter'
   if (['animal', 'plant', 'hearth', 'leaf', 'burs'].includes(kind)) return 'wild'
@@ -170,6 +170,8 @@ export function controlSheet({ icon, touch, mode, pad = false, tale = false, map
         'Do pull-ups on Molodyozhnaya or at Okunovka beach. Cross the monkey bars on Gagarina one rung at a time or hold forward.'),
       tr('В песочницах стройте замки вместе. В «Умке» есть ведёрки для башен и грузовики для ворот. Возьмите игрушку в руку перед постройкой.',
         'Build castles together in the sandpits. Umka sells buckets for towers and trucks for gates. Hold the toy while building.'),
+      tr('Во дворах у станции возьмите резиновый мяч и цельтесь в середину кольца. У каждого кольца свой общий счёт. Мяч можно поймать на отскоке.',
+        'In the station yards, hold a rubber ball and aim at the centre of the hoop. Each hoop keeps a shared score. Catch the rebound for another shot.'),
       tr('В посёлке спрятаны три баллончика краски.', 'Three cans of spray paint are hidden around town.'),
     ]],
     ['home', tr('Дома', 'At home'), 'home-tea', 'tap', [

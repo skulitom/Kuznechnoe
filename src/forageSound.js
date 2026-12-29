@@ -669,6 +669,13 @@ recipes.packSand = { level: .064, reach: 7, seconds: .54, paint(w, r) {
     grains(w, rate, r, { at, length: .114, count: 45, low: 712, high: 2860, level: .16, decay: 460 })
   }
 } }
+// A ball slips through the knots, then the metal fixings tick back.
+recipes.swishNet = { level: .095, reach: 17, seconds: .46, paint(w, r) {
+  puff(w, rate, r, { at: .006, attack: .082, decay: 15, length: .31, hertz: 950, q: .61, level: .67, rough: .36 })
+  grains(w, rate, r, { at: .036, length: .24, count: 44, low: 1400, high: 4340, level: .2, decay: 338 })
+  for (const at of [.027, .181])
+    strike(w, rate, r, { at, level: .15, modes: [[628, .74, 23], [1440, .48, 26], [2915, .25, 40]] })
+} }
 export const forageSounds = Object.keys(recipes)
 
 function* forageSamples(context, kind) {

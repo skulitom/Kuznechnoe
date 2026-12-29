@@ -1,3 +1,4 @@
+import { rim as hoopRim, netKey } from './basketball.js'
 import { movingPart, stationSlide, stationSwing, swingSeats } from './playgroundPlan.js'
 import { slideChute, slideSteps } from './slideModel.js'
 import * as T from 'three'
@@ -574,25 +575,34 @@ export function playground({ H, frame, rod, solid, walks }, slideSite, swingSite
   hoop.box(0, 2.632, .165, .176, .148, .04, red)
   for (const x of [-.059, .059])
     rod(hoop.local(x, 2.586, .18), hoop.local(x, 2.68, .228), .014, red)
-  basket(hoop.local, solid, red)
+  basket(hoop, hoopSite, solid, red)
 }
 
 // One continuous rolled ring. Share vertices across the bends so the
 // highlights follow the steel all the way around, including at the seam.
-function basket(p, solid, red) {
-  const point = (a, y, r) => p(r * Math.sin(a), y, .434 + r * Math.cos(a))
+function basket(hoop, site, solid, red) {
+  const { height, radius, tube, forward } = hoopRim
+  const point = (a, y, r) => hoop.local(r * Math.sin(a), y, forward + r * Math.cos(a))
   const rim = [], triangles = []
   for (let i = 0; i < 20; i++) {
     for (let j = 0; j < 6; j++) {
       const t = j * Math.PI / 3
-      rim.push(point(i * Math.PI / 10, 2.68 + .015 * Math.sin(t), .216 + .015 * Math.cos(t)))
+      rim.push(point(i * Math.PI / 10, height + tube * Math.sin(t), radius + tube * Math.cos(t)))
       const a = i * 6 + j, b = i * 6 + (j + 1) % 6
       const c = (a + 6) % 120, d = (b + 6) % 120
       triangles.push(a, c, d, a, d, b)
     }
   }
   solid.face(rim, red, null, triangles)
+  movingPart(hoop, netKey(site), [0, height, forward], [1, 0, 0], group => {
+    if (!group) return weaveNet(point, solid)
+    const cords = new solid.constructor()
+    weaveNet(point, cords)
+    cords.finish(group)
+  })
+}
 
+function weaveNet(point, solid) {
   // Two runs of flat cord share knots every half mesh. Keep the net
   // open at the bottom and use the street batch's two-sided material.
   const radii = [.216, .203, .171, .142, .132, .139]

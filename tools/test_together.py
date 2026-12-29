@@ -1,4 +1,4 @@
-"""Opt-in online smoke test. Connect two temporary Chrome profiles, use --group for four, --handoff to pass a chocolate bar both ways and pour tea, --gestures to high five and clink drinks, --refresh to reload both pages, --water to jump off shoulders in a lake, --fishing to fish beside a friend, --ice to do so through holes in the ice, --leaf to tear a strip off a poster beside a friend and to lay a plantain leaf on their nettle sting, --snowman to build a big snowman that takes two, --pigeons to feed one flock on the square together, --fireworks to find the rare rockets of the day and light them together, or --music to take the cassette player to the beach and hear it together. Add --without-peerjs to any of them to meet through the public brokers alone, as players must where PeerJS is blocked."""
+"""Opt-in online smoke test. Connect two temporary Chrome profiles, use --group for four, --playground to share the seesaw, swing and roundabout, --handoff to pass a chocolate bar both ways and pour tea, --gestures to high five and clink drinks, --refresh to reload both pages, --water to jump off shoulders in a lake, --fishing to fish beside a friend, --ice to do so through holes in the ice, --leaf to tear a strip off a poster beside a friend and to lay a plantain leaf on their nettle sting, --snowman to build a big snowman that takes two, --pigeons to feed one flock on the square together, --fireworks to find the rare rockets of the day and light them together, or --music to take the cassette player to the beach and hear it together. Add --without-peerjs to any of them to meet through the public brokers alone, as players must where PeerJS is blocked."""
 from pathlib import Path
 from urllib.parse import urlsplit
 import json
@@ -72,7 +72,7 @@ def dist(a,b):
     return math.hypot(a['x']-b['x'],a['z']-b['z'])
 
 
-def meet_on_square(pages, guest_x=1108.6):
+def meet_on_square(pages, guest_x=1108.6, guest_bag='{"food":{"buratino":4}}'):
     """Two players facing each other within arm's reach, one on a phone."""
     def square(x, bearing):
         return f"walk={61.123 + 124 / 111430:.7f},{29.86 + x / 53890:.7f},{bearing},12,65"
@@ -84,7 +84,7 @@ def meet_on_square(pages, guest_x=1108.6):
     host.wait_for_selector('#inviteLink')
     link = host.input_value('#inviteLink')
     host.click('#dismiss')
-    guest = open_game(base if standalone else link, True, motion='no-preference', bag='{"food":{"buratino":4}}')
+    guest = open_game(base if standalone else link, True, motion='no-preference', bag=guest_bag)
     pages.append(guest)
     if standalone:
         guest.click('#together')
@@ -96,6 +96,105 @@ def meet_on_square(pages, guest_x=1108.6):
     for p in pages:
         until(p, "Math.hypot(t.players[0].x-s.x,t.players[0].z-s.z)<2")
     return host, guest
+
+
+def playground_walk():
+    """Each person can drive. The guest can also give a push on foot."""
+    pages = []
+    try:
+        host, guest = meet_on_square(pages, guest_bag='{"food":{"pail-blue":1,"myach":1}}')
+        touch = guest.context.new_cdp_session(guest)
+
+        def stand(p, link, label):
+            p.evaluate('h=>{location.hash="walk="+h}', link)
+            p.locator('#shopDoor').filter(has_text=label).wait_for()
+
+        def share(ride):
+            host.keyboard.press('e')
+            until(guest, f"t.players[0]?.play?.key==='{ride}'")
+            guest.locator('#shopDoor').filter(has_text='Join').tap()
+            until(host, f"t.players[0]?.play?.key==='{ride}'")
+            for p in pages:
+                s = state(p)
+                assert s['playground']['seat'] != s['together']['players'][0]['play']['seat']
+
+        def let_go():
+            host.keyboard.press('Space')
+            until(guest, "!t.players[0]?.play && s.playground")
+            guest.locator('#shopDoor.seated').tap()
+            until(host, "!t.players[0]?.play && !s.playground")
+
+        def stick(direction, received):
+            r = guest.locator('#joystick').bounding_box()
+            at = {'x': r['x'] + r['width'] * .5, 'y': r['y'] + r['height'] * (.5 + .36 * direction)}
+            touch.send('Input.dispatchTouchEvent', {'type': 'touchStart', 'touchPoints': [at]})
+            try:
+                until(host, received)
+            finally:
+                touch.send('Input.dispatchTouchEvent', {'type': 'touchEnd', 'touchPoints': []})
+
+        stand(host, '61.12659845,29.85499424,63.426,28,65', 'Ride seesaw')
+        stand(guest, '61.12657630,29.85501715,63.426,28,65', 'Ride seesaw')
+        share('seesaw')
+        guest.locator('#status.rideTip').wait_for()
+        tip = guest.locator('#status').bounding_box()
+        button = guest.locator('#shopDoor').bounding_box()
+        assert tip['height'] < 110 and tip['y'] + tip['height'] <= button['y'], tip
+        stick(-1, "t.players[0]?.play?.input===1 && Math.abs(s.playground.v)>.08")
+        shot(guest, 'seesaw')
+        let_go()
+
+        stand(host, '61.12667795,29.85492050,333.472,30,65', 'Ride swing')
+        stand(guest, '61.12667795,29.85492050,333.472,30,65', 'Ride swing')
+        host.keyboard.press('e')
+        guest.locator('#shopDoor').filter(has_text='Push swing').tap()
+        until(host, "Math.abs(s.playground?.v)>.08 || Math.abs(s.playground?.q)>.08")
+        guest.locator('#shopDoor').filter(has_text='Push swing').wait_for()
+        host.keyboard.press('e')
+        until(guest, "!t.players[0]?.play")
+
+        stand(host, '61.12654742,29.85503171,265.972,28,65', 'Ride roundabout')
+        stand(guest, '61.12654475,29.85495334,85.972,28,65', 'Ride roundabout')
+        share('roundabout')
+        host.keyboard.down('d')
+        until(guest, "s.playground?.v>.8 && t.players[0]?.play?.input===1")
+        host.keyboard.up('d')
+        stick(1, "t.players[0]?.play?.input===-1 && Math.abs(s.playground.v)<.25")
+        shot(host, 'roundabout')
+        let_go()
+
+        stand(host, '61.12661535,29.85476839,63.472,21,65', 'Ride slide')
+        host.keyboard.press('e')
+        until(guest, "t.players[0]?.play?.key==='tower'")
+        until(guest, "!t.players[0]?.play")
+        stand(host, '61.12647137,29.85496719,333.472,38,65', 'Build a sand tower')
+        stand(guest, '61.12650252,29.85493504,153.472,38,65', 'Build a sand tower')
+        take(guest, 'pail-blue')
+        for n in range(1, 6):
+            if n % 2 == 0:
+                guest.locator('#shopDoor').filter(has_text='bucket tower').tap()
+            else:
+                host.locator('#shopDoor').filter(has_text='Finish' if n == 5 else 'sand tower').wait_for()
+                host.keyboard.press('e')
+            for p in pages:
+                until(p, f"s.sandcastles[0].filter(Boolean).length==={n}")
+        cells = state(host)['sandcastles'][0]
+        assert cells == state(guest)['sandcastles'][0] and cells.count(6) == 2, cells
+        assert state(guest)['food']['bag']['pail-blue'] == 1
+        shot(host, 'sandcastle')
+
+        host.evaluate("location.hash='walk=61.11392146,29.87685018,310.509,-11.96,65'")
+        guest.evaluate("location.hash='walk=61.11391510,29.87682150,335.363,-15.06,65'")
+        until(guest, "s.z>1000 && t.players[0].z>1000")
+        take(guest, 'myach')
+        guest.locator('#shopDoor').filter(has_text='Shoot basket').tap()
+        for p in pages:
+            until(p, "s.baskets[0]===1 && s.toss.lying.filter(o=>o.k==='myach').length===1")
+        assert not errors, errors
+        print('Playground passed', flush=True)
+    finally:
+        for page in pages:
+            page.context.browser.close()
 
 
 def gesture_walk():
@@ -1313,6 +1412,9 @@ def group_walk():
 
 
 with sync_playwright() as pw:
+    if '--playground' in sys.argv:
+        playground_walk()
+        sys.exit(0)
     if '--gestures' in sys.argv:
         gesture_walk()
         sys.exit(0)

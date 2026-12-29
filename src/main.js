@@ -74,6 +74,7 @@ import './inspectHeld.css'
 import { freezeSummary, tune, tuning, tuningRange, tuningSheet, tuningTabs } from './tuning.js'
 import { dialoguePanel, dialogueTitle } from './dialoguePanel.js'
 import { fishPlay } from './fishing.js'
+import { basketball } from './basketball.js'
 import { sandcastles } from './sandcastles.js'
 import { playgrounds } from './playgrounds.js'
 import { rides } from './ridePlan.js'
@@ -728,7 +729,7 @@ let player,
   remedy,
   paperwork,
   seeds,
-  meals, toys, poppers, fishing, sledding, cycling, playground, castles, ropes, loose,
+  meals, toys, poppers, fishing, sledding, cycling, playground, castles, baskets, ropes, loose,
   kitchen,
   tea,
   music,
@@ -2598,6 +2599,11 @@ const providers = [
     return located('playground', what, what, .39)
   },
   () => {
+    const what = tosses?.basket()
+    if (!what || !handsAvailable()) return
+    return located('hoop', what, what, .25)
+  },
+  () => {
     const what = castles?.target()
     if (!what || !handsAvailable() || !s.food && heldItem(s)) return
     return located('sandcastle', what, what, .43)
@@ -3314,6 +3320,13 @@ function interact(expected, picked) {
     prompt.clear()
     return
   }
+  if (kind === 'hoop') {
+    if (tosses.shoot(what.id) !== 'myach') return refuse()
+    friends.moved()
+    prompt.clear()
+    dirty = true
+    return
+  }
   if (kind === 'sandcastle') {
     if (!castles.use(what)) return refuse()
     reachOut()
@@ -3925,6 +3938,10 @@ function takeFind({ id, day }, origin) {
   take(id, { [id]: 1 }, origin)
 }
 function actionLabel(here, menu = false) {
+  if (here.kind === 'hoop') {
+    const n = baskets.score(here.what.id)
+    return [tr('Бросить в кольцо', 'Shoot basket') + (n ? tr(' · Счёт ', ' · Score ') + n : ''), CircleDot]
+  }
   if (here.kind === 'sandcastle') {
     const { kind, i } = here.what
     const name = i === 4 ? tr('Достроить замок', 'Finish the castle')
@@ -6128,7 +6145,11 @@ async function start(resumeView, intent, lobby) {
   }) : null
   finds = world && lostPlay({ s, player, bag, ground: world.terrain, hidden: [...rareSpots(tuesday), ...tapeSpots] })
   if (onFoot()) banknotes = roublePlay(s, player, bag, world.terrain)
-  tosses = tossPlay({ s, player, bag, rooms, fits: room, self: () => friends.slot, take: id => friends.pickUp(id), hold: putInHand, stop: () => meals.release(),
+  baskets = basketball({ s, H, reduced, hinges: world?.hinges, guest, ...homeMessages('baskets'),
+    sound: ambience.forage,
+    cheer: slot => tell(slot == null || slot === mySlot() ? tr('Попадание!', 'Basket!')
+      : friends.nameOf(slot) + tr(' · Попадание!', ' · Basket!'), 1850) })
+  tosses = tossPlay({ s, player, bag, rooms, basketball: baskets, fits: room, self: () => friends.slot, take: id => friends.pickUp(id), hold: putInHand, stop: () => meals.release(),
     drops: () => friends.drops, send: (thing, confirmed) => friends.toss(thing, confirmed), remove: id => friends.clear(id), hosting: () => friends.schedulesBlasts,
     bases: () => [...heavy?.boxes() ?? [], ...fort?.boxes() ?? [], ...music ? [['deck', music.box()]] : []],
     crack: petards.hurl, prick: wild.toss, impact: reactions.landing,
@@ -6298,7 +6319,7 @@ async function start(resumeView, intent, lobby) {
     summits: () => summits,
     walked: () => mapper,
     tea: () => tea,
-    home: () => ({ tape: music, sofa: fort, water: plumbing, household: fixtures, furniture, snow: snowmen, bikes: cycling, castles, ...(grandma && { grandma }) }),
+    home: () => ({ tape: music, sofa: fort, water: plumbing, household: fixtures, furniture, snow: snowmen, bikes: cycling, castles, baskets, ...(grandma && { grandma }) }),
     onThing(thing) {
       if (thing.k === 'burs' && !thing.legs) wild.settled(thing.s)
       if (thing.legs && thing.by !== friends.slot && !document.hidden) ambience.forage('toss', along(thing, 0, {}))
@@ -6818,6 +6839,7 @@ async function start(resumeView, intent, lobby) {
         cycling: cycling.status(),
         playground: playground.status(),
         sandcastles: castles.status(),
+        baskets: baskets.rings.map(r => baskets.score(r.id)),
         ropes: ropes.status(),
         belay: belaying.status(),
         kitchen: kitchen.status(),

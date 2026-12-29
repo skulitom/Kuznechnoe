@@ -20,6 +20,7 @@ import { strewTime } from './feedPlan.js'
 import { layTime } from './remedy.js'
 import { stokeTime } from './campfire.js'
 import { along, canPickUp, flingTime, gliders, handoffGrace, isThing, knocks, loft, mostNumbers, power, share, speedOf, standing, tapTime } from './tossPlan.js'
+import { aimHoop, meetRim, shootFrom } from './basketball.js'
 import { hand, meets, rebound } from './rooms.js'
 import { leavesAt, throwWay } from './throwPose.js'
 import { sizeOf, solidThings } from './solid.js'
@@ -56,8 +57,9 @@ const gain = (a, b) => (b[4] + .05) / (a[4] + .05)
 
 // Follow a throw to where it comes to rest. The whole way is worked out once,
 // by whoever throws, so everybody sees the same arcs and the same landing.
-export function flight({ x, y, z, vx, vy, vz }, { surface, soil = surface, wallAt, roofTop, room = () => {}, touch, waterAt = () => {}, ice = () => false, bodies = [], snow = false, lively = false, bins = [], air, brittle, solids, settle }) {
+export function flight({ x, y, z, vx, vy, vz }, { surface, soil = surface, wallAt, roofTop, room = () => {}, touch, waterAt = () => {}, ice = () => false, bodies = [], snow = false, lively = false, rings, bins = [], air, brittle, solids, settle }) {
   const legs = [], feeler = {}, seen = touch?.(feeler, x, y, z, 0, -1, 0, .1) !== undefined, ground = seen ? soil : surface, hop = lively ? .8 : .55
+  let net
   let from = { x, y, z, vx, vy, vz }, t = 0, total = 0, knocks = 0, drops = 0, floats = false, landed = false, struck, bin, heap, broken
   // `air` is the pull on something that glides, until it first touches anything.
   let [ax, ay, az] = air ?? [0, -gravity, 0]
@@ -138,6 +140,33 @@ export function flight({ x, y, z, vx, vy, vz }, { surface, soil = surface, wallA
       struck = hurt
       turnTo(v.vx * -.16, max(0, v.vy * .3) + .5, v.vz * -.16)
       continue
+    }
+    if (rings && !net) {
+      const hit = meetRim(rings, from, t, tick, nx, ny, nz, v)
+      if (hit) {
+        t = Math.min(t, hit.at)
+        ;[x, y, z] = place()
+        if (hit.net) {
+          // The net gives way and releases the ball back into the yard.
+          net = hit.net
+          turnTo((net.x - x) * 7 + .76 * net.fx, v.vy * .69, (net.z - z) * 7 + .76 * net.fz)
+        } else {
+          if (++knocks > 9) break
+          rebound(v, hit, .64, .87)
+          turnTo(v.vx, v.vy, v.vz)
+        }
+        continue
+      }
+    }
+    if (net) {
+      // The drawn cords are flexible. They must not act as solid walls.
+      if (ny > net.y - .52) {
+        x = nx
+        y = ny
+        z = nz
+        continue
+      }
+      net = null
     }
     const here = room(x, y, z)
     let at = room(nx, ny, nz) ?? here
@@ -301,7 +330,7 @@ export function flight({ x, y, z, vx, vy, vz }, { surface, soil = surface, wallA
 // hand. It then belongs to whoever picks it up.
 // `hold` takes something else in hand, `stop` ends a meal after this mouthful,
 // and `drops` is everything lying about.
-export function tossPlay({ s, player, bag, rooms, hold, recycled = () => {}, stop = () => {}, drops, send, crack = () => {}, prick = () => {}, lob = () => {}, impact = () => {}, sound = () => {}, friends = () => [], drawn, hosting = () => true, remove = () => {}, bases = () => [], bins = [], fits = () => true, self = () => 0, take = () => {}, slingBusy = () => false, strength = () => 7.3, random = Math.random }) {
+export function tossPlay({ s, player, bag, rooms, basketball, hold, recycled = () => {}, stop = () => {}, drops, send, crack = () => {}, prick = () => {}, lob = () => {}, impact = () => {}, sound = () => {}, friends = () => [], drawn, hosting = () => true, remove = () => {}, bases = () => [], bins = [], fits = () => true, self = () => 0, take = () => {}, slingBusy = () => false, strength = () => 7.3, random = Math.random }) {
   s.pull = s.flung = 0
   s.fling = Infinity
   let held, pressed = false, late = false, after, thrown = 0, waiting = false, swept = 0, trod
@@ -431,13 +460,23 @@ export function tossPlay({ s, player, bag, rooms, hold, recycled = () => {}, sto
   const course = (shot, k, list, air, a) => flight(shot, {
     air, solids: solid, settle: (at, level) => solid.rest(k, { ...at, a }, level, 1),
     surface: throwSurface, soil: player.soil, wallAt: player.wallAt, roofTop: player.roofTop, waterAt: player.waterAt, ice: player.sled?.ice, room: player.room, touch: rooms?.touch, snow: s.season === 3, bodies: friends(), lively: k === 'myach', bins: list,
+    rings: k === 'myach' ? basketball?.rings : undefined,
     brittle: isGlass(k) && { wall: 7.3, floor: strength },
   })
   // In a bin a thing leans along the wall, not into it.
   const leaning = (b, { x, z }) => atan2(x - b.x, z - b.z) + PI / 2
   const anyWay = () => random() * 6.28 - 3.14
   const landed = (thing, end, a) => ({ ...thing, x: end.x, y: end.y, z: end.z, legs: end.legs, a: end.bin === undefined ? a : leaning(bins.find(b => b.i === end.bin), end), s: floor(random() * 1e6), ...(end.floats && { w: 1 }), ...(end.bin !== undefined && { b: end.bin }), ...(end.broken && { g: end.broken }) })
-  function go(force) {
+  function basket() {
+    if (s.food !== 'myach' || !basketball || !quiet() || s.seat || s.jump || s.wading || s.fling < Infinity ||
+        held !== undefined || eating() || !inHand()) return
+    return aimHoop(basketball.rings, s, player.surface(s.x, s.z) + eyeHeight(s))
+  }
+  function shoot(id) {
+    const aim = basket()
+    if (aim && aim.id === id) return go(.65, aim)
+  }
+  function go(force, aim) {
     held = undefined
     const thing = quiet() && !eating() && inHand()
     if (!thing || thing.k === deckId) return
@@ -449,7 +488,8 @@ export function tossPlay({ s, player, bag, rooms, hold, recycled = () => {}, sto
     if (lit) return crack(.36 + 1.2 * force), k
     if (k === 'burs' && force && prick(.55 + .75 * force)) return k
     if (k === 'snowball' && force && lob(6 + 13 * force)) return k
-    const glide = gliders[k], list = glide ? [] : around(k), shot = towards(launch(force, glide), list), a = glide ? atan2(-shot.vx, -shot.vz) : anyWay(), end = course(shot, k, list, glide && drift(glide), a)
+    const glide = gliders[k], list = glide ? [] : around(k), start = launch(force, glide)
+    const shot = aim ? shootFrom(start, aim) : towards(start, list), a = glide ? atan2(-shot.vx, -shot.vz) : anyWay(), end = course(shot, k, list, glide && drift(glide), a)
     // A guest can get a refused throw back. Pay only after the host
     // confirms this particular flight, never from a replay or a saved drop.
     const active = s.overnight?.gear
@@ -734,7 +774,7 @@ export function tossPlay({ s, player, bag, rooms, hold, recycled = () => {}, sto
 
   const spot = {}, alone = p => hypot(p.x - s.x, p.z - s.z) > 45 && !friends().some(q => hypot(p.x - q.x, p.z - q.z) < 45)
   function step(dt) {
-    let moving = false
+    let moving = basketball?.step(dt) ?? false
     if (held !== undefined) {
       moving = true
       if (!quiet() || !inHand()) cancel()
@@ -778,8 +818,10 @@ export function tossPlay({ s, player, bag, rooms, hold, recycled = () => {}, sto
       // A bell inside the doll, and the hum of a top.
       if (standing[item.k] && item.legs && !item.w && before < item.touch && item.age >= item.touch) sound(item.k === 'yula' ? 'hum' : 'tinkle', item)
       if (item.legs && flying) {
+        const goal = item.k === 'myach' ? basketball?.watch(item, before, id > 0, thick) : null
         item.knocks ??= knocks(item)
         for (const { at, hard, last } of item.knocks) if (before < at && item.age >= at) {
+          if (goal != null && abs(at - goal) < .025) continue
           along(item, at, spot)
           // One startle per throw, even if it bounces many times. Glass
           // has its own instant of breaking, and a handoff is quiet.
@@ -911,7 +953,7 @@ export function tossPlay({ s, player, bag, rooms, hold, recycled = () => {}, sto
     return { item: k === 'rockets' ? 'rocket' : k === 'sparklers' ? 'sparkler' : k, gained: { [k]: n } }
   }
   return {
-    press, release, cancel, step, changed, reserve, refuses, give, gift, handOver, put, collect, inHand, bin, opening, looseEmpty, binOne, tidy, empties, top, aimed, solid,
+    press, release, cancel, step, changed, basket, shoot, reserve, refuses, give, gift, handOver, put, collect, inHand, bin, opening, looseEmpty, binOne, tidy, empties, top, aimed, solid,
     get charging() { return held !== undefined },
     get usingItem() { return eating() },
     // Whatever is drawn is measured a little at a time, ahead of a throw and
