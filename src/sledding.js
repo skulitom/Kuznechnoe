@@ -124,9 +124,9 @@ export function sledPlay({ s, player, friends = () => [], slot = () => 0, indoor
     return start - y >= .4
   }
 
-  // The two ends can both be on open ground with a fence between them.
+  // Both ends can be clear with a fence or another floor between them.
   function clear(at, far, y = player.surface(s.x, s.z), from = s) {
-    const steps = max(1, Math.ceil(far / .15))
+    const steps = max(1, Math.ceil(max(far, abs(at.y - y)) / .15))
     for (let i = 1; i <= steps; i++) {
       const t = i / steps
       if (player.sled.stops(from.x + (at.x - from.x) * t, from.z + (at.z - from.z) * t, y + (at.y - y) * t)) return false
@@ -308,7 +308,7 @@ export function sledPlay({ s, player, friends = () => [], slot = () => 0, indoor
   }
   function hang(dt, right, back, pull) {
     const spot = spotOf(lead), before = tail
-    if (!spot || hypot(spot.x - s.x, spot.z - s.z) > 7) return !!letGo()
+    if (!spot || hypot(spot.x - s.x, spot.z - s.z, spot.y - seat.y) > 7) return !!letGo()
     tail = trail(tail, spot, dt)
     // Swinging round, the last one is faster than the first, but not by a lot.
     const most = 1.4 * hypot(spot.vx ?? 0, spot.vz ?? 0) + 1.5, fast = hypot(tail.wx, tail.wz)
@@ -337,7 +337,7 @@ export function sledPlay({ s, player, friends = () => [], slot = () => 0, indoor
     const thrown = p?.sweep != null && rushed > 2.5
     // A late position can be a whole fence away. Get off at the last
     // clear position before moving the rider or their exit.
-    const far = at ? hypot(at.x - s.x, at.z - s.z) : Infinity
+    const far = at ? hypot(at.x - s.x, at.z - s.z, at.y - seat.y) : Infinity
     if (thrown || taken || far > 7 || far > .001 && !clear(at, far, seat.y)) {
       if (thrown) tumble(rushed, seat.yaw)
       else {
@@ -346,7 +346,7 @@ export function sledPlay({ s, player, friends = () => [], slot = () => 0, indoor
       }
       return true
     }
-    const moved = far > .001 || abs(at.y - seat.y) > .001 || abs(wrap(at.yaw - seat.yaw)) > .001
+    const moved = far > .001 || abs(wrap(at.yaw - seat.yaw)) > .001
     settle(at)
     // An obstacle can appear behind an already seated passenger.
     // Keep the exit in the middle of the stationary sled in that case.

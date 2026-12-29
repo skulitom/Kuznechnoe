@@ -527,6 +527,28 @@ test('a late position cannot pull a passenger or a trailing disc across a fence'
   }
 })
 
+test('a late position on another floor cannot take a rider through the platform', () => {
+  for (const make of [sledId, discId]) for (const height of [-6, 6]) {
+    const game = hill(2, 0), [a, b] = game.everybody
+    a.s.food = make
+    a.play.press()
+    Object.assign(b.s, { x: 0, z: 1.4, food: make === discId ? discId : null })
+    game.run(.2)
+    assert.ok(b.play.join())
+    game.run(.3)
+    const before = b.s.seat.y
+    b.player.sled.stops = (x, z, y) => abs(y - before - height / 2) < .25
+    a.s.seat.y += height
+    game.tell()
+    b.play.step(.04)
+    b.play.drive(.04, 0, 0)
+    if (make === discId) {
+      assert.ok(b.s.ride.own)
+      assert.equal(b.s.seat.y, before)
+    } else assert.ok(!b.s.ride && !b.s.seat)
+  }
+})
+
 test('joining and letting go in one frame cannot launch a stationary disc', () => {
   const game = hill(2, 0), [a, b] = game.everybody
   a.s.food = discId
