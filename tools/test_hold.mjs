@@ -8,6 +8,7 @@ import { cans } from '../src/sprayPlan.js'
 import { nozzle } from '../src/sprayTin.js'
 import { food, foodIds, isRest, openTime } from '../src/foodPlan.js'
 import { limits } from '../src/handGrip.js'
+import { presents } from '../src/presents.js'
 import { trailWalker } from '../src/trailWalker.js'
 
 const paint = new Proxy({}, { get: (_, k) => /Gradient$/.test(k) ? () => ({ addColorStop() {} }) : k === 'measureText' ? () => ({ width: 40 }) : k === 'getImageData' || k === 'createImageData' ? (...a) => ({ data: new Uint8ClampedArray(4 * a.at(-1) * a.at(-2)) }) : () => {}, set: () => true })
@@ -254,6 +255,14 @@ test('the fingers close on whatever is held', t => {
     if (gaps[0] > (kind === 'under' ? .016 : .0065) || touching < 1 || Math.min(thumb, overFingers(held)) > .0085 || Math.min(thumb, ...gaps) < -.0125) loose.push(`${id}: ${[...gaps, thumb].map(gap => Math.round(gap * 1000))}`)
   }
   assert.deepEqual(loose, [])
+})
+
+test('the glove supports the toy truck underneath with the thumb clear of the truck bed', t => {
+  canvas(t)
+  for (const [id, gift] of Object.entries(presents)) if (gift.kind === 'truck') {
+    const gaps = spaces(foodHand(id))
+    assert.ok(gaps.every(gap => Math.abs(gap) < .006), `${id} finger clearances ${gaps}`)
+  }
 })
 
 test('a fist opens as the armful of sticks grows, and closes on the big cracker', t => {

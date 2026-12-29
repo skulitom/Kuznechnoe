@@ -70,7 +70,8 @@ function truck({ color }) {
       bits.push(wheel(.045, .023, .016, 0x25252a), wheel(.054, .012, .003, cream), wheel(.056, .005, .003, 0x586272))
     }
   }
-  return merge(bits).translate(-.017, 0, -.012)
+  // Rest the rear axle on the palm so the thumb can curl around the tailgate.
+  return merge(bits).translate(-.105, 0, .024)
 }
 
 function rings() {
