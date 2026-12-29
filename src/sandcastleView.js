@@ -3,6 +3,7 @@ import { merge, part, plain, solid, speckle } from './foodParts.js'
 import { pits, plots, sandPoint, sandStyle } from './sandcastles.js'
 
 const { sin, cos, PI, max, min, hypot } = Math
+const riseTime = .42
 const dirt = { top: 0xffdd95, mid: 0xdcb573, base: 0xb58b53, shade: 0x966c41, dark: 0x61402b }
 const snow = { top: 0xfaffff, mid: 0xcfe6f2, base: 0x9ebbd2, shade: 0x86a7c5, dark: 0x4b667d }
 const box = (w, h, d, col, x, y, z) => part(new T.BoxGeometry(w, h, d).translate(x, y, z), col)
@@ -112,7 +113,7 @@ export function castleModel(pit, cells, H, snowTop, previous) {
   geometry.computeBoundingSphere()
   const rise = fresh.map(({ offset, n, y }) => ({ offset, y, heights: Float32Array.from({ length: n }, (_, j) => points.getY(offset + j) - y) }))
   return { geometry, floor, grow: !fresh.length ? null : t => {
-    const f = min(1, t / .42), scale = .05 + .95 * f * f * (3 - 2 * f)
+    const f = min(1, t / riseTime), scale = .05 + .95 * f * f * (3 - 2 * f)
     for (const { offset, y, heights } of rise)
       for (let j = 0; j < heights.length; j++) points.setY(offset + j, y + heights[j] * scale)
     points.needsUpdate = true
@@ -129,14 +130,16 @@ export function sandcastleView(scene, H, reduced) {
       const [x, z, a] = pit.at, view = castles[id]
       if (!game || cold && pit.summer || hypot(camera.x - x, camera.z - z) > 68) {
         if (view.mesh) view.mesh.visible = false
-        view.cells = null
+        view.away = true
         continue
       }
+      // Keep the mesh across the draw distance. On returning, show
+      // everything already built at full height, even after a short visit.
       const start = id * plots.length
       if (!view.cells || cold !== view.cold || view.cells.some((code, i) => game.cells[start + i] !== code)) {
         const cells = game.cells.slice(start, start + plots.length)
         if (cells.some(Boolean)) {
-          const { geometry, floor, grow } = castleModel(pit, cells, H, cold ? snowTop : null, !reduced && view.cells)
+          const { geometry, floor, grow } = castleModel(pit, cells, H, cold ? snowTop : null, !reduced && !view.away && view.cells)
           if (!view.mesh) {
             view.mesh = new T.Mesh(geometry, plain())
             view.mesh.rotation.y = -a
@@ -156,11 +159,14 @@ export function sandcastleView(scene, H, reduced) {
         }
         view.cells = cells
         view.cold = cold
+      } else if (view.away && view.mesh) {
+        view.mesh.visible = view.cells.some(Boolean)
       }
       if (view.grow) {
-        if (view.grow(max(0, time - view.start))) growing = true
+        if (view.grow(view.away ? riseTime : max(0, time - view.start))) growing = true
         else view.grow = null
       }
+      view.away = false
     }
     return growing
   }

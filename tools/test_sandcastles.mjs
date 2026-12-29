@@ -132,3 +132,32 @@ test('one batch per visible pit, only a new contribution grows, with stable geom
   render(6)
   assert.ok(!mesh.visible)
 })
+
+test('crossing the draw distance reuses the finished castle but catches up on work done away', () => {
+  const scene = new Scene(), show = sandcastleView(scene, H, false)
+  const { play } = setup()
+  const [x, z] = pits[0].at
+  const render = (distance, time) => show(play, 1, { x: x + distance, z }, null, time)
+  render(67, 0)
+  play.use(play.target())
+  assert.ok(render(67, .1))
+  const mesh = scene.children[0], { geometry } = mesh
+  geometry.computeBoundingBox()
+  const first = geometry.boundingBox.max.y
+  assert.ok(!render(69, .2) && !mesh.visible)
+  assert.ok(!render(67, .3) && mesh.visible)
+  assert.ok(mesh.geometry === geometry)
+  geometry.computeBoundingBox()
+  assert.ok(geometry.boundingBox.max.y > first + .3)
+
+  render(69, 1)
+  play.use(play.target())
+  assert.ok(!render(67, 2) && mesh.visible)
+  assert.ok(mesh.geometry !== geometry)
+  assert.ok(mesh.geometry.attributes.position.count > geometry.attributes.position.count)
+  render(69, 3)
+  play.fresh()
+  assert.ok(!render(67, 4) && !mesh.visible)
+  render(69, 5)
+  assert.ok(!render(67, 6) && !mesh.visible)
+})
