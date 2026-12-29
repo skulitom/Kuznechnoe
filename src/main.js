@@ -7047,7 +7047,8 @@ function failed(e, lobby) {
   startupFailed = true
   opening?.stop()
   el('loading').classList.remove('overMap')
-  console.error(e)
+  // Logs it, and lets the published page report that the game did not start.
+  ;(globalThis.reportError ?? console.error)(e)
   closeTips()
   if (lobby?.open) return lobby.failed(tr('Не удалось загрузить посёлок. Проверьте подключение и повторите попытку.',
     'The town couldn’t load. Check your connection and try again.'))
