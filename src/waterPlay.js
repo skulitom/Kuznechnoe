@@ -14,7 +14,7 @@ export function waterPlay({ s, player, offBy, free = () => true, sound = () => {
   // `cloth`, `lid` and `mist` run from 0 to 1: how far the curtain is drawn, the lid is up and the
   // mirror has steamed over.
   const water = s.water = { ...fresh(), tub: false, sat: false, used: false, chill: 0, scald: 0, cloth: 0, lid: 0, mist: 0 }
-  let waiting = 0, last = clock(), inside = false, rinsed = 0, rubbed = 0
+  let waiting = 0, last = clock(), inside = false, startingBath = false, rinsed = 0, rubbed = 0
   const flat = p => hypot(p.x - s.x, p.z - s.z)
   const here = () => s.mode === 'walk' && !s.wave && !s.binoculars && roomOf(s)
   const me = () => !!s.seat?.tub
@@ -49,6 +49,12 @@ export function waterPlay({ s, player, offBy, free = () => true, sound = () => {
   // Everybody hears it, and whoever stands under the shower feels it.
   function show({ act, tap, by }) {
     if (by === slot()) waiting = 0
+    if (tap === 'shower') {
+      // A guest can leave before the host starts the water. Check for the
+      // last person out again, but only for that guest's own start.
+      inside = me() || (startingBath && by === slot() && act === 'on')
+      startingBath = false
+    }
     if (act === 'flush') {
       water.used = false
       sound('flush', wc.button)
@@ -70,6 +76,7 @@ export function waterPlay({ s, player, offBy, free = () => true, sound = () => {
   function attempt(what) {
     if (!guest()) return perform(what, slot())
     if (!ask(writeDeed(what))) return false
+    if (what.tap === 'shower') startingBath = me() && what.act === 'on'
     waiting = 1.2
     return true
   }
@@ -78,6 +85,7 @@ export function waterPlay({ s, player, offBy, free = () => true, sound = () => {
     if (!found) return
     if (found.act !== 'bathe') return attempt(found) && found.act
     if (!player.rest({ ...tub })) return
+    inside = true
     if (water.shower === null) attempt({ act: 'on', tap: 'shower' })
     return 'bathe'
   }
@@ -94,6 +102,7 @@ export function waterPlay({ s, player, offBy, free = () => true, sound = () => {
     if (!news) return false
     Object.assign(water, news.water)
     if (news.done) show(news.done)
+    else startingBath = false
     return true
   }
 

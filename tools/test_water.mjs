@@ -184,6 +184,31 @@ test('friends share the water, the host decides, and the bather feels it', () =>
   assert.deepEqual([host.s.water.sink, host.s.water.shower], [null, null])
 })
 
+test('the last bather can step right back out, even before the water starts', () => {
+  const solo = visitor()
+  solo.look(along[1], byBath)
+  solo.play.use()
+  solo.out()
+  solo.run(.1)
+  assert.equal(solo.s.water.shower, null)
+
+  for (const delay of [0, 1.5]) for (const next of ['empty', 'occupied', 'started by a friend']) {
+    const asked = [], pals = []
+    const guest = visitor({ guest: () => true, slot: () => 1, ask: text => asked.push(text), friends: () => pals })
+    guest.look(along[1], byBath)
+    guest.play.use()
+    guest.run(.1)
+    guest.out()
+    guest.run(delay)
+    assert.deepEqual(asked, ['shower on'])
+    if (next === 'occupied') pals.push({ ...tub, slot: 2 })
+    const by = next === 'started by a friend' ? 2 : 1
+    guest.play.match('- - 0 - ' + by + ' shower on')
+    guest.run(2)
+    assert.deepEqual(asked, next === 'empty' ? ['shower on', 'shower off'] : ['shower on'])
+  }
+})
+
 test('simultaneous bathers leave the shower running for just one of them', () => {
   // They see each other a frame after stepping in. The displayed feet are still by the bath.
   for (const slot of [1, 3]) {
