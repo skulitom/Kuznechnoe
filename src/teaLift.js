@@ -12,7 +12,7 @@ export const teaLiftLabel = act => act === 'ride' ? tr('Подняться на 
   : tr('Звякнуть ложкой', 'Tap the spoon')
 
 export function teaLanding(player, others, slot) {
-  return crewLanding(teaLandings, player, others, slot, p => teaLiftSite(p) === 'lower', teaUpper.y - 1.2, .6)
+  return crewLanding(teaLandings, player, others, slot, teaUpper.y - 1.2, .6)
 }
 
 export function teaLiftPlay({ s, bag, eye, offBy, sound, travel }) {

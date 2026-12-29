@@ -120,6 +120,16 @@ test('four arriving together keep separate reservations even if two places were 
   assert.deepEqual(stops, [0, 4, 5, 3])
 })
 
+test('two readers keep different places when only a friend already on the slope is visible', () => {
+  const stops = [0, 1].map(slot => {
+    const { book, roll, board } = setup()
+    assert.ok(roll.move(8) && roll.sign(book))
+    return board([{ slot: 2, ...hillside[0] }], slot).at
+  })
+  assert.ok(stops.every(Boolean))
+  assert.ok(Math.hypot(stops[0].x - stops[1].x, stops[0].z - stops[1].z) >= 1)
+})
+
 test('the school seat accepts a pocketable tool after a visit to the phones, but no live wire', () => {
   const { s, roll, book, board } = setup()
   assert.ok(roll.move(8) && roll.aligned && roll.sign(book))

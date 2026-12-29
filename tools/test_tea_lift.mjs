@@ -155,6 +155,22 @@ test('unlinked walkers can warm the glass. Only a linked, unencumbered walker ca
   assert.ok(!lift.target() && !s.teaLiftWarm)
 })
 
+test('three riders can share the lift when a friend stands between all four primary places', () => {
+  const here = { x: teaUpper.x, z: teaUpper.z + 1.24, slot: 3 }
+  const early = { ...friend(teaLower), z: teaLower.z + 3.1 }
+  const riders = [0, 1, 2].map(slot => teaLanding(player, [here, { ...early, slot: (slot + 1) % 3 }], slot))
+  assert.ok(riders.every(p => teaLandings.indexOf(p) >= 4))
+  assert.equal(new Set(riders).size, 3)
+  assert.equal(teaLanding(player, [here, { slot: 0, ...riders[0] }], 2), riders[2])
+})
+
+test('a companion stepping off the rim still leaves the last free place for the rider', () => {
+  const here = { x: teaUpper.x, z: teaUpper.z + 1.24 }
+  const leaving = { x: here.x - 1.56, z: here.z, slot: 1, told: { x: here.x - 2.6, z: here.z } }
+  const others = [{ slot: 0, ...here }, leaving, { slot: 2, ...teaLandings[6] }]
+  assert.equal(teaLanding(player, others, 3), teaLandings[7])
+})
+
 test('reserve places for simultaneous riders and avoid occupied, shifted or unsafe destinations', () => {
   const riders = [0, 1, 2].map(slot => friend(teaLower, { slot }))
   const blocked = { slot: 3, ...teaLandings[0], told: teaLandings[1] }

@@ -91,10 +91,10 @@ test('in street shoes on the real apron, take a jump or step down without jumpin
   }
 })
 
-test('six surveyed spots face the hatch and lead directly to a safe step away', () => {
+test('eight surveyed spots face the hatch and lead directly to a safe step away', () => {
   const { beds } = footRails(town, terrain)
   const route = throughRoute(trackRuns(town.rails, beds, terrain), beds)
-  assert.equal(unloading.length, partySize + 2)
+  assert.equal(unloading.length, partySize * 2)
   for (const [i, at] of unloading.entries()) {
     for (const p of unloading.slice(0, i)) assert.ok(Math.hypot(p.x - at.x, p.z - at.z) > 1)
     assert.ok(route.nearest(at.x, at.z).distance > 27)
@@ -103,7 +103,7 @@ test('six surveyed spots face the hatch and lead directly to a safe step away', 
       snowDepth.weather(s)
       const p = walker(town, s, true, (x, z) => stationFloor(x, z, terrain(x, z)), terrain,
         [], undefined, { snowDepth, round })
-      const others = i >= partySize ? unloading.slice(0, i) : []
+      const others = i >= partySize ? unloading.slice(0, partySize) : []
       assert.equal(unloadAt(p, others, i % partySize), at)
       p.reset()
       p.step(.03, 0, 0, false)

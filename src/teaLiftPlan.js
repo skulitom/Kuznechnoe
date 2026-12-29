@@ -5,12 +5,15 @@ import { story } from './gameMode.js'
 export const teaLower = { x: 570.9, y: 6.065, z: -1483 }
 export const teaUpper = { x: 580.6, y: 46.04, z: -1326 }
 
-// One place per colour, with two spares farther west for a crowded rim.
+// One place per colour, with spares to the west and behind the first rows.
 // Leave the space in front of the work order free.
-export const teaLandings = [-.52, .52, -1.56].flatMap(dx => [.72, 1.76].map(dz => ({
+export const teaLandings = [
+  ...[-.52, .52, -1.56].flatMap(dx => [.72, 1.76].map(dz => [dx, dz])),
+  [-1.05, 2.75], [1.05, 2.75],
+].map(([dx, dz]) => ({
   x: teaUpper.x + dx, z: teaUpper.z + dz,
   yaw: Math.atan2(dx, dz), pitch: Math.atan2(.57, Math.hypot(dx, dz)),
-})))
+}))
 
 // A friend's position includes the height of their feet. For a local
 // walker we measure the sight line from the actual eye instead.

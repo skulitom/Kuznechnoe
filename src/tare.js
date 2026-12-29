@@ -12,15 +12,17 @@ export const tareLabel = action => action === 'ride'
   : tr('Потянуть кольцо весов', 'Pull the scale ring')
 
 const nx = Math.sin(loadYaw), nz = Math.cos(loadYaw)
-export const unloading = [[-.43, 2.1], [.66, 2.1], [-1.38, 1.15], [1.96, 1.14], [-.22, 1], [.83, .87]]
-  .map(([side, front]) => {
-    const x = loadHatch.x + side * nz + front * nx, z = loadHatch.z - side * nx + front * nz
-    const dx = x - hatchHandle.x, dz = z - hatchHandle.z
-    return { x, z, yaw: Math.atan2(dx, dz), pitch: Math.atan2(datum + 1.77 - hatchHandle.y, Math.hypot(dx, dz)), stairStep: 0 }
-  })
+export const unloading = [
+  [-.43, 2.1], [.66, 2.1], [-1.38, 1.15], [1.8, 1.4],
+  [-.22, 1], [.83, .87], [-2.24, .52], [2.24, .43],
+].map(([side, front]) => {
+  const x = loadHatch.x + side * nz + front * nx, z = loadHatch.z - side * nx + front * nz
+  const dx = x - hatchHandle.x, dz = z - hatchHandle.z
+  return { x, z, yaw: Math.atan2(dx, dz), pitch: Math.atan2(datum + 1.77 - hatchHandle.y, Math.hypot(dx, dz)), stairStep: 0 }
+})
 
 export function unloadAt(player, others, slot) {
-  return crewLanding(unloading, player, others, slot, p => atScale(p, 4), datum, .22)
+  return crewLanding(unloading, player, others, slot, datum, .22)
 }
 
 export function tarePlay({ s, bag, eye, offBy, sound, travel, blocked }) {

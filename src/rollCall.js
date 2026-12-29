@@ -24,7 +24,7 @@ export function shadowOf(chair, side) {
 
 // Keep the walk into the quarry. These seats overlook the recorder
 // from outside its visit radius. Each reader has a clear step forwards.
-export const hillside = [-.62, .62, -1.86, 1.86].flatMap(u => [-.62, .62].map(v => {
+export const hillside = [-.62, .62, -2.3, 2.3].flatMap(u => [-.62, .62].map(v => {
   const x = 1000 + u, z = -1488 + v
   return { x, z, yaw: Math.atan2(x - surveyPoint.x, z - surveyPoint.z), pitch: .244, stairStep: 0 }
 }))
@@ -59,7 +59,7 @@ export function rollCall(s, bag) {
       if (!valid() || !aligned() || !this.signed || book.target() !== hill) return
       const error = blocked()
       if (error) return { error }
-      const at = crewLanding(hillside, player, others, slot, atBook, 36, .66)
+      const at = crewLanding(hillside, player, others, slot, 36, .66)
       if (!at) return { error: tr('На склоне занято. Звонок подождёт.', 'The slope is crowded. The bell can wait.') }
       done = true
       return { at: { ...at, flashlight: s.flashlight, fov: s.fov, autoLens: s.autoLens } }

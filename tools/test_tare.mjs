@@ -175,7 +175,7 @@ test('a partner may operate the treadle, never the passenger’s ring', () => {
   assert.ok(!guest.s.tare)
 })
 
-test('six places serve four simultaneous arrivals including two obstructed first choices', () => {
+test('the unloading places serve four simultaneous arrivals including two obstructed first choices', () => {
   const [a, b] = unloading
   const others = [0, 1, 2, 3].map(slot => peer({ slot }))
   for (const p of others) assert.equal(unloadAt(walker, others.filter(q => q !== p), p.slot), unloading[p.slot])
@@ -183,8 +183,23 @@ test('six places serve four simultaneous arrivals including two obstructed first
     surface: x => x === b.x ? datum + .26 : datum }
   assert.equal(unloadAt(blocked, others.slice(1), 0), unloading[4])
   assert.equal(unloadAt(blocked, others.filter(q => q.slot !== 1), 1), unloading[5])
-  assert.equal(unloadAt(walker, [{ ...a, told: b, slot: 1 }], 0), unloading[2])
+  // The first two places are occupied. The next two still belong to
+  // the other riders, even before their approach has been reported.
+  const moving = [{ ...a, told: b, slot: 1 }]
+  assert.equal(unloadAt(walker, moving, 0), unloading[4])
+  assert.equal(unloadAt(walker, moving, 2), unloading[2])
   assert.equal(unloadAt(walker, [...unloading], 0), undefined)
+})
+
+test('a walker between the first unloading places leaves separate spares even before the next two poses', () => {
+  const [a, b] = unloading
+  const friend = { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2, slot: 3 }
+  const first = unloadAt(walker, [friend], 0)
+  const second = unloadAt(walker, [friend, peer({ slot: 0, z: plate.z + 8 })], 1)
+  const third = unloadAt(walker, [friend, peer({ slot: 1, z: plate.z + 8 })], 2)
+  assert.ok(first && second && third)
+  assert.equal(new Set([first, second, third]).size, 3)
+  assert.equal(unloadAt(walker, [friend, { ...first, slot: 0 }], 1), second)
 })
 
 test('only the underside carries the same wagon number as the scale ring', () => {
