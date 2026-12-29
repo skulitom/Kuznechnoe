@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { cycleAt, cycleLimit, pedal, footingAt, racks, fromRack } from '../src/cyclePlan.js'
+import { cycleAt, cycleLimit, pedal, footingAt, racks, fromRack, swing } from '../src/cyclePlan.js'
 import { visitor } from './land.mjs'
 
 const tarmac = { roll: .46, loss: 0, grip: 1 }
@@ -135,4 +135,44 @@ test('walking back follows stick pressure and stops promptly when released', () 
   p.speed = .03
   pedal(p, .5, 0, 1, false, street)
   assert.equal(p.speed, 0, 'even a very slow forward roll must brake before backing up')
+})
+
+test('a standing bike swings right round on the spot, at the same pace on a slow and a fast screen', () => {
+  const round = [20, 144].map(fps => {
+    const p = bicycle()
+    let time = 0
+    while (p.yaw < Math.PI && time < 5) {
+      swing(p, 1 / fps, -1, street)
+      time += 1 / fps
+    }
+    assert.ok(Math.hypot(p.x, p.z) < 1e-9 && p.speed === 0 && p.wheel === 0)
+    return time
+  })
+  assert.ok(round[1] > 1.5 && round[1] < 2.2 && Math.abs(round[0] - round[1]) < .08, round.join())
+})
+
+test('next to a wall the wheel without room stays and the other one swings out', () => {
+  for (const side of [-1, 1]) {
+    const p = bicycle()
+    const wall = { ...street, stops: x => side * x < -.05 }
+    for (let i = 0; i < 90; i++) {
+      swing(p, 1 / 60, side, wall)
+      const dx = .52 * Math.sin(p.yaw)
+      assert.ok(side * (p.x - dx) >= -.0501 && side * (p.x + dx) >= -.0501)
+    }
+    assert.ok(Math.abs(p.yaw) > 2 && Math.hypot(p.x, p.z) < .8)
+  }
+})
+
+test('where a hill beats the pedals the bike is pushed up at a walk', () => {
+  const p = bicycle(), light = bicycle()
+  const bank = { ...street, level: (x, z) => -.5 * z, front: () => ({ roll: .86, loss: .21, grip: .68 }) }
+  bank.rear = bank.front
+  p.pitch = light.pitch = Math.atan(.5)
+  for (let i = 0; i < 240; i++) {
+    pedal(p, 1 / 60, 0, -1, false, bank)
+    pedal(light, 1 / 60, 0, -.4, false, bank)
+  }
+  assert.ok(p.speed > 1 && p.speed < 1.3 && p.z < -3.5, `${p.speed} m/s`)
+  assert.ok(light.speed > .3 && light.speed < p.speed)
 })

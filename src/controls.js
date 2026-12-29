@@ -157,10 +157,10 @@ export function controlSheet({ icon, touch, mode, pad = false, tale = false, map
   const topics = [
     ['roam', tr('В пути', 'Outdoors'), 'bike', 'bike', [
       touch || pad
-        ? tr('Сядьте на велосипед у «Солнышка». Стик вперёд — крутить педали, вбок — рулить, назад — тормозить. Ещё раз назад — откатиться.',
-          'Ride a bicycle outside Solnishko. Push the stick forward to pedal, sideways to steer or back to brake. Pull back again to reverse.')
-        : tr('У «Солнышка» нажмите E у велосипеда, чтобы сесть или слезть. W — крутить педали, Shift — быстрее, A/D — рулить, S — тормозить, ещё раз S — откатиться. ЛКМ — звонок.',
-          'Press E by a bicycle outside Solnishko to ride or park. W pedals, Shift goes faster, A/D steer and S brakes. Press S again to reverse. Click to ring the bell.'),
+        ? tr('Сядьте на велосипед у «Солнышка». Стик вперёд — крутить педали, вбок — рулить, назад — тормозить. Ещё раз назад — откатиться. Застряли — стик вбок: велосипед развернётся на месте.',
+          'Ride a bicycle outside Solnishko. Push the stick forward to pedal, sideways to steer or back to brake. Pull back again to reverse. If you get stuck, push it sideways to turn on the spot.')
+        : tr('У «Солнышка» нажмите E у велосипеда, чтобы сесть или слезть. W — крутить педали, Shift — быстрее, A/D — рулить, S — тормозить, ещё раз S — откатиться. Застряли — стойте и держите A/D: велосипед развернётся на месте. ЛКМ — звонок.',
+          'Press E by a bicycle outside Solnishko to ride or park. W pedals, Shift goes faster, A/D steer and S brakes. Press S again to reverse. If you get stuck, stop and hold A/D to turn on the spot. Click to ring the bell.'),
       tr('На пляже Окунёвки есть турник: повисните и подтягивайтесь. Сделайте шаг, чтобы отпустить.', 'There are pull-up bars on Okunovka beach. Hang on and pull yourself up, then take a step to let go.'),
       tr('В посёлке спрятаны три баллончика краски.', 'Three cans of spray paint are hidden around town.'),
     ]],

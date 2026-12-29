@@ -1,16 +1,18 @@
-import { cycleAt, footingAt, fromRack, pedal, racks } from './cyclePlan.js'
+import { cycleAt, footingAt, freeSpot, fromRack, pedal, racks, rolls, swing } from './cyclePlan.js'
 import { openGround } from './outskirts.js'
 import { cycleTyre } from './cycleTyres.js'
 import { readCycle } from './cyclePose.js'
 
 const { sin, cos, hypot, atan2, abs, max } = Math
 const wrap = a => atan2(sin(a), cos(a))
+// How far up or down somebody still reaches for a bike, and the seconds it takes to lift one out.
+const arm = .7, carry = .7
 
 // The three stands share one inventory with the bikes left around town.
 // A moving bike belongs to the pose of the person riding it.
 export function cyclePlay({ s, player, friends = () => [], slot = () => 0, indoors = () => false,
   underfoot = () => 'asphalt', drawn = () => {}, empty = () => {}, sound = () => {},
-  guest = () => false, send = () => {}, ask = () => {}, reduced = false }) {
+  guest = () => false, send = () => {}, ask = () => {}, blocked = () => {}, reduced = false }) {
   const visible = [], ground = {
     level: player.sled.level,
     stops(x, z, y) {
@@ -32,22 +34,39 @@ export function cyclePlay({ s, player, friends = () => [], slot = () => 0, indoo
       const { x, z } = where(id), dx = x - s.x, dz = z - s.z, far = hypot(dx, dz)
       if (far > 2.4 || far > .85 && -dx * sin(s.yaw) - dz * cos(s.yaw) < .66 * far) continue
       const y = ground.level(x, z)
-      if (abs(y - player.surface(s.x, s.z)) > .7 || indoors(s.x, s.z)) continue
+      if (abs(y - player.surface(s.x, s.z)) > arm || indoors(s.x, s.z)) continue
       // Reach over the low tubes at the shop, never through a wall.
-      for (let i = .2; i < far; i += .2)
-        if (player.wallAt(s.x + dx * i / far, y + 1.22, s.z + dz * i / far)) return
+      if (walled(s, { x, z }, y)) return
       return { id, x, y: y + .77, z }
     }
   }
+  function walled(a, b, y) {
+    const dx = b.x - a.x, dz = b.z - a.z, far = hypot(dx, dz)
+    for (let i = .2; i < far; i += .2)
+      if (player.wallAt(a.x + dx * i / far, y + 1.22, a.z + dz * i / far)) return true
+    return false
+  }
+  // Over a kerb or a low rail, but never through a wall, onto somebody or indoors.
+  const clearing = (p, side) => freeSpot(ground, p, at => !player.start(at.x, at.z, 0).error &&
+    !friends().some(q => hypot(q.x - at.x, q.z - at.z) < .9) && !walled(p, at, p.level), side)
   const shown = (x, z, y) => max(y, drawn(x, y, z) ?? y, s.season === 3 ? player.snowTop(x, z) : y)
   function mount(id) {
     if (target()?.id !== id) return false
     const start = left.get(id) ?? fromRack(id, s)
-    const { x, z } = start, yaw = wrap(start.yaw)
-    const at = footingAt(ground, x, z, yaw, ground.level(x, z))
-    if (!at || abs(at.y - player.surface(s.x, s.z)) > .65) return false
+    let { x, z } = start, yaw = wrap(start.yaw)
+    let at = footingAt(ground, x, z, yaw, ground.level(x, z))
+    if (!at) {
+      // Something has come to stand in its way since. Pull it clear first.
+      const free = clearing({ x, z, yaw, level: ground.level(x, z) })
+      if (!free) return false
+      x = free.x
+      z = free.z
+      yaw = wrap(free.yaw)
+      at = footingAt(ground, x, z, yaw, free.level)
+    }
+    if (abs(at.y - player.surface(s.x, s.z)) > arm) return false
     const cycle = cycleAt(id, { x, z, yaw }, at.y)
-    cycle.pitch = at.pitch
+    cycle.slope = cycle.pitch = at.pitch
     cycle.y = shown(x, z, at.y)
     empty()
     player.rest({ x, z, yaw, y: cycle.y, cycle, eye: 1.52, pitch: .31, exit: { x, z } })
@@ -71,6 +90,7 @@ export function cyclePlay({ s, player, friends = () => [], slot = () => 0, indoo
   function park() {
     const p = s.seat?.cycle
     if (!p) return false
+    if (p.lift) follow(p, setDown(p))
     s.seat.exit = beside(p)
     const spot = parkedAt(p)
     left.set(p.id, spot)
@@ -87,26 +107,98 @@ export function cyclePlay({ s, player, friends = () => [], slot = () => 0, indoo
     sound('ring', s.seat.cycle)
     return true
   }
-  function drive(dt, right, back, fast) {
-    const seat = s.seat, p = seat.cycle
-    bell = max(0, bell - dt)
-    // Simultaneous pickups resolve the same way on both screens.
-    if (friends().some(q => q.cycle?.id === p.id && q.slot < slot())) {
-      seat.exit = beside(p)
-      player.toggleSeat()
-      return true
+  // With no room either way the rider gets off, lifts the bike out and sets it down.
+  function lifting(p, dt) {
+    const { from, to } = p.lift, f = p.lift.time = Math.min(1, p.lift.time + dt / carry), k = f * f * (3 - 2 * f)
+    if (f === 1) return setDown(p)
+    const yaw = from.yaw + (to.yaw - from.yaw) * k, turn = wrap(yaw - p.yaw)
+    p.x = from.x + (to.x - from.x) * k
+    p.z = from.z + (to.z - from.z) * k
+    p.level = from.level + (to.level - from.level) * k
+    p.yaw = yaw
+    p.raised = reduced ? 0 : .3 * sin(Math.PI * k)
+    return turn
+  }
+  function setDown(p) {
+    const { x, z, yaw, level } = p.lift.to, turn = wrap(yaw - p.yaw)
+    Object.assign(p, { x, z, yaw, level, raised: 0, heave: 0, lift: null })
+    p.slope = p.pitch = footingAt(ground, x, z, yaw, level)?.pitch ?? 0
+    sound('park', p)
+    return turn
+  }
+  // Steering without pedalling swings a standing bike round where it is.
+  // So does pedalling into something, until there is a way on.
+  function wriggle(p, dt, right, back, fast) {
+    const way = back > .15 ? -1 : back < -.15 ? 1 : 0, turns = abs(right) > .25
+    const stopping = way < 0 && p.braking && !p.backing
+    if (p.speed || stopping || !way && !turns) {
+      p.effort = 0
+      if (abs(p.speed) > 1) p.spun = 0
+      return
     }
-    if (!right && !back && !p.speed && !p.steer && !p.lean && !p.braking) return false
-    const turn = pedal(p, dt, right, back, fast, ground)
+    if (!way) p.braking = false
+    const on = rolls(ground, p, 1), off = rolls(ground, p, -1)
+    if (way > 0 && on || way < 0 && off) {
+      // The bend may be blocked where the way straight on is not.
+      const turn = pedal(p, dt, right, back, fast, ground)
+      if (p.speed || !turns) return turn
+    }
+    const { x, z, yaw } = p, turn = turns ? swing(p, dt, right, ground) : 0
+    const moved = p.x !== x || p.z !== z || p.yaw !== yaw
+    // Once right round without finding a way on is enough.
+    if (way) p.spun += abs(turn)
+    p.effort = moved && p.spun < 6 ? 0 : p.effort + dt
+    if (p.effort < .45) return turn
+    if (!turns && (on || off)) {
+      if (way > 0 && !p.told) blocked()
+      p.told ||= way > 0
+      return turn
+    }
+    const to = turns && clearing(p, Math.sign(right)) || !on && !off && clearing(p)
+    p.spun = p.effort = 0
+    if (!to) return turn
+    p.lift = { from: { x: p.x, z: p.z, yaw: p.yaw, level: p.level }, to, time: 0 }
+    p.steer = p.lean = 0
+    p.pedalling = false
+    sound('mount', p)
+    return turn + lifting(p, dt)
+  }
+  // The rider and the view go along with the bike.
+  function follow(p, turn) {
+    const { seat } = s
     s.yaw += turn
     p.yaw = wrap(p.yaw)
     if (reduced) p.lean = 0
     s.x = seat.x = p.x
     s.z = seat.z = p.z
-    seat.y = p.y = shown(p.x, p.z, p.level)
+    seat.y = p.y = shown(p.x, p.z, p.level) + (p.raised ?? 0)
     seat.yaw = p.yaw
     seat.exit.x = p.x
     seat.exit.z = p.z
+  }
+  function drive(dt, right, back, fast) {
+    const seat = s.seat, p = seat.cycle
+    bell = max(0, bell - dt)
+    // Simultaneous pickups resolve the same way on both screens.
+    if (friends().some(q => q.cycle?.id === p.id && q.slot < slot())) {
+      if (p.lift) follow(p, setDown(p))
+      seat.exit = beside(p)
+      player.toggleSeat()
+      return true
+    }
+    if (p.lift) {
+      follow(p, lifting(p, dt))
+      return true
+    }
+    if (!right && !back && !p.speed && !p.steer && !p.lean && !p.braking && !p.heave) return false
+    p.swings = false
+    const turn = wriggle(p, dt, right, back, fast) ?? pedal(p, dt, right, back, fast, ground)
+    if (p.heave && !p.swings) {
+      // The wheel comes down again.
+      p.heave = p.heave < .02 ? 0 : p.heave * Math.exp(-9 * dt)
+      p.pitch = p.slope + .07 * p.heave
+    }
+    follow(p, turn)
     return true
   }
 

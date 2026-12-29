@@ -23,7 +23,8 @@ export function fromRack(id, walker) {
 }
 
 export function cycleAt(id, { x, z, yaw }, y) {
-  return { id, x, z, yaw, y, level: y, speed: 0, wheel: 0, crank: 0, steer: 0, lean: 0, pitch: 0, pedalling: false }
+  return { id, x, z, yaw, y, level: y, speed: 0, wheel: 0, crank: 0, steer: 0, lean: 0, pitch: 0, slope: 0, pedalling: false,
+    heave: 0, swings: false, effort: 0, spun: 0 }
 }
 
 // One bicycle length covers three collision probes. A runner can get
@@ -36,6 +37,57 @@ export function footingAt(ground, x, z, yaw, previous) {
   if (abs(front - y) > .29 || abs(back - y) > .29 ||
       ground.stops(x - dx, z - dz, y) || ground.stops(x + dx, z + dz, y)) return
   return { y, pitch: atan((front - back) / wheelbase) }
+}
+
+// Is there room to roll on, forwards (1) or back (-1)?
+export function rolls(ground, { x, z, yaw, level }, way) {
+  for (const d of [.12, .24, .36]) {
+    const at = footingAt(ground, x - way * d * sin(yaw), z - way * d * cos(yaw), yaw, level)
+    if (!at) return false
+    level = at.y
+  }
+  return true
+}
+
+// Feet down, one wheel in the air: the bike turns where it stands. Next to
+// a wall it pivots on the wheel that has no room, and the other swings out.
+export function swing(p, dt, right, ground) {
+  const initial = p.yaw
+  while (dt > 1e-6) {
+    const t = min(dt, .02)
+    dt -= t
+    p.heave += (1 - p.heave) * (1 - Math.exp(-9 * t))
+    const turn = -clamp(right, -1, 1) * 1.8 * p.heave * t
+    p.steer += (-.4 * clamp(right, -1, 1) - p.steer) * (1 - Math.exp(-12 * t))
+    balance(p, 0, t)
+    for (const pivot of [0, .5, -.5, 1, -1]) {
+      const reach = pivot * wheelbase / 2, yaw = p.yaw + turn
+      const x = p.x + reach * (sin(yaw) - sin(p.yaw)), z = p.z + reach * (cos(yaw) - cos(p.yaw))
+      const at = footingAt(ground, x, z, yaw, p.level)
+      if (!at) continue
+      Object.assign(p, { x, z, yaw, level: at.y, slope: at.pitch })
+      break
+    }
+  }
+  p.speed = 0
+  p.pedalling = false
+  p.swings = true
+  p.pitch = p.slope + .07 * p.heave
+  return p.yaw - initial
+}
+
+// The nearest place where the bike stands free and can roll away again.
+// A `side` asks for one where it has turned that way and can go forwards.
+export function freeSpot(ground, { x, z, yaw, level }, open, side = 0) {
+  for (let far = 0; far < 2.5; far += .2) for (let i = 0; i < (far ? 12 : 1); i++) {
+    const a = yaw + PI * i / 6, at = { x: x + far * sin(a), z: z + far * cos(a) }
+    at.level = ground.level(at.x, at.z)
+    if (abs(at.level - level) > .5 || ground.stops(at.x, at.z, at.level) || !open(at)) continue
+    for (let k = 0; k < 12; k++) {
+      at.yaw = yaw + (side ? -side * (k + 1) : (k % 2 ? 1 : -1) * Math.ceil(k / 2)) * PI / 6
+      if (footingAt(ground, at.x, at.z, at.yaw, at.level) && (rolls(ground, at, 1) || !side && rolls(ground, at, -1))) return at
+    }
+  }
 }
 
 // The bars steer immediately, but the rider takes time to shift weight.
@@ -100,7 +152,9 @@ export function pedal(p, dt, right, back, fast, ground) {
       const stop = drag + (4.8 * front.grip + 2.8 * rear.grip) * brake
       p.speed = max(0, speed - max(1.5, stop + hill) * t)
     } else if (speed || push) {
-      p.speed = clamp(speed + (pull - drag - hill) * t, 0, cycleLimit)
+      // Where the hill beats the pedals, push the bike up on foot.
+      const walk = min(1.1 * push, speed + 2.3 * t)
+      p.speed = clamp(max(walk, speed + (pull - drag - hill) * t), 0, cycleLimit)
     }
     const d = (speed + p.speed) * .5 * t
     if (!d) {
@@ -125,7 +179,7 @@ export function pedal(p, dt, right, back, fast, ground) {
     p.x = x
     p.z = z
     p.level = at.y
-    p.pitch = at.pitch
+    p.slope = p.pitch = at.pitch
     p.yaw = yaw
     balance(p, curvature, t)
     distance += d

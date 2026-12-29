@@ -12,14 +12,14 @@ import { woodSpot } from '../src/lakeWoods.js'
 import { terrain, town, visitor } from './land.mjs'
 
 const distance = (p, q) => Math.hypot(p.x - q.x, p.z - q.z)
-function rider(slot = 0) {
+function rider(slot = 0, extra = {}) {
   const { s, player } = visitor(...racks[0])
   const scene = new T.Scene(), show = parked(scene, terrain)
   const heard = [], others = [], sent = [], asked = []
   const play = cyclePlay({ s, player, friends: () => others, slot: () => slot,
     guest: () => slot > 0, send: row => sent.push(row),
     ask: id => asked.push([id, JSON.parse(passOn(JSON.stringify(position(s, player))))]),
-    sound: (kind, p) => heard.push([kind, p.id]), empty() { s.food = null },
+    sound: (kind, p) => heard.push([kind, p.id]), empty() { s.food = null }, ...extra,
   })
   const draw = () => show(s, 0, play)
   function approach(id, side = -1) {
@@ -218,4 +218,108 @@ test('the lake road changes from tarmac to gravel smoothly at different frame ra
   }
   const low = cross(20), high = cross(120)
   assert.ok(distance(low, high) < .15 && Math.abs(low.speed - high.speed) < .05)
+})
+
+// Somebody on the red bike, out on the open street, with something put in their way.
+function street(extra) {
+  const it = rider(0, extra), { s, player, play } = it, open = player.sled.stops
+  it.approach(1)
+  assert.ok(play.mount(1))
+  for (let i = 0; i < 40; i++) play.drive(.05, 0, -1, false)
+  for (let i = 0; i < 40; i++) play.drive(.05, 0, 1, false)
+  play.drive(.05, 0, 0, false)
+  const p = s.seat.cycle, from = { x: p.x, z: p.z, yaw: p.yaw }
+  assert.equal(p.speed, 0)
+  // Metres ahead of where it stopped, and to the right.
+  it.local = (x, z) => [(from.x - x) * Math.sin(from.yaw) + (from.z - z) * Math.cos(from.yaw), (x - from.x) * Math.cos(from.yaw) - (z - from.z) * Math.sin(from.yaw)]
+  it.obstruct = blocks => { player.sled.stops = (x, z, y) => open(x, z, y) || blocks(...it.local(x, z)) }
+  it.go = (seconds, right, back, each = () => {}) => {
+    for (let i = 0; i < seconds * 60; i++) {
+      const { x, z } = p
+      play.drive(1 / 60, right, back, false)
+      assert.ok(distance(p, { x, z }) < .11, 'it never jumps')
+      assert.ok(distance(p, s) === 0 && distance(p, s.seat) === 0)
+      assert.equal(readPosition(JSON.stringify(position(s, player)))?.cycle?.id, 1, 'friends can follow it')
+      each()
+    }
+  }
+  return Object.assign(it, { p, from })
+}
+
+test('stopped by a wall, a rider who keeps pedalling and steers comes round and rides away', () => {
+  for (const right of [-1, 1]) {
+    const { s, p, from, go, obstruct, heard } = street()
+    obstruct(ahead => ahead > .56)
+    heard.length = 0
+    const looked = s.yaw - p.yaw
+    go(3, right, -1, () => assert.ok(!p.lift))
+    assert.ok(distance(p, from) > 1.5, `${distance(p, from).toFixed(2)} m`)
+    assert.ok(Math.abs(Math.sin((s.yaw - p.yaw - looked) / 2)) < .001, 'the view turns with it')
+    assert.deepEqual(heard, [])
+  }
+})
+
+test('pedalling straight at a wall stays put and says once how to turn', () => {
+  let told = 0
+  const { p, from, go, obstruct } = street({ blocked: () => told++ })
+  obstruct(ahead => ahead > .56)
+  go(.3, 0, -1)
+  assert.equal(told, 0)
+  go(2, 0, -1)
+  assert.ok(told === 1 && distance(p, from) < .1 && !p.lift)
+  go(.1, 0, 0)
+  go(1, 0, 1)
+  assert.ok(distance(p, from) > .7 && told === 1)
+})
+
+test('wedged at both ends, the bike is lifted out to a place where it can roll', () => {
+  for (const [right, back] of [[0, -1], [0, 1], [1, 0], [-1, -1]]) {
+    const { p, from, go, obstruct, local, heard, player } = street()
+    const wedge = (ahead, side) => Math.abs(ahead) > .54 && Math.abs(ahead) < .9 && Math.abs(side) < .5 || Math.abs(side) > .1 && Math.abs(side) < .5
+    obstruct(wedge)
+    heard.length = 0
+    let lifted = 0
+    go(1.6, right, back, () => { if (p.lift) lifted++ })
+    assert.ok(lifted > 20 && !p.lift, `${right} ${back}`)
+    assert.deepEqual(heard, [['mount', 1], ['park', 1]])
+    assert.ok(distance(p, from) < 4 && !wedge(...local(p.x, p.z)))
+    assert.ok(footingAt(player.sled, p.x, p.z, p.yaw, p.level))
+  }
+})
+
+test('getting off halfway through a lift sets the bike down where it was going', () => {
+  const { s, p, go, obstruct, play, player } = street()
+  obstruct((ahead, side) => Math.abs(ahead) > .54 && Math.abs(ahead) < .9 && Math.abs(side) < .5 || Math.abs(side) > .1 && Math.abs(side) < .5)
+  for (let i = 0; i < 60 && !p.lift; i++) go(1 / 60, 0, -1)
+  assert.ok(p.lift)
+  go(.2, 0, -1)
+  const { to } = p.lift
+  assert.ok(play.park() && !s.seat)
+  const at = play.left(1)
+  assert.ok(distance(at, to) < 1e-9 && footingAt(player.sled, at.x, at.z, at.yaw, player.sled.level(at.x, at.z)))
+})
+
+test('a parked bike that something now stands on is pulled clear on the way into the saddle', () => {
+  const { s, p, obstruct, play, player, draw } = street()
+  assert.ok(play.park())
+  draw()
+  const at = play.left(1)
+  s.yaw = Math.atan2(s.x - at.x, s.z - at.z)
+  obstruct((ahead, side) => Math.hypot(ahead, side) < .4)
+  assert.equal(play.target()?.id, 1)
+  assert.ok(play.mount(1))
+  const now = s.seat.cycle
+  assert.ok(now !== p && distance(now, at) > .4 && distance(now, at) < 2.5)
+  assert.ok(footingAt(player.sled, now.x, now.z, now.yaw, now.level))
+})
+
+test('whatever height a bike is offered at, it can be mounted', () => {
+  for (const up of [-.69, -.6, .6, .69]) {
+    const { s, player, play, approach } = rider(), { surface } = player
+    approach(1)
+    player.surface = (...at) => surface(...at) + up
+    const offered = !!play.target()
+    assert.equal(play.mount(1), offered, `${up}`)
+    assert.equal(!!s.seat, offered)
+  }
 })

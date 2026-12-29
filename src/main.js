@@ -5962,7 +5962,10 @@ async function start(resumeView, intent, lobby) {
   sledding = sledPlay({ s, player, reduced, indoors, friends: company, slot: mySlot, underfoot: groundAt,
     drawn: underPaws, sound: ambience.forage, puff: snow.puff, splash })
   cycling = cyclePlay({ s, player, reduced, indoors, friends: company, slot: mySlot, underfoot: groundAt,
-    drawn: underPaws, empty: () => putInHand(null), sound: ambience.cycle, guest, ...homeMessages('bikes') })
+    drawn: underPaws, empty: () => putInHand(null), sound: ambience.cycle, guest, ...homeMessages('bikes'),
+    blocked: () => hint('cycleTurn', lastHand() === 'keys'
+      ? tr('A / D — развернуть велосипед на месте', 'A / D turn the bike on the spot')
+      : tr('Стик вбок — развернуть велосипед на месте', 'Stick sideways to turn the bike on the spot'), 4500, 2) })
   // Untouched snow, on land and on the lakes.
   const deepSnow = (x, z) => !indoors(x, z) && (player.waterAt(x, z) ? bareIce(x, z) : !onRink(x, z) && softGround(groundAt(x, z), s.season))
   angels = angelPlay({ s, player, reduced, friends: company, fires: campfire.around, guest,
