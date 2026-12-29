@@ -643,13 +643,24 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     const hit = blocked(x, z)
     if (!hit) return { x, z }
     if (hit === 'edge') return { error: 'Choose a spot inside the outlined area' }
-    for (let r = 1; r <= max; r += r < 12 ? 1 : 2) {
+    const around = (r, room) => {
       for (let i = 0; i < 32; i++) {
         const a = (i * Math.PI) / 16,
           X = x + r * Math.sin(a),
           Z = z - r * Math.cos(a)
-        if (!blocked(X, Z)) return { x: X, z: Z, offset: r }
+        if ((!room || flatRoom(X, Z) === room) && !blocked(X, Z)) return { x: X, z: Z, offset: r }
       }
+    }
+    // A moved chair or an old save can put someone inside the furniture.
+    // Look for a small step in this room before searching across walls.
+    const room = hasStairs && step === flatStep && flatRoom(x, z)
+    if (room) for (let i = 1; i <= 30 && i / 10 <= max; i++) {
+      const at = around(i / 10, room)
+      if (at) return at
+    }
+    for (let r = 1; r <= max; r += r < 12 ? 1 : 2) {
+      const at = around(r)
+      if (at) return at
     }
     return {
       error: hit === 'water' ? 'Choose a spot closer to shore' : 'Choose open ground near the building',

@@ -3,6 +3,7 @@ import { test } from 'node:test'
 import * as THREE from 'three'
 import { wingId, upperOutline } from '../src/novostroyekPlan.js'
 import { eyeHeight, walker } from '../src/walk.js'
+import { standing, walkView } from '../src/walkView.js'
 import { natureMap } from '../src/ambience.js'
 import { neighbourhoodCats } from '../src/cats.js'
 import { pocket } from '../src/pocket.js'
@@ -412,11 +413,17 @@ test('the couches seat a walker and all three beds let one lie down, within the 
     }
     assert.ok(s.seat && s.food === 'buratino' && s.foodLeft === full - 1, name)
     s.food = null
+    const position = standing(s, p)
     assert.ok(p.toggleSeat())
     assert.equal(s.seat, null)
     assert.equal(s.stairStep, flatStep)
     assert.equal(flatRoom(s.x, s.z), room, name)
     assert.ok(!p.start(s.x, s.z, 0, false, false, flatStep).error, name)
+    // A reload while sitting should also leave us in this room.
+    const view = walkView(s, p, { position, lens: 68 })
+    assert.equal(flatRoom(view.x, view.z), room, name)
+    assert.equal(view.stairStep, flatStep, name)
+    assert.ok(!p.start(view.x, view.z, 0, false, false, flatStep).error, name)
   }
   // The study sofa is right behind the passage wall.
   stand(2.8, -1.8, Math.PI / 2)

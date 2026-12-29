@@ -3,8 +3,9 @@ import assert from 'node:assert/strict'
 import * as T from 'three'
 import { apartment } from '../src/apartment.js'
 import { flatBlocked, flatDepth, flatStep } from '../src/flatPlan.js'
-import { halfWidth, stairBay, stairBlocked, stairLocal, stairPoint } from '../src/stairPlan.js'
+import { flatRoom, halfWidth, stairBay, stairBlocked, stairLocal, stairPoint } from '../src/stairPlan.js'
 import { walker } from '../src/walk.js'
+import { walkView } from '../src/walkView.js'
 import { sampler } from '../src/paving.js'
 import { readHeights, readTown } from './townData.mjs'
 
@@ -30,6 +31,39 @@ test('fittings sticking out from the hall, kitchen and balcony stop a walker bef
     assert.ok(distance(x, d, height, dx, dd) < .18, 'visible ' + name)
     assert.ok(flatBlocked(x, d), name)
     assert.ok(!flatBlocked(x - dx * away, d - dd * away), 'clear of ' + name)
+  }
+})
+
+test('a saved walk in a closed corner resumes on usable floor in the same room', () => {
+  const s = { mode: 'walk', season: 1, yaw: 0, pitch: 0 }
+  const H = sampler(readHeights()), p = walker(readTown(), s, true, H, H)
+  for (const [u, d] of [[4.02, -3.32], [3.7, -.94], [.47, 6.51], [3.61, 7.45]]) {
+    const [x, z] = point(u, d)
+    assert.ok(flatBlocked(u, d))
+    const view = walkView(s, p, { position: { x, z, stairStep: flatStep }, lens: 68 })
+    assert.equal(view.stairStep, flatStep)
+    assert.equal(flatRoom(view.x, view.z), flatRoom(x, z))
+    assert.ok(!stairBlocked(view.x, view.z, s, flatStep))
+    assert.ok(Math.hypot(view.x - x, view.z - z) > .1)
+  }
+})
+
+test('three friends joining on the balcony never arrive behind its open door', () => {
+  const [x, z] = point(4.37, 7.28)
+  const s = { x, z, mode: 'walk', season: 1, yaw: 0, pitch: 0 }
+  const H = sampler(readHeights()), p = walker(readTown(), s, true, H, H)
+  s.stairStep = flatStep
+  const host = { x, z, y: p.surface(x, z), yaw: 0 }
+  const arrived = [host]
+  for (const slot of [1, 2, 3]) {
+    const at = p.beside(host, [], slot, 0)
+    assert.equal(at.stairStep, flatStep)
+    assert.ok(flatRoom(at.x, at.z))
+    const [u] = stairLocal(at.x, at.z)
+    if (flatRoom(at.x, at.z) === 'balcony') assert.ok(u - halfWidth > 3.87, 'behind the door')
+    assert.ok(!stairBlocked(at.x, at.z, s))
+    assert.ok(arrived.every(other => Math.hypot(at.x - other.x, at.z - other.z) > .94))
+    arrived.push(at)
   }
 })
 
