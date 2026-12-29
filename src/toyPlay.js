@@ -13,6 +13,7 @@ const spacing = .055, jetStep = spacing / (jetSpeed * 1.04)
 
 export function toyPlay({ s, player, friends = () => [], sound = () => {}, splash = () => {}, impact = () => {}, random = Math.random }) {
   const bubbles = [], drops = [], hits = [], users = new Map(), fresh = { bubbles: [], drops: [] }, at = {}
+  const nextSplash = new Map()
   let now = 0, blown = 0, squirted = 0, soaked = 0, nextPop = 0
   const wide = n => (random() * 2 - 1) * n
   // The water, the ground, a wall, a counter or what is overhead.
@@ -88,8 +89,11 @@ export function toyPlay({ s, player, friends = () => [], sound = () => {}, splas
       const a = random() * 6.28, out = on === 'wall' ? .04 : .35 + .9 * random()
       add(drops, mostDrops, { x: at.x, y: at.y + .02, z: at.z, vx: cos(a) * out - way.vx * .06, vy: .5 + 1.2 * random(), vz: sin(a) * out - way.vz * .06, size: .005 + .006 * random(), born: now + life, life: .16 + .2 * random() })
     }
-    const last = hits.at(-1)
-    if (!last || now + life - last.at > .13) hits.push({ at: now + life, x: at.x, y: at.y, z: at.z, on, by: who })
+    // A short jet can arrive before one already in the air.
+    const due = now + life
+    let i = hits.length
+    while (i && hits[i - 1].at > due) i--
+    hits.splice(i, 0, { at: due, x: at.x, y: at.y, z: at.z, on, by: who })
   }
   function use(who, way, age, eyes, dt) {
     let user = users.get(who)
@@ -125,9 +129,11 @@ export function toyPlay({ s, player, friends = () => [], sound = () => {}, splas
       users.get(p.slot).clock = clock
     }
     for (const who of users.keys()) if (!here.has(who)) users.delete(who)
-    for (let i = hits.length - 1; i >= 0; i--) {
-      if (hits[i].at > now) continue
-      const [hit] = hits.splice(i, 1)
+    while (hits.length && hits[0].at <= now) {
+      // Group splashes from one spray without silencing the other players.
+      const hit = hits.shift(), key = hit.by + ' ' + hit.on
+      if (hit.at < nextSplash.get(key)) continue
+      nextSplash.set(key, hit.at + .13)
       if (hit.on === 'water') splash({ kind: 'bubble', size: .12, x: hit.x, y: hit.y, z: hit.z })
       if (hit.on === 'me') soaked++
       impact(hit)

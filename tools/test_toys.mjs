@@ -253,6 +253,33 @@ test('a thin wall stops water and bubbles even when the tip of the toy is alread
   }
 })
 
+test('a long jet cannot drown out a nearer splash or a friend firing back', () => {
+  const s = { mode: 'walk', x: 0, z: 0, yaw: Math.PI, pitch: -.3, jump: 0, bob: 0, food: 'pistolet', mealAge: swallow.squirt }
+  const friend = { slot: 1, x: 0, y: 0, z: -2.5, yaw: Math.PI, pitch: 0, crouch: 0, food: 'pistolet', eating: true, more: true }
+  const hits = [], toys = toyPlay({ s, player: flat, friends: () => [friend], impact: h => hits.push(h), random: () => .5 })
+  for (let i = 0; i < 40; i++) toys.step(1 / 60)
+  assert.ok(toys.status().soaked > 1)
+  assert.equal(hits[0].by, 1)
+  s.mealAge = Infinity
+  friend.eating = false
+  toys.step(3)
+  assert.equal(hits.at(-1).by, 'me')
+  assert.ok(hits.every((h, i) => !i || h.at >= hits[i - 1].at))
+})
+
+test('turning towards a nearby wall makes a prompt splash and limits repeats', () => {
+  const s = { mode: 'walk', x: 0, z: 0, yaw: 0, pitch: -.4, jump: 0, bob: 0, food: 'pistolet', mealAge: swallow.squirt }
+  const wall = (x, y, z) => z > .45, player = { ...flat, wallAt: wall, snowBlocked: wall }, hits = []
+  const toys = toyPlay({ s, player, impact: h => hits.push(h), random: () => .5 })
+  toys.step(.04)
+  s.yaw = Math.PI
+  s.pitch = 0
+  for (let i = 0; i < 45; i++) toys.step(1 / 60)
+  assert.ok(hits.length >= 4 && hits.length <= 6)
+  assert.ok(hits[0].at < .15)
+  assert.ok(hits.every((h, i) => h.on === 'wall' && (!i || h.at - hits[i - 1].at >= .13)))
+})
+
 test('a friend’s bubbles and water need no messages of their own', () => {
   const friend = { slot: 2, x: 0, y: 0, z: -3, yaw: Math.PI, pitch: 0, crouch: 0, food: 'puzyri', eating: true, more: true }, c = child({}, {}, [friend])
   c.run(3)
