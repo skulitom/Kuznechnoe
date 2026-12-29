@@ -45,8 +45,8 @@ export function evenPace() {
   // `t` is when the friend was there and `now` when we heard of it, in milliseconds. `shown` is
   // how they are drawn at the moment. Says whether their pace can be evened out.
   function hear(p, t, now, shown) {
-    // Older pages do not say when, and sleds have their own way.
-    if (t === undefined || p.ride != null) return clear(), false
+    // Older pages do not say when, and mounted riders already follow a shared moving board.
+    if (t === undefined || p.ride != null || p.play) return clear(), false
     const last = steps.at(-1)
     let start = last, at = t, gap = usual
     if (last) {

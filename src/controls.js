@@ -9,14 +9,14 @@ import { isSled } from './sledPlan.js'
 // Use the prompt the player saw. Opening Controls must never search the
 // world again, draw the item or give away a discovery in Tuesday Again.
 export function controlActivity(s, offer, company, tale) {
-  if (s.seat?.cycle) return 'roam'
+  if (s.seat?.cycle || s.seat?.play) return 'roam'
   if (s.swimming || s.line && s.line.stage !== 'ready') return 'water'
   if (s.climb) return 'climb'
   if (s.ride) return 'winter'
   const { kind, what } = offer ?? {}
   if (kind === 'cast' || kind === 'fish') return 'water'
   if (kind === 'rope' || kind === 'edge' || kind === 'tin') return 'climb'
-  if (kind === 'cycle' || kind === 'bar') return 'roam'
+  if (kind === 'cycle' || kind === 'bar' || kind === 'playground') return 'roam'
   if (['help', 'pal', 'belay', 'aidFriend'].includes(kind) || kind === 'strand' && what?.act === 'rescue') return 'company'
   if (['sled', 'downhill', 'snow', 'lump', 'cleats'].includes(kind) || kind === 'footwear' && offer.subject !== 'bog') return 'winter'
   if (['animal', 'plant', 'hearth', 'leaf', 'burs'].includes(kind)) return 'wild'
@@ -161,11 +161,18 @@ export function controlSheet({ icon, touch, mode, pad = false, tale = false, map
           'Ride a bicycle outside Solnishko. Push the stick forward to pedal, sideways to steer or back to brake. Pull back again to reverse. If you get stuck, push it sideways to turn on the spot.')
         : tr('У «Солнышка» нажмите E у велосипеда, чтобы сесть или слезть. W — крутить педали, Shift — быстрее, A/D — рулить, S — тормозить, ещё раз S — откатиться. Застряли — стойте и держите A/D: велосипед развернётся на месте. ЛКМ — звонок.',
           'Press E by a bicycle outside Solnishko to ride or park. W pedals, Shift goes faster, A/D steer and S brakes. Press S again to reverse. If you get stuck, stop and hold A/D to turn on the spot. Click to ring the bell.'),
+      touch || pad
+        ? tr('На площадке выберите сиденье или лестницу горки. Стик вперёд — раскачиваться, назад — тормозить, вбок — крутить карусель. С земли можно подтолкнуть друга.',
+          'Pick a seat or the slide ladder. Push the stick forward to pump, back to brake or sideways to spin. From the ground, give a friend a push.')
+        : tr('Нажмите E у сиденья или лестницы горки. W — раскачиваться, S — тормозить, A/D — крутить карусель. E — слезть. С земли нажмите E у занятых качелей, чтобы подтолкнуть друга.',
+          'Press E by a seat or slide ladder. Hold W to pump, S to brake or A/D to spin. E gets you off. Stand by an occupied swing and press E to give a friend a push.'),
       tr('На пляже Окунёвки есть турник: повисните и подтягивайтесь. Сделайте шаг, чтобы отпустить.', 'There are pull-up bars on Okunovka beach. Hang on and pull yourself up, then take a step to let go.'),
       tr('В посёлке спрятаны три баллончика краски.', 'Three cans of spray paint are hidden around town.'),
     ]],
     ['home', tr('Дома', 'At home'), 'home-tea', 'tap', [
       tr('В магазинах можно купить еду и напитки: посмотрите на полку, потом съешьте или выпейте покупку где угодно.', 'You can buy food and drinks in the shops: look at a shelf, then eat or drink wherever you like.'),
+      tr('За игрушками загляните в «Умку» или на второй этаж «Солнышка». В кондитерской у двери стоят букеты для друзей.',
+        'Find toys at Umka and upstairs at Solnishko. Pick up roses for a friend by the sweet shop door.'),
       tr('В квартире на Новостроек, 4 посмотрите на плиту. Если в рюкзаке есть продукты для нескольких блюд, выберите, что приготовить. У чайника можно наполнить термос.',
         'Face the stove at 4 Novostroyek. If your ingredients make several dishes, choose what to cook. Refill your thermos at the kettle.'),
       tr('В той же квартире работают телевизор и компьютер: порисуйте или сыграйте в «Сапёра».', 'The TV and the computer in the same flat both work: draw a picture or play Minesweeper.'),

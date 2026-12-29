@@ -1,4 +1,5 @@
 import { readGrip, writeGrip, writePress } from './gripPlan.js'
+import { readNudge, readPlay, writeNudge, writePlay } from './ridePose.js'
 import { readCycle, writeCycle } from './cyclePose.js'
 import { canSet, sharedDial, validDial } from './dialPlan.js'
 import { reach, strandKind } from './strandTools.js'
@@ -81,7 +82,7 @@ const warmMark = s => story() && s.thermal?.drink === 'cold' && s.thermal.left >
 // the steps. Compare crouching at the same threshold a partner sees on receipt.
 export function poseActions() {
   let hand, stance, seat, using, pet, hurts, hat, helmet, packedHelmet, top, bottom, breakfast
-  let gear, pack, receiver, torch, portions, warm, offer, offerTo
+  let gear, pack, receiver, torch, portions, warm, offer, offerTo, pumping, pushing
   return (s, player, item) => {
     const next = s.onShoulders ? 'shoulders' : s.swimming ? round(s.crouch) >= .55 ? 'dipped' : 'swimming' : player.climbing ? 'climbing' :
       s.jump > .03 ? 'jumping' : round(s.crouch) >= .55 ? 'crouched' : 'standing'
@@ -91,11 +92,13 @@ export function poseActions() {
       s.finds ? s.eating < eatTime || s.blowing < blowTime : false, sore = soreness(s)
     const visible = s.canvas ? 'coat' : s.top, mat = breakfastMark(s)
     const worn = gearMark(s), radio = radioMark(s), heat = warmMark(s)
-    const changed = gear !== worn || pack !== s.pack || receiver !== radio || torch !== s.flashlight || portions !== s.foodLeft || warm !== heat ||
+    const changed = pumping !== s.seat?.play?.input || pushing !== s.nudge?.seq || gear !== worn || pack !== s.pack || receiver !== radio || torch !== s.flashlight || portions !== s.foodLeft || warm !== heat ||
       offer !== s.offer || offerTo !== s.offerTo || item !== hand || next !== stance || seat !== s.seat || use !== using || pet !== s.petting || sore !== hurts ||
       hat !== s.hat || helmet !== s.helmet || packedHelmet !== s.packedHelmet || top !== visible || bottom !== s.bottom || mat !== breakfast
     offer = s.offer
     offerTo = s.offerTo
+    pumping = s.seat?.play?.input
+    pushing = s.nudge?.seq
     gear = worn
     pack = s.pack
     receiver = radio
@@ -169,13 +172,13 @@ export function dressPosition(step, s) {
 }
 
 export function position(s, player) {
-  const cycle = s.seat?.cycle
+  const cycle = s.seat?.cycle, play = s.seat?.play
   const b = breakfastMark(s)
   return dressPosition({
     x: round(s.x),
     z: round(s.z),
     // Off a seat, share the actual height of the soles in the snow.
-    y: round(s.climb ? s.climb.y : s.seat && (s.ride || s.seat.snow || cycle) ? s.seat.y : player.surface(s.x, s.z) + s.jump + (s.snowLift || 0)),
+    y: round(s.climb ? s.climb.y : s.seat && (s.ride || s.seat.snow || cycle || play) ? s.seat.y : player.surface(s.x, s.z) + s.jump + (s.snowLift || 0)),
     yaw: round(Math.atan2(Math.sin(s.yaw), Math.cos(s.yaw))),
     pitch: round(s.pitch),
     crouch: round(s.crouch),
@@ -185,9 +188,11 @@ export function position(s, player) {
     // their own it is whoever they hold on to.
     ...(s.ride && s.seat && { ride: s.ride.at, ...(s.ride.disc && { disc: true }), ...(s.ride.lean && { lean: s.ride.lean }), ...(s.ride.heels && { heels: true }), ...(s.ride.pushing && { feet: true }) }),
     ...(cycle && { cycle: writeCycle(cycle) }),
+    ...(play && { play: writePlay(play) }),
+    ...(s.nudge && !s.seat && { nudge: writeNudge(s.nudge) }),
     ...(s.pull > .1 && { pull: Math.round(4 * s.pull) / 4 }),
-    // Climbers and cyclists have their hands full.
-    ...(s.fling < Infinity && s.finds !== 'burs' || s.climb || cycle ? {} : held(s)),
+    // Climbers and riders have their hands full.
+    ...(s.fling < Infinity && s.finds !== 'burs' || s.climb || cycle || play ? {} : held(s)),
     ...(s.busy && { busy: s.busy }),
     ...(s.use && { use: writeUse(s.use) }),
     ...(story() && s.seat?.woken && s.seat.lying && { woken: true }),
@@ -265,7 +270,13 @@ export function readPosition(raw, short, relayed = false) {
     } else if (p.cycle && !pose.low) {
       const cycle = readCycle(p.cycle)
       if (cycle) pose.cycle = cycle
+    } else if (p.play && !pose.low) {
+      const play = readPlay(p.play, pose)
+      if (play) pose.play = play
     }
+  } else if (p.nudge) {
+    const push = readNudge(p.nudge, pose)
+    if (push) pose.nudge = push
   }
   if (p.lens === true) {
     pose.lens = true
@@ -410,7 +421,7 @@ export function passOn(raw, pose = readPosition(raw)) {
   if (breakfastDay) out.b = breakfastDay * 4 + breakfast
   if (warm) out.w = 1
   if (hideRound) out.h = hideRound
-  for (const key of ['can', 'cracker', 'finds', 'food', 'apparel', 'line', 'use', 'cycle', 'top', 'bottom']) if (key in out) out[key] = sent[key]
+  for (const key of ['can', 'cracker', 'finds', 'food', 'apparel', 'line', 'use', 'cycle', 'play', 'nudge', 'top', 'bottom']) if (key in out) out[key] = sent[key]
   if (pose.pot) {
     out.pot = sent.pot
     if (pose.pot.ready) out.ready = true
@@ -429,6 +440,8 @@ function changedAction(a, b) {
   if (gearMark(a) !== gearMark(b)) return true
   // A sled turns under whoever sits on it, so only sitting down and getting up count.
   if (!!a.cast !== !!b.cast || a.cycle?.id !== b.cycle?.id) return true
+  if (a.play?.key !== b.play?.key || a.play?.seat !== b.play?.seat ||
+      a.play?.input !== b.play?.input || a.nudge?.seq !== b.nudge?.seq) return true
   if ((a.crouch >= .55) !== (b.crouch >= .55) || !!a.sparkTime !== !!b.sparkTime || (a.seatYaw == null) !== (b.seatYaw == null)) return true
   for (const key of actionKeys) if (a[key] !== b[key]) return true
   return false

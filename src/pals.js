@@ -22,7 +22,7 @@ const emptyHanded = p => !heldItem(p) && !(p.pot && p.swimming)
 // Shared by offers of an item and the moment hands or bottles touch.
 function inReach(s, player, friend, reach = palReach) {
   if (!friend || s.mode !== 'walk' || s.hid || s.swimming || s.jump || s.onShoulders || player.climbing ||
-      s.ride || s.seat?.lying || s.seat?.cycle || s.hang || s.sparkTime || s.crackerLit > 0 ||
+      s.ride || s.seat?.lying || s.seat?.cycle || s.seat?.play || s.hang || s.sparkTime || s.crackerLit > 0 ||
       friend.hid || friend.swimming || friend.jumping || friend.onShoulders || friend.climbing ||
       friend.ride != null || friend.lying || friend.cycle || friend.busy === 'away' || friend.busy === 'map') return false
   const { x, y, z } = friend.told ?? friend

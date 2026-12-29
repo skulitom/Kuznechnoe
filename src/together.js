@@ -52,7 +52,7 @@ const inHand = p => p.food || heldItem(p)
 // Hanging, climbing and cooking come as lists and objects, new ones with every pose.
 const same = (a, b) => a === b || typeof a === 'object' && JSON.stringify(a) === JSON.stringify(b)
 
-export function together({ lobby, journal, bagSaved, keepSky, watch, world, s, player, ground, indoors = () => false, sketch, sledding = () => {}, ropes, belaying, dialog, modal, icon, tell, startHost, travel, reduced, points, invalidate, onConditions, onThrow, onPaint, nextPaint, onBlast, onLightning, darkness, onDark, onDawn = turn => turn(), onWake, onTown = () => {}, onRocket, onCracker, onSound, onSign, onAid, onHandoff, onShowHandoff, onBur, onStick, onBlow, onFeed, onReserve, onPickup, onReturn, onThing, onSpark, onTV, onFire, fires, heavy, angels, summits, walked = () => null, onTrail, trailNow, tea, home = () => ({}), doing = () => null, onWords, chatCovered, onNear = () => {}, letGo, lockMouse }) {
+export function together({ lobby, journal, bagSaved, keepSky, watch, world, s, player, ground, indoors = () => false, sketch, playground = () => {}, sledding = () => {}, ropes, belaying, dialog, modal, icon, tell, startHost, travel, reduced, points, invalidate, onConditions, onThrow, onPaint, nextPaint, onBlast, onLightning, darkness, onDark, onDawn = turn => turn(), onWake, onTown = () => {}, onRocket, onCracker, onSound, onSign, onAid, onHandoff, onShowHandoff, onBur, onStick, onBlow, onFeed, onReserve, onPickup, onReturn, onThing, onSpark, onTV, onFire, fires, heavy, angels, summits, walked = () => null, onTrail, trailNow, tea, home = () => ({}), doing = () => null, onWords, chatCovered, onNear = () => {}, letGo, lockMouse }) {
   let mode = 'idle', pass, guestCode = '', host = false, last
   let waving = 0, reply = 0, alone
   // Friends who come back after a refresh are not announced one by one.
@@ -188,7 +188,7 @@ export function together({ lobby, journal, bagSaved, keepSky, watch, world, s, p
   // Whether anybody stands on the shoulders of someone at this spot.
   const carries = p => [s, ...others].some(q => q !== p && q.onShoulders && Math.hypot(q.x - p.x, q.z - p.z) < 1)
   function busy() {
-    return s.swimming || player.climbing || world.cats.petting || s.binoculars || !!s.seat?.cycle
+    return s.swimming || player.climbing || world.cats.petting || s.binoculars || !!s.seat?.cycle || !!s.seat?.play
   }
   function wave() {
     if (s.mode !== 'walk' || modal.open || waving || busy() || greetings.includes(s.offer) || s.handoff) return
@@ -1730,7 +1730,7 @@ export function together({ lobby, journal, bagSaved, keepSky, watch, world, s, p
             const other = participant(entry.greeting?.other ?? p.upTo)
             there = { ...there, up, palAim: palAim(p, other), strikeAge: entry.greeting ? strikeTime - entry.strike : Infinity }
           }
-          entry.avatar.update(even ? { ...there } : sledding()?.shown(p) ?? there, dt, p.slot, camera, false, wavePose(entry.incoming, reduced) ?? (entry.five ? { lift: entry.five, swing: 0, five: true } : null), entry.pickup, points.arm(p.slot), age, p.pet == null ? null : world.cats.at(p.pet), entry.strike ? Math.sin(Math.PI * entry.strike / strikeTime) : 0, heavy().hands(p) ?? belaying()?.hands(p, entry.avatar.root.position) ?? home().sofa?.hands(p) ?? home().tape?.hands(p) ?? home().snow?.hands(p) ?? sledding()?.pushing(p) ?? null, even ? 0 : entry.every, near(p, camera, entry))
+          entry.avatar.update(even ? { ...there } : playground()?.shown(p) ?? sledding()?.shown(p) ?? there, dt, p.slot, camera, false, wavePose(entry.incoming, reduced) ?? (entry.five ? { lift: entry.five, swing: 0, five: true } : null), entry.pickup, points.arm(p.slot), age, p.pet == null ? null : world.cats.at(p.pet), entry.strike ? Math.sin(Math.PI * entry.strike / strikeTime) : 0, heavy().hands(p) ?? belaying()?.hands(p, entry.avatar.root.position) ?? home().sofa?.hands(p) ?? home().tape?.hands(p) ?? home().snow?.hands(p) ?? sledding()?.pushing(p) ?? null, even ? 0 : entry.every, near(p, camera, entry))
           if (entry.avatar.reacting && camera && !p.hid &&
               (s.x - p.x) * Math.sin(s.yaw) + (s.z - p.z) * Math.cos(s.yaw) > -.45) s.friendMotion = true
           if (plain(p) && (entry.moving > 0 || p.sparkTime || p.lit || p.eating || p.blowing || p.pet != null)) invalidate()

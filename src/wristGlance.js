@@ -4,7 +4,7 @@ import { watchLights } from './watchPlan.js'
 
 function busy(s) {
   return s.mode !== 'walk' || s.target || s.binoculars || s.wave || s.tear ||
-    s.hang || s.climb || s.press || s.ride || s.seat?.cycle || s.guard || s.help
+    s.hang || s.climb || s.press || s.ride || s.seat?.cycle || s.seat?.play || s.guard || s.help
 }
 
 // A tap gives enough time to read the watch. Holding T leaves the wrist up.

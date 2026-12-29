@@ -841,7 +841,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     crossingUp = !!s.strandSpan
     soft?.reset()
     stop()
-    s.seat = s.seatMotion = s.hang = s.climb = s.press = leapt = null
+    s.nudge = s.seat = s.seatMotion = s.hang = s.climb = s.press = leapt = null
     s.arms = 1
     s.limp = 0
     brink = false
@@ -1054,7 +1054,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     if (!seat && s.seat.wait > 0) return true
     const destination = seat || s.seat.exit
     // A bench is good for a sore knee.
-    const { stairStep } = s, level = roofY, limp = seat ? 0 : s.limp
+    const { stairStep } = s, level = seat?.play || s.seat?.play ? -Infinity : roofY, limp = seat ? 0 : s.limp
     glide((seat || s.seat).lying ? 0.85 : 0.42, () => {
       reset()
       s.limp = limp

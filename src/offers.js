@@ -107,6 +107,9 @@ export function actionPrompt(s, find, shelf, missing) {
     if (shown?.kind === 'discard' || current?.kind === 'discard') {
       if (shown?.kind !== current?.kind || shown.what !== current.what || shown.at !== current.at) return
     }
+    // A friend can sit down while a hand reaches for a moving board.
+    // Do not turn that press into a push or steal it for the next seat.
+    if (shown?.kind === 'playground' && shown.at && !sameOffer(shown, current)) return
     if (shown?.kind === 'seat' && shown.what.chair && shown.at && !sameOffer(shown, current)) return
     // A second friend can cross the reticle between a paint and a tap.
     // Poses change continuously, but the visit belongs to this player.
@@ -135,7 +138,7 @@ function tappable(offer) {
   if (!offer?.at || !offer.what) return false
   if (offer.kind === 'fixture' || offer.kind === 'discard') return true
   const { kind, what, id } = offer
-  return objects.has(kind) || kind === 'cycle' || kind === 'seat' || kind === 'lamp' || kind === 'carbonDoor' || kind === 'direct' || kind === 'samovar' || kind === 'teaLift' || kind === 'coachGlass' || kind === 'loadHatch' || kind === 'siding' ||
+  return objects.has(kind) || kind === 'playground' || kind === 'cycle' || kind === 'seat' || kind === 'lamp' || kind === 'carbonDoor' || kind === 'direct' || kind === 'samovar' || kind === 'teaLift' || kind === 'coachGlass' || kind === 'loadHatch' || kind === 'siding' ||
     kind === 'action' && what === 'pickup' && id != null
 }
 
@@ -166,6 +169,10 @@ export function sameOffer(first, next) {
   if (first.kind === 'fixture') {
     const a = first.what, b = next.what
     return a.act === b.act && a.index === b.index && a.open === b.open && a.out === b.out
+  }
+  if (first.kind === 'playground') {
+    const a = first.what, b = next.what
+    return a.key === b.key && a.seat === b.seat && a.act === b.act && a.slot === b.slot
   }
   if (first.kind === 'cycle') return first.what.id === next.what.id
   if (first.kind === 'coachGlass') return first.what === next.what && first.act === next.act && first.seat === next.seat

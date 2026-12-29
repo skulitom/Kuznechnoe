@@ -74,6 +74,8 @@ import './inspectHeld.css'
 import { freezeSummary, tune, tuning, tuningRange, tuningSheet, tuningTabs } from './tuning.js'
 import { dialoguePanel, dialogueTitle } from './dialoguePanel.js'
 import { fishPlay } from './fishing.js'
+import { playgrounds } from './playgrounds.js'
+import { rides } from './ridePlan.js'
 import { cyclePlay } from './cycling.js'
 import { sledPlay } from './sledding.js'
 import { ropePlay } from './ropes.js'
@@ -204,6 +206,10 @@ import {
   Bird,
   Check,
   Bike,
+  FerrisWheel,
+  ArrowDownRight,
+  MoveVertical,
+  RockingChair,
   Fish,
   LoaderCircle,
   Sparkles,
@@ -720,7 +726,7 @@ let player,
   remedy,
   paperwork,
   seeds,
-  meals, toys, poppers, fishing, sledding, cycling, ropes, loose,
+  meals, toys, poppers, fishing, sledding, cycling, playground, ropes, loose,
   kitchen,
   tea,
   music,
@@ -986,7 +992,7 @@ function toggleLaser() {
   if (s.mode !== 'walk' || !bag.craftGrade('laser') || turningDay || friends.waiting) return false
   if (s.laserOn) releasePocketItem('laser')
   else {
-    if (world.cats.petting || s.tapes || s.seat?.cycle || s.seat?.snow || player.climbing || s.hold || tosses.charging) {
+    if (world.cats.petting || s.tapes || s.seat?.cycle || s.seat?.play || s.seat?.snow || player.climbing || s.hold || tosses.charging) {
       tell(tr('Сначала освободите руки.', 'Free your hands first.'))
       return false
     }
@@ -1480,6 +1486,7 @@ function fly(to) {
 // A map can cover the current walk without starting a new one. Keep the
 // walker's own seat, footing and camera while dismissing the old controls.
 function leave({ keepWalk = false } = {}) {
+  if (!keepWalk && s.seat?.play) playground.leave()
   if (!keepWalk && s.seat?.cycle) cycling.park()
   views.remember(player)
   if (phone?.isOpen() || readingRailMap() || readingNotebook() || usingComputer()) modal.close()
@@ -2107,6 +2114,7 @@ function pickupTarget() {
 }
 const selection = handHistory(s, bag)
 function putInHand(item, pickup, origin, temporary = false) {
+  if (item && s.seat?.play) playground.leave()
   if (item && s.seat?.cycle) cycling.park()
   if (s.binoculars) lowerLens()
   friends.stopWave()
@@ -2208,7 +2216,7 @@ function releasePocketItem(id) {
   if (selection.temporary === id) finishTool()
 }
 const canUseTool = () => canThrow() && !turningDay && !s.crackerLit && !tosses.charging &&
-  !(s.fling < Infinity) && !s.tapes && !underMe() && !s.seat?.cycle
+  !(s.fling < Infinity) && !s.tapes && !underMe() && !s.seat?.cycle && !s.seat?.play
 // E may use a tool from any pocket. Never interrupt an ongoing action or
 // replace the player's selection just to display a prompt.
 function canUsePocketTool(id) {
@@ -2581,6 +2589,11 @@ function shelfOffer() {
 }
 const providers = [
   () => {
+    const what = playground?.target()
+    if (!what || !handsAvailable()) return
+    return located('playground', what, what, .39)
+  },
+  () => {
     const what = cycling?.target()
     return what && located('cycle', what, what, .24)
   },
@@ -2825,6 +2838,7 @@ function pocketCast() {
 function offer() {
   if (s.mode !== 'walk' || !player) return
   if (s.seat?.wagon) return siding.target()
+  if (s.seat?.play) return { kind: 'playground', what: { act: 'off', key: s.seat.play.key }, off: 0 }
   if (s.seat?.cycle) return { kind: 'cycle', what: 'park', off: 0 }
   // With a cushion of the sofa in both arms there is only one thing to do.
   if (fort?.carrying()) {
@@ -3289,6 +3303,24 @@ function interact(expected, picked) {
     useRod()
     if (fishing.line.stage === 'swing') fishing.release()
     prompt.clear()
+    return
+  }
+  if (kind === 'playground') {
+    if (!playground.use(what)) return refuse()
+    if (what.act === 'push') reachOut()
+    else standStill()
+    friends.moved()
+    prompt.clear()
+    syncJump()
+    el('status').hidden = true
+    if (s.seat?.play && !rides[what.key].track) {
+      const spin = what.key === 'roundabout'
+      hint('ride', lastHand() === 'keys'
+        ? spin ? tr('A / D — крутить · S — тормоз', 'A / D spin · S brake')
+          : tr('W — раскачиваться · S — тормоз', 'W pump · S brake')
+        : spin ? tr('Стик вбок — крутить, назад — тормоз', 'Stick sideways to spin, back to brake')
+          : tr('Стик вперёд — раскачиваться, назад — тормоз', 'Stick forward to pump, back to brake'), 4700, 2)
+    }
     return
   }
   if (kind === 'cycle') {
@@ -3867,6 +3899,15 @@ function takeFind({ id, day }, origin) {
   take(id, { [id]: 1 }, origin)
 }
 function actionLabel(here, menu = false) {
+  if (here.kind === 'playground') {
+    const { key, act } = here.what, kind = rides[key].kind
+    if (act === 'off') return [tr('Слезть', 'Get off'), Footprints]
+    if (act === 'push') return [kind === 'swing' ? tr('Подтолкнуть качели', 'Push swing') : tr('Раскрутить карусель', 'Spin roundabout'), HandHelping]
+    if (kind === 'slide') return [tr('Скатиться с горки', 'Ride slide'), ArrowDownRight]
+    if (kind === 'swing') return [tr('Сесть на качели', 'Ride swing'), RockingChair]
+    if (kind === 'seesaw') return [act === 'join' ? tr('Сесть напротив', 'Join seesaw') : tr('Сесть на балансир', 'Ride seesaw'), MoveVertical]
+    return [act === 'join' ? tr('Сесть рядом', 'Join roundabout') : tr('Сесть на карусель', 'Ride roundabout'), FerrisWheel]
+  }
   if (here.kind === 'cast')
     return [here.what === 'ice' ? tr('Опустить леску в лунку', 'Lower the line') : tr('Забросить удочку', 'Cast the line'), FishIcon, { item: rodId }]
   if (here.kind === 'fish') {
@@ -3932,7 +3973,7 @@ function syncDoor() {
   const button = el('shopDoor')
   const here = prompt.update(performance.now()), is = kind => here?.kind === kind && here.what
   context.sync(here)
-  const cycle = is('cycle'), fixture = is('fixture')
+  const cycle = is('cycle'), play = is('playground'), fixture = is('fixture')
   if (cycle && cycle !== 'park') ambience.expectCycle()
   const action = is('action'), pickup = here?.id, cat = is('cat'), beast = is('animal'), secret = is('secret'), bin = is('bin'), plant = is('plant'), hearth = is('hearth'), ware = is('ware'),
     dish = is('dish'), cuppa = is('tea'), tape = is('tape'), build = is('fort'), light = is('lamp'), wet = is('water'), duty = is('duty'), seat = is('seat'), bed = is('bed'), bar = is('bar'), edge = is('edge'), rope = is('rope'), belay = is('belay'), burs = is('burs'), snowy = is('snow'), pal = is('pal'), help = is('help'), find = is('find'), tin = is('tin'), strip = is('strip'), paw = is('paw'), load = is('heavy'), slippery = is('fish'), lift = is('sled'), soothing = is('leaf'), feeding = is('seeds')
@@ -3954,7 +3995,7 @@ function syncDoor() {
   else button.removeAttribute('title')
   button.classList.toggle('pet', !!cat || !!beast || !!secret)
   button.classList.toggle('switch', !!secret)
-  button.classList.toggle('bench', !!cycle || !!seat || !!bed || !!bar || !!edge || !!rope || !!belay || !!snowy || !!lift)
+  button.classList.toggle('bench', !!cycle || !!play || !!seat || !!bed || !!bar || !!edge || !!rope || !!belay || !!snowy || !!lift)
   button.classList.toggle('seated', !!s.seat)
   if (!ware) delete button.dataset.ware
   const pair = is('shoes'), garment = is('garment')
@@ -4530,7 +4571,7 @@ function useLens(keepHeld = false) {
 // With nothing in hand, a click points at what you see for everyone on the walk.
 function point(aim) {
   const grade = s.laserOn ? bag.craftGrade('laser') : 0
-  if (grade && (s.hold || player.climbing || s.seat?.cycle || s.seat?.snow)) return
+  if (grade && (s.hold || player.climbing || s.seat?.cycle || s.seat?.play || s.seat?.snow)) return
   if (!points.point(aim, grade)) return
   if (!grade && s.neural) bag.learn('marker')
   friends.stopWave()
@@ -4542,6 +4583,7 @@ function point(aim) {
 function primaryAction(aim) {
   if (!canThrow() || s.fling < Infinity) return
   if (s.paper || s.apparel) return examine()
+  if (s.seat?.play) return playground.press()
   if (s.seat?.cycle) {
     if (cycling.ring()) {
       world.residents.bell(s)
@@ -5069,7 +5111,7 @@ function navigate(groundStep, preview) {
         const empty = !heldItem(s), locked = document.pointerLockElement === canvas
         if (!spark) primaryAction(locked ? undefined : null)
         if (modal.open) return
-        points = empty && !heldItem(s) && !s.seat?.cycle
+        points = empty && !heldItem(s) && !s.seat?.cycle && !s.seat?.play
         if (document.pointerLockElement === canvas) return
         lockMouse()
       } else layer.setPointerCapture(e.pointerId)
@@ -5169,7 +5211,8 @@ function navigate(groundStep, preview) {
   function jumpOrStand() {
     // The view from a bench can include food, a friend or the lake.
     // Space still means stand, even when E has a different job.
-    if (s.seat && !s.seat.cycle && !s.seat.wagon && !s.ride && !s.seat.snow) player.toggleSeat(friends.others)
+    if (s.seat?.play) { playground.leave(); friends.moved(); prompt.clear() }
+    else if (s.seat && !s.seat.cycle && !s.seat.wagon && !s.ride && !s.seat.snow) player.toggleSeat(friends.others)
     else if (s.seat) interact()
     else if (!belaying?.clings()) player.jump()
     syncJump()
@@ -5577,7 +5620,7 @@ function navigate(groundStep, preview) {
   window.addEventListener('pointermove', e => { if (padded && (nudged += Math.abs(e.movementX) + Math.abs(e.movementY)) > 80) playWith(false) }, true)
   const walk = walkFrame({
     s, reduced, surfaces: world?.surfaces, player, friends, ambience, bag, teacher, outing, dialLevel: () => dial?.level(),
-    heavy, snowmen, belaying, sledding, cycling, helping, climbing, groundStep,
+    heavy, snowmen, belaying, sledding, cycling, playground, helping, climbing, groundStep,
     stepped() {
       touch.stepped()
       if (syncJump.shown !== thumbs()) syncJump()
@@ -5963,6 +6006,9 @@ async function start(resumeView, intent, lobby) {
   treads = sandPrints(s, player, groundAt)
   sledding = sledPlay({ s, player, reduced, indoors, friends: company, slot: mySlot, underfoot: groundAt,
     drawn: underPaws, sound: ambience.forage, puff: snow.puff, splash })
+  playground = playgrounds({ s, player, H, hinges: world?.hinges, friends: company, slot: mySlot,
+    empty: () => putInHand(null),
+    blocked: () => hint('seatTaken', tr('Здесь уже сидят', 'That seat is taken'), 2200, 2) })
   cycling = cyclePlay({ s, player, reduced, indoors, friends: company, slot: mySlot, underfoot: groundAt,
     drawn: underPaws, empty: () => putInHand(null), sound: ambience.cycle, guest, ...homeMessages('bikes'),
     blocked: () => hint('cycleTurn', lastHand() === 'keys'
@@ -6133,7 +6179,7 @@ async function start(resumeView, intent, lobby) {
     sketch,
     doing: () => doingNow({ hidden: document.hidden, mode: s.mode, dialog: modal.open && (['railMap', 'computer', 'phone'].find(kind => modal.classList.contains(kind)) ?? 'page'),
       page: phone.page, belt: belt.opened, menu: menuOpen(), fov: s.fov, lens: s.binoculars, moving: Math.hypot(player.velocity().x, player.velocity().z) > .3 }),
-    world, s, player, indoors, sledding: () => sledding, ropes: () => ropes, belaying: () => belaying, dialog, modal, icon, tell, startHost, travel, reduced, points,
+    world, s, player, indoors, playground: () => playground, sledding: () => sledding, ropes: () => ropes, belaying: () => belaying, dialog, modal, icon, tell, startHost, travel, reduced, points,
     onHandoff: (text, slot) => handoff?.receive(text, slot),
     onShowHandoff: (text, from, to) => handoff?.show(text, from, to),
     onAid(what, friend, token) {
@@ -6731,6 +6777,7 @@ async function start(resumeView, intent, lobby) {
         following: finder.current(),
         sledding: sledding.status(),
         cycling: cycling.status(),
+        playground: playground.status(),
         ropes: ropes.status(),
         belay: belaying.status(),
         kitchen: kitchen.status(),
