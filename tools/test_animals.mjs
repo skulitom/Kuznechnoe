@@ -7,6 +7,7 @@ import { onHand, wildlife } from '../src/animals.js'
 import { animalRig, bodies, stillness } from '../src/animalPose.js'
 import { animalGeometry, restOf } from '../src/animalModel.js'
 import { animalView } from '../src/animalView.js'
+import { programKind } from '../src/warmUp.js'
 import { along, herdAt, herdMiddle, herdSize, herdSpot, roundLength, roundTime, drivePace } from '../src/herdPlan.js'
 import { play } from '../src/gameMode.js'
 import { food } from '../src/foodPlan.js'
@@ -429,6 +430,23 @@ test('an elk lifts its head, then goes off between the trees and is gone for the
   run(60)
   assert.equal(wild.list.length, 0)
 })
+test('a hidden hare prepares the coat of the first animal to come out at dusk', () => {
+  const scene = new T.Scene(), camera = new T.PerspectiveCamera(), draw = animalView(scene, () => {}, false)
+  const [hare, shadows] = draw.prepare()
+  assert.ok(hare.isSkinnedMesh && shadows.isInstancedMesh)
+  assert.ok(!hare.visible && !shadows.visible)
+  const animal = { x: 0, y: 0, z: -3, size: 1, yaw: 0, pitch: 0, seed: 1, seen: 1, pose: stillness() }
+  draw({ list: [{ ...animal, kind: 'hedgehog', id: 1 }] }, camera, 0)
+  const other = hare.parent.children.find(o => o.isSkinnedMesh && o.visible)
+  assert.ok(other && other !== hare && shadows.visible)
+  assert.equal(programKind(other), programKind(hare))
+  assert.equal(other.material.customProgramCacheKey(), hare.material.customProgramCacheKey())
+  draw({ list: [{ ...animal, kind: 'hare', id: 2 }] }, camera, 1)
+  assert.ok(hare.visible && !other.visible)
+  assert.equal(draw.prepare()[0], hare)
+  assert.ok(hare.visible)
+})
+
 test('on the way to an animal its body is shaped a little in every frame, and at once after a jump', t => {
   let clock = 0, time = 0
   t.mock.method(performance, 'now', () => ++clock)

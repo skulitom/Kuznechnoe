@@ -112,6 +112,11 @@ export async function wildlifeScene({
   }
   return {
     wildlife: { fox, snakes, insects, dragonflies, glowworms, crickets, birds, animals },
-    showWildlife, prepareGlowworms: showGlowworms.prepare,
+    showWildlife,
+    prepareWildlife(withGlowworms) {
+      const samples = showAnimals.prepare()
+      if (withGlowworms) samples.push(...showGlowworms.prepare())
+      return samples
+    },
   }
 }

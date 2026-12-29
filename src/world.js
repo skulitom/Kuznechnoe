@@ -679,7 +679,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
       hikeBoards(x, z) || trackMargin(x, z) < .5 || railLines.blocked(x, z, null, 1.1) ||
       streams.inside(x, z, .8) || streams.inPond(x, z) || lakeAt(x, z) || lakeAt.shore(x, z)?.away < 1,
   }))
-  const { wildlife, showWildlife, prepareGlowworms } = await wildlifeScene({
+  const { wildlife, showWildlife, prepareWildlife } = await wildlifeScene({
     scene, camera, renderer, prepare: materials.prepare, reduced, rest, breeze,
     data, houses, roof, puddles, rafts, brush, lowPlants, patches, atlas, plants, forage,
     land: {
@@ -1072,8 +1072,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     // Lightning and grass worn by a second crossing are still invisible.
     // Asking for their first uniforms mid-walk can wait for the whole
     // street that went to the driver before them.
-    const effects = [showLightning.prepare()], gestures = [], actions = []
-    if (warmMist) effects.push(...prepareGlowworms())
+    const effects = [showLightning.prepare(), ...prepareWildlife(warmMist)], gestures = [], actions = []
     const { sheet } = grassTrail(scene).paths
     if (sheet) effects.push(sheet)
     if (!coarse) {

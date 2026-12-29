@@ -134,8 +134,7 @@ export function animalView(scene, prepare, reduced) {
     b.fresh = true
     return b
   }
-  // All of them share one program, which takes a third of a second to make. With one body
-  // here from the start, it is made with all the others before the walk begins. A hare is quick to shape.
+  // A hare is quick to shape and has the same coat program as all the others.
   const first = make('hare')
   first.mesh.visible = first.fresh = false
   spare.hare = [first]
@@ -180,7 +179,7 @@ export function animalView(scene, prepare, reduced) {
     return matrix.compose(at, way.slerp(turn, u * u), size.setScalar(1.08 + (small - 1.08) * u))
   }
   let then
-  return (wild, camera, time) => {
+  function draw(wild, camera, time) {
     const dt = min(.1, max(0, time - (then ?? time))), opening = then === undefined
     then = time
     const list = wild?.list ?? [], eye = camera.position, slope = list.length ? viewSlope(camera, forward) : 0, ids = new Set()
@@ -234,4 +233,7 @@ export function animalView(scene, prepare, reduced) {
     }
     man?.update(d < 260 && list.length ? herder : null, dt)
   }
+  // The loading pass on drivers without parallel compilation skips hidden
+  // objects. Ask for these two even when no animal is out until dusk.
+  return Object.assign(draw, { prepare: () => [first.mesh, shadows] })
 }
