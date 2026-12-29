@@ -220,10 +220,10 @@ export function even(wave, rate, loud, ceiling = 0.98) {
 
 // Overlap the two ends of a texture so that it can repeat without a seam.
 export function seamless(source, length) {
-  const blend = source.length - length, wave = new Float32Array(length)
-  for (let i = 0; i < length; i++) {
-    const f = Math.min(1, i / blend)
-    wave[i] = source[i] * Math.sqrt(f) + (i < blend ? source[length + i] * Math.sqrt(1 - f) : 0)
+  const blend = source.length - length, wave = source.slice(0, length)
+  for (let i = 0; i < blend && i < length; i++) {
+    const f = i / blend
+    wave[i] = source[i] * Math.sqrt(f) + source[length + i] * Math.sqrt(1 - f)
   }
   return wave
 }

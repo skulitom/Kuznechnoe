@@ -24,7 +24,7 @@ import { humLoop, humMap, hums } from '../src/townHums.js'
 import { callKinds, calls, callSites, callSound, callWatch, hearing } from '../src/farCalls.js'
 import { contacts, contactLength, stepRows, floorRows, trackRows, stride, walkFoley, doorRows, doorStride, waterRows } from '../src/walkFoley.js'
 import { gust, soundStage } from '../src/soundStage.js'
-import { bandpass, dice, limitCurve, limited, limitKnee, limitRange, space } from '../src/synth.js'
+import { bandpass, dice, limitCurve, limited, limitKnee, limitRange, seamless, space } from '../src/synth.js'
 
 const town = readTown()
 const context = {
@@ -355,6 +355,15 @@ test('hums stay with their machines, clocks tick indoors and rain finds the sill
   }
   assert.ok(eaves > 0.15 && thaw > 0.1 && thaw < eaves)
   for (const name of hums) for (const mix of [close, kitchen, hall]) assert.ok(mix[name] >= 0 && mix[name] <= 0.35)
+})
+
+test('only the overlap is faded and a loop with no spare samples stays intact', () => {
+  const source = Float32Array.of(1, 2, 3, 4, 5, 6)
+  const loop = seamless(source, 4)
+  assert.deepEqual(loop, Float32Array.of(5, 8 * Math.sqrt(.5), 3, 4))
+  loop[2] = 0
+  assert.equal(source[2], 3)
+  assert.deepEqual(seamless(source, source.length), source)
 })
 
 test('the steady loops join without a click', async () => {

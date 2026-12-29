@@ -43,23 +43,33 @@ export function* runningWave(kind) {
   }
   for (let part = 0; part < parts; part++) {
     const at = (part * (long - 0.1)) / parts, length = (long - 0.1) / parts
-    bubbles(wave, rate, random, { at, length, count: round(air[0] * length), low: air[1], high: air[2], level: air[3] })
-    grains(wave, rate, random, { at, length, count: round(drops[0] * length), low: drops[1], high: drops[2], level: drops[3], decay: 520 })
-    if (steel) for (let i = 0; i < steel[0] * length; i++)
-      strike(wave, rate, random, { at: at + length * random(), level: steel[1] * random() ** 2, soft: 0.002, modes: [[318, 1, 26], [545, 0.6, 34], [905, 0.3, 48]] })
     yield
+    bubbles(wave, rate, random, { at, length, count: round(air[0] * length), low: air[1], high: air[2], level: air[3] })
+    yield
+    grains(wave, rate, random, { at, length, count: round(drops[0] * length), low: drops[1], high: drops[2], level: drops[3], decay: 520 })
+    if (steel) for (let i = 0; i < steel[0] * length; i++) {
+      yield
+      strike(wave, rate, random, { at: at + length * random(), level: steel[1] * random() ** 2, soft: 0.002, modes: [[318, 1, 26], [545, 0.6, 34], [905, 0.3, 48]] })
+    }
   }
   let low = 0, lower = 0, k = 1 - exp((-2 * PI * 3600) / rate), sum = 0
   for (let i = 0; i < wave.length; i++) {
+    if (i % 8192 === 0) yield
     low += k * (wave[i] - low)
     lower += k * (low - lower)
     wave[i] = lower
   }
   yield
   const loop = seamless(wave, seconds * rate)
-  for (const v of loop) sum += v * v
+  for (let i = 0; i < loop.length; i++) {
+    if (i % 8192 === 0) yield
+    sum += loop[i] * loop[i]
+  }
   const gain = 0.1 / sqrt(sum / loop.length)
-  for (let i = 0; i < loop.length; i++) loop[i] *= gain
+  for (let i = 0; i < loop.length; i++) {
+    if (i % 8192 === 0) yield
+    loop[i] *= gain
+  }
   return loop
 }
 
