@@ -1843,7 +1843,6 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     const duck = crouch || plunge > 0 || buckled > 0
     // Whoever has just been put down here has yet to stand on what is drawn here.
     const changes = movable?.changes, put = (tops || movable) && (laid.x !== s.x || laid.z !== s.z) || shifted !== changes
-    shifted = changes
     if (!grip && !right && !back && !vx && !vz && !vy && !s.jump && !s.bob && !stepOffset && !snowOffset && !put && settled() && !soft?.working(crouch) &&
         (reduced || (!s.immersion && !s.swimming && !s.wading)) &&
         (s.crouch === (duck ? crouchDrop : 0) || (!duck && !canStand(surface(s.x, s.z))))) return changed
@@ -1860,7 +1859,10 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     const placing = dt === 0 && put && tops && !right && !back && !vx && !vz && !vy && !s.jump &&
       !s.bob && !grip && !s.swimming && !s.wading && !s.crouch && !duck
     // Even ticks: a sliver left over at the end would cost as much as a whole one.
-    const ticks = placing ? 1 : Math.ceil(dt * 120 - 0.1), t = dt / ticks
+    const ticks = placing ? 1 : Math.ceil(dt * 120 - 0.1), t = ticks ? dt / ticks : 0
+    // A pause or the last fraction of a background update can have no ticks.
+    // Leave a changed support for the next frame that actually checks it.
+    if (ticks) shifted = changes
     for (let i = 0; i < ticks; i++) {
       grace = Math.max(0, grace - t)
       queued = Math.max(0, queued - t)

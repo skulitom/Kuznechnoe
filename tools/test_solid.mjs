@@ -337,6 +337,25 @@ test('a landing or a missed catch under still feet changes their support', () =>
   assert.ok(atRest())
 })
 
+test('a paused or very short frame cannot hide a pickup from crouching feet', () => {
+  for (const dt of [0, .0005]) {
+    const { player, lay, solid, feet, go } = walk()
+    const rest = () => go(.5, 0, 0, false, true)
+    const short = () => player.step(dt, 0, 0, false, undefined, true)
+    const id = lay({ k: 'kirpich' })
+    rest()
+    assert.equal(feet(), .125)
+    solid.remove(id)
+    short()
+    rest()
+    assert.equal(feet(), 0, 'pickup after ' + dt)
+    lay({ k: 'kirpich' })
+    short()
+    rest()
+    assert.equal(feet(), .125, 'new support after ' + dt)
+  }
+})
+
 test('feet go up on low things and down again', () => {
   const { s, go, feet } = walk([{ k: 'sanki', z: -1, a: Math.PI / 2 }])
   let high = 0
