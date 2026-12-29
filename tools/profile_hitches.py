@@ -13,10 +13,10 @@ from profile_walk import serve, views
 
 
 default_cases = ('turn', 'sprint', 'shop', 'night')
-looking = ('turn', 'spins', 'power', 'weave', 'market', 'stairs')
+looking = ('turn', 'spins', 'power', 'weave', 'market', 'stairs', 'road-turn')
 snacks = ('actions', 'tuesday-actions')
 returns = ('resume', 'pause-resume')
-summer_nights = ('actions', 'stairs', 'inventory', 'arrivals') + returns
+summer_nights = ('actions', 'stairs', 'road-turn', 'inventory', 'arrivals') + returns
 porch = '61.12222657,29.88245054,111.801,15.255,65'  # the missing-cat poster at the front door
 street = '61.120568,29.881136,238,4,56'  # southwest walk after Settings
 entrance = '61.12283027,29.88452301,311.6177,1.2,68'  # Pyaterochka
@@ -24,6 +24,7 @@ upstairs = '61.12212793,29.88260168,211.8,12,73,25'  # Nyusha’s room
 starts = {
     **dict.fromkeys(snacks, porch),
     'stairs': porch,
+    'road-turn': '61.12193835,29.88254407,308.254,6,56',  # street southeast of the flat
     'arrivals': street,
     **dict.fromkeys(returns, street),
     'inventory': street,
@@ -264,7 +265,7 @@ def validate(scenario, data):
                     f'Changed test conditions: {point}')
     for name, row in rows.items():
         require(row['end']['mode'] == 'walk' and len(row['gaps']) >= 10, f'Incomplete {name} sample')
-        if scenario in ('swim', 'quarry', 'stadium', 'church', 'night', 'storm-shop', 'stairs') + snacks + returns and 'frames' in row:
+        if scenario in ('swim', 'quarry', 'stadium', 'church', 'night', 'storm-shop', 'stairs', 'road-turn') + snacks + returns and 'frames' in row:
             # A slow first draw may finish after the next input.
             # Only submission must be inside the first interval with a draw.
             first = next((i for i, frame in enumerate(row['frames']) if frame['calls']), None)
@@ -427,6 +428,19 @@ def validate(scenario, data):
             require(14 < along < 16 and abs(depth) < .5, f'{name} missed the storefront turnaround: {turn}')
             require(distance(origin, start) < 1 and distance(end, start) < 1,
                     f'{name} did not return to the entrance: {end}')
+    elif scenario == 'road-turn':
+        trips = ('first', 'repeat')
+        expected = [f'{trip}-{leg}' for trip in trips for leg in ('poster', 'road', 'turn')]
+        require(list(rows) == expected, 'Incomplete courtyard walk or wrong leg order')
+        for trip in trips:
+            poster, road, turn = (rows[f'{trip}-{leg}'] for leg in ('poster', 'road', 'turn'))
+            require(min(len(poster['gaps']), len(road['gaps'])) >= 100, f'Incomplete {trip} walk')
+            check_view(poster['end'], porch)
+            back, turned = road['end'], turn['end']
+            require(distance(back, start) < .6 and abs((back['heading'] - start['heading']) % 360 - 180) < 2,
+                    f'Missed the {trip} return to the road: {back}')
+            require(distance(turned, back) < .4 and abs((turned['heading'] - start['heading'] + 180) % 360 - 180) < 1,
+                    f'Missed the {trip} turn in place: {turned}')
     elif scenario == 'stairs':
         trips = ('first', 'repeat')
         require(set(rows) == {f'{trip}-{leg}' for trip in trips for leg in ('up', 'in', 'out')}, 'Incomplete stair route')

@@ -40,6 +40,24 @@ class TestHitches(unittest.TestCase):
         self.assertEqual(report['samples']['mobile/night']['settings']['viewport'], [390, 844])
         self.assertEqual(profile.screens['desktop'], (1280, 720))
 
+    def test_road_turn_requires_a_walk_to_the_poster_and_a_reversal_in_place_twice(self):
+        start = dict(walk(profile.starts['road-turn']), season='Summer', timeOfDay='night', weather='overcast')
+        poster = dict(walk(profile.porch), season='Summer', timeOfDay='night', weather='overcast')
+        back = dict(start, heading=start['heading'] - 180)
+        rows = {f'{trip}-{leg}': dict(sample(point.copy()), gaps=[16] * count) for trip in ('first', 'repeat')
+                for leg, point, count in [('poster', poster, 180), ('road', back, 170), ('turn', start, 12)]}
+        data = {'start': start, 'results': rows}
+        profile.validate('road-turn', data)
+        for leg, invalid in [('first-poster', dict(x=start['x'])), ('repeat-road', start),
+                             ('first-turn', back), ('repeat-turn', dict(z=back['z'] + 1))]:
+            with patch.dict(rows[leg]['end'], invalid), self.assertRaises(ValueError):
+                profile.validate('road-turn', data)
+        with patch.dict(rows['first-road'], gaps=[16] * 20), self.assertRaises(ValueError):
+            profile.validate('road-turn', data)
+        rows.pop('repeat-turn')
+        with self.assertRaises(ValueError):
+            profile.validate('road-turn', data)
+
     def test_stairs_requires_both_climbs_a_flat_visit_and_a_return_to_the_yard(self):
         start = dict(walk(profile.porch), season='Summer', timeOfDay='night', weather='overcast',
                      step=0, door=0, front=0, room=None)

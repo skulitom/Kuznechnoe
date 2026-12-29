@@ -4,13 +4,14 @@ async ({scenario, entrance, finger, courtyard, upstairs, arrivals}) => {
   const frame = () => new Promise(requestAnimationFrame)
   const gestures = scenario === 'stadium' || scenario === 'church'
   const snacks = scenario === 'actions' || scenario === 'tuesday-actions'
+  const roadTurn = scenario === 'road-turn'
   const paused = scenario === 'pause-resume'
   const returning = paused || scenario === 'resume'
   const state = () => {
     const game = JSON.parse(render_game_to_text())
     const {mode, heading, x, z, timeOfDay, shop, apartment, flashlight, weather, elevation} = game
     const view = {mode, heading, x, z, timeOfDay, shop}
-    if (snacks || returning || ['stairs', 'inventory', 'arrivals'].includes(scenario)) Object.assign(view, {weather, season: game.season})
+    if (snacks || returning || roadTurn || ['stairs', 'inventory', 'arrivals'].includes(scenario)) Object.assign(view, {weather, season: game.season})
     if (scenario === 'arrivals') view.room = apartment.room
     if (scenario === 'inventory') {
       const dialog = document.querySelector('dialog[open]')
@@ -18,7 +19,7 @@ async ({scenario, entrance, finger, courtyard, upstairs, arrivals}) => {
       view.packed = dialog?.querySelectorAll('.inventoryBag .slot[data-item]').length ?? 0
     }
     if (returning) Object.assign(view, {fov: game.verticalFov, pitch: game.pitchDown})
-    if (scenario === 'stairs') Object.assign(view, {
+    if (scenario === 'stairs' || roadTurn) Object.assign(view, {
       pitch: game.pitchDown, room: apartment.room, door: apartment.door,
       step: game.stairwell.step, front: game.stairwell.door,
     })
@@ -43,7 +44,7 @@ async ({scenario, entrance, finger, courtyard, upstairs, arrivals}) => {
     key(name, false)
   }
   const start = state(), results = {}, profile = window.walkProfiler
-  const action = profile && (gestures || snacks || returning || ['stairs', 'night', 'storm-shop', 'swim', 'quarry'].includes(scenario))
+  const action = profile && (gestures || snacks || returning || roadTurn || ['stairs', 'night', 'storm-shop', 'swim', 'quarry'].includes(scenario))
   const completions = []
   async function measure(name, play, delay = 0, response = action && firstDraw(name)) {
     const gaps = [], origin = state(), frames = profile && []
@@ -448,7 +449,7 @@ async ({scenario, entrance, finger, courtyard, upstairs, arrivals}) => {
       })
       results[pass].turnaround = turnaround
     }
-  } else if (scenario === 'stairs') {
+  } else if (scenario === 'stairs' || roadTurn) {
     // Follow the landings in test_doorstep in both directions. No walk
     // links, time overrides or fixed number of frames per metre.
     const canvas = document.querySelector('#world')
@@ -483,12 +484,12 @@ async ({scenario, entrance, finger, courtyard, upstairs, arrivals}) => {
         for (const [x, z] of path) {
           // Allow a slow real frame to finish. Only time spent taking
           // actual steps counts against the stuck-walker check.
-          let remaining = 6000
+          let remaining = roadTurn ? 18000 : 6000
           for (;;) {
             const view = state()
             if (Math.hypot(x - view.x, z - view.z) < .2) break
             if (remaining <= 0) throw Error('Missed waypoint ' + [x, z] + ' at ' + [view.x, view.z, view.step])
-            aim(view, Math.atan2(x - view.x, view.z - z) / rad, 17)
+            aim(view, Math.atan2(x - view.x, view.z - z) / rad, roadTurn ? 6 : 17)
             if (!moving) {
               moving = true
               key('w', true)
@@ -500,13 +501,28 @@ async ({scenario, entrance, finger, courtyard, upstairs, arrivals}) => {
         if (moving) key('w', false)
       }
       await hold(320)
+      if (heading !== undefined) await face(step, hold, heading, pitch, 480)
+    }
+    async function face(step, hold, heading, pitch, ms) {
       for (let i = 0; i < 3; i++) {
         aim(state(), heading, pitch)
         await step()
       }
-      await hold(480)
+      await hold(ms)
     }
     for (const pass of ['first', 'repeat']) {
+      if (roadTurn) {
+        // Keep the approach on foot. The return brings water into view
+        // before the last turn puts it behind the walker.
+        const route = [
+          [1214.9, 118.3], [1194.1, 101.9], [1194.24, 90], [1195.15, 87.6], [1195.66, 86.28],
+          [1197.18, 82.25], [1199, 80.3], [1206.8, 81], [1209.86, 86.183],
+        ]
+        await measure(pass + '-poster', (step, hold) => walk(step, hold, route.slice(1), 111.8, 15))
+        await measure(pass + '-road', (step, hold) => walk(step, hold, route.slice(0, -1).reverse()))
+        await measure(pass + '-turn', (step, hold) => face(step, hold, start.heading, 6, 900))
+        continue
+      }
       await measure(pass + '-up', async (step, hold) => {
         await walk(step, hold, [[1209.32, 87.72]], 111.8, 14)
         if (!state().front) {
