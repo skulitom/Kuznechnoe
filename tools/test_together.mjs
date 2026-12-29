@@ -1192,6 +1192,20 @@ test('a guest spawns by the host once and keeps other guests separate', t => {
   assert.deepEqual(events, [['move', 1], ['spawn', 0], ['wave', 1], ['throw', 1], ['left', 1], ['move', 1], ['move', 0]])
 })
 
+test('after a handover every guest has a separate place even before receiving the other guests', () => {
+  const { w } = partners()
+  const slots = [0, 1, 2, 3]
+  for (const host of slots) {
+    const guests = []
+    for (const slot of slots.filter(i => i !== host)) {
+      const at = w.beside(base, [], slot, host)
+      assert.ok(Math.hypot(at.x, at.z) < 4)
+      for (const other of guests) assert.ok(Math.hypot(at.x - other.x, at.z - other.z) > .94)
+      guests.push(at)
+    }
+  }
+})
+
 test('separate spawn positions and a shoulder boost stay tied to the right player', () => {
   const { state, w, step } = partners()
   const visitors = []

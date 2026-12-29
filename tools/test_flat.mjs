@@ -449,6 +449,33 @@ test('holding forward leads past the cooker into the kitchen and back out of it'
   assert.ok(out.length >= 6, `out: ${out}`)
 })
 
+test('all three visitors have a clear place on the landing or in the flat, even at a cramped seat', () => {
+  const { s, p, stand, floor } = flatVisit()
+  function visit(host, inside) {
+    const guests = []
+    for (const slot of [1, 2, 3]) {
+      const at = p.beside(host, [], slot)
+      assert.ok(inside(at))
+      assert.ok(!p.start(at.x, at.z, 0, false, false, at.stairStep).error)
+      for (const other of [host, ...guests]) assert.ok(Math.hypot(at.x - other.x, at.z - other.z) > .5)
+      guests.push(at)
+    }
+  }
+  const [x, z] = stairPoint(-.72, -1.1)
+  visit({ x, z, y: stairBay.sill, yaw: -stairBay.angle }, at => inStairs(at.x, at.z) && at.stairStep <= 6)
+  // A spot selected from the first tread still has to clear the boxes
+  // when the guest starts walking at ground level.
+  const [a, b] = stairPoint(1.13, -2.18)
+  visit({ x: a, z: b, y: stairBay.sill + stairRise, yaw: -stairBay.angle }, at => inStairs(at.x, at.z) && at.stairStep <= 7)
+  for (const [u, d, heading] of [[1.42, -1.1, -Math.PI / 2], [4.8, 5, Math.PI / 2]]) {
+    stand(u, d, heading)
+    assert.ok(p.toggleSeat())
+    visit({ x: s.x, z: s.z, y: floor, yaw: s.yaw, seatYaw: s.seat.yaw },
+      at => at.stairStep === flatStep && flatRoom(at.x, at.z))
+    p.toggleSeat()
+  }
+})
+
 test('only one walker fits on a bed and a friend arrives on the floor beside it', () => {
   const { s, p, stand, floor } = flatVisit()
   for (const [u, d, heading] of [[4.8, 5, Math.PI / 2], [5.2, 2.6, 0], [1.4, 6.1, -Math.PI / 2]]) {

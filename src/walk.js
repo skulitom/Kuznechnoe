@@ -2,7 +2,8 @@ import { schoolId, exerciseRails, field, sportLift, stadiumLid, stadiumObstacles
 import { yardGate } from './yardGate.js'
 import { mast, galleryRails } from './mastPlan.js'
 import { schoolFrontObstacles } from './schoolFrontPlan.js'
-import { lostSeat, seatTaken, walkers } from './partyPlayers.js'
+import { lostSeat, partySize, seatTaken, walkers } from './partyPlayers.js'
+import { clearArrival } from './partyLanding.js'
 import { sprintSpeed } from './resistance.js'
 import { armRecovery, climbingEffort, gripFactor } from './remedy.js'
 import { shopId as marketId, lid as marketLid, shopBlocked, shopCoords, doorPlanes, inShop } from './marketPlan.js'
@@ -655,11 +656,25 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     }
   }
 
+  // The invitation can reach three guests before any of them has seen
+  // the other two. Reserve the earlier guests' places in the same order
+  // on every screen. The host can have any jacket after a handover.
+  function beside(p, others = [], slot = 1, lead = 0) {
+    const busy = others.filter(o => o !== p)
+    let rank = 0
+    for (let i = 0; i < partySize; i++) {
+      if (i === lead) continue
+      const spread = [0, -1, 1][rank++]
+      if (i === slot) return meeting(p, busy, spread)
+      if (!others.some(o => o.slot === i)) busy.push(meeting(p, busy, spread))
+    }
+    return meeting(p, others, 0)
+  }
+
   // Meet facing one another, a few steps apart. Test the intervening
   // space as well so the nearest available spot isn't behind a wall.
-  function beside(p, others = [], slot = 1) {
-    const free = (x, z) => others.every(o => o === p || Math.hypot(o.x - x, o.z - z) > 0.94)
-    const spread = slot === 2 ? -1 : slot === 3 ? 1 : 0
+  function meeting(p, others, spread) {
+    const free = (x, z) => clearArrival(others, x, z)
     if (hasStation && p.seatYaw != null && aboard(p.x, p.z)) {
       const [u] = railLocal(p.x, p.z)
       for (const offset of [spread * 1.2, 0, 1.2, -1.2, 2.4, -2.4]) {
@@ -701,7 +716,11 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     // the way to them starts at their knees.
     const sits = p.seatYaw != null && !onTop
     // Deep water is no barrier under the ice, but nobody arrives on a small hole.
-    const deep = (x, z) => s.season !== 3 && waterAt(x, z)?.depth >= .9, spot = (x, z) => free(x, z) && !(s.season === 3 && holeAt(x, z, .5))
+    const deep = (x, z) => s.season !== 3 && waterAt(x, z)?.depth >= .9
+    // The guest's tread, unlike the host's, may be level with the
+    // entrance door or the mailboxes. Check where the walk will begin.
+    const spot = (x, z) => free(x, z) && !(s.season === 3 && holeAt(x, z, .5)) &&
+      (!stair || !stairBlocked(x, z, s, stairStep(x, z, step)))
     for (const radius of [2.65, 1.75, 1.12, 3.5]) {
       for (let i = 0; i < (sits ? 9 : 24); i++) {
         const angle = (sits ? p.seatYaw : p.yaw) + spread * Math.PI / 5 + ((i % 2 ? -1 : 1) * Math.ceil(i / 2) * Math.PI) / 12
@@ -733,7 +752,16 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
         if (clear && spot(x, z)) return { x, z, upper, roof: !!onTop, ...(onTop && { y: height(x, z) }), ...(stair && { stairStep: stairStep(x, z, step) }) }
       }
     }
-    if (stair) return { x: p.x, z: p.z, stairStep: step }
+    if (stair) {
+      // A stair rail, a door or the furniture can cut off every straight
+      // approach. Try the nearby floor before sharing the host's tread.
+      const insideFlat = !!flatRoom(p.x, p.z)
+      const at = start(p.x, p.z, 4, false, false, step, (x, z) =>
+        Math.hypot(x - p.x, z - p.z) > .94 && spot(x, z) && inStairs(x, z) && !!flatRoom(x, z) === insideFlat &&
+        Math.abs(stairStep(x, z, step) - step) <= 6)
+      if (!at.error) return { x: at.x, z: at.z, stairStep: stairStep(at.x, at.z, step) }
+      return { x: p.x, z: p.z, stairStep: step }
+    }
     // Tight corners and narrow ledges may have no unobstructed radial path.
     for (let r = 1; r < 12; r++)
       for (let i = 0; i < 16; i++) {
@@ -742,7 +770,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
           z = p.z - r * Math.cos(a)
         if (spot(x, z) && !obstacle(x, z, false, -Infinity, upper)) return { x, z, upper }
       }
-    return start(p.x, p.z, 110, upper, true)
+    return start(p.x, p.z, 110, upper, true, 0, (x, z) => spot(x, z) && Math.hypot(x - p.x, z - p.z) > .94)
   }
   // On the roof at this height, or else on the highest one.
   function standOnRoof(at) {

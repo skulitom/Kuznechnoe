@@ -2254,6 +2254,24 @@ test('each waiting chair supports sitting, an indoor companion spawn and standin
   assert.equal(p.seatAction(), undefined)
 })
 
+test('three guests can arrive at a waiting chair before hearing about one another', () => {
+  const { p } = officeWalker()
+  for (const chair of waitingChairs) {
+    const host = { x: chair.x, z: chair.z, yaw: -chair.a, seatYaw: -chair.a, y: hallLevel }
+    const guests = [1, 2, 3].map(slot => p.beside(host, [], slot))
+    for (const [i, at] of guests.entries()) {
+      assert.ok(inTicketOffice(at.x, at.z))
+      assert.ok(!p.start(at.x, at.z, 0).error)
+      for (const other of guests.slice(0, i)) assert.ok(Math.hypot(other.x - at.x, other.z - at.z) > .94)
+    }
+    // The last arriving guest is still being drawn on the street, but has
+    // just reported the exact spot the first guest would normally use.
+    const late = p.beside(host, [{ slot: 3, x: 0, z: 0, told: guests[0] }], 1)
+    assert.ok(Math.hypot(guests[0].x - late.x, guests[0].z - late.z) > .94)
+    assert.ok(inTicketOffice(late.x, late.z))
+  }
+})
+
 function trainWalker(u, w) {
   const [x, z] = railPoint(u, w)
   const s = { x, z, yaw: 0, pitch: 0, mode: 'walk', season: 1 }

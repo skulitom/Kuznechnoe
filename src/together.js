@@ -363,7 +363,7 @@ export function together({ lobby, journal, bagSaved, keepSky, watch, world, s, p
       remember()
       return true
     }
-    const at = player.beside(p, others, party.slot)
+    const at = player.beside(p, others, party.slot, party.lead)
     if (at.error) {
       tell(at.error)
       return false
