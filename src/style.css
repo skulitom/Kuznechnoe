@@ -2828,6 +2828,14 @@ dialog.preferences {
 #app.software #loading:not(.overMap) {
   background: #173531ed;
 }
+/* Opening either menu can repaint the whole header. On software
+   renderers its shadows hold up the first view of a new sky. */
+.software #brand img {
+  filter: none;
+}
+.software .dropdown .glass {
+  box-shadow: none;
+}
 /* A moving full-screen backdrop blur stalls software compositing on the
    first dive. Keep the rising waterline and darken the tint instead. */
 .software #murk {
