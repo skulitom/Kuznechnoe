@@ -660,6 +660,19 @@ test('a full hand or bag leaves it on the ground', () => {
   assert.equal(toss.refuses({ k: 'snowball' }), 'snowball')
 })
 
+test('a partial pickup may use spare portions in a packet only once', () => {
+  const { bag, toss } = thrower()
+  bag.buyFood('buratino', (roomFor - 1) * food('buratino').portions)
+  bag.buyFood('alenka', 1)
+  const pieces = { k: 'alenka', r: 2 }
+  assert.ok(!toss.refuses(pieces))
+  const release = toss.reserve(pieces)
+  assert.equal(toss.refuses(pieces), 'bag')
+  assert.ok(!toss.refuses({ k: 'alenka', r: 1 }))
+  release()
+  assert.ok(!toss.refuses(pieces))
+})
+
 test('a pending pickup or returned throw keeps its portions, stack and pocket free', () => {
   const { s, bag, toss } = thrower()
   bag.buyFood('alenka', (roomFor - 1) * food('alenka').portions)

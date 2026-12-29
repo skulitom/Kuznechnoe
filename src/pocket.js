@@ -27,7 +27,7 @@ import { isMushroom, mushroomIds } from './mushroomPlan.js'
 import { secrets } from './secrets.js'
 import { canIds } from './sprayPlan.js'
 import { crackerIds, isCracker } from './crackerPlan.js'
-import { count, dishIds, fireIds, food, foodCount, foodIds, isDevice, isRest, left, remainder, roomFor, single } from './foodPlan.js'
+import { count, dishIds, fireIds, fitsFood, food, foodCount, foodIds, isDevice, isRest, left, remainder, roomFor, single } from './foodPlan.js'
 import { findOrder, handful, mouthful } from './foragePlan.js'
 import { isPart, partIds } from './partPlan.js'
 import { isRare, rareIds } from './rarePlan.js'
@@ -982,9 +982,9 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   }
   function mergedStack({ id, count: units }) {
     if (lent.has(id)) return
-    const here = stackSize(id), n = here + units
+    const n = stackSize(id) + units
     if (!validStack(id, n + (incoming.get(id) ?? 0)) || looseFinds.includes(id) && !forage) return
-    if (packable.has(id) && foodCount({ foods, portions, incoming }) - count(id, here) + count(id, n) > roomFor) return
+    if (packable.has(id) && !fitsFood({ foods, portions, incoming }, id, units)) return
     return n
   }
   function collect(source, id = parcels[0]?.id, gear, canTag = () => !freight) {

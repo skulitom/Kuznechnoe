@@ -2,7 +2,7 @@ import { collectToken } from './tokenFixture.mjs'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { play } from '../src/gameMode.js'
-import { food, roomFor } from '../src/foodPlan.js'
+import { food, foodCount, roomFor } from '../src/foodPlan.js'
 import { handful } from '../src/foragePlan.js'
 import { partIds } from '../src/partPlan.js'
 import { cleanupBonus, pocket, recyclingRate } from '../src/pocket.js'
@@ -172,6 +172,35 @@ test('the grocery cap refuses the whole stack and a later collection can use an 
   bag.eatFood('alenka')
   assert.ok(bag.collect(b))
   assert.equal(load().portions('alenka'), 4)
+})
+
+test('a parcel cannot use the same open packet as a pending pickup twice', () => {
+  const { load } = visit({ food: { alenka: 3 } }), bag = load()
+  assert.ok(bag.deposit('alenka', a))
+  bag.buyFood('alenka', 1)
+  const release = bag.reserve('alenka', 1)
+  bag.buyFood('buratino', food('buratino').portions * (roomFor - 1))
+  assert.equal(foodCount(bag), roomFor)
+  assert.equal(bag.collect(a), false)
+  assert.equal(load().parcel.count, 3)
+  assert.equal(bag.portions('alenka'), 1)
+  release()
+  assert.ok(bag.collect(a))
+  assert.equal(foodCount(bag), roomFor)
+})
+
+test('a parcel can share the second packet already reserved for the same food', () => {
+  const { load } = visit({ food: { alenka: 2 } }), bag = load()
+  assert.ok(bag.deposit('alenka', a))
+  bag.buyFood('buratino', food('buratino').portions * (roomFor - 2))
+  bag.buyFood('alenka', 3)
+  const release = bag.reserve('alenka', 2)
+  assert.equal(foodCount(bag), roomFor)
+  assert.ok(bag.collect(a))
+  assert.equal(load().portions('alenka'), 5)
+  release()
+  bag.buyFood('alenka', 2)
+  assert.equal(foodCount(bag), roomFor)
 })
 
 test('only personal supplies are eligible and corrupt rows cannot create gear, food or invalid destinations', () => {

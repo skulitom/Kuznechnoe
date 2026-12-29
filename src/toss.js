@@ -2,7 +2,7 @@ import { eyeHeight, inBody } from './walk.js'
 import { binAhead, holds, restIn, roomy } from './bins.js'
 import { blow, isGlass } from './glassPlan.js'
 import { isPart } from './partPlan.js'
-import { food, foodCount, isDevice, isFood, isRest, left, remainder, roomFor, single, softPacket } from './foodPlan.js'
+import { fitsFood, food, isDevice, isFood, isRest, left, remainder, single, softPacket } from './foodPlan.js'
 import { dialId } from './dialPlan.js'
 import { deckId } from './tapeList.js'
 import { handful, isFind, mouthful } from './foragePlan.js'
@@ -853,14 +853,14 @@ export function tossPlay({ s, player, bag, rooms, hold, recycled = () => {}, sto
     if (k === 'sparklers' && r) return
     return bag.reserve(k, isFood(k) ? r : n)
   }
-  function refuses({ k = 'rockets', n = 1 }) {
+  function refuses({ k = 'rockets', n = 1, r }) {
     if (isHat(k) && !s.helmet && !bag.hat) return headReserved(s, bag) && !bag.hats(k) && 'bag'
     // One of each on a stick at a time.
     if ((isSkewer(k) || single(k)) && (bag.portions(k) || bag.incoming?.has(k))) return 'hand'
     if (story() && isDevice(k) && !bag.neural) return 'unlinked'
     if (!fits(k)) return 'bag'
     if (isFind(k)) return s[k] + n + (bag.incoming?.get(k) ?? 0) > handful[k] && 'hand'
-    if (isFood(k) && !isDevice(k) && !isRest(k)) return foodCount(bag) >= roomFor && 'bag'
+    if (isFood(k) && !isDevice(k) && !isRest(k)) return !fitsFood(bag, k, r) && 'bag'
     if (isCan(k)) return (bag.cans.has(k) || bag.incoming?.has(k)) && 'can'
     if (k === 'snowball') return (s.hasSnowball || bag.incoming?.has(k)) && 'snowball'
   }

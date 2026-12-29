@@ -439,6 +439,13 @@ export function foodCount(bag) {
 export const count = (id, portions) => Math.ceil(portions / foods.get(id).portions)
 export const left = (id, portions) => portions && (portions - 1) % foods.get(id).portions + 1
 
+// A parcel and a pickup in flight can share the last open packet. Count
+// the reserved portions on both sides of the change, just as foodCount does.
+export function fitsFood(bag, id, portions = food(id).portions) {
+  const here = bag.portions(id) + (bag.incoming?.get(id) ?? 0)
+  return foodCount(bag) - count(id, here) + count(id, here + portions) <= roomFor
+}
+
 // Where the hands are, some time into one go. `raise` brings food to the lips
 // and back, with a `tug` as a bite comes off and a while to `chew`. From a
 // packet the other hand takes a piece at `dip`, carries it to the mouth and
