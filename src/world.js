@@ -978,7 +978,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     profile?.submitted(renderer.info.render, pixels)
     if (frames) {
       const done = drawn(gl, 60000)
-      frames.sent(done, state.weather, renderer.info.render.triangles)
+      frames.sent(done, state.weather, renderer.info.render.triangles, mode === 'walk' ? state : null)
       profile?.pending?.(done)
     }
     if (mode === 'walk') furnishAhead?.(camera.position)

@@ -79,7 +79,7 @@ export function drawTiming(s, world, reduced) {
 // as soon as the last one is done. Explicit draws (e.g. a manual time step)
 // can overtake it, so only the newest completion can open the gate.
 export function softwareFrames(now = () => performance.now()) {
-  let pending, previous, sky, slow = 0
+  let pending, previous, sky, lastX, lastZ, slow = 0
   let heavy = 0, recovered = 0
   let finished = -Infinity, background = Infinity, inputGap = 0
   function ready(gap) {
@@ -104,7 +104,9 @@ export function softwareFrames(now = () => performance.now()) {
     get backgroundDue() {
       return background !== Infinity && ready(background)
     },
-    sent(done, weather, triangles = Infinity) {
+    sent(done, weather, triangles = Infinity, here) {
+      lastX = here?.x
+      lastZ = here?.z
       background = Infinity
       const start = now()
       previous = pending
@@ -136,12 +138,17 @@ export function softwareFrames(now = () => performance.now()) {
         clear()
       }, clear)
     },
-    busy(mode, weather) {
+    busy(mode, weather, here) {
       if (!pending || mode !== 'walk' && mode !== 'aerial') return false
-      // A weather change can follow the old sky directly, without
-      // waiting for its completion callback and another animation tick.
-      // Keep just one such slot, even if the menu is tapped repeatedly.
-      return !!previous || weather == null || weather === sky
+      // A new sky or a jump across town can start preparing while the
+      // old view finishes. They share one slot even on repeated changes.
+      if (previous) return true
+      if (weather != null && weather !== sky) return false
+      // Use the same distance as a jump in fieldView. The walker is a
+      // mutable object, so compare with the coordinates at submission.
+      if (mode === 'walk' && here && lastX != null &&
+          (here.x - lastX) ** 2 + (here.z - lastZ) ** 2 > 24 ** 2) return false
+      return true
     },
     shown() { return pending },
   }

@@ -6809,7 +6809,7 @@ async function start(resumeView, intent, lobby) {
   const loop = gameLoop({
     s, friends, draw, diagnostics: freezes, paused: () => !!pauseMenu || discarded || !!lobby?.open,
     update: world ? world.surfaces.limitPreparation(update) : update,
-    skipDraw: stamp => restScene(stamp, s.mode, modal.open && (!finePointer() || inspector?.active || phone?.isOpen())) || world?.frames?.busy(s.mode, s.weather) || picture.uncover(s),
+    skipDraw: stamp => restScene(stamp, s.mode, modal.open && (!finePointer() || inspector?.active || phone?.isOpen())) || world?.frames?.busy(s.mode, s.weather, s) || picture.uncover(s),
   })
   window.advanceTime = ms => {
     world?.whole()

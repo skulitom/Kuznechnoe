@@ -176,6 +176,34 @@ test('one sky change can follow a pending view while rapid switches coalesce', a
   assert.equal(frames.busy('walk', 'clear'), false)
 })
 
+test('a jump may follow a pending street view, sharing one slot with a change of sky', async () => {
+  const frames = softwareFrames(), here = { x: 20, z: -10 }
+  let first, second
+  const street = new Promise(resolve => { first = resolve })
+  const station = new Promise(resolve => { second = resolve })
+  const busy = (weather = 'clear') => frames.busy('walk', weather, here)
+  frames.sent(street, 'clear', 100000, here)
+  for (let i = 0; i <= 24; i++) {
+    here.z = -10 + i
+    assert.ok(busy())
+  }
+  here.x += 1
+  assert.equal(busy(), false)
+  assert.ok(frames.busy('aerial', 'clear', here))
+  frames.sent(station, 'clear', 100000, here)
+  here.x -= 250
+  assert.ok(busy() && busy('thunderstorm'))
+  first()
+  await street
+  assert.equal(busy(), false)
+  here.x += 250
+  assert.ok(busy())
+  assert.equal(frames.shown(), station)
+  second()
+  await station
+  assert.equal(busy(), false)
+})
+
 test('an idle software view paints the double only during a visible pass', () => {
   const s = { mode: 'walk', x: 0, z: 0, splintered: 30 }
   const world = { tv: {}, software: true, movingWindows: false }
