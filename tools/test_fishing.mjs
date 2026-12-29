@@ -316,6 +316,59 @@ test('the line comes back when its owner leaves, and winter closes the lake', ()
   assert.equal(full.play.line.stage, 'caught')
 })
 
+test('releasing a kept fish while the bag is full leaves the new catch on the rod', () => {
+  const { s, bag, play, cast, until, bring, run } = angler({ seed: 3, room: false })
+  cast()
+  until('bite', 60)
+  play.press()
+  bring()
+  until('caught', 2)
+  const caught = play.line.id, other = fishIds.find(id => id !== caught)
+  bag.set(other, 1)
+  s.food = other
+  run(.8)
+  assert.equal(play.fishOffer(0, () => false).intent, 'held')
+  assert.equal(play.letGo(), other)
+  assert.equal(bag.get(other), 0)
+  assert.equal(play.line.stage, 'ready', 'other tools must be usable while the rod is away')
+  assert.equal(play.letGo(), undefined)
+  s.food = rodId
+  s.foodLeft = 1
+  run(.2)
+  assert.equal(play.letGo(), caught)
+  assert.equal(play.line.stage, 'ready')
+})
+
+test('a landed fish that does not fit survives an interruption and can still be released once', () => {
+  for (const away of [{ mode: 'map' }, { food: 'alenka' }, { wave: true }, { binoculars: true }]) {
+    const t = angler({ seed: 3, room: false })
+    t.cast()
+    t.until('bite', 60)
+    t.play.press()
+    t.bring()
+    t.until('caught', 2)
+    const { id } = t.play.line
+    assert.equal(t.play.press(), 'full')
+    const step = position({ ...t.s, crouch: 0, jump: 0, immersion: 0 }, { surface: () => 0, climbing: false, onRoof: false })
+    Object.assign(t.s, away)
+    t.run(2)
+    assert.equal(t.play.line.stage, 'ready')
+    assert.equal(t.play.line.id, null)
+    if (away.mode === 'map') {
+      dressPosition(step, t.s)
+      assert.equal(readPosition(passOn(JSON.stringify(step))).line, undefined)
+    }
+    assert.equal(t.play.action(), undefined, 'the fish is not offered while busy or holding something else')
+    Object.assign(t.s, { mode: 'walk', food: rodId, wave: false, binoculars: false })
+    t.run(.2)
+    assert.equal(t.play.action(), id)
+    assert.equal(t.play.press(), 'full')
+    assert.equal(t.play.letGo(), id)
+    assert.equal(t.play.letGo(), undefined)
+    assert.equal(t.bag.size, 0)
+  }
+})
+
 test('fish stay away while somebody swims beside the float', () => {
   const friends = [{ swimming: true, x: 0, z: -8 }], t = angler({ friends, seed: 3 })
   t.cast()

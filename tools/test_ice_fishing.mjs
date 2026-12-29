@@ -82,7 +82,7 @@ function angler({ hole = first, far = 1, state = {}, friends = [], seed = 1, roo
     if (play.status().running) play.release()
     else play.press()
   })
-  return { s, bag, heard, splashes, play, run, until, bring }
+  return { s, bag, heard, splashes, play, run, until, bring, makeRoom() { room = true } }
 }
 // A seed whose first bite is a fish.
 const lucky = (more = {}, id) => {
@@ -223,6 +223,54 @@ test('walking off brings the line up, and nothing is left on the snow', () => {
   late.until('bite')
   late.until('waiting', 4)
   assert.equal(late.play.status().landed, 0)
+})
+
+test('leaving the ice or a thaw with a full bag waits for room before putting the catch away', () => {
+  for (const away of [{ z: first.z + iceLeash + .2 }, { season: 1 }, { food: 'alenka' }]) {
+    const t = lucky({ room: false })
+    t.until('bite')
+    t.play.press()
+    t.bring()
+    t.until('caught', 2)
+    const { id } = t.play.line
+    Object.assign(t.s, away)
+    t.run(1.2)
+    assert.equal(t.bag.size, 0)
+    assert.equal(t.play.line.stage, 'ready')
+    assert.equal(t.play.line.ice, t.s.season === 3)
+    assert.equal(t.play.press(), away.food ? undefined : 'full')
+    assert.equal(t.heard.filter(s => s === 'rustle').length, 0)
+    t.makeRoom()
+    t.run(2)
+    assert.equal(t.play.line.stage, 'ready')
+    assert.equal(t.bag.get(id), 1)
+    assert.equal(t.heard.filter(s => s === 'rustle').length, 1)
+  }
+})
+
+test('a friend can use the hole while a full bag is being sorted out', () => {
+  const friends = [], t = lucky({ room: false, friends })
+  t.until('bite')
+  t.play.press()
+  t.bring()
+  t.until('caught', 2)
+  const { id } = t.play.line
+  t.s.mode = 'map'
+  t.run(.3)
+  assert.equal(writeLine(t.play.line), undefined)
+  friends.push({ line: 'waiting', floatX: first.x, floatZ: first.z })
+  t.s.mode = 'walk'
+  t.run(.6)
+  assert.equal(t.play.line.stage, 'ready')
+  assert.equal(t.play.press(), 'full')
+  assert.equal(t.play.status().casts, 1)
+  friends.length = 0
+  t.run(.2)
+  assert.equal(t.play.line.stage, 'caught')
+  assert.equal(t.play.letGo(), id)
+  t.makeRoom()
+  t.run(2)
+  assert.equal(t.bag.size, 0)
 })
 
 test('spring takes the line off the ice, and winter takes the float out of the lake', () => {

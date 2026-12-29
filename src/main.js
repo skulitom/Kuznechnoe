@@ -2624,7 +2624,7 @@ const providers = [
     const what = sledding.target(canUsePocketTool(discId))
     return what && { kind: 'sled', what, off: 0, intent: what.act, subject: friends.visit(what.slot) }
   },
-  () => fishing?.line.stage === 'caught' && fishing.fishOffer(0, meals.hasRoom),
+  () => s.food === rodId && fishing?.line.stage === 'caught' && fishing.fishOffer(0, meals.hasRoom),
   () => {
     const what = heavy?.target()
     return what && { kind: 'heavy', what, off: what.at ? offBy({ ...what.at, y: player.snowGround(what.at.x, what.at.z) + what.y }) * .5 : 0 }

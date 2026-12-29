@@ -16,10 +16,11 @@ const patience = 45
 export function fishPlay({ s, player, bag, friends = () => [], hold = () => {}, stow = () => false, sound = () => {}, splash = () => {}, turned = () => {}, random = Math.random }) {
   const line = s.line = { stage: 'ready', age: 0, x: 0, z: 0, level: 0, id: null, bend: 0, force: 0, out: false, winding: false, ice: s.season === 3 }
   let held = 0, look = 0, stir = 0, clock = 0, plan, touch = 0, missed = 0, from, heading, fight, wound = 0, swim = 0, deep = 0
-  let casts = 0, landed = 0, lost = 0
+  let casts = 0, landed = 0, lost = 0, pending, retry = 0
   const heard = new Map()
 
   const busy = () => s.mode !== 'walk' || s.swimming || player.climbing || !!s.hang || !!s.onShoulders || !!s.wave || !!s.binoculars
+  const putAway = () => s.food !== rodId || busy() || s.fling < Infinity
   const indicator = () => bag?.craftGrade?.('bite') ?? 0
   function cue() {
     if (line.stage !== 'bite' && line.stage !== 'playing') return null
@@ -100,6 +101,7 @@ export function fishPlay({ s, player, bag, friends = () => [], hold = () => {}, 
     if (s.food !== rodId || s.fling < Infinity) return
     if (line.stage === 'caught') return keep()
     if (busy() || line.ice !== (s.season === 3)) return
+    if (pending) return 'full'
     if (line.stage === 'ready') {
       const hole = spot(0)
       if (!hole) return line.ice ? 'ice' : 'dry'
@@ -170,7 +172,7 @@ export function fishPlay({ s, player, bag, friends = () => [], hold = () => {}, 
   // probes before tracing a cast past walls and decks. On ice, remember the
   // particular hole, since a friend can take it between frames.
   function castingSpot() {
-    if (line.stage !== 'ready' || line.ice !== (s.season === 3) || busy() || s.jump || s.ride ||
+    if (pending || line.stage !== 'ready' || line.ice !== (s.season === 3) || busy() || s.jump || s.ride ||
         s.seat?.lying || s.seat?.snow || s.seat?.tub || s.seat?.woken || s.seat?.fallen ||
         s.hold || s.fling < Infinity || s.food === rodId || isFish(s.food) || s.pitch < -.08) return
     if (line.ice) {
@@ -200,14 +202,20 @@ export function fishPlay({ s, player, bag, friends = () => [], hold = () => {}, 
     }))])
   }
   // A fish in the hand that can be let go here.
+  const onRod = () => line.stage === 'caught' && s.food === rodId
+  const away = () => hypot(line.x - s.x, line.z - s.z) > (line.ice ? iceLeash : longest)
   function action() {
-    if (line.stage === 'caught') return line.id
-    return isFish(s.food) && s.foodLeft && !busy() && !(s.fling < Infinity) && near() ? s.food : undefined
+    if (busy() || s.fling < Infinity || line.ice !== (s.season === 3)) return
+    if (onRod()) {
+      if (line.ice && away()) return
+      return line.id
+    }
+    return isFish(s.food) && s.foodLeft && near() ? s.food : undefined
   }
   function fishOffer(off, hasRoom) {
     const what = action()
     if (!what) return
-    const caught = line.stage === 'caught'
+    const caught = onRod()
     const release = { kind: 'fish', what, off, intent: caught ? 'release' : 'held', subject: what }
     if (!caught || !hasRoom(what)) return release
     return choices([release, { ...release, intent: 'keep' }])
@@ -215,7 +223,7 @@ export function fishPlay({ s, player, bag, friends = () => [], hold = () => {}, 
   function letGo(packed) {
     const id = packed ?? action()
     if (!id || packed && (!isFish(id) || !inBag(id) || !castingSpot())) return
-    const caught = line.stage === 'caught'
+    const caught = onRod()
     const to = caught && line.ice ? line : near()
     if (!caught && (!to || !bag.eatFood(id))) return
     if (to) {
@@ -230,8 +238,30 @@ export function fishPlay({ s, player, bag, friends = () => [], hold = () => {}, 
   // The rod is put away, or its owner has gone off somewhere.
   function leave() {
     line.winding = false
-    if (line.stage === 'caught') stow(line.id)
+    // A full bag must not lose the catch, tie up both hands or leave
+    // a line in the water for friends. No new cast until it is settled.
+    if (line.stage === 'caught' && !stow(line.id)) {
+      pending = { id: line.id, ice: line.ice }
+      retry = .5
+      line.out = false
+    }
     turn('ready', { id: null, bend: 0, force: 0 })
+  }
+  function settle(dt) {
+    // Returning to the rod restores the choice to keep or release.
+    // On ice the fish needs its original hole, which a friend may now use.
+    if (!putAway() && pending.ice === line.ice && (!line.ice || !away() && free(line))) {
+      const { id } = pending
+      pending = null
+      turn('caught', { id })
+      return true
+    }
+    if ((retry -= dt) > 0) return false
+    retry = .5
+    if (!stow(pending.id)) return false
+    pending = null
+    sound('rustle', s)
+    return true
   }
   // Up through the hole: there is only the depth to bring in.
   function pull(dt) {
@@ -330,6 +360,7 @@ export function fishPlay({ s, player, bag, friends = () => [], hold = () => {}, 
       line.out = false
       return true
     }
+    if (pending) return settle(dt) || others
     if (line.stage === 'ready') {
       // The rod is pulled out where there is something to cast into.
       if ((look -= dt) < 0) {
@@ -352,16 +383,16 @@ export function fishPlay({ s, player, bag, friends = () => [], hold = () => {}, 
       line.age += dt * span / (span + 1)
       if (span - line.age < 1e-9) line.age = span
     } else line.age += dt
-    if (s.food !== rodId || busy() || s.fling < Infinity) {
+    if (putAway()) {
       leave()
       return true
     }
-    const gone = hypot(line.x - s.x, line.z - s.z) > (line.ice ? iceLeash : longest)
+    const gone = away()
     if (lineOut(line.stage) && gone && line.stage !== 'back') bringBack()
     // What lies on the snow is not left behind.
     if (line.stage === 'caught' && line.ice && gone) {
-      sound('rustle', s)
       leave()
+      if (!pending) sound('rustle', s)
       return true
     }
     const { stage, age } = line, over = age >= (line.ice ? iceLasts : lasts)[stage]
