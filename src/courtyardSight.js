@@ -1,5 +1,5 @@
 import { flatStep } from './flatPlan.js'
-import { back, rise, stairBay, stairLocal } from './stairPlan.js'
+import { back, halfWidth, rise, stairBay, stairEntry, stairLocal } from './stairPlan.js'
 
 // The upper windows at 4 Novostroyek can be seen through, so the whole
 // block cannot count as a solid house. From the yard the lower storey
@@ -26,7 +26,11 @@ export function courtyardSight() {
   function update(eye) {
     if (a && Math.hypot(eye.x - x, eye.z - z, eye.y - y) <= stride) return false
     const here = stairLocal(eye.x, eye.z)
-    if (!here || here[1] < 2.5 || here[0] < left + margin || here[0] > right - margin ||
+    // The porch projects beyond the recessed walls. At the poster and
+    // straight in front of the steps we can keep using the stairwell
+    // walls until the walker comes within the swing of the door.
+    const distance = here && Math.abs(here[0]) <= halfWidth ? stairEntry.w + stairEntry.width : 2.5
+    if (!here || here[1] < distance || here[0] < left + margin || here[0] > right - margin ||
         eye.y < sill + margin || eye.y > floor - margin) {
       if (!a) return false
       a = null

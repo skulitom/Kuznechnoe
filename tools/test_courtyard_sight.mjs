@@ -28,6 +28,21 @@ test('the yard screen keeps the building, its ends and anything reaching above o
   assert.ok(!court.update(point(3.55, 2)))
 })
 
+test('the poster and the approach to the front door still have the building behind them', () => {
+  const court = courtyardSight()
+  const street = box(point(.72, -200))
+  for (const [u, w] of [[-.91, 1.27], [.72, 1.2], [1.42, 2.45]]) {
+    assert.ok(court.update(point(u, w)))
+    assert.ok(court.hidden(street))
+    assert.ok(!court.hidden(box(point(u, -4))), 'keep the stairs')
+    assert.ok(!court.hidden(box(point(u, 50))), 'keep the view back into the yard')
+    assert.ok(!court.hidden(box(point(u, -200, 95))), 'keep the view above the roof')
+  }
+  assert.ok(court.update(point(.72, .4)))
+  assert.ok(!court.hidden(street), 'the camera can cross the doorway')
+  assert.ok(!court.update(point(3, 1.4)), 'stay clear of the recesses beside the entrance')
+})
+
 test('rays hidden through the open front door meet actual stairwell walls', () => {
   const hall = stairwell(new T.Scene(), () => new T.Texture()).furnish.at.parent
   // Square-on opaque boxes in the hall, excluding both moving doors.
@@ -41,19 +56,21 @@ test('rays hidden through the open front door meet actual stairwell walls', () =
     }
   }
   const court = courtyardSight(), ray = new T.Ray(), far = new T.Vector3()
-  let hidden = 0
-  for (const u of [-2, .72, 3.435]) {
-    court.update(point(u, 6.7))
+  let hidden = 0, close = 0
+  for (const [u, w] of [[-2, 6.7], [.72, 6.7], [3.435, 6.7], [-.91, 1.27], [.72, 1.2]]) {
+    court.update(point(u, w))
     for (const off of [-.11, .11]) for (let i = 0; i <= 10; i++) for (let j = 1; j < 16; j++) {
-      ray.origin.set(u + off, 1.73, 6.7)
+      ray.origin.set(u + off, 1.73, w)
       ray.direction.set(stairEntry.x + (i / 10 - .5) * stairEntry.width, stairEntry.height * j / 16, 0).sub(ray.origin).normalize()
       ray.at(200, far)
       if (!court.hidden(box(point(far.x, far.z, far.y)))) continue
-      hidden++
+      if (w < 2.5) close++
+      else hidden++
       assert.ok(boxes.some(b => ray.intersectsBox(b)))
     }
   }
   assert.ok(hidden > 100)
+  assert.ok(close > 0)
 })
 
 test('a courtyard step invalidates cached terrain visibility before the next ridge scan', () => {
