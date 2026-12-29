@@ -104,7 +104,7 @@ class TestHitches(unittest.TestCase):
             browser = runner.return_value.__enter__.return_value.chromium.launch.return_value.__enter__.return_value
             browser.version = 'test'
             page = browser.new_page.return_value
-            page.evaluate.return_value = 'Card'
+            page.evaluate.side_effect = lambda js, *_: [640, 360] if 'elementFromPoint' in js else 'Card'
             page.wait_for_function.return_value.json_value.return_value = dict(start=start, results=rows)
 
             def run(*args):
@@ -342,12 +342,28 @@ class TestHitches(unittest.TestCase):
         for value in ('ANGLE (NVIDIA, GeForce RTX 4090, D3D11)', 'Intel Iris Xe Graphics', 'AMD Radeon'):
             profile.check_gpu(value)
 
+    def test_capturing_the_mouse_avoids_the_poster_button_on_short_screens(self):
+        browser = MagicMock()
+        page = browser.new_page.return_value
+        page.wait_for_function.return_value.json_value.return_value = {}
+        page.evaluate.side_effect = lambda js, *_: [320, 76] if 'elementFromPoint' in js else 'Card'
+        profile.visit(browser, 'https://example.test/', 'actions', 'desktop', 1, 60, viewport=(640, 304))
+        page.mouse.click.assert_called_once_with(320, 76)
+        page.mouse.click.reset_mock()
+        page.evaluate.side_effect = None
+        page.evaluate.return_value = None
+        with self.assertRaisesRegex(ValueError, 'walk view'):
+            profile.visit(browser, 'https://example.test/', 'stairs', 'desktop', 1, 60, viewport=(640, 304))
+        page.mouse.click.assert_not_called()
+
     def test_requiring_a_gpu_does_not_drain_the_queue_before_the_walk(self):
         browser = MagicMock()
         page = browser.new_page.return_value
         steps = []
 
         def evaluate(script, *_):
+            if 'elementFromPoint' in script:
+                return [640, 360]
             if 'WEBGL_debug_renderer_info' in script:
                 steps.append('renderer')
                 return 'Mesa llvmpipe'

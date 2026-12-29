@@ -138,6 +138,8 @@ To repeat a desktop recording at a particular window size, use the same `--deskt
 
 These dimensions describe the page in CSS pixels. In a freeze report, `renderWidth` and `renderHeight` describe the 3D view in rendered pixels when the draw was submitted. Device pixel ratio, resolution settings and automatic scaling can change those dimensions. Older reports give only the product, `pixels`, which cannot establish the aspect ratio.
 
+For a desktop walk that needs the mouse, the benchmark clicks a visible part of the canvas before measuring. On short screens the poster button can cover the centre. If none of the tested points is clear, use a taller window on both builds.
+
 Add `--diagnostics` to **both** commands to record where time goes. This requires builds with the game loop and renderer probes. Older builds still work with ordinary timing. Add `--require-gpu` to reject hidden renderer names and known software devices. Verify the reported renderer as that check cannot identify every driver.
 
 For each phase, `frames[i]` accompanies `gaps[i]`. Times are in milliseconds. The `slowest` record shows the longest interval and its zero-based index.

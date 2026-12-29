@@ -159,7 +159,18 @@ def visit(browser, base, scenario, device, cpu, timeout, diagnostics=False, requ
                 cdp.send('Input.dispatchTouchEvent', {'type': 'touchStart', 'touchPoints': [{'x': 195, 'y': 360}]})
                 finger = page.wait_for_function('window.finger').json_value()
             else:
-                page.mouse.click(width / 2, height / 2)
+                # On a short screen the poster's E button can cover the
+                # centre. Clicking it would take the strip before the test
+                # and leave us waiting for the canvas to capture the mouse.
+                point = page.evaluate("""() => {
+                  const world = document.querySelector('#world')
+                  for (const [u, v] of [[2,2], [2,1], [2,3], [1,2], [3,2]]) {
+                    const x = innerWidth * u / 4, y = innerHeight * v / 4
+                    if (world && document.elementFromPoint(x, y) === world) return [x, y]
+                  }
+                }""")
+                require(point, 'Could not find an uncovered point in the walk view')
+                page.mouse.click(*point)
                 page.wait_for_function("document.pointerLockElement === document.querySelector('#world')")
         if diagnostics:
             page.evaluate("""() => { window.walkProfiler = (""" + frame_probe +
