@@ -194,6 +194,31 @@ test('a step or a crouch lets go, and nothing pulls somebody up from far away', 
   assert.ok(!p.barAction())
 })
 
+test('a free grip must be in reach without gliding through a post or a friend', () => {
+  const a = under(high), b = under(low)
+  function face({ s, p }, u, v, target) {
+    const [x, z] = barPoint(u, v), [X, Z] = barPoint(target)
+    assert.ok(!p.start(x, z, 0).error)
+    Object.assign(s, { x, z, yaw: Math.atan2(x - X, z - Z) })
+  }
+  face(b, -2, 0, -.75)
+  assert.ok(!b.p.barAction() && !b.p.useBar())
+  face(b, -2, .72, -.75)
+  assert.ok(b.p.barAction())
+
+  face(a, 1.38, .65, 1.38)
+  assert.ok(a.p.useBar())
+  const told = readPosition(JSON.stringify(position(a.s, a.p)))
+  const friend = { ...told, slot: 0, x: told.x + 3, told }
+  for (const [u, v] of [[2.7, .3], [2.7, -.56], [1.6, .78]]) {
+    face(b, u, v, .46)
+    assert.ok(!b.p.barAction(friend) && !b.p.useBar(friend))
+  }
+  face(b, .46, .67, .46)
+  assert.ok(b.p.useBar(friend))
+  assert.ok(Math.hypot(b.s.x - a.s.x, b.s.z - a.s.z) > .8)
+})
+
 test('a press on the way down carries on, however long the frames are', () => {
   const random = dice(5)
   for (let i = 0; i < 20; i++) {

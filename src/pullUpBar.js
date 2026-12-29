@@ -42,6 +42,16 @@ function atGrip(p, x, z, c, t) {
   return p.hang && abs(dz * c - dx * t) < .5 && abs(dx * c + dz * t) <= .6
 }
 
+// The camera glides straight to the hanging position. Leave room for
+// the shoulders along that path, even if the final position is clear.
+function inWay(from, to, x, z, radius) {
+  const dx = to.x - from.x, dz = to.z - from.z
+  const ox = x - from.x, oz = z - from.z, along = ox * dx + oz * dz
+  if (along <= 0) return false
+  const t = min(1, along / (dx * dx + dz * dz))
+  return hypot(ox - t * dx, oz - t * dz) < radius
+}
+
 // The nearest place on a bar within reach of somebody standing below it.
 export function findBar(rows, s, surface, other) {
   if (s.mode !== 'walk' || s.target || s.seat || s.hang || s.jump || s.swimming || s.wading || s.onIce) return
@@ -59,10 +69,19 @@ export function findBar(rows, s, surface, other) {
       .filter(v => !others.some(friend => atGrip(friend.told ?? friend, x + v * c, z + v * t, c, t)))
       .sort((p, q) => abs(p - along) - abs(q - along))[0]
     if (u == null) continue
+    // When the near half is occupied, we have to reach at least the midpoint.
+    if (along * u < 0 && hypot(dx, dz) > range) continue
     const d = hypot(along - u, across)
     if (d >= closest || d > 0.5 && dx * sin(s.yaw) + dz * cos(s.yaw) < 0.25 * d) continue
     const side = across < 0 ? -1 : 1
     const spot = { x: x + u * c - side * barAhead * t, z: z + u * t + side * barAhead * c }
+    const ex = width / 2 * c, ez = width / 2 * t
+    if (inWay(s, spot, x - ex, z - ez, handSpread + barPost) ||
+        inWay(s, spot, x + ex, z + ez, handSpread + barPost) ||
+        others.some(friend => {
+          const p = friend.told ?? friend
+          return p.hang && inWay(s, spot, p.x, p.z, .5)
+        })) continue
     const ground = surface(spot.x, spot.z)
     const rise = y - ground
     if (rise < 1.5 || rise > 3.05) continue
