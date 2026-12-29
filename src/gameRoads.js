@@ -31,7 +31,7 @@ export function roofTops(random = Math.random) {
   let state = 'play', time = 0, money = 0, done = 0, errand = null, notice = 0
   const paint = ['#b5352a', '#e2b23a', '#3b6fb0', '#d8d5cc', '#3f7d4f', '#7a4a86', '#23272d']
   for (let i = 0; i < 22; i++) {
-    const along = i % 2, road = 1 + floor(random() * (size - 1)), dir = random() < 0.5 ? 1 : -1, at = random() * span
+    const along = i % 2, road = 1 + floor(random() * (size - 1)), dir = random() < 0.5 ? 1 : -1, at = 6 + random() * (span - 12)
     cars.push({ ...(along ? { x: at, y: road * block + dir * 6 } : { x: road * block - dir * 6, y: at }), a: along ? (dir > 0 ? 0 : PI) : dir * PI / 2, v: 0, c: paint[i % paint.length], goes: true, kind: i % 5 === 1 ? 'van' : 'car' })
   }
   // One stands ready by the pavement at the start.
@@ -77,15 +77,18 @@ export function roofTops(random = Math.random) {
     const along = abs(ux) > 0.5, before = along ? c.x : c.y
     c.x += round(ux) * c.v * dt
     c.y += round(uy) * c.v * dt
-    // At a crossing it may turn into the right-hand lane of the other street.
+    // Only the inside lane of the outer street is on the map. Follow it clockwise.
     const now = along ? c.x : c.y, line = round(before / block) * block
-    if ((before - line) * (now - line) < 0 || before === line) {
-      const k = line / block, edge = k < 1 || k > size - 1, pick = random()
-      if (edge || pick < 0.45) {
+    if (now <= 6 || now >= span - 6) {
+      const low = now <= 6, lane = low ? 6 : span - 6
+      if (along) Object.assign(c, { a: low ? -PI / 2 : PI / 2, x: lane })
+      else Object.assign(c, { a: low ? 0 : PI, y: lane })
+    } else if ((before - line) * (now - line) < 0 || before === line) {
+      const pick = random()
+      if (pick < 0.45) {
         const cross = round((along ? c.y : c.x) / block), sign = cross <= 1 ? 1 : cross >= size - 1 ? -1 : pick < 0.22 ? 1 : -1
-        const road = max(1, min(size - 1, k))
-        if (along) Object.assign(c, { a: sign * PI / 2, x: road * block - sign * 6, y: c.y })
-        else Object.assign(c, { a: sign > 0 ? 0 : PI, y: road * block + sign * 6, x: c.x })
+        if (along) Object.assign(c, { a: sign * PI / 2, x: line - sign * 6 })
+        else Object.assign(c, { a: sign > 0 ? 0 : PI, y: line + sign * 6 })
       }
     }
   }
@@ -109,7 +112,7 @@ export function roofTops(random = Math.random) {
         const near = cars.reduce((a, c) => (hypot(c.x - me.x, c.y - me.y) < (a ? hypot(a.x - me.x, a.y - me.y) : 22) ? c : a), null)
         if (near) {
           me.car = near
-          // The traffic turns round just past the edge of the town, where nobody can drive.
+          // Always start driving within the map.
           Object.assign(near, { goes: false, x: max(6, min(span - 6, near.x)), y: max(6, min(span - 6, near.y)) })
         }
       }

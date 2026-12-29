@@ -167,6 +167,23 @@ test('the traffic keeps to the streets, and an errand is paid when it is done in
   assert.ok(town.state === 'won' && town.score >= 1000)
 })
 
+test('traffic turns along the outer street without jumping a block back into town', () => {
+  for (const [x, y, a] of [[8, 94, 2], [592, 506, 0], [506, 8, -1], [94, 592, 1]]) {
+    const town = roofTops(dice(5)), [car] = town.cars
+    town.cars.length = 1
+    Object.assign(car, { x, y, a: a * Math.PI / 2, v: 38 })
+    let corner = false
+    for (let i = 0; i < 240; i++) {
+      const { x, y } = car
+      town.step(1 / 60)
+      assert.ok(hypot(car.x - x, car.y - y) < 1, `jump from ${x}, ${y} to ${car.x}, ${car.y}`)
+      assert.ok(!town.inside(car.x, car.y, 6))
+      if (min(car.x, 600 - car.x) < 7 && min(car.y, 600 - car.y) < 7) corner = true
+    }
+    assert.ok(corner && hypot(car.x - x, car.y - y) > 80)
+  }
+})
+
 test('a car squeezed against a wall or driven into a corner comes out again', () => {
   // Two cars alone in the town: the one that is driven, and one parked beside it.
   const alone = () => {
