@@ -272,6 +272,36 @@ test('only changes around the feet wake a walker at rest, including across squar
   assert.equal(step(), false)
 })
 
+test('a landing or a missed catch under still feet changes their support', () => {
+  const { player, lay, solid, feet, go } = walk([], { state: { x: -.02, z: 1.52 } })
+  const atRest = () => !player.step(1 / 60, 0, 0, false)
+  const id = lay({ k: 'kirpich', x: .01, z: 1.49, age: 0, time: .5 })
+  const item = solid.get(id).of
+  go(.5)
+  assert.equal(feet(), 0)
+  assert.ok(atRest())
+  item.age = .5
+  go(.5)
+  assert.equal(feet(), .125, 'landed across the corner of the square')
+  item.lift = .025
+  go(.5)
+  assert.ok(Math.abs(feet() - .15) < .001, 'settled onto the floor')
+  item.asked = item.age
+  go(.5)
+  assert.equal(feet(), 0, 'waiting for a catch')
+  item.age += 2
+  go(.5)
+  assert.ok(Math.abs(feet() - .15) < .001, 'catch timed out')
+  assert.ok(atRest())
+  item.asked = item.age
+  go(.5)
+  assert.equal(feet(), 0)
+  delete item.asked
+  go(.5)
+  assert.ok(Math.abs(feet() - .15) < .001, 'catch refused')
+  assert.ok(atRest())
+})
+
 test('feet go up on low things and down again', () => {
   const { s, go, feet } = walk([{ k: 'sanki', z: -1, a: Math.PI / 2 }])
   let high = 0

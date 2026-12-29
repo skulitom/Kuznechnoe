@@ -60,6 +60,7 @@ export function solidThings() {
   function add(id, b) {
     remove(id)
     b.id = id
+    if (b.of) b.support = support(b)
     boxes.set(id, b)
     changes++
     each(b, k => {
@@ -125,10 +126,24 @@ export function solidThings() {
 
   // Whether it lies still, in the way of a walker.
   const lies = b => !b.base && !(b.of && (b.of.age < b.of.time || b.of.asked && b.of.age - b.of.asked < 2)), lift = b => b.of?.lift ?? 0
+  const support = b => lies(b) ? b.top + lift(b) : none
   return {
     box, add, remove, rest, get: id => boxes.get(id), has: id => boxes.has(id), ids: () => boxes.keys(), get changes() { return changes },
     // Include every box whose edge can reach the feet, even across a cell boundary.
-    changesAt: (x, z) => squareAt(x, z)?.version,
+    changesAt(x, z) {
+      const square = squareAt(x, z)
+      if (!square) return
+      // A throw is indexed before landing. Settling onto the snow and a failed
+      // catch can also change what carries the feet without replacing the box.
+      for (const b of square.boxes) if (b.of) {
+        const top = support(b)
+        if (top === b.support) continue
+        b.support = top
+        changes++
+        each(b, k => { squares.get(k).version = changes })
+      }
+      return square.version
+    },
     // The highest thing over a point that is not above `below`, for something small that falls on it.
     top(x, z, below) {
       let y = none
@@ -155,7 +170,10 @@ export function solidThings() {
     // What carries a foot, at most as high as `below`. Its edge does as well.
     footing(x, z, below) {
       let y = none
-      for (const b of near(x, z)) if (lies(b) && b.top + lift(b) <= below && b.top + lift(b) > y && away(b, x, z) < .11) y = b.top + lift(b)
+      for (const b of near(x, z)) {
+        const top = support(b)
+        if (top > y && top <= below && away(b, x, z) < .11) y = top
+      }
       return y
     },
     // Whether a body `wide` across from its middle meets anything between two heights. Whoever stands
