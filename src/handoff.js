@@ -14,6 +14,7 @@ const lifetime = 8000
 // The connection can recover for over a minute. Ask for the outcome only,
 // never resend the actual payment after the other player has disappeared.
 const receiptWindow = 90000
+const refundDelay = 2000
 const refusalReasons = new Set(['bag', 'hand', 'can', 'snowball', 'unlinked', 'far', 'busy', 'wallet', 'missing', 'expired'])
 const ticket = () => Array.from(crypto.getRandomValues(new Uint8Array(8)), n => n.toString(16).padStart(2, '0')).join('')
 
@@ -39,7 +40,7 @@ export function readGift(text) {
 // Reliable links already retry in order. A missing receipt is not a refusal:
 // if the reply was lost after collection, refunding would duplicate the gift.
 export function handoffPlay({ s, player, bag, friends, tosses, pickedUp, changed, notify, approach = () => {}, poured = () => {}, blocked = () => false, now = () => performance.now() }) {
-  let incoming, outgoing
+  let incoming, outgoing, refund
   // More than one receipt per friend: a delayed packet from an earlier
   // gift can arrive after a subsequent one on a different route.
   const receipts = new Map()
@@ -88,6 +89,8 @@ export function handoffPlay({ s, player, bag, friends, tosses, pickedUp, changed
     if (outgoing?.waiting) return fail('waiting', slot)
     if (outgoing || incoming || s.handoff) return fail('busy', slot)
     if (!expected || expected !== visit(slot) || !near(slot)) return fail('far', slot)
+    // A new debit would replace the wallet's record of the one still owed.
+    if (refund && item?.k === cash && !retryRefund()) return fail('refunding', slot)
     if (!item || !readGift(JSON.stringify(item)) || isCash(item) && item.amount > bag.roubles) return fail('missing', slot)
     outgoing = { slot, id: ticket(), item, tea, visit: expected, until: now() + lifetime }
     if (send('ask', outgoing, JSON.stringify(item))) return true
@@ -114,6 +117,20 @@ export function handoffPlay({ s, player, bag, friends, tosses, pickedUp, changed
     if (s.food === 'thermos') s.foodLeft = bag.portions('thermos')
     return true
   }
+  // A definite refusal needs no further messages. Retry just the local
+  // write even if the friend has left or the receipt window has passed.
+  function retryRefund() {
+    if (!refund) return true
+    const { item, slot } = refund
+    if (!bag.refundRoubles(item.amount)) {
+      refund.checkAt = now() + refundDelay
+      return false
+    }
+    refund = null
+    changed(item)
+    notify('refunded', slot, item)
+    return true
+  }
   function settle(result) {
     const { slot, item, tea, hatCell, paid, waiting, visit: intended } = outgoing
     outgoing = null
@@ -126,7 +143,10 @@ export function handoffPlay({ s, player, bag, friends, tosses, pickedUp, changed
       }
     } else if (paid && result !== 'unknown') {
       if (isCash(item)) {
-        if (!bag.refundRoubles(item.amount)) result = 'unknown'
+        if (!bag.refundRoubles(item.amount)) {
+          refund = { item, slot, checkAt: now() + refundDelay }
+          result = 'refunding'
+        }
       } else if (tea && bag.restoreTea()) {
         if (s.food === 'thermos') s.foodLeft = bag.portions('thermos')
       } else {
@@ -195,6 +215,7 @@ export function handoffPlay({ s, player, bag, friends, tosses, pickedUp, changed
     }
   }
   function step() {
+    if (refund && now() >= refund.checkAt) retryRefund()
     if (!incoming && !outgoing) return
     const time = now()
     if (incoming && (time >= incoming.until || incoming.visit !== visit(incoming.slot))) {
@@ -220,7 +241,7 @@ export function handoffPlay({ s, player, bag, friends, tosses, pickedUp, changed
     send('check', outgoing)
   }
   return {
-    give, pour, canPour, nearby, available, receive, step,
+    give, pour, canPour, nearby, available, receive, step, retryRefund,
     get active() { return friends.active && friends.awake.length > 0 },
     show(text, from, to) {
       const item = text === cash ? story() && { k: cash } : readGift(text)

@@ -467,6 +467,47 @@ test('a late rejected payment and a lost refusal both refund the sender, even af
   }
 })
 
+test('a confirmed refusal retries only the refund when storage recovers, even after the friend leaves', () => {
+  const { a, b, deliver, messages, finish } = pair()
+  assert.ok(a.exchange.give(1, 'roubles', 120))
+  deliver()
+  deliver()
+  assert.equal(a.load().roubles, 1130)
+  b.s.x += 5
+  deliver()
+  const save = a.store.setItem
+  let attempts = 0
+  a.store.setItem = () => { attempts++; throw Error('full') }
+  const refusal = deliver()
+  assert.match(refusal, /^no /)
+  assert.equal(a.notices.at(-1), 'refunding')
+  for (let i = 0; i < 100; i++) a.exchange.step()
+  assert.equal(attempts, 1)
+  assert.equal(a.exchange.give(1, 'roubles', 25), false)
+  assert.equal(messages.length, 0)
+  assert.equal(a.bag.roubles, 1130)
+  a.seen.clear()
+  a.visits.clear()
+  a.now = performance.now() + 120000
+  a.exchange.step()
+  a.store.setItem = save
+  a.now += 10000
+  a.exchange.step()
+  a.exchange.receive(refusal, 1)
+  a.now += 10000
+  a.exchange.step()
+  assert.equal(messages.length, 0)
+  assert.equal(a.notices.at(-1), 'refunded')
+  assert.equal(a.notices.filter(n => n === 'refunded').length, 1)
+  assert.deepEqual([a.bag.roubles, a.load().roubles, b.load().roubles], [1250, 1250, 1250])
+
+  b.s.x -= 5
+  a.hear(b.pose(), true, 1)
+  assert.ok(a.exchange.give(1, 'roubles', 25))
+  finish()
+  assert.deepEqual([a.load().roubles, b.load().roubles], [1225, 1275])
+})
+
 test('even after another gift, replaying the first offer cannot grant it twice', () => {
   const { a, b, deliver, finish } = pair()
   assert.ok(a.exchange.give(1, 'roubles', 250))

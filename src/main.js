@@ -6382,6 +6382,8 @@ async function start(resumeView, intent, lobby) {
       else if (result === 'missing') tell(tr('Проверь, что осталось в сумке.', 'Check what’s left in your bag.'))
       else if (result === 'waiting') tell(tr('Ждём подтверждения передачи…', 'Waiting for the handoff to be confirmed…'))
       else if (result === 'confirmed') tell(tr('Передача подтверждена.', 'Handoff confirmed.'))
+      else if (result === 'refunding') tell(tr('Не удалось сохранить возврат. Не закрывай вкладку, пока мы пробуем ещё раз.', 'Couldn’t save the refund. Keep this tab open while we retry.'), 6000)
+      else if (result === 'refunded') tell(tr('Деньги вернулись в кошелёк', 'Returned to your wallet') + ' · ' + money(item.amount))
       else if (result === 'expired') tell(tr('Не успели передать. Всё осталось у тебя.', 'Handoff timed out. You kept the gift.'))
       else if (result === 'unknown') tell(tr('Нет подтверждения. Уточни у друга перед повторной передачей.', 'No receipt. Check with your friend before sending again.'), 6000)
       else if (result === 'wallet') tell(tr('Не удалось сохранить перевод.', 'Couldn’t save the transfer.'))
@@ -6475,6 +6477,7 @@ async function start(resumeView, intent, lobby) {
   }
   remember = (closing = false) => {
     if (discarded || lobby?.open) return
+    handoff.retryRefund()
     const place = views.checkpoint(player)
     rememberPlace(place, closing)
     if (s.watch && friends.schedulesBlasts && !friends.visiting) {
