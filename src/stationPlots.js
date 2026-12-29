@@ -492,7 +492,7 @@ export function growStationGardens({ H, plants, roadLookup, strip, gravel }) {
   for (const [line, width] of gardenTracks) strip(gravel, line, width, 0.044, 0xb6a284, 2.9)
 }
 
-export function playground({ H, frame, rod, solid, walks }, slideSite, swingSite, hoopSite) {
+export function playground({ H, frame, rod, solid, walks, Batch }, slideSite, swingSite, hoopSite) {
   const mount = ({ xz, angle }) => {
     return frame(xz[0], H(...xz), xz[1], angle)
   }
@@ -575,12 +575,12 @@ export function playground({ H, frame, rod, solid, walks }, slideSite, swingSite
   hoop.box(0, 2.632, .165, .176, .148, .04, red)
   for (const x of [-.059, .059])
     rod(hoop.local(x, 2.586, .18), hoop.local(x, 2.68, .228), .014, red)
-  basket(hoop, hoopSite, solid, red)
+  basket(hoop, hoopSite, solid, red, Batch)
 }
 
 // One continuous rolled ring. Share vertices across the bends so the
 // highlights follow the steel all the way around, including at the seam.
-function basket(hoop, site, solid, red) {
+function basket(hoop, site, solid, red, Batch) {
   const { height, radius, tube, forward } = hoopRim
   const point = (a, y, r) => hoop.local(r * Math.sin(a), y, forward + r * Math.cos(a))
   const rim = [], triangles = []
@@ -595,8 +595,8 @@ function basket(hoop, site, solid, red) {
   }
   solid.face(rim, red, null, triangles)
   movingPart(hoop, netKey(site), [0, height, forward], [1, 0, 0], group => {
-    if (!group) return weaveNet(point, solid)
-    const cords = new solid.constructor()
+    if (!group || !Batch) return weaveNet(point, solid)
+    const cords = new Batch()
     weaveNet(point, cords)
     cords.finish(group)
   })

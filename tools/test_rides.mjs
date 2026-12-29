@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { Raycaster, Scene, Vector3 } from 'three'
+import { Box3, Raycaster, Scene, Vector3 } from 'three'
+import { batchesFor } from '../src/townBatch.js'
+import { hoops } from '../src/basketball.js'
 import { streetProps } from '../src/streetProps.js'
 import { hillCourt } from '../src/hillCourt.js'
 import { playYard } from '../src/stationGardens.js'
@@ -81,15 +83,29 @@ test('all four slide rides follow the rungs and the folded metal, including the 
 
 test('the actual boards follow their riders with no second seat left at the starting point', () => {
   const scene = new Scene(), H = () => 12, props = streetProps(scene, H, [])
-  const solid = { face() {} }
+  const Batch = batchesFor(H), solid = new Batch()
   hillCourt({ ...props, solid, H, tops: solid, shade() {}, plants: { trees: [] },
     grass() {}, clump() {}, shrub() {}, pad() {}, strip() {}, random: () => .3, roadLookup: { blocked: () => true } })
   for (const i of [0, 3])
-    playground({ ...props, H, solid, walks: { add() {} } }, playYard[i], playYard[i + 1], playYard[i + 2])
+    playground({ ...props, H, solid, Batch, walks: { add() {} } }, playYard[i], playYard[i + 1], playYard[i + 2])
   props.finish()
-  assert.equal(props.hinges.size, 8)
+  const seats = [...props.hinges].filter(([key]) => rides[key])
+  assert.equal(seats.length, 8)
+  assert.equal(props.hinges.size, 10)
+  for (const { key, x, y, z } of hoops(H)) {
+    const net = scene.getObjectByName(key), sway = props.hinges.get(key)
+    const centre = () => new Box3().setFromObject(net, true).getCenter(new Vector3())
+    const still = centre()
+    close(still.x, x, .013)
+    close(still.y, y - .1975)
+    close(still.z, z, .013)
+    sway(.3)
+    assert.ok(centre().distanceTo(still) > .025, key)
+    sway(0)
+    close(centre().distanceTo(still), 0)
+  }
   const ray = ({ x, y, z }, dist = .1) => new Raycaster(new Vector3(x, y + .05, z), new Vector3(0, -1, 0), 0, dist)
-  for (const [key, set] of props.hinges) {
+  for (const [key, set] of seats) {
     const ride = rides[key]
     for (const q of [ride.limit * .75, -ride.limit * .66, 0]) {
       set(q)
