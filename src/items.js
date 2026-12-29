@@ -1,7 +1,7 @@
 import { Hook, Spool } from './strandIcons.js'
 import { presents, giftNote } from './presents.js'
 import { folderName, paperNames } from './paperPlan.js'
-import { Baby, Truck, Shapes, Footprints, Hand, HardHat, Shirt, ShieldCheck, FileText, BoomBox, CloudSun, MapPinned, Radio, CassetteTape, CircuitBoard, FishingRod, Apple, Bean, Carrot, Coffee, CookingPot, EggFried, Fish, Nut, Salad, Soup, Volleyball, Wheat, Send, NotebookText, Disc3, Bell, Tornado, Droplets, CircleDashed, Lollipop, CakeSlice, Binoculars, Bomb, Candy, Cherry, Cookie, Croissant, CupSoda, Flame, Flower, Grape, Ham, IceCreamCone, Leaf, Megaphone, Milk, PartyPopper, Rocket, Trash2, Snowflake, Sparkles, SprayCan, FlameKindling } from 'lucide'
+import { Balloon, Baby, Truck, Shapes, Footprints, Hand, HardHat, Shirt, ShieldCheck, FileText, BoomBox, CloudSun, MapPinned, Radio, CassetteTape, CircuitBoard, FishingRod, Apple, Bean, Carrot, Coffee, CookingPot, EggFried, Fish, Nut, Salad, Soup, Volleyball, Wheat, Send, NotebookText, Disc3, Bell, Tornado, Droplets, CircleDashed, Lollipop, CakeSlice, Binoculars, Bomb, Candy, Cherry, Cookie, Croissant, CupSoda, Flame, Flower, Grape, Ham, IceCreamCone, Leaf, Megaphone, Milk, PartyPopper, Rocket, Trash2, Snowflake, Sparkles, SprayCan, FlameKindling } from 'lucide'
 import { crackerIds, crackerKinds } from './crackerPlan.js'
 import { treats } from './cookPlan.js'
 import { food, isDish, isRest, keeps, left } from './foodPlan.js'
@@ -76,7 +76,7 @@ const shelves = [
   [Candy, '#f08bb8', 'alenka babaev vdohnov mishka shapochka belochka karakum korovka klyuchik barbaris ptichka zefir limon halva gematogen askorbinka sever lastochka burevestnik shkolnye trufel grilyazh gusi rakovye kiskis monpanse kozinaki shcherbet pastila petushok'], [Cherry, '#d8543f', 'shipovnik'],
 ].flatMap(([shape, colour, ids]) => ids.split(' ').map(id => [id, [shape, colour]]))
 const pictures = new Map(shelves)
-const giftIcons = { block: Shapes, box: Shapes, book: NotebookText, bear: Baby, truck: Truck, flowers: Flower, pail: Shapes, doll: Baby, rings: Shapes, nest: Baby }
+const giftIcons = { balloon: Balloon, block: Shapes, box: Shapes, book: NotebookText, bear: Baby, truck: Truck, flowers: Flower, pail: Shapes, doll: Baby, rings: Shapes, nest: Baby }
 for (const [id, { kind, color }] of Object.entries(presents)) pictures.set(id, [giftIcons[kind], '#' + color.toString(16).padStart(6, '0')])
 pictures.set(deckId, [BoomBox, '#e9b36a'])
 pictures.set(hookId, [Hook, '#86b0c2'])

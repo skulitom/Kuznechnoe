@@ -4,7 +4,7 @@ import { itemPicture } from './craftMaterials.js'
 import { rodId } from './fishPlan.js'
 import { tr } from './language.js'
 import { ropeId } from './ropePlan.js'
-import { blocks } from './presents.js'
+import { balloons, blocks } from './presents.js'
 import { isSled } from './sledPlan.js'
 
 // Use the prompt the player saw. Opening Controls must never search the
@@ -26,7 +26,7 @@ export function controlActivity(s, offer, company, tale) {
   if (['cat', 'paw', 'seeds', 'bandage'].includes(kind)) return 'walk'
   if (['dish', 'tea', 'water', 'flask', 'refill', 'tape', 'ware', 'market', 'lamp', 'bed', 'grandma'].includes(kind) ||
       kind === 'action' && (what === 'tv' || what === 'computer')) return 'home'
-  if (s.food === 'myach' || blocks[s.food] || /^(pail|truck)-/.test(s.food)) return 'play'
+  if (s.food === 'myach' || blocks[s.food] || balloons[s.food] || /^(pail|truck)-/.test(s.food)) return 'play'
   if (s.food === rodId) return 'water'
   if (s.food === ropeId) return 'climb'
   if (s.hasSnowball || isSled(s.food)) return 'winter'
@@ -181,6 +181,8 @@ export function controlSheet({ icon, touch, mode, pad = false, tale = false, map
         'Build castles together with sand or winter snow. Hold a bucket for battlements or a truck for gates. Umka sells both.'),
       tr('На школьном стадионе и во дворах у станции возьмите резиновый мяч и цельтесь в середину кольца. У каждого кольца свой общий счёт. Мяч можно поймать на отскоке.',
         'On the school court or in the station yards, hold a rubber ball and aim at the centre of the hoop. Each hoop keeps a shared score. Catch the rebound for another shot.'),
+      tr('В кондитерской на Юбилейной купите воздушный шарик. Перебрасывайте его друг другу. Чтобы поймать, освободите руки и повернитесь лицом к другу.',
+        'Buy a balloon at the sweet shop on Yubileynaya and play catch. Face the thrower with empty hands to catch it.'),
       tr('Разложите кубики рядом, чтобы собрать слово. Цельтесь в кубик, чтобы поставить следующий сверху.',
         'Put letter blocks down side by side to spell a word. Aim at a block to stack the next one on top.'),
     ]],

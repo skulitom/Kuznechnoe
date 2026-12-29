@@ -5,7 +5,7 @@ import { canIds, isCan } from './sprayPlan.js'
 import { crackerIds, isCracker } from './crackerPlan.js'
 import { findIds, isFind } from './foragePlan.js'
 import { food, isFood } from './foodPlan.js'
-import { blocks } from './presents.js'
+import { balloons, blocks } from './presents.js'
 import { isSkewer } from './firePlan.js'
 import { isGlass } from './glassPlan.js'
 import { puffs } from './dandelion.js'
@@ -23,7 +23,9 @@ export const speedOf = force => 2.9 + 11.1 * force
 export const loft = force => .07 + .33 * (1 - force) ** 2
 // These ride on the air: how fast they leave the hand, how quickly they sink,
 // how much of an upward throw they keep, and how far they turn aside.
+const balloon = { speed: force => 1.55 + 2.15 * force, sink: 1.65, climb: .79, drift: .29, loft: .31 }
 export const gliders = {
+  ...Object.fromEntries(Object.keys(balloons).map(id => [id, balloon])),
   samolyotik: { speed: force => 3.3 + 3.3 * force, sink: 1.15, climb: .5, drift: .55 },
   tarelka: { speed: force => 4.6 + 8.6 * force, sink: 2.3, climb: .7, drift: .9 },
 }
@@ -63,7 +65,7 @@ export const mostNumbers = 56
 // Something lying about: where it rests, and how it got there. A leg of seven
 // numbers is an arc, with a place, a velocity and a time. One of five is a
 // slide, with a place, a time and how many times as fast it is at the
-// end. A paper plane or a frisbee glides first: ten numbers, an arc and then the
+// end. A plane, frisbee or balloon glides first: ten numbers, an arc and then the
 // pull it feels in each direction. Places are measured from where it comes to rest.
 export function writeThing(thing) {
   const text = write(thing, 100)

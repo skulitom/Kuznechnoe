@@ -22,6 +22,21 @@ function bow(x, y, z, tint, k = 1) {
     gem(x, y, z + .003 * k, .005 * k, .006 * k, .004 * k, tint),
   ]
 }
+// The tied end sits between thumb and forefinger. The thinner rubber at
+// the crown picks up more skylight. Fold the thick rim back under the knot.
+function balloon({ color }) {
+  const shade = new T.Color(color), light = shade.clone().lerp(new T.Color(0xfffaf0), .19)
+  const tint = new T.Color()
+  const paint = (_, y) => tint.lerpColors(shade, light, Math.max(0, y - .11) * 4.6)
+  return merge([
+    solid([[-.02, .005], [-.017, .013], [-.012, .01], [-.004, .005], [.006, .005],
+      [.019, .011], [.035, .036], [.055, .059], [.083, .082], [.114, .102],
+      [.146, .116], [.18, .123], [.209, .122], [.237, .115], [.264, .101],
+      [.288, .079], [.305, .052], [.314, .025], [.316, 0]], paint, 28),
+    hoop(0, -.017, 0, .012, .002, color),
+    gem(0, .002, 0, .012, .008, .009, color, .36),
+  ])
+}
 function bear({ color, accent }) {
   const fur = speckle(color, 0xb5825c, .32)
   const bits = [
@@ -199,8 +214,8 @@ function printed(gift) {
   return new T.Mesh(merge(bits).translate(-.078, 0, 0), material)
 }
 
-const build = { bear, truck, rings, doll, nest: doll, pail, flowers }
-const reach = { bear: .052, rings: .056, doll: .035, nest: .055, pail: .056, flowers: .019, block: .036 }
+const build = { balloon, bear, truck, rings, doll, nest: doll, pail, flowers }
+const reach = { balloon: .012, bear: .052, rings: .056, doll: .035, nest: .055, pail: .056, flowers: .019, block: .036 }
 const made = new Map()
 export function presentModel(id) {
   const gift = presents[id], { kind } = gift

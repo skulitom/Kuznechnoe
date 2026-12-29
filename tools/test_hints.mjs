@@ -32,7 +32,7 @@ test('Things to try follows the visible action before a spare item or a general 
   assert.equal(controlActivity({ climb: true }, { kind: 'leaf' }), 'climb')
   assert.equal(controlActivity({ ride: {} }, { kind: 'cat' }), 'winter')
   assert.equal(controlActivity({ seat: { play: {} } }, { kind: 'pal' }), 'play')
-  for (const food of ['truck-blue', 'block-m', 'pail-red', 'myach']) assert.equal(controlActivity({ food }), 'play')
+  for (const food of ['truck-blue', 'block-m', 'pail-red', 'myach', 'balloon-blue']) assert.equal(controlActivity({ food }), 'play')
   assert.equal(controlActivity({ seat: { cycle: {} } }, { kind: 'pal' }), 'roam')
   assert.equal(controlActivity({ line: { stage: 'playing' } }, { kind: 'pal' }), 'water')
   assert.equal(controlActivity(s), 'water')

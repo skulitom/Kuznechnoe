@@ -3,7 +3,7 @@ import { binAhead, holds, restIn, roomy } from './bins.js'
 import { blow, isGlass } from './glassPlan.js'
 import { isPart } from './partPlan.js'
 import { fitsFood, food, isDevice, isFood, isRest, left, remainder, single, softPacket } from './foodPlan.js'
-import { blocks, boxes } from './presents.js'
+import { balloons, blocks, boxes } from './presents.js'
 import { dialId } from './dialPlan.js'
 import { deckId } from './tapeList.js'
 import { handful, isFind, mouthful } from './foragePlan.js'
@@ -61,11 +61,13 @@ const rollingSpeed = speed => speed < .1 ? 0 : speed
 
 // Follow a throw to where it comes to rest. The whole way is worked out once,
 // by whoever throws, so everybody sees the same arcs and the same landing.
-export function flight({ x, y, z, vx, vy, vz }, { surface, soil = surface, wallAt, roofTop, room = () => {}, touch, waterAt = () => {}, ice = () => false, bodies = [], snow = false, lively = false, rings, bins = [], air, brittle, solids, settle }) {
+export function flight({ x, y, z, vx, vy, vz }, { surface, soil = surface, wallAt, roofTop, room = () => {}, touch, waterAt = () => {}, ice = () => false, bodies = [], snow = false, lively = false, rings, bins = [], air, balloon = false, brittle, solids, settle }) {
   const legs = [], feeler = {}, seen = touch?.(feeler, x, y, z, 0, -1, 0, .1) !== undefined, ground = seen ? soil : surface, hop = lively ? .8 : .55
   let net, swish
   let from = { x, y, z, vx, vy, vz }, t = 0, total = 0, knocks = 0, drops = 0, floats = false, landed = false, struck, bin, heap, broken
-  // `air` is the pull on something that glides, until it first touches anything.
+  // Paper and discs lose lift on contact. A balloon stays light after a
+  // tap, including off a wall or a friend's shoulder. Reserve wire space
+  // for a final landing even when it is bouncing round a tight corner.
   let [ax, ay, az] = air ?? [0, -gravity, 0]
   const spare = () => mostNumbers - legs.flat().length
   const place = () => [from.x + from.vx * t + ax / 2 * t * t, from.y + from.vy * t + ay / 2 * t * t, from.z + from.vz * t + az / 2 * t * t]
@@ -74,8 +76,11 @@ export function flight({ x, y, z, vx, vy, vz }, { surface, soil = surface, wallA
     total += t
     from = { x, y, z, vx, vy, vz }
     t = ax = az = 0
-    ay = -gravity
-    air = null
+    if (balloon && air && spare() > 20) air = [0, ay, 0]
+    else {
+      ay = -gravity
+      air = null
+    }
   }
   const lake = (x, z, level) => {
     const water = !snow && waterAt(x, z)
@@ -231,7 +236,7 @@ export function flight({ x, y, z, vx, vy, vz }, { surface, soil = surface, wallA
       break
     }
     const deep = snow && !at && !ice(x, z), bounce = lively ? deep ? .34 : .64 : deep ? .1 : .3
-    if (-into * bounce > 1.1 && legs.length < (lively ? 5 : 3)) {
+    if (-into * bounce > (balloon ? .6 : 1.1) && legs.length < (lively ? 5 : 3)) {
       turnTo(tx * hop - bounce * into * -a / long, ty * hop - bounce * into / long, tz * hop - bounce * into * -b / long)
       continue
     }
@@ -422,7 +427,7 @@ export function tossPlay({ s, player, bag, rooms, basketball, hold, recycled = (
     return go(power(held))
   }
   function launch(force, glide) {
-    const y = player.surface(s.x, s.z) + s.jump + eyeHeight(s), up = s.pitch - loft(glide ? 1 : force) * cos(s.pitch) ** 2, run = player.velocity()
+    const y = player.surface(s.x, s.z) + s.jump + eyeHeight(s), up = s.pitch - (glide?.loft ?? loft(glide ? 1 : force)) * cos(s.pitch) ** 2, run = player.velocity()
     // No two throws are quite the same, so a handful does not land in a pile.
     const yaw = s.yaw + (random() - .5) * (.18 - .145 * force), speed = (glide?.speed ?? speedOf)(force) * (1 + (random() - .5) * (.16 - .1 * force))
     return {
@@ -461,7 +466,7 @@ export function tossPlay({ s, player, bag, rooms, basketball, hold, recycled = (
     return [cos(s.yaw) * aside, -sink, -sin(s.yaw) * aside]
   }
   const course = (shot, k, list, air, a) => flight(shot, {
-    air, solids: solid, settle: (at, level) => solid.rest(k, { ...at, a }, level, 1),
+    air, balloon: !!balloons[k], solids: solid, settle: (at, level) => solid.rest(k, { ...at, a }, level, 1),
     surface: throwSurface, soil: player.soil, wallAt: player.wallAt, roofTop: player.roofTop, waterAt: player.waterAt, ice: player.sled?.ice, room: player.room, touch: rooms?.touch, snow: s.season === 3, bodies: friends(), lively: k === 'myach', bins: list,
     rings: k === 'myach' ? basketball?.rings : undefined,
     brittle: isGlass(k) && { wall: 7.3, floor: strength },
@@ -846,7 +851,7 @@ export function tossPlay({ s, player, bag, rooms, basketball, hold, recycled = (
       if (id > 0 && caught(item)) {
         item.asked = item.age
         if (item.to === undefined) bag.unlock('catch')
-        sound('plop', s, .5)
+        sound(balloons[item.k] ? 'balloonTap' : 'plop', s, .5)
         take(id)
       }
       if (flying || standing[item.k] && before < (item.touch ?? 0) + standing[item.k]) moving = true
@@ -1007,6 +1012,7 @@ const hardItems = new Set(['clunk', 'glassTap', 'plasticTap', 'tinTap'])
 // bottle gives a short muted knock, an empty one rings through the wool.
 export function gripSound(k, portions) {
   if (!isCan(k) && !isFood(k)) return
+  if (balloons[k]) return { kind: 'balloonTap', gain: .4, dull: 2800 }
   const item = food(k), shell = item?.kind ?? food(remainder(k))?.kind
   if (softPacket(item?.of ?? k) || shell === 'pack' || shell === 'carton' || shell === 'wrapper')
     return { kind: 'rustle', gain: .29, dull: 4400 }
@@ -1018,6 +1024,7 @@ export function gripSound(k, portions) {
 
 function landing(k) {
   if (k === 'myach') return 'bounce'
+  if (balloons[k]) return 'balloonTap'
   if (isRare(k) || k === 'sticks') return 'stick'
   if (isPart(k) || metal.has(k)) return 'clunk'
   if (isCan(k)) return 'tinTap'

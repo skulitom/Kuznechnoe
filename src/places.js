@@ -1912,9 +1912,9 @@ export const places = [
     photos: ['sweet-shop', 'sweet-roses'],
     render: true,
     aboutRu:
-      'Под вывеской «Цветы» заходите в кондитерскую. У окна стоят розы четырёх цветов. Выберите букет и передайте его другу. За ларем с мороженым тянется прилавок с конфетами.',
+      'Под вывеской «Цветы» заходите в кондитерскую. У окна стоят розы четырёх цветов. Подарите букет другу или купите воздушный шарик и перебрасывайте его друг другу.',
     about:
-      'Go in under the green «Цветы» sign. The roses by the window come in four colours. Pick a bouquet and hand it to a friend. The sweet counter runs along the wall behind the ice cream freezer.',
+      'Go in under the green «Цветы» sign. The roses by the window come in four colours. Give a friend a bouquet or untie a balloon and play catch.',
   },
 ]
 // The photographs behind some of the wall textures, with their authors. Players

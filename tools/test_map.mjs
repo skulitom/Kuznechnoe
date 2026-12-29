@@ -157,7 +157,7 @@ test('playground and shop searches find the actual equipment and stock in both l
   for (const [ids, ...queries] of [
     [['hill-playground'], 'карусель', 'балансир', 'seesaw', 'roundabout'],
     [['umka'], 'умка', 'ведерко', 'кубики', 'toy blocks', 'bucket', 'dominoes'],
-    [['sweet-shop'], 'букет', 'розы', 'roses', 'bouquet'],
+    [['sweet-shop'], 'букет', 'розы', 'roses', 'bouquet', 'шарики', 'balloons'],
     [['hill-playground', 'gagarina-yard', ...yards], 'playground slide', 'площадка горка'],
     [['north-yard', 'south-yard', 'stadium'], 'basketball', 'баскетбол'],
     [['gagarina-yard', 'gagarina-bars', 'club-bars'], 'monkey bars', 'рукоход'],

@@ -101,7 +101,7 @@ const aliases = {
   tsentralnaya: 'эверест продукты удочка everest groceries fishing rod',
   rink: 'каток коньки турники skating ice pull-ups',
   umka: 'умка игрушки кукла кубики мишка грузовик книги ведёрко мяч ледянка домино umka toys bear doll truck blocks bucket ball book dominoes snow slider',
-  'sweet-shop': 'цветы розы букет букеты конфеты кондитерская roses bouquet flowers sweets candy',
+  'sweet-shop': 'цветы розы букет букеты конфеты кондитерская шарики шары roses bouquet flowers sweets candy balloons',
   'hill-playground': 'площадка карусель горка качели балансир песочница замок playground swings slide seesaw roundabout sandpit sandcastle',
   'gagarina-yard': 'площадка горка песочница замок рукоход playground slide sandpit sandcastle monkey bars',
   'club-bars': 'дк рукоход перекладины monkey bars climbing frame',

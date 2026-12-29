@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { abacus, board, iceChests, register, saucer, scales, showcase } from './everestStock.js'
-import { presents } from './presents.js'
+import { balloons, presents } from './presents.js'
 import { geranium, offered } from './grocerStock.js'
 import { loaf, loafSize } from './loaves.js'
 import { blade, bright, coatedWalls, facing, side as against, spread } from './shopKit.js'
@@ -471,11 +471,16 @@ function flowerCorner(kit) {
   // Balloons tied to a stone.
   const knot = [r - 0.42, 0.34, 0.95]
   produce(...knot, 0.06, 0.045, 0.06, 0x8a8782)
-  for (const [i, [u, y, v]] of [[-0.2, 2.02, 0.05], [0.09, 2.2, -0.1], [0.26, 1.94, 0.08], [-0.07, 1.8, 0.14], [0.02, 2.42, 0.08]].entries()) {
-    const color = [0xd8323a, 0xf2c63a, 0x3f86c8, 0x5fae5a, 0xe87aa8][i], [a, b] = [knot[0] + u, knot[2] + v], long = y - 0.17 - knot[1]
-    produce(a, y, b, 0.125, 0.15, 0.125, color)
-    produce(a, y - 0.155, b, 0.016, 0.014, 0.016, color)
-    cylinder(knot[0] + u / 2, knot[1] + long / 2, knot[2] + v / 2, 0.0022, Math.hypot(long, u, v), 0xf2efe6, -v / long, -u / long)
+  const bunch = [[-0.2, 2.02, 0.05], [0.09, 2.2, -0.1], [0.26, 1.94, 0.08], [-0.07, 1.8, 0.14], [0.02, 2.42, 0.08]]
+  for (const [i, id] of Object.keys(balloons).entries()) {
+    const [u, y, v] = bunch[i], { color } = balloons[id]
+    const a = knot[0] + u, b = knot[2] + v, rise = y - 0.17 - knot[1]
+    // The string belongs to its balloon but doesn't obscure the seed packets.
+    offered(kit, id, [a, y - .15, b], [.245, .3, .245], () => {
+      produce(a, y, b, .125, .15, .125, color)
+      produce(a, y - .155, b, .016, .014, .016, color)
+      cylinder(knot[0] + u / 2, knot[1] + rise / 2, knot[2] + v / 2, .0022, Math.hypot(rise, u, v), 0xf2efe6, -v / rise, -u / rise)
+    }, { open: true })
   }
   box(x - 0.2, 2.74, 0.98, 1.66, 0.38, 0.024, 0x2f5a2c)
   for (const s of [-1, 1]) { print('flowers', x - 0.2, 2.74, 0.98 + s * 0.015, 1.6, 0.343, 0, s, bright(1.12)); cylinder(x - 0.2 + s * 0.7, (2.93 + height) / 2, 0.98, 0.005, height - 2.93, chrome) }

@@ -2,7 +2,7 @@ import * as T from 'three'
 import { binocularModel } from './carryHand.js'
 import { hatModel } from './bodyShape.js'
 import { isHat } from './hats.js'
-import { presents } from './presents.js'
+import { balloons, presents } from './presents.js'
 import { canModel } from './sprayTin.js'
 import { crackerModel } from './crackerModel.js'
 import { rodId } from './fishPlan.js'
@@ -259,6 +259,15 @@ export function thingView(scene, reduced, snowDepth, flashlight) {
           if (far > 1e-6) lie.premultiply(tumble.setFromAxisAngle(axis.set((b - d) / far, 0, (c - a) / far), -far / half))
           a = c
           b = d
+        }
+      } else if (balloons[item.k]) {
+        // The heavier knot hangs below the skin. Ease onto one side as
+        // it settles, with a small sway shared by both ends of a pass.
+        if (!reduced && at.rest > 0) {
+          const high = Math.min(1, 3 * at.rest)
+          const dip = high * (1.19 + .22 * Math.sin(3.1 * age + item.s))
+          lie.multiply(tumble.setFromAxisAngle(side, dip))
+          lie.multiply(tumble.setFromAxisAngle(front, high * .23 * Math.cos(age * 4.5 + item.s)))
         }
       } else if (legs[0]?.length === 10 && age < legs[0][6]) {
         const flown = legs[0][6], settle = T.MathUtils.smoothstep(age, flown - .16, flown)

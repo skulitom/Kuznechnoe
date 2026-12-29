@@ -1,3 +1,4 @@
+import { balloons } from './presents.js'
 import sizes from './thingSizes.js'
 
 // Whatever lies about is solid: things come to rest on each other, a pile stops whoever walks into
@@ -16,7 +17,7 @@ export function sizeOf(k) {
   return { high: high || least, u: max(least, u), v: max(least, v) }
 }
 // Nothing stays on top of these.
-const round = new Set(['myach', 'snowball', 'nevalyashka', 'yula', 'burs'])
+const round = new Set(['myach', 'snowball', 'nevalyashka', 'yula', 'burs', ...Object.keys(balloons)])
 
 // How far a point is from the box, seen from above, and how far inside it.
 function away(b, x, z) {

@@ -31,6 +31,14 @@ export const boxes = {
   'book-abc': boxed('азбука', 0x2f7d5c, 0xffd9a0, 370, 'Азбука/азбуку', 'Alphabet book', 'book'),
   'book-colour': boxed('раскраска', 0xf0c23a, 0xa53a2e, 160, 'Раскраска/раскраску', 'Colouring book', 'book'),
 }
+// Untie one balloon at a time, in the order they stand by the window.
+export const balloons = {
+  'balloon-red': gift('balloon', 0xd8323a, 120, 'Красный воздушный шарик', 'Red balloon'),
+  'balloon-yellow': gift('balloon', 0xf2c63a, 120, 'Жёлтый воздушный шарик', 'Yellow balloon'),
+  'balloon-blue': gift('balloon', 0x3f86c8, 120, 'Синий воздушный шарик', 'Blue balloon'),
+  'balloon-green': gift('balloon', 0x5fae5a, 120, 'Зелёный воздушный шарик', 'Green balloon'),
+  'balloon-pink': gift('balloon', 0xe87aa8, 120, 'Розовый воздушный шарик', 'Pink balloon'),
+}
 export const presents = {
   teddy: gift('bear', 0xa66a40, 350, 'Плюшевый мишка/плюшевого мишку', 'Teddy bear', 0xf4d39d),
   'teddy-cream': gift('bear', 0xf3e6cf, 350, 'Белый мишка/белого мишку', 'Polar bear cub', 0xfff8e4),
@@ -54,10 +62,11 @@ export const presents = {
   'flowers-pink': gift('flowers', 0xf3aabb, 540, 'Букет розовых роз', 'Pink roses'),
   'flowers-white': gift('flowers', 0xfff8e9, 540, 'Букет белых роз', 'White roses'),
   'flowers-yellow': gift('flowers', 0xf2c83a, 540, 'Букет жёлтых роз', 'Yellow roses'),
-  ...blocks, ...boxes,
+  ...blocks, ...boxes, ...balloons,
 }
 
 export const giftNote = {
+  balloon: ['Подбросьте другу. Шарик медленно опускается, его легко поймать', 'Lob it to a friend. The balloon floats down slowly for an easy catch'],
   bear: ['На шее бант, на лапках стежки. Можно подарить другу', 'A ribbon and four stitched paws. A good present for a friend'],
   truck: ['В песочнице можно построить ворота замка', 'Use the tipper to build a gate in the sandpit'],
   rings: ['Самое маленькое колечко наверху', 'The smallest ring goes on top'],

@@ -280,6 +280,9 @@ function giftArt({ kind, color, accent, letter }) {
   const hex = n => '#' + n.toString(16).padStart(6, '0')
   const c = hex(color), trim = accent && hex(accent)
   const eyes = oval(ink, 20, 16, 1.5) + oval(ink, 28, 16, 1.5)
+  if (kind === 'balloon') return tilt(12,
+    line(ink, 'M24 33C17 39 30 39 22 46', 1.5) + shape(c, 'M24 30L20 36H28Z') +
+    shape(c, 'M24 2C4 2 7 27 24 32C41 27 44 2 24 2Z') + line(ivory, 'M15 14Q15 9 20 7', 3))
   if (kind === 'block') return shape(c, 'M4 13L13 5H44V34L35 43H4Z') +
     shape(shade, 'M35 13L44 5V34L35 43Z') + line(ink, 'M4 13H35') +
     paint(ivory, 'M7 16H32V40H7Z') +

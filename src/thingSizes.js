@@ -200,4 +200,5 @@ export default `
 72 72 72 block-u block-m block-k block-a block-b block-yo block-zh block-ya
 56 134 200 toy-lotto toy-kit toy-mosaic toy-domino toy-puzzle toy-clay toy-paints toy-pencils
 25 134 203 book-tales book-abc book-colour
+246 336 246 balloon-red balloon-yellow balloon-blue balloon-green balloon-pink
 `

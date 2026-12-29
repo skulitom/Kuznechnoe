@@ -234,6 +234,11 @@ const recipes = {
       w[i] += swell * beat * (0.3 * v + 0.5 * low)
     }
   } },
+  // A soft palm against a stretched balloon.
+  balloonTap: { level: .083, reach: 13, seconds: .24, paint(w, r) {
+    strike(w, rate, r, { at: .003, level: .72, soft: .006, modes: [[245, 1, 28], [368, .53, 36], [657, .26, 46], [924, .16, 58]] })
+    puff(w, rate, r, { at: .003, attack: .002, decay: 79, length: .069, hertz: 1850, q: 1.3, level: .24, rough: .4 })
+  } },
   // A rubber ball on the ground.
   bounce: { level: 0.13, reach: 26, seconds: 0.3, paint(w, r) {
     strike(w, rate, r, { at: 0.004, level: 0.9, soft: 0.005, modes: [[128, 1, 24], [212, 0.55, 30], [395, 0.16, 44]] })

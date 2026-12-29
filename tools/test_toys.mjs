@@ -4,6 +4,7 @@ import * as T from 'three'
 import { again, food, mealTime, swallow } from '../src/foodPlan.js'
 import { foodPlay } from '../src/foodPlay.js'
 import { eyeHeight } from '../src/walk.js'
+import { balloons } from '../src/presents.js'
 import { pocket } from '../src/pocket.js'
 import { tossPlay } from '../src/toss.js'
 import { along, readThing, standing, writeThing } from '../src/tossPlan.js'
@@ -18,18 +19,18 @@ const { toyView } = await import('../src/toyView.js')
 
 const flat = { climbing: false, onRoof: false, velocity: () => ({ x: 0, z: 0 }), waterAt: () => {}, snowGround: () => 0, surface: () => 0, wallAt: () => false, snowBlocked: () => false, roofTop: () => -Infinity }
 
-function child(state = {}, ground = {}, friends = []) {
+function child(state = {}, ground = {}, friends = [], extra = {}) {
   const s = { mode: 'walk', x: 0, z: 0, yaw: 0, pitch: 0, crouch: 0, jump: 0, bob: 0, season: 1, ...state }, player = { ...flat, ...ground }
   const bag = pocket(() => {}, () => ({ getItem: () => null, setItem() {} }), null), lying = new Map(), heard = [], splashes = []
   let id = 0, toss, meals
   const hold = item => { s.food = item; meals.held(); toss.changed() }
   meals = foodPlay({ s, player, bag, inside: () => false, hold, sound: kind => heard.push(kind) })
-  toss = tossPlay({ s, player, bag, hold, stop: () => meals.release(), drops: () => lying, send(item) { lying.set(++id, readThing(writeThing(item))); return true }, remove: n => lying.delete(n), sound: kind => heard.push(kind), random: () => .37, bins: [] })
+  toss = tossPlay({ s, player, bag, hold, stop: () => meals.release(), drops: () => lying, send(item) { lying.set(++id, readThing(writeThing(item))); return true }, remove: n => lying.delete(n), sound: kind => heard.push(kind), random: () => .37, bins: [], ...extra })
   const toys = toyPlay({ s, player, friends: () => friends, sound: kind => heard.push(kind), splash: e => splashes.push(e) })
   const run = time => { for (let t = 0; t < time - 1e-9; t += 1 / 60) { toss.step(1 / 60); meals.step(1 / 60); toys.step(1 / 60) } }
   const give = item => { bag.buyFood(item); hold(item) }
   const go = held => { toss.press(); run(held); toss.release(); run(.5); return [...lying.values()].at(-1) }
-  return { s, bag, lying, heard, splashes, toys, meals, run, give, go }
+  return { s, bag, lying, heard, splashes, toys, meals, run, give, go, hold, toss }
 }
 const flies = item => item.legs[0][6], reach = item => Math.hypot(item.x, item.z)
 
@@ -52,8 +53,53 @@ test('a paper plane and a frisbee ride on the air', () => {
   assert.ok(reach(wall) < 4.4, reach(wall))
 })
 
+test('a balloon floats through reach and keeps its lift after a tap against a wall', () => {
+  for (const k of Object.keys(balloons)) {
+    const c = child()
+    c.give(k)
+    const item = c.go(.78)
+    assert.equal(item.k, k)
+    assert.equal(item.legs[0].length, 10)
+    assert.ok(flies(item) > 1.55 && flies(item) < 2.6)
+    const middle = along(item, 1, {})
+    assert.ok(middle.y > 1 && middle.y < 1.95 && middle.z < -2.7)
+    c.run(5)
+    assert.ok(c.heard.includes('balloonTap'))
+    const indoor = child({}, { wallAt: (x, y, z) => z < -2 })
+    indoor.give(k)
+    const bounced = indoor.go(.92)
+    assert.equal(bounced.legs[1].length, 10)
+    assert.equal(bounced.legs[1][8], item.legs[0][8])
+    assert.ok(bounced.legs[1][5] > 0 && bounced.z > -2)
+    assert.ok(bounced.time < 6)
+  }
+})
+
+test('a friend can catch the actual coloured balloon and send it straight back', () => {
+  const k = 'balloon-blue'
+  const passer = child()
+  passer.give(k)
+  const flight = passer.go(.7)
+  const item = readThing(writeThing({ ...flight, by: 0 }))
+  const caught = []
+  const friend = child({ z: -3.25, yaw: Math.PI }, {}, [], { self: () => 1, take: id => caught.push(id) })
+  friend.lying.set(8, item)
+  friend.run(1.08)
+  assert.deepEqual(caught, [8])
+  assert.ok(friend.heard.includes('balloonTap'))
+  assert.equal(friend.bag.portions(k), 0)
+  assert.equal(passer.bag.portions(k), 0)
+  friend.lying.delete(8)
+  friend.hold(friend.toss.collect(item).item)
+  assert.equal(friend.bag.portions(k), 1)
+  const sent = friend.go(.7)
+  assert.equal(sent.k, k)
+  assert.ok(sent.legs[0][5] > 0)
+  assert.equal(friend.bag.portions(k), 0)
+})
+
 test('everyone sees the same flight, without a jump on the way', () => {
-  for (const id of ['samolyotik', 'tarelka']) {
+  for (const id of ['samolyotik', 'tarelka', ...Object.keys(balloons)]) {
     const c = child()
     c.give(id)
     const item = c.go(.8), at = {}, was = {}
