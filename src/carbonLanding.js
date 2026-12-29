@@ -1,5 +1,6 @@
 import { indoors } from './ambience.js'
 import { openGround } from './outskirts.js'
+import { clearArrival } from './partyLanding.js'
 import { snowTread } from './tread.js'
 
 // Probe a specific point. The walker's normal search for an open spot
@@ -42,7 +43,7 @@ export function carbonLanding(site, player, others = []) {
   const { x, z, yaw } = site
   const y = levelGround(player, x, z)
   if (y === undefined) return
-  const free = (a, b) => others.every(p => Math.hypot(p.x - a, p.z - b) >= 1)
+  const free = (a, b) => clearArrival(others, a, b)
   const pose = (x, z) => ({ x, z, yaw, pitch: .018, stairStep: 0 })
   if (free(x, z)) return pose(x, z)
 

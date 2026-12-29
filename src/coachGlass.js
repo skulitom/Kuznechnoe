@@ -42,7 +42,7 @@ export function coachPlay({ s, bag, eye, offBy, sound, travel, blocked }) {
     if (part.seat) {
       const problem = blocked()
       if (problem) return problem
-      const at = carbonLanding(part.seat, player, others.flatMap(p => p.told ? [p, p.told] : [p]))
+      const at = carbonLanding(part.seat, player, others)
       if (!at) return tr('Место посадки занято. Бронь в силе.', 'Boarding spot blocked. Your seat is still reserved.')
       if (!bag.punchSeat(part.seat)) return failed()
       sound('clunk', coachGlass)

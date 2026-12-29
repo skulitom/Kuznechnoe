@@ -83,6 +83,20 @@ test('a copied stop belongs to the traveller through dawn, then pays for one tri
   assert.ok(bag.carbonStop)
 })
 
+test('an incoming friend blocks the copied spot even before the animation reaches it', () => {
+  const { load } = disk(), bag = load()
+  assert.ok(bag.copyStop(at))
+  const code = key(bag), others = [{ ...away, told: at }]
+  const fenced = { ...flat, blockedAt: (x, z) => Math.abs(Math.hypot(x - at.x, z - at.z) - .75) < .08 }
+  assert.ok(useCopy('ride', code, away, bag, fenced, others).error)
+  const retry = load()
+  assert.equal(key(retry), code)
+  const { at: landed } = useCopy('ride', code, away, retry, flat, others)
+  assert.ok(Math.hypot(landed.x - at.x, landed.z - at.z) >= 1)
+  assert.equal(landed.yaw, at.yaw)
+  assert.ok(!load().carbonStop)
+})
+
 test('invalid ground, unsafe arrival and failed writes never consume a stop or record a ride', () => {
   const { load, storage } = disk()
   const bag = load()
