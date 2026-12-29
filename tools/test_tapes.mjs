@@ -309,6 +309,32 @@ test('it plays, stops and changes its cassette in the bag', () => {
   assert.ok(s.tapes === null && s.food === deckId && play.handy())
 })
 
+test('after a slow reply the bag follows the tape and part actually installed', () => {
+  for (const first of ['cassette', 'speaker']) {
+    const { people: [host, guest], run } = walk(2)
+    const { play, bag, s } = guest
+    for (const id of ['tape-waltz', 'tape-dance', 'dinamik']) bag.buyFood(id)
+    guest.look(handle(home))
+    assert.equal(play.use(), 'take')
+    run(.1)
+    if (first === 'cassette') assert.equal(play.change(1, tapeNumber('tape-waltz')), 'quick')
+    else assert.equal(play.refit('dinamik'), 'fit')
+    // The controls become available again before the host hears either request.
+    guest.run(1.6)
+    assert.equal(play.change(1, tapeNumber('tape-dance')), 'quick')
+    run(.1)
+    same(host, guest)
+    const installed = first === 'cassette' ? 'tape-waltz' : 'tape-dance'
+    assert.equal(tapeIds[s.deck.tape], installed)
+    assert.equal(bag.portions(installed), 0)
+    assert.equal(bag.portions('tape-guitar'), 1)
+    assert.equal(bag.portions('tape-dance'), Number(first === 'cassette'))
+    assert.equal(bag.portions('tape-waltz'), Number(first === 'speaker'))
+    assert.equal(bag.portions('dinamik'), Number(first === 'cassette'))
+    assert.equal(play.status().fit, first === 'speaker' ? 'dinamik' : null)
+  }
+})
+
 test('a friend hears it stop in a bag, and sees no hands busy with it', () => {
   const { people: [host, guest], run } = walk(2)
   guest.bag.buyFood('tape-waltz')

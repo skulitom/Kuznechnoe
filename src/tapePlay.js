@@ -133,18 +133,18 @@ export function tapePlay({ s, player, bag, offBy, touch, pile = () => {}, drops 
     const origin = act === 'take' ? part(0, .26) : undefined
     follow()
     send(writeDeck(deck, act))
-    if (by === slot()) done(act, what, old, origin)
+    if (by === slot()) done(act, old, origin)
     heard(act)
     return true
   }
   // What a deed of mine changes in the hand and in the bag, once it has happened.
-  function done(act, what, old, origin) {
+  function done(act, old, origin) {
     if (act === 'swap' || act === 'quick') {
-      const id = tapeIds[what], old = tapeIds[deck.old]
+      const id = tapeIds[deck.tape], ejected = tapeIds[deck.old]
       if (bag?.portions(id)) bag.eatFood(id)
-      if (old && !bag?.portions(old)) bag?.buyFood(old)
+      if (ejected && !bag?.portions(ejected)) bag?.buyFood(ejected)
       // From the inventory it is changed without a look.
-      if (s.food === deckId && (act === 'swap' || s.tapes || back)) s.tapes = { ...s.tapes ?? { list: [what], at: 0, slide: 0, age: 9 }, stage: 'insert', chosen: what }
+      if (s.food === deckId && (act === 'swap' || s.tapes || back)) s.tapes = { ...s.tapes ?? { list: [deck.tape], at: 0, slide: 0, age: 9 }, stage: 'insert', chosen: deck.tape }
       changed('swap')
     } else if (act === 'take') {
       lend()
@@ -166,7 +166,7 @@ export function tapePlay({ s, player, bag, offBy, touch, pile = () => {}, drops 
       lend()
       changed(act)
     } else if (act === 'fit' || act === 'unfit') {
-      const part = act === 'fit' ? what : null
+      const part = deck.fit
       if (part !== null) bag?.eatFood(fitIds[part])
       if (old !== null) bag?.buyFood(fitIds[old])
       if (atHand && s.food === deckId) {
@@ -189,7 +189,7 @@ export function tapePlay({ s, player, bag, offBy, touch, pile = () => {}, drops 
   function act(what, more) {
     if (!guest()) return perform(what, slot(), more) && what
     if (!ask(writeDeed(what, more))) return
-    asked = [what, more]
+    asked = what
     waiting = 1.5
     return what
   }
@@ -383,9 +383,14 @@ export function tapePlay({ s, player, bag, offBy, touch, pile = () => {}, drops 
     waiting = 0
     follow()
     if (ran && !playing(deck) && act && act !== 'stop') heard('stop')
-    const [wish, more] = asked ?? []
+    // Only the carrier can replace these. A second request can overtake the
+    // reply, so settle each actual change, even if the last button was different.
+    const cassette = act === 'swap' || act === 'quick', attachment = act === 'fit' || act === 'unfit'
+    const confirmed = cassette || attachment
+      ? had && mine() && (cassette ? deck.tape !== before : deck.fit !== old)
+      : act && act === asked && (act === 'give' || act === 'put' || act === 'left' || mine() || act === 'play' || act === 'stop')
     asked = undefined
-    if (act && act === wish && (act === 'give' || act === 'put' || act === 'left' || mine() || act === 'play' || act === 'stop')) done(act, more, old, origin)
+    if (confirmed) done(act, old, origin)
     else {
       if (act === 'give' && mine()) {
         lend()
