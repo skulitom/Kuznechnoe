@@ -225,6 +225,22 @@ test('the long road can be ridden before sunset, but not by standing still', () 
   assert.deepEqual([...new Set(longRoad(dice(1)).road.map(r => r.land))], ['city', 'wood', 'desert', 'shore'])
 })
 
+test('a thin corner of a ruin blocks fire in both directions until the squad moves clear', () => {
+  const field = squads(dice(5)), blue = field.all[0], red = field.all[4]
+  field.all.splice(0, field.all.length, blue, red)
+  Object.assign(blue, { x: 3.5, y: 2.6 })
+  Object.assign(red, { x: 2.5, y: 3.35 })
+  field.step(1 / 60)
+  assert.ok(!blue.at && !red.at)
+  assert.equal(blue.health, 100)
+  assert.equal(red.health, 100)
+  red.y = 3.45
+  field.step(1 / 60)
+  assert.equal(blue.at, red)
+  assert.equal(red.at, blue)
+  assert.ok(blue.health < 100 && red.health < 100)
+})
+
 test('somebody who gives an order every other second wins the battle, and nobody walks through a ruin', () => {
   const base = { x: 1.2, y: 8.6 }, d = (a, b) => hypot(a.x - b.x, a.y - b.y)
   for (const seed of [3, 77, 901]) {

@@ -40,9 +40,19 @@ export function route(from, to) {
   for (let c = before.get(goalCell); c > -1 && c !== start; c = before.get(c)) way.unshift({ x: c % across + 0.5, y: floor(c / across) + 0.5 })
   return way
 }
-const clear = (a, b) => {
-  const n = ceil(hypot(b.x - a.x, b.y - a.y) * 4)
-  for (let i = 1; i < n; i++) if (wall(a.x + (b.x - a.x) * i / n, a.y + (b.y - a.y) * i / n)) return false
+// Walk through the squares the sight line actually enters. Even a short
+// diagonal across the corner of a ruin puts it between the two squads.
+function clear(a, b) {
+  const dx = b.x - a.x, dy = b.y - a.y, lastX = floor(b.x), lastY = floor(b.y)
+  let x = floor(a.x), y = floor(a.y)
+  while (x !== lastX || y !== lastY) {
+    const tx = x === lastX ? Infinity : (x + (dx > 0 ? 1 : 0) - a.x) / dx
+    const ty = y === lastY ? Infinity : (y + (dy > 0 ? 1 : 0) - a.y) / dy
+    // At an exact corner, step along both axes together.
+    if (tx <= ty + 1e-10) x += Math.sign(dx)
+    if (ty <= tx + 1e-10) y += Math.sign(dy)
+    if (wall(x, y)) return false
+  }
   return true
 }
 
