@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
-import { food, roomFor } from '../src/foodPlan.js'
+import { food, foodCount, roomFor } from '../src/foodPlan.js'
+import { needsTea, refillTea } from '../src/flask.js'
 import { foodPlay } from '../src/foodPlay.js'
 import { rodId } from '../src/fishPlan.js'
 import { fits } from '../src/lostPlan.js'
@@ -204,6 +205,55 @@ test('a refusal, a changed hand or a failed save costs no tea', () => {
     assert.equal(b.bag.portions('flask-tea'), 0)
     assert.equal(a.poured, undefined)
   }
+})
+
+test('a poured cup can come back to a full bag without making an extra pocket', () => {
+  for (const limit of ['pockets', 'food']) for (const result of ['accepted', 'refused', 'save', 'timeout']) {
+    const { a, b, deliver, finish } = teaPair()
+    if (limit === 'pockets') a.full = true
+    else a.bag.buyFood('alenka', (roomFor - 1) * food('alenka').portions)
+    assert.ok(a.exchange.pour(1), 'no spare pocket needed to serve a friend')
+    deliver()
+    deliver()
+    assert.equal(a.s.foodLeft, 3)
+    assert.ok(!needsTea(a.s, a.bag) && !refillTea(a.s, a.bag))
+    assert.ok(!a.exchange.available('thermos'), 'the flask has room for the return')
+    assert.ok(foodCount(a.bag) <= roomFor)
+    const write = a.store.setItem
+    if (result === 'save') a.store.setItem = () => { throw Error('no space') }
+    if (result === 'timeout') {
+      a.now = 91000
+      a.exchange.step()
+    } else {
+      b.full = result !== 'accepted'
+      finish()
+    }
+    a.store.setItem = write
+    const left = result === 'refused' || result === 'save' ? 4 : 3
+    assert.equal(a.s.foodLeft, left, result)
+    assert.equal(a.bag.portions('thermos'), left)
+    assert.equal(a.bag.portions('flask-tea'), 0)
+    assert.equal(a.bag.incoming.size, 0)
+    assert.ok(a.bag.save())
+    assert.equal(a.load().portions('thermos'), left)
+    assert.ok(a.exchange.available('thermos') && refillTea(a.s, a.bag))
+  }
+})
+
+test('a refill while serving a friend leaves room for a refused loose cup', () => {
+  const { a, b, deliver, finish } = teaPair()
+  a.bag.buyFood('alenka', (roomFor - 2) * food('alenka').portions)
+  assert.ok(a.exchange.pour(1))
+  deliver()
+  deliver()
+  assert.ok(refillTea(a.s, a.bag))
+  assert.equal(foodCount(a.bag), roomFor, 'the last place is held for the cup')
+  b.full = true
+  finish()
+  assert.equal(a.bag.incoming.size, 0)
+  assert.equal(a.load().portions('flask-tea'), 3)
+  assert.equal(a.load().portions('thermos'), 7)
+  assert.equal(foodCount(a.load()), roomFor)
 })
 
 test('a whole packed item leaves other held things alone, including a worn hat', () => {

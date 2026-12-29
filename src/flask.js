@@ -10,7 +10,7 @@ const kettle = spot(kettleAt)
 // must update the held model only if it was already in the player's hand.
 export function needsTea(s, bag) {
   const left = bag.portions('thermos')
-  return left > 0 && left < food('thermos').portions && !bag.lent.has('thermos') &&
+  return left > 0 && left < food('thermos').portions && !bag.lent.has('thermos') && !bag.thermosReserved &&
     (s.food !== 'thermos' || s.foodLeft === left)
 }
 

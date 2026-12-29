@@ -600,11 +600,12 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     ? { kind: water.kind, left: water.left } : null
   // One measure stays in the bag as the empty flask. Refills, serving
   // someone else and restoring a refused cup all save the same counter.
-  function storeThermos(next) {
+  let thermosReserved = false
+  function storeThermos(next, required = true) {
     const before = portions('thermos')
     if (!before || lent.has('thermos') || next < 1 || next > food('thermos').portions || before === next) return false
     meals.set('thermos', next)
-    if (save(true)) return true
+    if (save(required)) return true
     meals.set('thermos', before)
     return false
   }
@@ -2246,9 +2247,15 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       if (!story() || !left || flask?.kind === 'cool' || flask?.left === left) return false
       return storeWater({ kind: 'hot', left })
     },
-    refillThermos: () => storeThermos(food('thermos').portions),
+    get thermosReserved() { return thermosReserved },
+    reserveThermos() {
+      thermosReserved = true
+      return () => { thermosReserved = false }
+    },
+    refillThermos: () => !thermosReserved && storeThermos(food('thermos').portions),
     pourTea: () => storeThermos(portions('thermos') - 1),
-    restoreTea: () => storeThermos(portions('thermos') + 1),
+    // Like any returned gift, keep it in hand even if the next save must wait.
+    restoreTea: () => storeThermos(portions('thermos') + 1, false),
     drinkFlask() {
       return story() && !!flask && storeWater(flask.left === 1 ? null : { kind: flask.kind, left: flask.left - 1 })
     },

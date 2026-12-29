@@ -120,6 +120,9 @@ export function handoffPlay({ s, player, bag, friends, tosses, pickedUp, changed
       return true
     }
     if (!canPour(tea === 'pocket') || !bag.pourTea()) return false
+    // A refused serving goes back into the flask. Keep room for a loose
+    // cup if the flask is refilled or put down, or keep the flask itself.
+    offer.release = tosses.refuses(item) ? bag.reserveThermos() : tosses.reserve(item)
     if (s.food === 'thermos') s.foodLeft = bag.portions('thermos')
     return true
   }

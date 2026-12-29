@@ -376,6 +376,7 @@ export function tossPlay({ s, player, bag, rooms, basketball, hold, recycled = (
   }
   // The next one of a kind, in the hand or in the bag.
   function one(k) {
+    if (k === 'thermos' && bag.thermosReserved) return
     if (isFind(k)) return s[k] ? { k, ...(mouthful[k] > 1 && { n: min(mouthful[k], s[k]) }), ...(k === 'clocks' ? { r: s.fluff } : k === 'burs' && { r: s.burDry ? 1 : 0 }) } : undefined
     if (isFood(k)) {
       const r = k === s.food ? s.foodLeft : left(k, bag.portions(k))
