@@ -4,9 +4,9 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { badges, goals } from '../src/badges.js'
 import { flatStep } from '../src/flatPlan.js'
-import { food, foodIds } from '../src/foodPlan.js'
+import { fitsFood, food, foodCount, foodIds, roomFor } from '../src/foodPlan.js'
 import { forageSounds } from '../src/forageSound.js'
-import { fits, kinds, lostPlay } from '../src/lostPlan.js'
+import { fits, inPockets, kinds, lostPlay } from '../src/lostPlan.js'
 import { pocket } from '../src/pocket.js'
 import { hides } from '../src/rarePlan.js'
 import { coaches, datum, deck, express, railPoint, trainBlocked } from '../src/stationPlan.js'
@@ -860,6 +860,75 @@ test('a guest who no longer owns a fitting returns the shared deck unchanged', (
   assert.equal(host.s.deck.by, null)
   assert.ok(host.s.deck.home && !guest.play.changing)
   assert.equal(guest.bag.portions('ferrit'), 0)
+})
+
+test('a loose speaker needs room, but it can share the pocket with another part', () => {
+  const me = person({ tops: [[home.x, home.z, .3, home.y]] }), { s, bag, play } = me
+  bag.buyFood('dinamik')
+  me.look(handle(home))
+  play.use()
+  assert.equal(play.refit('dinamik'), 'fit')
+  for (const id of foodIds.slice(0, 20)) bag.buyFood(id)
+  assert.equal(inPockets(s, bag).length, 20)
+  assert.equal(play.refit(), 'refused')
+  assert.ok(!bag.portions('dinamik') && play.status().fit === 'dinamik')
+  me.look(home)
+  assert.equal(play.put(), 'put')
+  me.look(part(home, -.1, .2))
+  assert.equal(play.target().act, 'unfit')
+  assert.equal(play.use(), 'refused')
+  assert.ok(s.deck.home && !play.mine())
+  bag.eatFood(foodIds[0], bag.portions(foodIds[0]))
+  bag.buyFood('lampa')
+  assert.equal(play.use(), 'take')
+  me.run(2)
+  assert.equal(inPockets(s, bag).length, 20)
+  assert.ok(bag.portions('dinamik') && bag.portions('lampa') && play.status().fit === null)
+})
+
+test('a guest reserves the last packet for the part until the host replies', () => {
+  const { people: [, guest], run } = walk(2)
+  const { bag, play } = guest
+  guest.look(handle(home))
+  play.use()
+  run(.1)
+  assert.equal(foodCount(bag), 0, 'the shared player is on loan')
+  bag.buyFood('dinamik', roomFor)
+  assert.equal(play.refit('dinamik'), 'fit')
+  run(.1)
+  bag.buyFood('dinamik')
+  assert.equal(play.refit(), 'refused')
+  bag.eatFood('dinamik')
+  assert.equal(play.refit(), 'unfit')
+  guest.run(2)
+  assert.equal(bag.incoming.get('dinamik'), 1)
+  assert.ok(!fitsFood(bag, 'dinamik'))
+  run(.1)
+  assert.ok(!bag.incoming.has('dinamik'))
+  assert.equal(bag.portions('dinamik'), roomFor)
+  assert.equal(person({ store: guest.store }).bag.portions('dinamik'), roomFor)
+})
+
+test('a refused removal or host change frees the reserved radio pocket', () => {
+  for (const end of ['refused', 'adopt', 'fresh']) {
+    const { people: [, guest], run } = walk(2)
+    const { s, bag, play } = guest
+    guest.look(handle(home))
+    play.use()
+    run(.1)
+    bag.buyFood('dinamik')
+    play.refit('dinamik')
+    run(.1)
+    for (const id of foodIds.slice(0, 19)) bag.buyFood(id)
+    assert.equal(play.refit(), 'unfit')
+    assert.ok(!fits(s, bag, foodIds[19]))
+    if (end === 'refused') {
+      assert.ok(play.match('no'))
+      assert.ok(play.handy() && play.status().fit === 'dinamik')
+    } else if (end === 'adopt') play.adopt(0)
+    else play.fresh()
+    assert.ok(!bag.portions('dinamik') && !bag.incoming.size && fits(s, bag, foodIds[19]))
+  }
 })
 
 test('a part goes into the player on the desk in both hands, and another one takes its place', () => {

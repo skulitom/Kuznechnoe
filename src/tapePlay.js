@@ -2,6 +2,8 @@ import { flatStep } from './flatPlan.js'
 import { flatRoom } from './stairPlan.js'
 import { fitIds, fitting, handling, reception, toolOf } from './fitPlan.js'
 import { isPart } from './partPlan.js'
+import { fitsFood } from './foodPlan.js'
+import { fits } from './lostPlan.js'
 import { stepTones } from './powerHousePlan.js'
 import { receiverSignal, signalLevel } from './receiverSignal.js'
 import { apply, beats, caseSpots, deckId, fresh, home, listening, playing, reach, reaches, readDeck, readDeed, swapping, tapeIds, wind, within, writeDeck, writeDeed } from './tapePlan.js'
@@ -177,18 +179,31 @@ export function tapePlay({ s, player, bag, offBy, touch, pile = () => {}, drops 
       changed(act, old === null ? undefined : fitIds[old])
     } else changed(act)
   }
+  // A swap frees the same space the old part needs. Taking it out by
+  // itself needs a free packet and a pocket for radio parts.
+  let releasePart
+  function roomForPart() {
+    const id = fitIds[deck.fit]
+    return id && (releasePart || fits(s, bag, id) && fitsFood(bag, id))
+  }
+  function clearPart() {
+    releasePart?.()
+    releasePart = undefined
+  }
   // A part goes in, in both hands, or the one that is in it comes out.
   function refit(piece, hands = true) {
     if (!mine() || waiting > 0 || deck.swap > 0) return
     const n = piece === undefined ? undefined : fitting(deckId, piece)
     if (piece !== undefined && (n === undefined || !owned(piece))) return 'refused'
     if (piece === undefined ? deck.fit === null : n === deck.fit) return
+    if (piece === undefined && !roomForPart()) return 'refused'
     atHand = hands
     return act(...piece === undefined ? ['unfit'] : ['fit', n])
   }
   function act(what, more) {
     if (!guest()) return perform(what, slot(), more) && what
     if (!ask(writeDeed(what, more))) return
+    if (what === 'unfit') releasePart ??= bag.reserve(fitIds[deck.fit])
     asked = what
     waiting = 1.5
     return what
@@ -218,7 +233,9 @@ export function tapePlay({ s, player, bag, offBy, touch, pile = () => {}, drops 
     }
     if (found.act === 'fit' && (fitting(deckId, found.piece) === undefined || !owned(found.piece))) return 'refused'
     if (found.act === 'fit' && fitting(deckId, found.piece) === deck.fit) return
+    if (found.act === 'unfit' && (found.piece !== fitIds[deck.fit] || !roomForPart())) return 'refused'
     if (['choose', 'insert', 'fit', 'unfit'].includes(found.act)) {
+      if (mine() && (found.act === 'fit' || found.act === 'unfit')) return refit(found.act === 'fit' ? found.piece : undefined)
       if (mine()) return found.act === 'choose' ? open() : insert(found.tape)
       // It is taken in both hands for that, and put back afterwards.
       const { home, x, y, z, a } = deck
@@ -374,6 +391,15 @@ export function tapePlay({ s, player, bag, offBy, touch, pile = () => {}, drops 
   const positionOf = by => by === slot() ? { x: s.x, y: feet(), z: s.z } : friends().find(p => p.slot === by)
   // What the host says.
   function match(text, clearing = false) {
+    if (text === 'no' && releasePart) {
+      clearPart()
+      if (asked === 'unfit') {
+        asked = undefined
+        waiting = 0
+        restore()
+      }
+      return true
+    }
     const news = readDeck(text)
     if (!news) return false
     const was = deck.by, before = deck.tape, old = deck.fit, ran = playing(deck), had = was !== null && was === slot(), { act } = news
@@ -383,6 +409,7 @@ export function tapePlay({ s, player, bag, offBy, touch, pile = () => {}, drops 
     if (was === news.deck.by && (cassette && before === news.deck.tape || attachment && old === news.deck.fit)) return true
     const origin = act === 'take' && was === null ? part(0, .26) : undefined
     Object.assign(deck, news.deck, { old: news.deck.swap > 0 ? act ? before : deck.old : null })
+    if (!act || act === 'unfit' || !mine()) clearPart()
     if (!clearing) checkStrap(act)
     waiting = 0
     follow()
@@ -575,6 +602,7 @@ export function tapePlay({ s, player, bag, offBy, touch, pile = () => {}, drops 
     fresh: reset, dawn,
     // The host has left and I lead on. What nobody has answered did not happen.
     adopt(left) {
+      clearPart()
       waiting = 0
       patience = deck.by === left ? 0 : 20
       asked = next = undefined
