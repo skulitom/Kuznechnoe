@@ -2646,6 +2646,11 @@ dialog.preferences {
   background: #112c33fa;
   box-shadow: inset 0 0 0 1px #dcffff26, 0 24px 60px #061b226b;
 }
+/* Painting the wide shadow can hold up the first frame behind Settings
+   on software graphics. Keep the thin inner rim. */
+.software dialog.preferences {
+  box-shadow: inset 0 0 0 1px #dcffff26;
+}
 .preferences h2 {
   color: #fff6df;
   padding: 22px 58px 18px 24px;

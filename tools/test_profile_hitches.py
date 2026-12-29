@@ -94,6 +94,55 @@ class TestHitches(unittest.TestCase):
                 with patch.dict(start, fov=73), self.assertRaises(ValueError):
                     profile.validate(case, data)
 
+    def test_repeat_the_settings_walk_in_other_conditions(self):
+        start = dict(walk(profile.street), season='Winter', weather='snow', timeOfDay='evening', fov=56, pitch=4)
+        turn = dict(start, x=start['x'] - 6.45, z=start['z'] + 4.03, fov=73)
+        rows = {name: sample((start if 'return' in name else turn).copy())
+                for name in ('first', 'first-return', 'repeat', 'repeat-return')}
+        options = ['profile_hitches', '--device', 'desktop', '--case', 'resume', '--case', 'pause-resume']
+        with patch.object(profile, 'sync_playwright') as runner, contextlib.redirect_stderr(io.StringIO()):
+            browser = runner.return_value.__enter__.return_value.chromium.launch.return_value.__enter__.return_value
+            browser.version = 'test'
+            page = browser.new_page.return_value
+            page.evaluate.return_value = 'Card'
+            page.wait_for_function.return_value.json_value.return_value = dict(start=start, results=rows)
+
+            def run(*args):
+                output = io.StringIO()
+                with patch('sys.argv', options + list(args)), contextlib.redirect_stdout(output):
+                    code = profile.main()
+                return code, json.loads(output.getvalue()) if not code else None
+
+            winter = ['--conditions', 'winter', 'snow', 'evening']
+            code, report = run(*winter)
+            self.assertEqual(code, 0)
+            self.assertEqual(len(report['samples']), 8)
+            for call in page.goto.call_args_list:
+                self.assertIn('?season=winter&sky=snow&time=evening&lang=en#walk=', call.args[0])
+            with patch.dict(rows['repeat-return']['end'], weather='clear'):
+                self.assertEqual(run(*winter)[0], 2)
+            for point in [start, *(row['end'] for row in rows.values())]:
+                point.update(season='Summer', weather='overcast', timeOfDay='night')
+            self.assertEqual(run(*winter)[0], 2)
+            code, default = run()
+            self.assertEqual(code, 0)
+            self.assertEqual(run('--conditions', 'summer', 'overcast', 'night'), (0, default))
+            with self.assertRaisesRegex(ValueError, 'conditions'):
+                profile.compare(report, default, None, 20)
+
+    def test_conditions_need_compatible_walks_and_known_values(self):
+        with patch.object(profile, 'sync_playwright') as runner, contextlib.redirect_stderr(io.StringIO()):
+            base = ['profile_hitches', '--conditions', 'winter', 'snow', 'night']
+            for args in ([], ['--case', 'resume', '--case', 'tuesday-actions'], ['--case', 'storm-shop']):
+                with patch('sys.argv', base + args), self.assertRaises(SystemExit):
+                    profile.main()
+            for index, value in [(2, 'may'), (3, 'hail'), (4, 'noon')]:
+                args = base + ['--case', 'stairs']
+                args[index] = value
+                with patch('sys.argv', args), self.assertRaises(SystemExit):
+                    profile.main()
+            runner.assert_not_called()
+
     def test_inventory_needs_real_items_both_visits_and_the_phone(self):
         start = dict(walk(profile.street), timeOfDay='night', season='Summer', weather='overcast',
                      page=None, packed=0)

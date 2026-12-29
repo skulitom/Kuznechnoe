@@ -75,6 +75,19 @@ For the walk after Settings and the front door actions in both games, run
 `python tools/profile_hitches.py dist --case resume --case actions --case tuesday-actions --case stairs --device desktop --diagnostics --gap-limit-ms 1000 --timeout 600`.
 The two food cases seed the same two unopened packs in each fresh context. They drive the normal poster interaction, numbered shortcuts and primary action. The first bite includes opening the wrapper.
 
+To repeat the Settings walk and the poster test on a snowy winter night, run
+`python tools/profile_hitches.py dist --device desktop --case resume --case actions --conditions winter snow night --diagnostics --require-warm-shaders --gap-limit-ms 1000 --timeout 600`.
+
+`--conditions SEASON SKY TIME` replaces the usual overcast summer night in `resume`, `pause-resume`, `actions`, `stairs`, `inventory`, `road-turn` and `arrivals`. Choose one value from each row, in order.
+
+| Argument | Values |
+| --- | --- |
+| Season | `spring`, `summer`, `autumn`, `winter` |
+| Sky | `clear`, `overcast`, `rain`, `snow`, `mist`, `thunderstorm` |
+| Time | `morning`, `daytime`, `evening`, `night` |
+
+Use the same conditions on both builds. The benchmark checks the starting view and the end of each phase and rejects a baseline with different conditions. Run `tuesday-actions` separately so the story can keep its starting weather and time.
+
 The `resume` and `pause-resume` cases toggle the in-game recorder. With `--diagnostics` the benchmark takes over recording to avoid measuring the same frame twice. Omit that flag to exercise the recorder itself.
 
 To save the game's reports for both returns in installed Chrome, use
