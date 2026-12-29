@@ -235,7 +235,11 @@ export function thingView(scene, reduced, snowDepth, flashlight) {
       }
       const { half: flat, long, aside, burn } = mesh.userData, { legs = [], touch } = item
       // In a bin a bottle stands almost upright among the rest, and something wide lies nearer the middle.
-      const sunk = item.b === undefined ? 0 : T.MathUtils.smoothstep(age, item.time - .14, item.time), end = Math.max(long, aside), across = aside > Math.max(.12, long), inward = across ? 0 : sunk * Math.max(0, Math.min(.07, aside + flat - .06)), tilt = sunk * (end > 1.5 * flat ? Math.acos(Math.min(.8, .045 / end)) : .3 * Math.sin(item.s)), half = flat * Math.cos(tilt) + end * Math.abs(Math.sin(tilt))
+      const sunk = item.b === undefined ? 0 : T.MathUtils.smoothstep(age, item.time - .14, item.time)
+      const end = Math.max(long, aside), across = aside > Math.max(.12, long)
+      const inward = sunk * Math.max(0, Math.min(.07, (across ? long : aside) + flat - .06))
+      const tilt = sunk * (end > 1.5 * flat ? Math.acos(Math.min(.8, .045 / end)) : .3 * Math.sin(item.s))
+      const half = flat * Math.cos(tilt) + end * Math.abs(Math.sin(tilt))
       along(item, age, at)
       // In the air the middle is where the path runs. From the ground up it is half
       // the height of the thing itself.

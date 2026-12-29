@@ -304,9 +304,9 @@ test('empty bottles lie among the litter to be picked up, thrown away or broken'
 test('nothing in a bin sticks out through its wall', () => {
   // The narrowest bins are 14 cm from the middle to the wall, and square, with more room in the corners.
   const b = { x: 800, y: 12, z: 1000, i: 3, r: .3, deep: .25, wide: .1 }, v = new T.Vector3()
-  for (const [n, k] of [...foodIds.filter(id => food(id).way !== 'sled' && id !== deckId), 'sticks', 'lens', 'snowball'].entries()) {
+  function check(k, n, encode = JSON.stringify) {
     const p = restIn(b, n % holds(b)), scene = new T.Scene(), a = Math.atan2(p.x - b.x, p.z - b.z) + Math.PI / 2
-    const item = readThing(JSON.stringify({ ...p, k, b: 3, s: n, a, ...(isFood(k) && { r: food(k).portions }) }))
+    const item = readThing(encode({ ...p, k, b: 3, s: n, a, ...(isFood(k) && { r: food(k).portions }) }))
     assert.ok(item, k)
     thingView(scene, false)(new Map([[1, { ...item, age: 50 }]]), null, 0)
     scene.updateMatrixWorld(true)
@@ -320,4 +320,9 @@ test('nothing in a bin sticks out through its wall', () => {
       }
     })
   }
+  const items = [...foodIds.filter(id => food(id).way !== 'sled' && id !== deckId), 'sticks', 'lens', 'snowball']
+  items.forEach((k, n) => check(k, n))
+  // The truck tips about its other axis. Check both sides of every layer
+  // with the rounded location and angle a friend actually receives.
+  for (let i = 0; i < holds(b); i++) check('truck-red', i, writeThing)
 })
