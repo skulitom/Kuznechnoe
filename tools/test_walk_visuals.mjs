@@ -6,7 +6,7 @@ import { controlSheet } from '../src/controls.js'
 import { gameGuide } from '../src/gameGuide.js'
 import { toggleLanguage } from '../src/language.js'
 import { oldNames } from '../src/screenPlan.js'
-import { gesturePicture, thumbAction } from '../src/walkPictures.js'
+import { barPose, gesturePicture, thumbAction } from '../src/walkPictures.js'
 import { walkPrompt, cookingPrompt, firePrompt, freightPrompt } from '../src/walkPrompt.js'
 
 test('a steady action keeps its picture and a different item changes it even under the same verb', () => {
@@ -61,16 +61,24 @@ test('freight wagons, calling, boarding, leaving and the lever are distinct', ()
 })
 
 test('each thumb action keeps its local verb beside a different pose', t => {
-  const poses = 'jump leap crouch stand dive surface fast free pull release throw place'.split(' ')
+  const poses = 'jump leap crouch stand dive surface fast free pull rung release throw place'.split(' ')
   assert.equal(new Set(poses.map(gesturePicture)).size, poses.length)
   const button = { dataset: {}, classList: { toggle() {} }, append(label) { this.textContent = label } }
   thumbAction(button, 'jump')
   assert.equal(button.textContent, 'Прыжок')
+  const ladder = { rung: { end: false } }
+  thumbAction(button, barPose(ladder))
+  assert.equal(button.textContent, 'Дальше')
   toggleLanguage()
   t.after(toggleLanguage)
   thumbAction(button, 'jump')
   assert.equal(button.textContent, 'Jump')
-  thumbAction(button, 'release')
+  thumbAction(button, barPose({}))
+  assert.equal(button.textContent, 'Pull up')
+  thumbAction(button, barPose(ladder))
+  assert.equal(button.textContent, 'Next rung')
+  ladder.rung.end = true
+  thumbAction(button, barPose(ladder))
   assert.equal(button.textContent, 'Let go')
   assert.match(button.innerHTML, /aria-hidden="true"/)
 })

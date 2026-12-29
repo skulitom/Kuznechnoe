@@ -23,6 +23,8 @@ const signs = {
   run: stroke('M3 7h7M2 12h4') + motion(person(22, 6, 'M19 11l-6 8 10 1-1 8M13 19l-4 5-6-3M10 15l4-5 5 1 4 5 5-4'), 'slide'),
   jump: up + motion(person(12, 7, 'M6 5l1 7 6 2 5-4M13 14l-1 6 6 2-3 6M12 20l-6 3 3 5')),
   pull: stroke('M17 5h13v23') + motion(person(9, 9, 'M6 14l4 1 6-6 2-4M10 15l-1 7 7-3 3 5M9 22l-4 6')),
+  rung: stroke('M2 4h28M6 4v3m9-3v3m9-3v3') + stroke('M21 15h9m-4-4 4 4-4 4', sun)
+    + motion(person(10, 12, 'M6 7v8l4 3 6-5V7M10 18l-1 6 6 2 2 4M9 24l-5 5'), 'slide'),
   leap: stroke('M4 2v28M4 12h5') + motion(person(20, 6, 'M7 12l9 1 11-6M16 13l-2 6 8-3 6 5M14 19l2 6-9 2'), 'slide'),
   free: stroke('M6 3l-3 26M26 3l3 26', sun) + motion(person(16, 7, 'M5 10l2 6 9-3 9 3 2-6M16 13v8l-7 7M16 21l7 7')),
   fast: wave + motion(person(22, 14, 'M5 22l12-5 13 2M17 17l-6-8 8-5'), 'slide'),
@@ -75,7 +77,10 @@ const signs = {
 }
 export const gesturePicture = id => signs[id] ? `<svg class="walkPicture" aria-hidden="true" viewBox="0 0 32 32" width="28" height="28" fill="none" stroke-linejoin="round" stroke-linecap="round">${signs[id]}</svg>` : ''
 
+export const barPose = hang => !hang ? 'jump' : !hang.rung ? 'pull' : hang.rung.end ? 'release' : 'rung'
+
 const thumbNames = {
+  rung: ['Дальше', 'Next rung'],
   free: ['Выбраться', 'Push free'], fast: ['Быстрее', 'Faster'], pull: ['Вверх', 'Pull up'],
   leap: ['Рывок', 'Leap'], jump: ['Прыжок', 'Jump'], release: ['Слезть', 'Let go'], surface: ['Всплыть', 'Come up'],
   dive: ['Нырнуть', 'Dive'], stand: ['Встать', 'Stand'], crouch: ['Присесть', 'Crouch'],

@@ -363,7 +363,7 @@ import { pigeonInView, seedPlay } from './seedPlay.js'
 import { seedId } from './feedPlan.js'
 import { Plantain } from './plantainIcon.js'
 import { Snowballs } from './snowmanIcon.js'
-import { gesturePicture, thumbAction } from './walkPictures.js'
+import { barPose, gesturePicture, thumbAction } from './walkPictures.js'
 import { walkPrompt, freightPrompt } from './walkPrompt.js'
 import { itemPicture } from './craftMaterials.js'
 import { lineText, lineWords, putLine, sign } from './lineSign.js'
@@ -1407,12 +1407,13 @@ function grasp() {
 }
 // What the two buttons under the right thumb do now, in one number.
 function thumbs() {
-  const hold = grasp()
-  return +paddling() + 2 * !!s.swimming + 4 * !!s.hang + 8 * keys.has('touchCrouch') + 16 * (hold === 'leap') + 32 * (hold === 'still') + 64 * !!(s.stuck && s.poleGrade === 2)
+  const hold = grasp(), rung = s.hang?.rung
+  return +paddling() + 2 * !!s.swimming + 4 * !!s.hang + 8 * keys.has('touchCrouch') + 16 * (hold === 'leap') + 32 * (hold === 'still')
+    + 64 * !!(s.stuck && s.poleGrade === 2) + 128 * !!rung + 256 * !!rung?.end
 }
 function syncJump() {
   const button = el('jump'), low = el('duck'), swim = paddling(), grasped = button.dataset.grasp = grasp(), down = keys.has('touchCrouch')
-  const high = s.stuck && s.poleGrade === 2 ? 'free' : swim ? 'fast' : s.hang ? 'pull' : grasped ? 'leap' : 'jump'
+  const high = s.stuck && s.poleGrade === 2 ? 'free' : swim ? 'fast' : s.hang ? barPose(s.hang) : grasped ? 'leap' : 'jump'
   const posture = s.hang || grasped ? 'release' : s.swimming ? down ? 'surface' : 'dive' : down ? 'stand' : 'crouch'
   thumbAction(button, high)
   button.classList.toggle('swim', swim)
@@ -4241,7 +4242,7 @@ function syncDoor() {
     const name = !s.hang ? tr('Повиснуть', 'Hang on')
       : bar.rung ? bar.rung.end ? tr('Спрыгнуть', 'Drop down') : tr('Перехватить', 'Next rung')
         : tr('Подтянуться', 'Pull up') + (bar.count ? ' · ' + bar.count : '')
-    showOffer(name, BicepsFlexed, { pose: s.hang ? 'pull' : 'jump' })
+    showOffer(name, BicepsFlexed, { pose: barPose(s.hang) })
   } else if (edge) {
     const name = tr('Слезть', 'Climb down')
     showOffer(name, Mountain)
