@@ -104,6 +104,32 @@ export function inventoryDrag(root, drop) {
   }
 }
 
+// Search and gifts both sit over a grid with its own keyboard shortcuts.
+// Keep clicks on labels and messages from focusing the list underneath.
+export function keepFormFocus(menu, cancel, navigate) {
+  const controls = 'input:enabled,select:enabled,button:enabled'
+  menu.onmousedown = e => {
+    if (!e.target.closest(controls)) e.preventDefault()
+  }
+  menu.onkeydown = e => {
+    e.stopPropagation()
+    if (e.isComposing || e.ctrlKey || e.altKey || e.metaKey) return
+    // Slash is the bag's search key. On a button it can also open Firefox
+    // Quick Find, taking focus away on the following keystroke.
+    if (e.key === '/' && e.target.tagName !== 'INPUT') e.preventDefault()
+    if (e.key === 'Tab') {
+      e.preventDefault()
+      const stops = [...menu.querySelectorAll(controls)].filter(el => el.getClientRects().length)
+      const at = stops.indexOf(e.target)
+      const next = e.shiftKey ? (at > 0 ? at : stops.length) - 1 : (at + 1) % stops.length
+      stops[next]?.focus()
+    } else if (e.key === 'Escape') {
+      e.preventDefault()
+      cancel()
+    } else navigate?.(e)
+  }
+}
+
 // Chromium dispatches focusin but assigning element.onfocusin has no
 // effect. Replace the listener with the new column sizes on each reflow.
 const pageFocus = new WeakMap()

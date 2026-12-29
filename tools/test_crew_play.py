@@ -19,6 +19,40 @@ def shop(buyer, other, link, item, left):
     assert not saved(other).get('food', {}).get(item)
 
 
+def cancel_payment(p, friend):
+    # A digit on a preset must not move the selected tool to a new hotkey.
+    p.keyboard.press('i')
+    p.focus('.slots > [data-item="pail-blue"]')
+    slots = p.locator('.slots > .slot')
+    layout = 'tiles => tiles.map(t => [t.dataset.item, t.dataset.key])'
+    before = slots.evaluate_all(layout)
+    p.click('.giveMoney')
+    p.click('[data-amount="50"]')
+    p.keyboard.press('8')
+    assert p.input_value('[name=amount]') == '50'
+    assert slots.evaluate_all(layout) == before
+    p.keyboard.press('Tab')
+    assert p.locator('.giveMenu :focus').count()
+    p.click('[data-handoff] h3')
+    p.fill('[name=amount]', '17')
+    # Walking out of reach disables the focused button while the form is open.
+    send = p.locator('[data-handoff] [type=submit]')
+    send.focus()
+    assert send.is_enabled()
+    go(friend, 1103, -124, 1108.56, -124, 12)
+    p.wait_for_selector('[data-handoff] [type=submit]:disabled')
+    assert p.locator('.giveMenu :focus').count()
+    p.keyboard.press('Enter')
+    go(friend, 1107, -124, 1108.56, -124, 12)
+    p.wait_for_selector('[data-handoff] [type=submit]:enabled')
+    assert p.input_value('[name=amount]') == '17'
+    p.focus('[name=amount]')
+    p.keyboard.press('Escape')
+    assert not p.locator('.giveMenu').count() and p.locator('.giveMoney:focus').count()
+    assert saved(p)['roubles'] == 50
+    p.click('#dismiss')
+
+
 def exercise(host, guest):
     face(guest, '61.12402746,29.88253578,22.500,29.483,65')
     green = guest.locator('#shopDoor[data-ware^="truck-green"]')
@@ -63,6 +97,9 @@ def exercise(host, guest):
     assert not giver.get('roubles') and receiver['roubles'] == 50
     assert not giver['food'].get('flowers-yellow') and receiver['food']['flowers-yellow'] == 1
     assert giver['food']['truck-red'] == receiver['food']['pail-blue'] == 1
+    for p in (host, guest):
+        p.evaluate('advanceTime(1800)')
+    cancel_payment(guest, host)
     print('Separate purchases, five shared pieces, both tools kept and one bouquet given.', flush=True)
 
 

@@ -8,7 +8,7 @@ import { titleOf } from './items.js'
 export function giveMenu(k, icon = () => '') {
   const cash = k === 'roubles'
   const title = cash ? tr('Передать деньги', 'Give roubles') : tr('Передать · ', 'Give · ') + titleOf(k)
-  return `<form data-handoff autocomplete="off">
+  return `<form data-handoff autocomplete="off" tabindex="-1">
     <h3><span class="givePath" aria-hidden="true">
       ${cash ? icon(Coins, 26) : itemPicture(k) || icon(Gift, 25)}${icon(ArrowRight, 15)}<b data-destination>?</b>
     </span>${title}</h3>
@@ -79,6 +79,7 @@ export function wireGift(form, k, exchange, bag, close) {
     return friend
   }
   function update() {
+    const focused = document.activeElement
     const friend = choices()
     const available = exchange.available(k)
     if (amount && balance !== bag.roubles) {
@@ -100,6 +101,9 @@ export function wireGift(form, k, exchange, bag, close) {
       : failed ? tr('Не удалось передать. Попробуйте ещё раз.', 'Couldn’t give this. Try again.')
       : amount && valid ? tr('Останется ', 'Remaining ') + money(balance - n) : ''
     if (status.textContent !== message) status.textContent = message
+    // A walker leaving can disable the focused recipient or submit button.
+    // Keep the next keystroke on the form, away from the backpack underneath.
+    if (form.contains(focused) && (focused.disabled || focused.hidden)) form.focus({ preventScroll: true })
     return friend
   }
   recipient.onchange = () => {
@@ -119,11 +123,13 @@ export function wireGift(form, k, exchange, bag, close) {
     if (!form.isConnected || submit.disabled) return
     const friend = update()
     if (!friend || submit.disabled) return
+    const retry = submit === document.activeElement
     submit.disabled = true
     if (exchange.give(friend.slot, k, amount && value(), friend.visit)) close()
     else {
       failed = true
       update()
+      if (retry) form.focus({ preventScroll: true })
     }
   }
   update()

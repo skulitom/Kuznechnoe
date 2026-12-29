@@ -15,7 +15,7 @@ import './daySheet.css'
 import './fittingRoom.css'
 import './craftBook.css'
 import './fieldTools.css'
-import { animateGrid, gridPositions, inventoryGrid, inventoryDrag, nextCell, sizeCards, placeMenu, inspectionTarget } from './inventoryGrid.js'
+import { animateGrid, gridPositions, inventoryGrid, inventoryDrag, nextCell, sizeCards, placeMenu, inspectionTarget, keepFormFocus } from './inventoryGrid.js'
 import { guide } from './inventoryGuide.js'
 import { indexButton, indexState, showIndex } from './inventoryIndex.js'
 import { moveButton, movingSlot } from './inventoryMove.js'
@@ -1021,6 +1021,7 @@ export function makePhone({ modal, dialog, icon: drawIcon, inspectItem, turnStam
       menuPanel(giveMenu(k, icon), id, tr('Передать другу', 'Give to a friend')))
     const menu = root.querySelector('.itemMenu')
     menu.classList.add('giveMenu')
+    keepFormFocus(menu, closeActions)
     const form = menu.querySelector('form')
     const update = wireGift(form, k, exchange, bag, () => modal.close())
     sizeInventory(root)
@@ -1700,8 +1701,8 @@ export function makePhone({ modal, dialog, icon: drawIcon, inspectItem, turnStam
     if (page !== 'inventory' || modal.querySelector('[data-inspection]')) return
     if (e.isComposing || e.target?.isContentEditable || /^(INPUT|SELECT|TEXTAREA)$/.test(e.target?.tagName)) return
     const menu = modal.querySelector('.itemMenu')
-    // A browser can blur the search field without closing the index.
-    if (menu?.classList.contains('bagIndex') && e.key !== 'Escape') return
+    // A browser can blur a field without closing the form.
+    if (menu?.matches('.bagIndex, .giveMenu') && e.key !== 'Escape') return
     if (moving) return moving.key(e, finishMove)
     if (!planning && e.code === 'Slash' && !e.altKey && !e.ctrlKey && !e.metaKey) {
       e.preventDefault()
