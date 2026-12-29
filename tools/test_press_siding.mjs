@@ -151,6 +151,25 @@ test('the back of the cast iron blocks a reach, including a remote hand', () => 
   assert.equal(s.pressCycle, undefined)
 })
 
+test('two displaced passengers take different spare exits before seeing each other arrive', () => {
+  const { player } = visit()
+  for (const direction of [1, -1]) {
+    const spots = pressLandings(direction), from = pressLandings(-direction)
+    const party = [
+      { ...from[0], slot: 0, seatYaw: 0 }, { ...from[1], slot: 1, seatYaw: 0 },
+      { ...spots[0], slot: 2 }, { ...from[3], slot: 3, told: spots[1] },
+    ]
+    const exit = who => sidingLanding(direction, player, party.filter(p => p.slot !== who), who)
+    assert.equal(exit(0), spots[2])
+    assert.equal(exit(1), spots[3])
+    // The second passenger is now walking to the same place on a ticket.
+    delete party[1].seatYaw
+    party.pop()
+    assert.equal(exit(0), spots[2])
+    assert.equal(exit(1), spots[1])
+  }
+})
+
 test('different seats have separate landing places and no one lands inside a blocked spot', () => {
   const { player } = visit()
   for (const direction of [1, -1]) {

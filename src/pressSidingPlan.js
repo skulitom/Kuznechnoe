@@ -55,6 +55,14 @@ export function sidingLanding(direction, player, others, slot = 0) {
     return !at.error && at.x === p.x && at.z === p.z && Math.abs(player.surface(p.x, p.z) - p.y) < .65
   }
   if (free(landings[slot])) return landings[slot]
-  const reserved = new Set(others.filter(p => (p.told ?? p).seatYaw != null).map(p => p.slot))
-  return landings.find((p, i) => !reserved.has(i) && free(p))
+  // A shortcut can bring a walker on foot while a wagon is unloading.
+  // Keep their usual place free too. Two displaced passengers must agree
+  // on different exits before either sees the other step down.
+  const waiting = new Set([slot])
+  for (const peer of others) {
+    const pose = peer.told ?? peer
+    if (pose.seatYaw != null || !landings.some(at => near(at, pose))) waiting.add(peer.slot)
+  }
+  const earlier = landings.filter((at, i) => i < slot && waiting.has(i) && !free(at)).length
+  return landings.filter((at, i) => !waiting.has(i) && free(at))[earlier]
 }
