@@ -1,4 +1,5 @@
 import { story } from './gameMode.js'
+import { clearLine } from './clearLine.js'
 import { roubleSpots } from './roubleSpots.js'
 import { sceneryRandom } from './scenery.js'
 
@@ -63,8 +64,7 @@ export function roublePlay(s, player, bag, terrain) {
       if (Math.abs(note.y - player.surface(s.x, s.z)) > .85) continue
       const off = offBy(note)
       if (off > .32 && far > .5) continue
-      for (let d = .2; d < far; d += .2)
-        if (player.wallAt(s.x + dx * d / far, note.y + .85, s.z + dz * d / far)) return
+      if (!clearLine(player.wallAt, s, note, note.y + .85)) continue
       return { kind: 'banknote', what: note, at: note, off: Math.max(0, off - .12) }
     }
   }

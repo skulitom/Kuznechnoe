@@ -1,5 +1,6 @@
 import { food, isRest, keeps, mealTime, single } from './foodPlan.js'
 import { handsFull } from './busyPlan.js'
+import { clearLine } from './clearLine.js'
 import { heldItem } from './pocket.js'
 import { inTub } from './waterPlan.js'
 import { bodySpan, eyeHeight } from './walk.js'
@@ -28,23 +29,10 @@ function inReach(s, player, friend, reach = palReach) {
   return hypot(x - s.x, z - s.z) <= reach && abs(y - player.surface(s.x, s.z)) <= 1.1
 }
 
-function clearLine(s, player, to, start, end) {
-  const dx = to.x - s.x, dz = to.z - s.z, dy = end - start
-  // snowBlocked checks three centimetres to either side of a wall. Keep
-  // those checks touching so even a thin door cannot fall between them.
-  const steps = Math.ceil(hypot(dx, dy, dz) / .06)
-  if (!Number.isFinite(steps)) return false
-  for (let i = 1; i < steps; i++) {
-    const u = i / steps
-    if (player.snowBlocked(s.x + dx * u, start + dy * u, s.z + dz * u)) return false
-  }
-  return true
-}
-
 export function withinHands(s, player, friend, reach) {
   if (!inReach(s, player, friend, reach)) return false
   const to = friend.told ?? friend
-  return clearLine(s, player, to, player.surface(s.x, s.z) + 1, to.y + 1)
+  return clearLine(player.snowBlocked, s, to, player.surface(s.x, s.z) + 1, to.y + 1)
 }
 
 // What E does with the friend you are looking at. Nothing has to be learnt:
@@ -74,7 +62,7 @@ export function palPlay({ s, player, bag, friends, slot = () => 0, visit = slot 
     // A head above a fence or a body below an awning is enough. A solid
     // wall between both friends must not give the hiding place away.
     const eye = level() + eyeHeight(s), [low, high] = bodySpan(p), half = (s.fov ?? 73) * Math.PI / 360
-    const seen = y => abs(Math.atan2(eye - y, ahead) - s.pitch) <= half && clearLine(s, player, p, eye, y)
+    const seen = y => abs(Math.atan2(eye - y, ahead) - s.pitch) <= half && clearLine(player.snowBlocked, s, p, eye, y)
     const aim = eye - ahead * Math.tan(s.pitch)
     return seen(p.y + high - .1) || seen(p.y + (low + high) / 2) ||
       seen(Math.min(p.y + high - .1, max(p.y + low + .1, aim)))

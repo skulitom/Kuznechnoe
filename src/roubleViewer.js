@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { clearLine } from './clearLine.js'
 
 const cone = [0, Math.cos(Math.PI / 12), Math.cos(Math.PI / 6)]
 
@@ -17,11 +18,7 @@ export function catchesLight(grade, note, eye, aim, wallAt) {
   if (far > grade * 10 || dx * aim.x + dy * aim.y + dz * aim.z < cone[grade] * far) return false
   // Keep the whole glint behind walls, including at corners. The depth
   // buffer handles finer cover such as grass and slats in a fence.
-  if (wallAt) for (let d = .2; d < far; d += .2) {
-    const t = d / far
-    if (wallAt(eye.x + dx * t, eye.y + dy * t, eye.z + dz * t)) return false
-  }
-  return true
+  return !wallAt || clearLine(wallAt, eye, note, eye.y, note.y)
 }
 
 // The strip is nearly edge-on at 20 m. Keep a small flare in screen

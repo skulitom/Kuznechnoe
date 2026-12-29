@@ -95,6 +95,8 @@ test('a wall across the sightline hides the flare and the paper keeps its origin
   assert.equal(scan(), undefined)
   player.wallAt = () => false
   assert.equal(scan(), dot)
+  player.wallAt = (x, y, z) => Math.abs(z - s.z + .87) <= .03
+  assert.equal(scan(), undefined, 'no glitter through a thin wall')
   s.viewerGrade = 0
   assert.equal(scan(), undefined)
   assert.ok(paper.visible)

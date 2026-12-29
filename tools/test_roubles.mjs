@@ -138,6 +138,8 @@ test('pickup respects reach, aim and walls, and the note rises with the snow', (
   s.z -= 2
   player.wallAt = () => true
   assert.equal(target(), undefined)
+  player.wallAt = (x, y, z) => Math.abs(z - s.z + .5) <= .03
+  assert.equal(target(), undefined, 'a thin barrier between walker and note')
   player.wallAt = () => false
   assert.ok(target().at.y > 10.1)
   s.season = 3

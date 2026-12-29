@@ -1,4 +1,5 @@
 import { cycleAt, footingAt, freeSpot, fromRack, pedal, racks, rolls, swing } from './cyclePlan.js'
+import { clearLine } from './clearLine.js'
 import { openGround } from './outskirts.js'
 import { cycleTyre } from './cycleTyres.js'
 import { readCycle } from './cyclePose.js'
@@ -36,19 +37,13 @@ export function cyclePlay({ s, player, friends = () => [], slot = () => 0, indoo
       const y = ground.level(x, z)
       if (abs(y - player.surface(s.x, s.z)) > arm || indoors(s.x, s.z)) continue
       // Reach over the low tubes at the shop, never through a wall.
-      if (walled(s, { x, z }, y)) return
+      if (!clearLine(player.wallAt, s, { x, z }, y + 1.22)) continue
       return { id, x, y: y + .77, z }
     }
   }
-  function walled(a, b, y) {
-    const dx = b.x - a.x, dz = b.z - a.z, far = hypot(dx, dz)
-    for (let i = .2; i < far; i += .2)
-      if (player.wallAt(a.x + dx * i / far, y + 1.22, a.z + dz * i / far)) return true
-    return false
-  }
   // Over a kerb or a low rail, but never through a wall, onto somebody or indoors.
   const clearing = (p, side) => freeSpot(ground, p, at => !player.start(at.x, at.z, 0).error &&
-    !friends().some(q => hypot(q.x - at.x, q.z - at.z) < .9) && !walled(p, at, p.level), side)
+    !friends().some(q => hypot(q.x - at.x, q.z - at.z) < .9) && clearLine(player.wallAt, p, at, p.level + 1.22), side)
   const shown = (x, z, y) => max(y, drawn(x, y, z) ?? y, s.season === 3 ? player.snowTop(x, z) : y)
   function mount(id) {
     if (target()?.id !== id) return false

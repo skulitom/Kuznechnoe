@@ -120,6 +120,25 @@ test('a bell needs a rider and the spring needs time to reset, even when stopped
   assert.equal(play.ring(), false)
 })
 
+test('a thin wall blocks one parked bike without hiding another on this side', () => {
+  const s = { mode: 'walk', x: 0, z: 0, yaw: 0, pitch: .2 }
+  const player = { surface: () => 0, waterAt: () => null, sled: { level: () => 0, stops: () => false },
+    rest: seat => { s.seat = seat } }
+  const play = cyclePlay({ s, player })
+  play.visible[0] = play.visible[1] = true
+  const far = [0, 0, -2, Math.PI / 2], near = [1, .4, -.55, Math.PI / 2]
+  for (const gap of [.9, 1, 1.13]) {
+    player.wallAt = (x, y, z) => Math.abs(z + gap) <= .03 && y <= 2
+    assert.ok(play.match(JSON.stringify([far])))
+    assert.equal(play.target(), undefined)
+    assert.ok(!play.mount(0))
+    assert.ok(play.match(JSON.stringify([far, near])))
+    assert.equal(play.target()?.id, 1)
+  }
+  assert.ok(play.mount(1))
+  assert.equal(s.seat.cycle.id, 1)
+})
+
 test('friends see one bicycle per rider and the lower slot settles simultaneous pickups', () => {
   const { play, approach, others, s, draw, scene } = rider(2)
   approach(0)
@@ -285,6 +304,21 @@ test('wedged at both ends, the bike is lifted out to a place where it can roll',
     assert.ok(distance(p, from) < 4 && !wedge(...local(p.x, p.z)))
     assert.ok(footingAt(player.sled, p.x, p.z, p.yaw, p.level))
   }
+})
+
+test('a bike wedged inside a thin fence can only be lifted out after a gap opens', () => {
+  const { p, from, go, obstruct, local, player } = street()
+  obstruct((ahead, side) => {
+    const r = Math.hypot(ahead, side)
+    return r > .54 && r < 1.15
+  })
+  const wall = player.wallAt
+  player.wallAt = (x, y, z) => Math.abs(Math.hypot(...local(x, z)) - .9) <= .03 || wall(x, y, z)
+  go(1.5, 0, -1, () => assert.ok(!p.lift))
+  assert.equal(distance(p, from), 0)
+  player.wallAt = wall
+  go(1.5, 0, -1)
+  assert.ok(distance(p, from) > 1.15)
 })
 
 test('getting off halfway through a lift sets the bike down where it was going', () => {

@@ -1,3 +1,4 @@
+import { clearLine } from './clearLine.js'
 import { foldRoom } from './foldRoomPlan.js'
 import { story } from './gameMode.js'
 import { scalePoint } from './quarryPath.js'
@@ -77,15 +78,6 @@ export function visitLoops(s, player, reduced, visit) {
   }
 }
 
-function blocked(player, s, eye, at, d) {
-  if (!player.wallAt) return false
-  for (let step = .15; step < d; step += .15) {
-    const f = step / d
-    if (player.wallAt(s.x + (at.x - s.x) * f, eye + (at.y - eye) * f, s.z + (at.z - s.z) * f)) return true
-  }
-  return false
-}
-
 export function anomalyTarget(s, player, eye, reduced = false) {
   if (s.jump || s.ride || s.swimming || s.climb || s.hang || s.hold || s.cast || s.wave ||
       s.seatMotion || s.seat?.fallen || s.onShoulders || s.binoculars || s.pc) return
@@ -97,7 +89,8 @@ export function anomalyTarget(s, player, eye, reduced = false) {
     const ahead = -sin(s.yaw) * dx - cos(s.yaw) * dz
     const aside = cos(s.yaw) * dx - sin(s.yaw) * dz
     const off = hypot(atan2(aside, ahead), atan2(eye - at.y, d) - s.pitch)
-    if (off < .055 + atan2(scale * .42, reach) && (!best || off < best.off) && !blocked(player, s, eye, at, d))
+    if (off < .055 + atan2(scale * .42, reach) && (!best || off < best.off) &&
+        (!player.wallAt || clearLine(player.wallAt, s, at, eye, at.y)))
       best = { kind: 'anomaly', what: site.id, at, off }
   })
   return best

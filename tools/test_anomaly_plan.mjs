@@ -22,6 +22,8 @@ test('a fresh look checks range, aim, hands and walls even after a prompt has ap
   }
   player.wallAt = (x, y, z) => z < -1 && z > -1.2
   assert.equal(target(), undefined)
+  player.wallAt = (x, y, z) => Math.abs(z + 1.12) <= .03
+  assert.equal(target(), undefined, 'a thin door still blocks a known echo')
   player.wallAt = () => false
   assert.equal(target().what, 'echo')
   s.attuned = 0
