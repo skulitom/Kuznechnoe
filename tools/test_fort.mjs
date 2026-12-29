@@ -75,6 +75,20 @@ test('nothing is put into furniture, walls or each other', () => {
   assert.ok(stands.d > 4.5 && lies.d < 4.5)
 })
 
+test('a cushion spanning two neighbours rests on the highest support and settles when it moves', () => {
+  const flat = x => ({ at: 'flat', x, d: 4.5, turn: 0 })
+  // Cushion 4 bridges two side by side. Then it rests on the upper
+  // end of a staircase where it only overlaps cushion 3.
+  const bridge = build(flat(.95), flat(1.95), flat(1.45))
+  assert.equal(level(bridge, 4), thick / 2 + thick)
+  const stairs = build(flat(1.45), flat(.95), flat(1.95))
+  assert.equal(level(stairs, 3), thick / 2 + thick)
+  assert.equal(level(stairs, 4), thick / 2 + 2 * thick)
+  assert.ok(apply(stairs, { act: 'lift', n: 0 }, 0))
+  assert.equal(level(stairs, 3), thick / 2)
+  assert.equal(level(readFort(writeFort(stairs)), 4), thick / 2 + thick)
+})
+
 test('walls and roofs are in the way, a cushion on the floor is not', () => {
   const list = build(...walls, roof)
   assert.ok(blocks(list, 1.55, 4.5) && blocks(list, 1.55, 4.87) && blocks(list, 1.3, 4.35))

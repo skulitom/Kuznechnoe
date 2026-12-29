@@ -61,12 +61,21 @@ export function fits(list, piece, but = -1) {
   // One that stands and one that lies keep clear of each other, but a floor may be a tight fit.
   return !list.some((p, i) => i !== but && p.at === (piece.at === 'up' ? 'flat' : 'up') && overlap(p, piece, 0.06))
 }
-// How high the middle of it is. Those that lie on top of each other make a mattress.
+// Up to six cushions make a mattress. Two neighbours side by side
+// support the same layer. A stepped pile can reach up from just one side.
+function layer(list, i) {
+  let height = 0
+  for (let j = 0; j < i; j++) {
+    if (list[j].at === 'flat' && overlap(list[i], list[j], .1)) height = Math.max(height, 1 + layer(list, j))
+  }
+  return height
+}
+
 export function level(list, i) {
   const p = list[i]
   if (p.at === 'up') return long / 2
   if (p.at === 'roof') return long + thick / 2
-  return thick / 2 + thick * list.filter((q, j) => j < i && q.at === 'flat' && overlap(p, q, 0.1)).length
+  return thick / 2 + thick * layer(list, i)
 }
 
 // Every place next to those that stand already where another one belongs.
