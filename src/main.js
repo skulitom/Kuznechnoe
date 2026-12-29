@@ -1495,6 +1495,7 @@ function fly(to) {
 function leave({ keepWalk = false } = {}) {
   if (!keepWalk && s.seat?.play) playground.leave()
   if (!keepWalk && s.seat?.cycle) cycling.park()
+  if (!keepWalk && s.ride) sledding.leave()
   // A map keeps the last pose for friends. A walk link can start the
   // next walk before another simulation step. Let go before either.
   heavy?.release()

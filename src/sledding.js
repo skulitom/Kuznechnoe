@@ -507,6 +507,13 @@ export function sledPlay({ s, player, friends = () => [], slot = () => 0, indoor
 
   return {
     press, target, join, drive, step, sleds, tracks: log, trackHeight, downhill,
+    // Finish before changing walks. Getting up on the hill still goes
+    // through drive(), where speed decides whether the rider tumbles.
+    leave() {
+      if (!seat) return
+      if (s.seat === seat) player.toggleSeat()
+      end()
+    },
     sitDown: () => isSled(s.food) && downhill() && mount(),
     get time() { return time },
     // Put a friend on the sled where it is drawn, rather than where the last

@@ -766,6 +766,28 @@ test('whoever is pulled stays on when the friend in front sits down', () => {
   assert.ok(b.s.ride.last && b.s.seat.eye > 1.3, 'and looks over their hat')
 })
 
+test('a walk link ends a fast ride without throwing the traveller into the snow at the destination', () => {
+  for (const make of [sledId, discId]) for (const who of [0, 1]) {
+    const game = hill(2, .2), [a, b] = game.everybody
+    a.s.food = make
+    Object.assign(b.s, { food: make === discId ? make : null, x: 0, z: make === discId ? 1.3 : .7 })
+    a.play.press()
+    game.run(.2)
+    assert.ok(b.play.join())
+    a.play.press()
+    game.run(5)
+    const me = game.everybody[who], other = game.everybody[1 - who]
+    assert.ok(me.s.ride.speed > tumbles)
+    me.play.leave()
+    assert.ok(!me.s.ride && !me.s.seat && !me.play.active)
+    Object.assign(me.s, { x: 860, z: -177 })
+    game.run(.5)
+    assert.ok(!me.s.seat && !me.heard.includes('flop'))
+    assert.equal(me.s.x, 860)
+    assert.ok(abs(other.s.x) < 5, 'the other rider stays on the hill')
+  }
+})
+
 test('both land in the snow when they fall off', () => {
   const game = hill(2), [a, b] = game.everybody
   a.s.food = sledId
