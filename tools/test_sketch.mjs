@@ -329,6 +329,51 @@ test('repeatedly undoing an erasure never makes the line permanent, even across 
   assert.equal(sketchBook(book.mineToKeep).lines.size, 0)
 })
 
+test('a returning artist keeps a line even after a friend reaches its final erasure', () => {
+  for (const byHost of [true, false]) for (const wait of [0, 60]) for (const before of [0, 31]) for (const undo of [true, false]) {
+    const walk = new Walk(dice(82)), host = walk.add(), artist = walk.add(), third = walk.add()
+    const line = draw(artist.book, [[0, 0], [5, 5]])
+    const revise = book => assert.equal(book.putBack(book.rub(line)), line)
+    for (let i = 0; i < before; i++) revise(artist.book)
+    walk.settle(50)
+    walk.leave(artist)
+    walk.settle(50)
+    const other = byHost ? host : third
+    for (let i = before; i < 31; i++) revise(other.book)
+    const erased = other.book.rub(line)
+    assert.ok(erased)
+    if (undo) assert.notEqual(other.book.putBack(erased), line)
+    walk.settle(wait)
+    walk.people.push(artist)
+    walk.join(artist)
+    walk.settle(100)
+    walk.same()
+    assert.equal(artist.book.lines.size, 1)
+    assert.deepEqual(artist.book.lines.get(line)?.points, [0, 0, 20, 20])
+    assert.ok(artist.book.rub(line))
+    walk.settle(50)
+    walk.same()
+    assert.equal(host.book.lines.size, 0)
+  }
+})
+
+test('undo by a friend cannot bring back what the artist erased while away', () => {
+  // The third person's undo may reach the host after the artist has returned.
+  const walk = new Walk(dice(133)), host = walk.add(), artist = walk.add(), third = walk.add()
+  const lines = [0, 1].map(i => draw(artist.book, [[i, 0], [i, 100]]))
+  walk.settle(200)
+  walk.leave(artist)
+  walk.settle(40)
+  for (const id of lines) {
+    assert.ok(artist.book.rub(id))
+    assert.ok(third.book.putBack(third.book.rub(id)))
+  }
+  walk.add(sketchBook(artist.book.mineToKeep))
+  walk.settle(100)
+  walk.same()
+  assert.equal(host.book.lines.size, 0)
+})
+
 test('a line rubbed out while the connection was gone does not come back', () => {
   const walk = new Walk(dice(6)), host = walk.add(), guest = walk.add()
   const mine = draw(guest.book, [[0, 0], [5, 5]]), kept = draw(guest.book, [[7, 7]]), his = draw(host.book, [[3, 3]])
@@ -345,13 +390,15 @@ test('a line rubbed out while the connection was gone does not come back', () =>
 
 test('what I have rubbed out alone at home is gone from the friends’ maps when we meet again', () => {
   const walk = new Walk(dice(12)), host = walk.add(), guest = walk.add()
-  const line = draw(guest.book, [[0, 0], [5, 5]]), kept = draw(guest.book, [[7, 7]])
-  walk.settle(50)
+  const lines = Array.from({ length: 301 }, (_, i) => draw(guest.book, [[i, 0], [5, 5]])), kept = draw(guest.book, [[7, 7]])
+  walk.settle(100)
+  assert.equal(host.book.lines.size, 302)
   walk.leave(guest)
   const home = sketchBook(JSON.parse(JSON.stringify(guest.book.mineToKeep)))
-  home.rub(line)
+  for (const id of lines) home.rub(id)
+  assert.equal(home.mineToKeep.rubbed.length, 300, 'one erasure is already forgotten')
   walk.add(sketchBook(JSON.parse(JSON.stringify(home.mineToKeep))))
-  walk.settle(50)
+  walk.settle(100)
   walk.same()
   assert.deepEqual(Object.keys(picture(host.book)), [kept])
 })

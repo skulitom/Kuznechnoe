@@ -202,7 +202,10 @@ export function sketchBook(kept) {
     }
     if (!more) for (const line of lines.values()) {
       const { id, turn, points } = line, [t, to] = k.told.get(id) ?? [-1, 0], from = t === turn ? to : 0, all = length(line), who = markOf(id)
-      if (t > turn || from >= all) continue
+      // No higher turn fits after the final erasure. A returning
+      // artist's copy still takes precedence on the other pages.
+      const returning = !guest && t > lastTurn && who !== k.mark && here.has(who)
+      if (t > turn && !returning || from >= all) continue
       // A host who has just taken over may not know yet whose lines these are.
       if (guest && who !== own && !k.names.has(who) && !say('~' + (numbers.get(who) ?? 0) + who, () => k.names.set(who, '~'))) break
       const head = (now - line.grown < 5000 ? '+' : ':') + id + signs[turn] + from.toString(36) + '.', place = floor((room - 1 - head.length - 6) / 4) + 1
@@ -255,7 +258,17 @@ export function sketchBook(kept) {
     const who = markOf(id), mine = turnOf(id), theirs = start + points.length / 2, newer = turn > mine
     let line = lines.get(id)
     k.version = 0
-    if (turn < mine) return void k.told.set(id, [turn, theirs])
+    // Only the author, or the host speaking for a present author,
+    // can bring back a line over its last erasure.
+    const returning = mine > lastTurn && !start && (guest ? who !== own && here.has(who) : who === k.mark)
+    if (turn < mine && !returning) return void k.told.set(id, [turn, theirs])
+    // An earlier copy or a friend's undo can arrive even after the
+    // first exchange. I know which of my strokes remain, even after
+    // clearing more than 300 of them.
+    if (guest && who === own && !line) {
+      k.told.set(id, [turn, theirs])
+      return remove(id, turn + 1)
+    }
     if (!guest && who !== k.mark && here.has(who)) {
       if (newer || theirs > length(line)) insist(id, turn)
       if (turnOf(id) >= 0) k.told.set(id, [turn, theirs])
