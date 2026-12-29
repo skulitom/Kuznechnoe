@@ -134,6 +134,24 @@ test('fast swipes preserve distance including coalesced samples and zoom sensiti
   assert.equal(look.move({ pointerType: 'touch', movementX: 3, movementY: 2 }), false)
 })
 
+test('unlocked drags reach a close drawer and keep the full pitch of a walk link', () => {
+  for (const swipe of [false, true]) for (const invert of [false, true]) {
+    const view = { yaw: 0, pitch: Math.PI / 6 }
+    const look = mouseLook(view, { look: 1, swipe, invert })
+    const down = swipe !== invert ? 1 : -1
+    look.drag(0, 170 * down)
+    assert.ok(Math.abs(view.pitch - 1.3375) < .005, 'look down at the open handle')
+    for (const sign of [-1, 1]) {
+      view.pitch = sign * 1.45
+      look.drag(1, 0)
+      assert.equal(view.pitch, sign * 1.45, 'a horizontal drag must not tilt the view')
+      look.drag(-1, sign * 100 * down)
+      assert.equal(view.pitch, sign * 1.5)
+      assert.equal(view.yaw, 0)
+    }
+  }
+})
+
 test('wide desktop walks keep a natural horizontal view and portrait stays usable', () => {
   for (const [w, h] of [
     [1680, 855],

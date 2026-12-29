@@ -5218,13 +5218,14 @@ function navigate(groundStep, preview) {
       if (s.mode === 'aerial' && (pan || two)) {
         const k = (s.r * (two ? 0.45 : 0.91)) / innerHeight
         move(-dx * k, (-dy * k) / Math.max(0.28, sin(s.pitch)))
+      } else if (!two && s.mode === 'walk') {
+        look.drag(dx, dy)
       } else if (!two) {
         const orbit = s.mode === 'aerial'
         if (orbit) learnOrbit()
-        const walks = s.mode === 'walk', turns = orbit || (walks && tuning.swipe)
-        const k = s.mode === 'photo' ? fov * 0.000052 : 0.0048 * (walks ? tuning.look : 1)
-        s.yaw += (turns ? -dx : dx) * k
-        s.pitch = clamp(s.pitch + (turns !== (walks && tuning.invert) ? dy : -dy) * k, orbit ? 0.09 : -1.33, orbit ? 1.38 : 1.18)
+        const k = s.mode === 'photo' ? fov * 0.000052 : 0.0048
+        s.yaw += (orbit ? -dx : dx) * k
+        s.pitch = clamp(s.pitch + (orbit ? dy : -dy) * k, orbit ? 0.09 : -1.33, orbit ? 1.38 : 1.18)
       }
       dirty = true
     }

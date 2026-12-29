@@ -80,10 +80,15 @@ export function mouseLook(view, taste = { look: 1 }) {
   }
   reset()
 
-  function turn(dx, dy) {
-    const sensitivity = 0.0023 * taste.look * Math.min(1, (view.fov ?? 73) / (view.walkLens ?? 73))
+  function turn(dx, dy, sensitivity = 0.0023 * taste.look * Math.min(1, (view.fov ?? 73) / (view.walkLens ?? 73))) {
     view.yaw -= dx * sensitivity
     view.pitch = Math.max(-1.5, Math.min(1.5, view.pitch + (taste.invert ? -dy : dy) * sensitivity))
+  }
+
+  // With a free cursor the player drags the scenery unless swipe is on.
+  // Keep the same vertical range as a walk link or the captured mouse.
+  function drag(dx, dy) {
+    turn(dx, dy, (taste.swipe ? .0048 : -.0048) * taste.look)
   }
 
   function sample({ movementX: dx, movementY: dy, timeStamp: time }, single = false) {
@@ -122,5 +127,5 @@ export function mouseLook(view, taste = { look: 1 }) {
     for (const point of samples) if (sample(point)) changed = true
     return changed
   }
-  return { move, reset }
+  return { move, drag, reset }
 }
