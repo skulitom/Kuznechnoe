@@ -97,6 +97,26 @@ test('friends share the overhead bars, leave room and can carry on once the way 
   assert.ok(behind.s.hang.rung.end)
 })
 
+test('backing toward another moving walker keeps three rung spaces between them', () => {
+  for (const left of [-1, 1]) for (const right of [-1, 1]) {
+    const a = under(-2, left), b = under(2, right)
+    assert.ok(a.p.useBar() && b.p.useBar())
+    for (let i = 0; i < 75; i++) {
+      const one = a.seen(), two = b.seen()
+      a.step(-left, two)
+      b.step(right, one)
+      assert.ok(Math.hypot(b.s.x - a.s.x, b.s.z - a.s.z) > .8, [left, right, i].join(' '))
+    }
+    for (let i = 0; i < 105; i++) {
+      const one = a.seen(), two = b.seen()
+      a.step(left, two)
+      b.step(-right, one)
+    }
+    assert.equal(a.s.hang.rung.i, -3)
+    assert.equal(b.s.hang.rung.i, 4)
+  }
+})
+
 test('a simultaneous reach from opposite ends leaves room to back away', () => {
   const a = under(-3), b = under(3, -1)
   assert.ok(a.p.useBar() && b.p.useBar())
@@ -109,4 +129,19 @@ test('a simultaneous reach from opposite ends leaves room to back away', () => {
   const near = b.s.x - a.s.x
   for (let j = 0; j < 35; j++) b.step(1, a.seen())
   assert.ok(b.s.x - a.s.x > near + .2)
+})
+
+test('starting to back up during a friend’s reach leaves room even with late positions', () => {
+  for (const [left, right, start, interval, delay] of [[-3, 4, 22, 11, 0], [-2, 3, 16, 8, 13]]) {
+    const a = under(left, -1), b = under(right, -1)
+    assert.ok(a.p.useBar() && b.p.useBar())
+    const positions = []
+    for (let i = 0; i < 150; i++) {
+      if (i % interval === 0) positions.push([a.seen(), b.seen()])
+      const [one, two] = positions[Math.max(0, Math.floor((i - delay) / interval))]
+      a.step(i < start ? 0 : 1, two)
+      b.step(-1, one)
+      assert.ok(Math.hypot(b.s.x - a.s.x, b.s.z - a.s.z) > .8, [delay, i].join(' '))
+    }
+  }
 })

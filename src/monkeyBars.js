@@ -14,13 +14,19 @@ const facing = yaw => sin(yaw + angle) > 0 ? -1 : 1
 
 // Allow for a second person reaching in the opposite direction. Do not
 // reserve the whole ladder for one person, or let them pass through a friend.
-function clear(at, others, dir) {
-  return !walkers(others).some(p => {
+function clear(at, others, dir, stride) {
+  return !walkers(others).some(friend => {
+    const p = friend.told ?? friend
     if (!p.hang) return false
-    // Leave one more rung between facing players. Both may start a
-    // reach before they see the other's incoming step.
-    const opposite = dir && dir !== facing(p.hang[1]) && dir * (along(p) - along(at)) > 0
-    return hypot(p.x - at.x, p.z - at.z) < (opposite ? 1 : .8)
+    // When closing the gap, allow a rung for an approaching friend.
+    // Backing up also needs a rung of its own. A delayed position can
+    // show the last grip while both walkers are already reaching.
+    let room = .8
+    if (stride && stride * (along(p) - along(at)) > 0) {
+      if (stride !== facing(p.hang[1])) room += spacing
+      if (stride !== dir) room += spacing
+    }
+    return hypot(p.x - at.x, p.z - at.z) < room
   })
 }
 
@@ -43,7 +49,7 @@ export function nextRung(hang, others, forward = 1) {
   const r = hang.rung
   if (r.stride) return false
   const stride = forward * r.dir, i = r.i + stride
-  if (i < -3 || i > 4 || !clear(point(i), others, r.dir)) return false
+  if (i < -3 || i > 4 || !clear(point(i), others, r.dir, stride)) return false
   r.stride = stride
   hang.time = .0001
   return true
