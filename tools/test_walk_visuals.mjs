@@ -80,7 +80,7 @@ test('Things to try opens the relevant pictured activity and keeps the other not
     const sheet = controlSheet({ icon: () => '', mode: 'walk', touch, tale: true, mapped: false, activity: 'climb' })
     assert.match(sheet, /data-activity="climb" aria-pressed="true"/)
     assert.equal(sheet.match(/data-activity=/g).length, 9)
-    assert.equal(sheet.match(/<li>/g).length, 43)
+    assert.equal(sheet.match(/<li>/g).length, 44)
     assert.equal(sheet.match(/<section [^>]+ hidden>/g).length, 8)
     assert.match(sheet, /class="controlDemo"/)
     if (touch) {
@@ -101,12 +101,12 @@ test('each ride and the basketball hoop have a distinct prompt and playground he
     assert.match(tips, /demo-swing/)
     return tips
   }
-  assert.match(topic({}), /четвером/)
+  assert.match(topic({}), /четвером.*воздушный шарик/)
   toggleLanguage()
   t.after(toggleLanguage)
   assert.match(topic({}), /<kbd>W<\/kbd>.*A\/D to spin/)
   for (const hints of [topic({ touch: true }), topic({ pad: true, activePad: true })]) {
-    assert.match(hints, /Stick up.*four riders.*hoop.*letter blocks/)
+    assert.match(hints, /Stick up.*four riders.*hoop.*balloon.*empty hands.*letter blocks/)
     assert.doesNotMatch(hints, /<kbd>|A\/D/)
   }
 })
