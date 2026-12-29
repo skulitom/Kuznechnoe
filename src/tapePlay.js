@@ -377,6 +377,10 @@ export function tapePlay({ s, player, bag, offBy, touch, pile = () => {}, drops 
     const news = readDeck(text)
     if (!news) return false
     const was = deck.by, before = deck.tape, old = deck.fit, ran = playing(deck), had = was !== null && was === slot(), { act } = news
+    const cassette = act === 'swap' || act === 'quick', attachment = act === 'fit' || act === 'unfit'
+    // These actions always change the contents. A repeated reply must not
+    // rewind the animation, eject the wrong tape or clear a newer request.
+    if (was === news.deck.by && (cassette && before === news.deck.tape || attachment && old === news.deck.fit)) return true
     const origin = act === 'take' && was === null ? part(0, .26) : undefined
     Object.assign(deck, news.deck, { old: news.deck.swap > 0 ? act ? before : deck.old : null })
     if (!clearing) checkStrap(act)
@@ -385,9 +389,8 @@ export function tapePlay({ s, player, bag, offBy, touch, pile = () => {}, drops 
     if (ran && !playing(deck) && act && act !== 'stop') heard('stop')
     // Only the carrier can replace these. A second request can overtake the
     // reply, so settle each actual change, even if the last button was different.
-    const cassette = act === 'swap' || act === 'quick', attachment = act === 'fit' || act === 'unfit'
     const confirmed = cassette || attachment
-      ? had && mine() && (cassette ? deck.tape !== before : deck.fit !== old)
+      ? had && mine()
       : act && act === asked && (act === 'give' || act === 'put' || act === 'left' || mine() || act === 'play' || act === 'stop')
     asked = undefined
     if (confirmed) done(act, old, origin)

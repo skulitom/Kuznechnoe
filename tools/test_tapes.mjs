@@ -335,6 +335,34 @@ test('after a slow reply the bag follows the tape and part actually installed', 
   }
 })
 
+test('a repeated tape change cannot restart the swap or unlock the next request', () => {
+  const { people: [host, guest], run } = walk(2)
+  const { play, bag, s } = guest
+  bag.buyFood('tape-waltz')
+  bag.buyFood('dinamik', 2)
+  guest.look(handle(home))
+  play.use()
+  run(.1)
+  assert.equal(play.change(1), 'quick')
+  run(.1)
+  const reply = writeDeck(host.s.deck, 'quick')
+  run(.2)
+  const left = s.deck.swap
+  assert.ok(play.match(reply))
+  assert.equal(s.deck.old, tapeNumber('tape-guitar'))
+  assert.equal(s.deck.swap, left)
+  run(1)
+  assert.equal(play.refit('dinamik'), 'fit')
+  assert.ok(play.match(reply))
+  assert.ok(play.changing && !s.deck.swap)
+  run(.1)
+  const clips = guest.heard.filter(k => k === 'clip').length
+  assert.ok(play.match(writeDeck(host.s.deck, 'fit')))
+  assert.equal(guest.heard.filter(k => k === 'clip').length, clips)
+  assert.equal(bag.portions('dinamik'), 1)
+  assert.equal(bag.portions('tape-guitar'), 1)
+})
+
 test('a friend hears it stop in a bag, and sees no hands busy with it', () => {
   const { people: [host, guest], run } = walk(2)
   guest.bag.buyFood('tape-waltz')
