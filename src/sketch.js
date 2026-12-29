@@ -88,9 +88,11 @@ export function sketchMap({ s, chart, icon, bar, reduced, mouse, padded, friends
     }
     unsaved = true
     // What bends by less than a pixel is a straight line.
-    const stroke = hand, trace = tracer((x, z) => { stroke.over ||= !book.extend(id, x, z) }, max(.75 / chart.view.scale, .3))
-    trace.move(...hand.from)
-    return Object.assign(hand, { id, trace })
+    const stroke = hand
+    stroke.id = id
+    stroke.trace = tracer((x, z) => { stroke.over ||= !book.extend(stroke.id, x, z) }, max(.75 / chart.view.scale, .3))
+    stroke.trace.move(...stroke.from)
+    return stroke
   }
   function go(x, y) {
     const [mx, mz] = chart.unproject(x, y), [ax, az] = hand.tip ?? hand.from
@@ -410,7 +412,14 @@ export function sketchMap({ s, chart, icon, bar, reduced, mouse, padded, friends
     },
     receive(text, link, guest, who, me) {
       book.own = me
-      const { drew, more, full: lost } = book.receive(text, link, guest, who)
+      const { drew, more, full: lost, renamed } = book.receive(text, link, guest, who)
+      if (renamed) {
+        if (hand?.id) hand.id = renamed.get(hand.id) ?? hand.id
+        for (const entry of hand ? [...history, hand] : history) {
+          if (entry.drew) entry.drew = renamed.get(entry.drew) ?? entry.drew
+          for (const line of entry.rubbed ?? []) line.id = renamed.get(line.id) ?? line.id
+        }
+      }
       for (const n of drew) news(n, true)
       for (const n of more) news(n, false)
       if (lost) full()

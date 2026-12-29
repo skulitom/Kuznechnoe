@@ -413,8 +413,8 @@ test('whatever else needs the bar below the map takes the pen away', t => {
 })
 
 // The host of the walk, drawing on their own copy.
-function friend(p) {
-  const book = sketchBook(), here = {}, there = {}
+function friend(p, saved) {
+  const book = sketchBook(saved), here = {}, there = {}
   book.own = 0
   p.sketch.begin(false)
   const f = { book, carry() {
@@ -425,6 +425,48 @@ function friend(p) {
   f.carry()
   return f
 }
+
+test('joining a walk in a second tab keeps the active stroke and its undo history', t => {
+  for (const when of ['drawn', 'drawing', 'erased', 'erasing', 'cancel', 'trigger']) {
+    const saved = { mark: 'Anna', lines: [['Anna123', 'W00W00']] }
+    const p = page(t, { kept: { 'kuznechnoe.sketch.v1': JSON.stringify(saved) } })
+    if (when === 'trigger') {
+      p.sketch.press('pen')
+      p.chart.view.z = -100
+      p.frames(1)
+    } else if (when === 'drawing') {
+      p.down(...across[0], right)
+      p.move(...across[1], right)
+    } else p.stroke(across, right)
+    if (['erased', 'erasing', 'cancel'].includes(when)) {
+      p.sketch.take('rubber')
+      p.down(350, 500)
+      if (when === 'erased') p.up()
+    }
+    const host = friend(p, saved)
+    host.carry()
+    if (when === 'drawing') {
+      p.move(...across[2], right)
+      p.move(...across[3], right)
+      p.up(right)
+    } else if (when === 'trigger') {
+      p.chart.view.z = -300
+      p.frames(1)
+      p.sketch.lift('pen')
+    } else if (when === 'cancel') p.cancel()
+    else {
+      if (when === 'erasing') p.up()
+      if (when !== 'drawn') p.sketch.undo()
+    }
+    host.carry()
+    assert.equal(p.sketch.status().metres, 300, when)
+    assert.equal(host.book.lines.size, 2, when)
+    p.sketch.undo()
+    host.carry()
+    assert.equal(p.sketch.status().mine, 0, when)
+    assert.deepEqual([...host.book.lines.keys()], ['Anna123'], when)
+  }
+})
 
 test('on a walk a pencil shows when a friend draws, and the map opens where they did', t => {
   const p = page(t), f = friend(p)

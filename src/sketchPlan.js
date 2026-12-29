@@ -334,16 +334,24 @@ export function sketchBook(kept) {
       } else if (word === '!') {
         // My other window has this mark, and all the lines that go with it. What I have drawn in this
         // one stays mine.
-        const old = own, moved = [...lines.values()].filter(({ id }) => begun.has(id))
-        own = newMark()
+        const old = own, moved = begun
+        do own = newMark()
+        while (numbers.has(own))
         here.delete(old)
         here.add(own)
         numbers.set(own, numbers.get(old))
         begun = new Set()
         borrowed = true
-        for (const { id, points } of moved) {
-          lines.delete(id)
-          append(put(newName(), 0), points)
+        // The pen may still be down. Its line and even a stroke that
+        // only survives in Undo must change names along with the page.
+        news.renamed = new Map()
+        for (const id of moved) {
+          const next = newName(), line = lines.get(id)
+          news.renamed.set(id, next)
+          if (line) {
+            lines.delete(id)
+            append(put(next, 0), line.points)
+          } else if (gone.delete(id)) remove(next, 1)
         }
         version++
       } else if (word === '.') {
