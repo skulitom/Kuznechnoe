@@ -321,8 +321,6 @@ export function makePhone({ modal, dialog, icon: drawIcon, inspectItem, turnStam
   }
   // Only replace the readout when it changes. Leave numbered pockets and any drag in progress alone.
   let lastMirror, cardSize, fitting
-  // A saved outfit or party slot may have changed while the town loaded.
-  preview.prepare()
   const detail = node => node?.dataset.wear ? '[data-wear="' + node.dataset.wear + '"]' : '.mirrorStatus'
   function reflect(items = carried(s, bag), used = inPockets(s, bag, items).length) {
     const panel = modal.querySelector('.inventoryMirror')

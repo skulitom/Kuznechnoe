@@ -60,7 +60,15 @@ def open_view(mobile=False, fallback=False):
     if fallback:
         page.add_init_script(
             """const ctx=HTMLCanvasElement.prototype.getContext
-    HTMLCanvasElement.prototype.getContext=function(kind,...rest){return kind==='webgl2'?null:ctx.call(this,kind,...rest)}"""
+    HTMLCanvasElement.prototype.getContext=function(kind,...rest){return kind==='webgl2'?null:ctx.call(this,kind,...rest)}
+    window.portraitJobs=0
+    if (window.Worker) {
+        const post=Worker.prototype.postMessage
+        Worker.prototype.postMessage=function(frame,...rest){
+            if(frame?.kind==='player') window.portraitJobs++
+            return post.call(this,frame,...rest)
+        }
+    }"""
         )
     page.goto(url)
     if not urlsplit(url).query and not urlsplit(url).fragment:
@@ -1995,6 +2003,7 @@ with sync_playwright() as pw:
         p.mouse.wheel(0, -250)
         p.wait_for_function("scale => JSON.parse(render_game_to_text()).scale > scale", arg=scale)
         before = state()
+        assert p.evaluate("window.portraitJobs") == 0, "A map-only start rendered a hidden 3D portrait"
         p.reload()
         loaded(p, timeout=load_timeout, resume=('Продолжить игру', 'Просто гулять', 'В одиночку'))
         after = state()

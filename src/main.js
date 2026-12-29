@@ -4922,6 +4922,8 @@ function navigate(groundStep, preview) {
   inspectButton.innerHTML = icon(Scan, 23)
   inspectButton.setAttribute('aria-label', tr('Осмотреть', 'Inspect'))
   inspectButton.onclick = examine
+  // A saved outfit or party slot may have changed while the town loaded.
+  if (world) preview.prepare()
   phone = makePhone({ modal, bag, s, icon, preview, quietUI, handoff: () => handoff, inspectItem: inspector.open, craft, toggleLaser, toggleViewer, flaskAction, finder, atGrocer, returnContainers, sellFish, reduced, aid, returnTo, travelBlock: () => blockedInBag || returnBlocked(), handleCopy, rideInParcel, toggleFlashlight, flashlightButton, bins: () => collectionBins,
     raiseWrist: wrist.toggle,
     gearChanged(sound) {
@@ -5771,9 +5773,7 @@ async function start(resumeView, intent, lobby) {
     requestAnimationFrame(() => setTimeout(() => { clearTimeout(late); resolve() }))
   })
   if (resumeView?.mode === 'aerial') Object.assign(s, resumeView)
-  // Build the miniature while the town loads. This never blocks startup.
   const preview = previewWalker({ s, bag, slot: mySlot, reduced })
-  preview.prepare()
   const picture = walkPicture()
   let back
   const townData = download(asset('geo/town.json')).then(r => r.json()).then(eastMap).then(town => {
@@ -5791,6 +5791,8 @@ async function start(resumeView, intent, lobby) {
   })
   if (location.hash.startsWith('#together=') || hadGroup()) networking().catch(() => {})
   if (worldContext(canvas)) {
+    // Only a 3D visit needs to warm the wardrobe portrait while the town loads.
+    preview.prepare()
     const progress = loadingBar(el('loading'), { report: lobby?.loading })
     const scale = tuning.resolution
     world = await createWorld(canvas, townData, progress, mistiness(s) > 0, beginning(), reduced, scale)
