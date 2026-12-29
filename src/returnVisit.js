@@ -1,5 +1,6 @@
 import { Mountain, Printer, Scale } from 'lucide'
 import { indoors } from './ambience.js'
+import { partyLanding } from './partyLanding.js'
 import { dialId } from './dialPlan.js'
 import { story } from './gameMode.js'
 import { tr } from './language.js'
@@ -100,15 +101,15 @@ export function returnLanding(id, bag, player, others, slot) {
     if (at) return { x: at.x, z: at.z, yaw: at.yaw, pitch: at.pitch, stairStep: 0 }
     return
   }
-  return landing(stop, player, others)
+  return landing(stop, player, others, slot)
 }
 
 // A punched transfer brings one person to the bench without adding a map pin.
-export function benchLanding(player, others) {
-  return landing(bench, player, others)
+export function benchLanding(player, others, slot) {
+  return landing(bench, player, others, slot)
 }
 
-function landing(place, player, others) {
+function landing(place, player, others, slot) {
   if (!place) return
   // Use the first ring around the stones so everyone faces the notebook
   // within arm's reach, even on a summit with a steep drop on one side.
@@ -116,7 +117,9 @@ function landing(place, player, others) {
   const open = (x, z) => (!place.summit || Math.hypot(x - cx, z - cz) > cairnRadius &&
     Math.abs(player.surface(x, z) - player.surface(cx, cz)) < .4) &&
     (!place.bench || z > scalePoint.z + .5 && Math.hypot(x - scalePoint.x, z - scalePoint.z) < 2.15) &&
-    !indoors(x, z) && others.every(p => Math.hypot(p.x - x, p.z - z) >= 1)
-  const at = player.start(cx, cz, place.summit ? 1 : 2, false, false, 0, open)
-  if (!at.error) return { x: at.x, z: at.z, yaw: facing(place, at), pitch: place.tilt ?? .018, stairStep: 0 }
+    !indoors(x, z)
+  return partyLanding(others, slot, cx, cz, free => {
+    const at = player.start(cx, cz, place.summit ? 1 : 2, false, false, 0, (x, z) => open(x, z) && free(x, z))
+    if (!at.error) return { x: at.x, z: at.z, yaw: facing(place, at), pitch: place.tilt ?? .018, stairStep: 0 }
+  })
 }

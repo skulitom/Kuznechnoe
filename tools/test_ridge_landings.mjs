@@ -65,6 +65,7 @@ test('four walkers arrive on firm ground facing each of the twelve tins in every
       const others = []
       for (let i = 0; i < partySize; i++) {
         const at = returnLanding('top-' + id, bag, player, others)
+        assert.deepEqual(returnLanding('top-' + id, bag, player, [], i), at, id)
         assert.ok(at && !indoors(at.x, at.z) && !player.waterAt(at.x, at.z), id)
         assert.ok(others.every(p => Math.hypot(at.x - p.x, at.z - p.z) >= 1), id)
         assert.ok(Math.hypot(at.x - x, at.z - z) > cairnRadius)

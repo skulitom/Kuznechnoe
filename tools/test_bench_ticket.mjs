@@ -147,18 +147,20 @@ test('boarding is personal, rechecked at the bin, and safe to retry on a full la
   assert.equal(back.parcels.length, 0)
 })
 
-test('two riders land apart in reach of the scales without a map, walking there retires an unused ticket', () => {
+test('staggered and simultaneous riders land apart at the scales, walking there retires an unused ticket', () => {
   play('tuesday', '012345abcdef')
   const town = readTown(), { H } = walkingTerrain(readHeights(), town)
   const party = []
-  for (const issued of [true, false]) {
+  for (const issued of [true, false, true, false]) {
     const bag = disk({ issued }).load(), s = state(bag)
     const player = walker(town, s, true, H)
     assert.ok(bag.changeTicket('held', true))
-    const { at } = boardBench(s, bag, player, party, returnObstacle(s, player, 100, false, true))
+    // The last two punch before seeing anyone step off.
+    const seen = party.length < 2 ? party : []
+    const { at } = boardBench(s, bag, player, seen, returnObstacle(s, player, 100, false, true), party.length)
     assert.ok(at && at.z > scalePoint.z + .5 && Math.hypot(at.x - scalePoint.x, at.z - scalePoint.z) < 2.15)
     assert.ok(party.every(p => Math.hypot(p.x - at.x, p.z - at.z) >= 1))
-    party.push(at)
+    party.push({ ...at, slot: party.length })
     assert.equal(bag.roubles, 75)
     assert.equal(returnStop('bench', bag), undefined)
   }

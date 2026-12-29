@@ -2924,7 +2924,7 @@ function useCoach(shown) {
 
 function boardPrint(leaf) {
   if (turningDay || friends.waiting) return
-  const ride = ridePrint(s, bag, leaf, player, friends.others, returnBlocked('calendar'))
+  const ride = ridePrint(s, bag, leaf, player, friends.others, returnBlocked('calendar'), friends.slot)
   if (!ride) return
   if (ride.error) return tell(ride.error)
   if (s.paper === 'calendarLeaf') putInHand(null, 'stow')
@@ -3011,7 +3011,7 @@ function openCollection(bin, paid, reserved) {
     if (!collectionAvailable() || s.seat || tosses.opening() !== bin) return modal.close()
     if (button.hasAttribute('data-board-bench')) {
       if (friends.waiting) return
-      const ride = boardBench(s, bag, player, friends.others, blockedAtLid || returnBlocked(true))
+      const ride = boardBench(s, bag, player, friends.others, blockedAtLid || returnBlocked(true), friends.slot)
       if (!ride) return modal.close()
       if (ride.error) {
         const line = panel.querySelector('[data-board-status]')

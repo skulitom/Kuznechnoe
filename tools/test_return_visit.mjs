@@ -118,14 +118,20 @@ test('every destination leaves the whole party on dry, unoccupied ground in summ
     s.season = season
     for (const id of stops) {
       const [x, z] = returnStop(id, bag).walk, others = []
+      const waiting = Array.from({ length: partySize }, (_, slot) => ({ slot, x: x + 10, z: z + slot }))
       for (let i = 0; i < partySize; i++) {
         const at = returnLanding(id, bag, player, others)
+        // Boarding before the other positions arrive must give the same
+        // four usable places as travelling one at a time.
+        assert.deepEqual(returnLanding(id, bag, player, waiting.filter(p => p.slot !== i), i), at, id)
         assert.ok(at && Math.hypot(x - at.x, z - at.z) <= 2.001, id)
         assert.ok(!player.waterAt(at.x, at.z) && !indoors(at.x, at.z), id)
         assert.ok(Number.isFinite(at.yaw) && Number.isFinite(at.pitch), id)
         assert.ok(others.every(p => Math.hypot(at.x - p.x, at.z - p.z) >= .99), id)
         others.push(at)
       }
+      const moving = { ...waiting[1], told: others[0] }
+      assert.deepEqual(returnLanding(id, bag, player, [moving], 0), others[1], id)
     }
   }
   assert.equal(returnLanding('quarry', bag, { start: () => ({ error: 'blocked' }) }, []), undefined)

@@ -16,10 +16,10 @@ const failed = () => tr('Не удалось сохранить. Попробу�
 
 // The rider can keep the printed train until the end of this Tuesday.
 // Never spend the ordinary bin ticket or affect a friend's pinned sheets.
-export function ridePrint(s, bag, leaf, player, others, blocked) {
+export function ridePrint(s, bag, leaf, player, others, blocked, slot) {
   if (s.mode !== 'walk' || !s.watch || leaf !== bag.calendar || !bag.trainReady(s.watch.day)) return
   if (blocked) return { error: blocked }
-  const at = benchLanding(player, others.flatMap(p => p.told ? [p, p.told] : [p]))
+  const at = benchLanding(player, others, slot)
   if (!at) return { error: tr('На весовой тесно. Поезд подождёт.', 'No room at the scales. The train will wait.') }
   if (!bag.punchTrain(s.watch.day, leaf)) return { error: failed() }
   return { at }
