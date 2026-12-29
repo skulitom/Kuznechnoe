@@ -88,7 +88,7 @@ export function roadIndex(roads) {
 const normalize = text => text.toLowerCase().replaceAll('ё', 'е').replace(/[^\p{L}\d]+/gu, ' ').trim()
 const aliases = {
   station: 'вокзал электричка поезд train railway station tickets',
-  beach: 'окунёвка ратное okunovka okunevka ratnoye',
+  beach: 'окунёвка ратное okunovka okunevka ratnoye песочница sandpit',
   church: 'церковь храм church',
   ruins: 'недострой foundations',
   power: 'power station',
@@ -99,7 +99,17 @@ const aliases = {
   sunshop: 'магазин игрушки мороженое фейерверки ракеты бенгальские огни shop toys ice cream fireworks rockets sparklers',
   vulkan: 'верёвка удочка ледянка мяч rope fishing rod snow slider ball',
   tsentralnaya: 'эверест продукты удочка everest groceries fishing rod',
-  rink: 'каток коньки skating ice',
+  rink: 'каток коньки турники skating ice pull-ups',
+  umka: 'умка игрушки кукла кубики мишка грузовик книги ведёрко мяч ледянка домино umka toys bear doll truck blocks bucket ball book dominoes snow slider',
+  'sweet-shop': 'цветы розы букет букеты конфеты кондитерская roses bouquet flowers sweets candy',
+  'hill-playground': 'площадка карусель горка качели балансир песочница замок playground swings slide seesaw roundabout sandpit sandcastle',
+  'gagarina-yard': 'площадка горка песочница замок рукоход playground slide sandpit sandcastle monkey bars',
+  'club-bars': 'дк рукоход перекладины monkey bars climbing frame',
+  'gagarina-bars': 'рукоход перекладины турники monkey bars pull-ups',
+  molodyozhnaya: 'качели турники swing pull-ups',
+  'north-yard': 'площадка гаражи горка качели баскетбол кольцо playground slide swings basketball hoop',
+  'south-yard': 'площадка станция горка качели баскетбол кольцо playground slide swings basketball hoop',
+  stadium: 'спортплощадка школа баскетбол кольцо турники basketball hoops pull-ups',
   hike: 'поход hiking',
 }
 

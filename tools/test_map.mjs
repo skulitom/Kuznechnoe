@@ -151,6 +151,19 @@ test('map search finds the same destination in either language and excludes remo
   assert.ok(Math.abs(roads.streets[0].pose[0] - (oldWest + climbWood.east) / 2) < 15)
 })
 
+test('playground and shop searches find the actual equipment and stock in both languages', () => {
+  const find = searchIndex(places, mapRoads(town.roads).streets)
+  const yards = ['north-yard', 'south-yard']
+  for (const [ids, ...queries] of [
+    [['hill-playground'], 'карусель', 'балансир', 'seesaw', 'roundabout'],
+    [['umka'], 'умка', 'ведерко', 'кубики', 'toy blocks', 'bucket', 'dominoes'],
+    [['sweet-shop'], 'букет', 'розы', 'roses', 'bouquet'],
+    [['hill-playground', 'gagarina-yard', ...yards], 'playground slide', 'площадка горка'],
+    [['north-yard', 'south-yard', 'stadium'], 'basketball', 'баскетбол'],
+    [['gagarina-yard', 'gagarina-bars', 'club-bars'], 'monkey bars', 'рукоход'],
+  ]) for (const q of queries) assert.deepEqual(find(q).map(p => p.id).sort(), [...ids].sort(), q)
+})
+
 test('a newcomer can look up activities and supplies without knowing the place names', () => {
   const find = searchIndex(places, [])
   for (const [id, ...queries] of [
