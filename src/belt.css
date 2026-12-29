@@ -260,6 +260,12 @@
   }
 }
 
+/* Painting the blurred shadow can delay the first item shortcut on
+   software graphics. Keep the border and the key labels. */
+.software #belt {
+  box-shadow: none;
+}
+
 /* These icons are already outlined. Filtering each SVG can stall the
    first item change while the browser paints the moving toolbar. */
 #belt .bagArt, #bagButton .bagArt {
