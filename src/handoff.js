@@ -222,6 +222,7 @@ export function handoffPlay({ s, player, bag, friends, tosses, pickedUp, changed
       outgoing.until = now() + receiptWindow
       outgoing.checkAt = now() + lifetime
       if (!send('send', outgoing)) settle('offline')
+      else if (outgoing?.tea && bag.thermosReserved) changed(outgoing.item)
     }
   }
   function step() {

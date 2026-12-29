@@ -15,6 +15,7 @@ import { boilTime, kettleAt, spot } from '../src/teaPlan.js'
 import { teaPlay } from '../src/teaPlay.js'
 import { sink, taps } from '../src/waterPlan.js'
 import { waterPlay } from '../src/waterPlay.js'
+import { element, installPageImports } from './pageParts.mjs'
 
 test.beforeEach(() => play('tuesday'))
 test.afterEach(() => play('explore'))
@@ -35,6 +36,38 @@ function kitchen(data = {}) {
   const use = act => useFlask(s, bag, act)
   return { bag, s, aid, tap, tea, use, load, options: () => flaskOptions(s, bag), block(value) { fail = value } }
 }
+
+test('the bag disables putting down a reserved thermos only until the tea handoff ends', async t => {
+  const hooks = installPageImports()
+  let phone
+  globalThis.document = { documentElement: {} }
+  globalThis.matchMedia = () => ({ matches: false })
+  t.after(() => {
+    phone?.close()
+    hooks.deregister()
+    delete globalThis.document
+    delete globalThis.matchMedia
+  })
+  const { makePhone } = await import('../src/phone.js')
+  const { bag } = kitchen({ food: { thermos: 4 } })
+  const screen = element(), s = { mode: 'walk', planted: [] }
+  const modal = { querySelector: key => key === '.screen' ? screen : null, querySelectorAll: () => [] }
+  screen.querySelectorAll = () => []
+  let actions
+  screen.querySelector('.inventoryBag').insertAdjacentHTML = (_, html) => { actions = html }
+  phone = makePhone({ modal, bag, s, icon: () => '', dialog() {} })
+  phone.open('inventory')
+  const tile = { dataset: { item: 'thermos' }, matches: () => false }
+  const show = () => screen.oncontextmenu({ preventDefault() {}, target: { closest: () => tile } })
+  const release = bag.reserveThermos()
+  show()
+  assert.match(actions, /data-put="thermos"[^>]*disabled/)
+  assert.match(actions, /data-eat="thermos"\s*>/)
+  assert.match(actions, /data-hold="thermos"\s*>/)
+  release()
+  show()
+  assert.match(actions, /data-put="thermos"\s*>/)
+})
 
 test('the running tap and the kettle each offer only the actions within reach', () => {
   const { s, bag, tap, tea, use, load, block } = kitchen({ food: { thermos: 2 } })

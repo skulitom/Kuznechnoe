@@ -2289,6 +2289,7 @@ function putDown(id, packed = false) {
   if (isPaper(id ?? s.paper)) return s.paper && (!id || id === s.paper) && take(null)
   if (!isHat(id) && (s.tapes || (id ?? s.food) === deckId)) return putDeck()
   if (!id && !heldItem(s)) return belt.show()
+  if ((id ?? s.food) === 'thermos' && bag.thermosReserved) return tell(tr('Передаём чай…', 'Sending tea…'))
   const done = tosses.put(id, packed)
   if (done === 'full' || done === 'nowhere') refuse()
   if (isHat(done)) {

@@ -745,6 +745,8 @@ export function makePhone({ modal, dialog, icon: drawIcon, inspectItem, turnStam
           ${hat ? give(item.id) : ''}${hat ? action(`data-put="${item.id}"`, tr('Положить', 'Drop')) : ''}${examineButton(item.id)}</div></div>`
       }
       const none = item.count === 0 && !item.held, verb = verbOf(item.id, bag), deck = item.id === deckId
+      const pouring = item.id === 'thermos' && bag.thermosReserved
+      const put = pouring ? tr('Передаём чай…', 'Sending tea…') : deck ? tr('Поставить', 'Put down') : tr('Положить', 'Put down')
       const clip = !worn.includes(item.id) && Object.entries(clips()).find(([, options]) => options.includes(item.id))?.[0]
       return `<div class="item">
       <div class="entry" ${paint(item)}>${itemPicture(item.id) || icon(item.shape, 32)}
@@ -758,7 +760,7 @@ export function makePhone({ modal, dialog, icon: drawIcon, inspectItem, turnStam
         ${none ? '' : examineButton(item.id) + give(item.id)}
         ${verb ? action(`data-eat="${item.id}"`, verb) : ''}
         ${isPart(item.id) && s.deck?.mine ? action(`data-fit="${item.id}"`, tr('Вставить', 'Put in'), '', disabled || (music()?.handy() ? '' : 'disabled')) : ''}
-        ${none || isPaper(item.id) || deck && bag.receiver ? '' : action(`data-put="${item.id}"`, deck ? tr('Поставить', 'Put down') : tr('Положить', 'Put down'))}
+        ${none || isPaper(item.id) || deck && bag.receiver ? '' : action(`data-put="${item.id}"`, put, '', pouring ? 'disabled' : disabled)}
         ${(extras[item.id]?.() ?? []).join('')}
         ${clip ? action(`data-clip="${item.id}" data-equip="${clip}"`, tr('Закрепить', 'Equip'), '', '') : ''}
       </div>

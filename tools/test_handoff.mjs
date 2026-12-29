@@ -217,6 +217,7 @@ test('a poured cup can come back to a full bag without making an extra pocket', 
     deliver()
     assert.equal(a.s.foodLeft, 3)
     assert.ok(!needsTea(a.s, a.bag) && !refillTea(a.s, a.bag))
+    assert.equal(a.changes.at(-1)?.k, 'flask-tea', 'refresh an already open menu')
     assert.ok(!a.exchange.available('thermos'), 'the flask has room for the return')
     assert.ok(foodCount(a.bag) <= roomFor)
     const write = a.store.setItem
