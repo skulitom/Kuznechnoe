@@ -27,15 +27,18 @@ export function joinInvite(text, browser = window) {
   return true
 }
 
+function listings(list) {
+  return list.filter(row => valid(row?.id) && Number.isSafeInteger(row.at) &&
+    row.at > 0 && row.at < 8640000000000000 && Number.isInteger(row.bits) && row.bits >= 0 && row.bits <= 0xffffffff)
+    .map(row => row.revision === 2 ? row : { ...row, revision: 2, bits: previousDiscoveries(row.bits) })
+}
 export function hosted(browser = window) {
   try {
     const list = JSON.parse(browser.localStorage.getItem(crewIndex))
-    return Array.isArray(list) ? list.filter(row => valid(row?.id) && Number.isSafeInteger(row.at) &&
-      row.at > 0 && row.at < 8640000000000000 && Number.isInteger(row.bits) && row.bits >= 0 && row.bits <= 0xffffffff)
-      .map(row => row.revision === 2 ? row : { ...row, revision: 2, bits: previousDiscoveries(row.bits) }) : []
+    return Array.isArray(list) ? listings(list) : []
   } catch { return [] }
 }
-export function recordCrew(bits, together, browser = window) {
+export function recordCrew(bits, together, browser = window, previous) {
   if (!crew) return false
   const row = { id: crew, bits, revision: 2, together: !!together, at: Date.now() }
   try {
@@ -44,6 +47,13 @@ export function recordCrew(bits, together, browser = window) {
     const store = browser.localStorage
     const rows = JSON.parse(store.getItem(crewIndex) ?? '[]')
     if (!Array.isArray(rows)) return false
+    // Compare this slot only. Other worlds can come and go between saves.
+    // A null baseline means this walk hasn't created its own entry yet.
+    if (previous !== undefined) {
+      const current = listings(rows).find(r => r.id === crew)
+      const same = r => r?.bits === current?.bits && !!r?.together === !!current?.together
+      if (!same(previous) && !same(row)) return false
+    }
     store.setItem(crewIndex, JSON.stringify([row, ...rows.filter(r => r?.id !== crew)]))
     return true
   } catch { return false }

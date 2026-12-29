@@ -899,7 +899,7 @@ export function together({ lobby, journal, bagSaved, keepSky, watch, world, s, p
       if (lobby?.open) {
         if (host) {
           keepsSave = sharedSave = true
-          recordCrew(journal.bits, true)
+          keepListing()
         }
         lobby.finish()
       }
@@ -909,8 +909,13 @@ export function together({ lobby, journal, bagSaved, keepSky, watch, world, s, p
     },
   }) : null
   const ticket = code => crew ? code + '~' + crew : code
-  const owned = gate && hosted().find(row => row.id === crew)
+  let owned = gate && hosted().find(row => row.id === crew)
   let keepsSave = !!owned, sharedSave = !!owned?.together
+  function keepListing() {
+    if (clock?.matchesSave?.() === false || !recordCrew(journal.bits, sharedSave, window, owned ?? null)) return false
+    owned = { bits: journal.bits, together: sharedSave }
+    return true
+  }
   function saves() {
     if (!journal) return
     storySaves({ dialog, modal, icon, watch, active: party.active, multiplayer: !privateCopy,
@@ -1433,7 +1438,7 @@ export function together({ lobby, journal, bagSaved, keepSky, watch, world, s, p
     if (!world || !settled || closed || discarded || lobby?.open) return
     const own = ownTown(), drawn = { sketch: sketch?.keep() }
     const kept = book.keep(party.active && mine ? { ...town(), ...drawn, own: mine, watch: clock?.row() } : { ...own, ...drawn }, own, force)
-    if (keepsSave && !mine) return recordCrew(journal.bits, sharedSave) && kept
+    if (keepsSave && !mine) return keepListing() && kept
     return kept
   }
   function returnWorld(back) {
@@ -1585,7 +1590,7 @@ export function together({ lobby, journal, bagSaved, keepSky, watch, world, s, p
         if (gate && start) {
           keepsSave = true
           sharedSave = start === 'host'
-          recordCrew(journal.bits, sharedSave)
+          keepListing()
           if (sharedSave && !privateCopy) {
             open()
             begin()

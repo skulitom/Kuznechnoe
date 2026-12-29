@@ -15,6 +15,7 @@ const document = installWalkPage(net.on('here'))
 const { together } = await import('../src/together.js')
 const gameMode = await import('../src/gameMode.js')
 const { discoveryLog, hosted, recordCrew } = await import('../src/crewSave.js')
+const { deleteStory, menuSaves } = await import('../src/menuSaves.js')
 const { daySheet } = await import('../src/daySheet.js')
 const { collectionPanel } = await import('../src/collection.js')
 const { overnight, questBits, questMask } = await import('../src/questTracker.js')
@@ -318,6 +319,39 @@ test('whoever leads a friend’s walk keeps the friend’s town going, also over
   heir.press('endWalk')
   assert.deepEqual(heir.town(), mine)
   assert.deepEqual(two.open().town(), mine)
+})
+
+test('a dormant town cannot recreate a deleted slot or undo another tab’s shared game', () => {
+  const id = '012345abcdef'
+  gameMode.play('tuesday', id)
+  const home = browser(0)
+  home.open()
+  assert.ok(recordCrew(0, false))
+  const solo = home.open()
+  assert.ok(recordCrew(1, true))
+  const changed = hosted()
+  solo.leave()
+  assert.deepEqual(hosted(), changed)
+  const shared = home.open()
+  assert.ok(deleteStory(id))
+  shared.leave()
+  assert.ok(!menuSaves().some(row => row.id === id))
+})
+
+test('a town with an outdated watch cannot move its slot ahead of another story on exit', () => {
+  const id = '012345abcdef'
+  gameMode.play('tuesday', id)
+  const home = browser(0)
+  home.open()
+  assert.ok(recordCrew(0, false))
+  const old = home.open()
+  old.watch.matchesSave = () => false
+  gameMode.play('tuesday', '123456abcdef')
+  assert.ok(recordCrew(0, true))
+  gameMode.play('tuesday', id)
+  const changed = hosted()
+  old.leave()
+  assert.deepEqual(hosted(), changed)
 })
 
 test('numbered solo slots use the same bin defaults and personal leads as the original solo slot', () => {
