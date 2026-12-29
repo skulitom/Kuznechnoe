@@ -3,13 +3,13 @@ import test from 'node:test'
 import * as T from 'three'
 import { again, food, mealTime, swallow } from '../src/foodPlan.js'
 import { foodPlay } from '../src/foodPlay.js'
-import { eyeHeight } from '../src/walk.js'
+import { eyeHeight, walker } from '../src/walk.js'
 import { balloons } from '../src/presents.js'
 import { pocket } from '../src/pocket.js'
 import { tossPlay } from '../src/toss.js'
 import { along, readThing, standing, writeThing } from '../src/tossPlan.js'
 import { toyPlay } from '../src/toyPlay.js'
-import { before, bubbleAt, dollAt, topAt, topFalls, topLean } from '../src/toyPlan.js'
+import { before, bubbleAt, dollAt, dropAt, topAt, topFalls, topLean } from '../src/toyPlan.js'
 import { installCanvas } from './pageParts.mjs'
 
 installCanvas()
@@ -228,6 +228,29 @@ test('a water pistol wets the ground, the lake and a friend', () => {
   c.run(.4)
   const jets = c.toys.drops.filter(d => Math.hypot(d.vx, d.vy, d.vz) > 7)
   assert.ok(jets.length > 10 && jets.every(d => d.life < .3))
+})
+
+test('a thin wall stops water and bubbles even when the tip of the toy is already through it', () => {
+  for (const [food, way] of [['pistolet', 'squirt'], ['puzyri', 'soap']]) {
+    for (const d of [.425, .49, .56, .725, .88, 1.24]) {
+      const wall = [[-2, -d], [2, -d], [2, -d - .01], [-2, -d - .01]]
+      const s = { mode: 'walk', x: 0, z: 0, yaw: 0, pitch: 0, jump: 0, bob: 0, food, mealAge: swallow[way] }
+      const player = walker({ buildings: [[1, wall]], lakes: [] }, s, true, () => 0)
+      const hits = [], other = { slot: 1, x: 0, y: 0, z: -2.65, crouch: 0 }
+      const toys = toyPlay({ s, player, friends: () => [other], impact: h => hits.push(h.on), random: () => .75 })
+      toys.step(.07)
+      s.mealAge = Infinity
+      toys.step(3)
+      if (way === 'squirt') {
+        assert.deepEqual(hits, ['wall'], 'friend behind wall at ' + d)
+        assert.ok(toys.fresh.drops.some(p => p.vz < -6))
+        for (const p of toys.fresh.drops) assert.ok(p.z >= -d && dropAt(p, p.life).z >= -d - .01, d)
+      } else {
+        const [b] = toys.fresh.bubbles
+        assert.ok(b.z >= -d && bubbleAt(b, b.life).z >= -d - .01, d)
+      }
+    }
+  }
 })
 
 test('a friend’s bubbles and water need no messages of their own', () => {
