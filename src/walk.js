@@ -60,7 +60,7 @@ import { signalFoot, wirePosts } from './railFootpath.js'
 import { forkPosts } from './pondFork.js'
 import { culvertInlet } from './shoreline.js'
 import {
-  aboard, trainBlocked, trainSeat, depotObstacles, stationFloor, datum, deck,
+  aboard, trainBlocked, trainSeat, trainExit, depotObstacles, stationFloor, datum, deck,
   express, railPoint, railLocal, bearing,
 } from './stationPlan.js'
 import { cornerId, yardObstacles } from './stationYard.js'
@@ -1145,8 +1145,8 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     }
     // Whoever has just fallen needs a moment.
     if (!seat && s.seat.wait > 0) return true
-    const leaving = !seat && s.seat.chosen
-    const destination = seat || s.seat.exit
+    const guests = !seat && s.seat.chosen ? walkers(other) : []
+    const destination = seat || (hasStation && guests.length ? trainExit(s.seat, guests) : s.seat.exit)
     // A bench is good for a sore knee.
     const { stairStep } = s, level = seat?.play || s.seat?.play ? -Infinity : roofY, limp = seat ? 0 : s.limp
     glide((seat || s.seat).lying ? 0.85 : 0.42, () => {
@@ -1164,7 +1164,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       } else {
         // A friend may have moved a chair into the place we stood before sitting.
         if (hasStairs && stairStep === flatStep && stairBlocked(s.x, s.z, s)) giveWay()
-        if (leaving) clearSeatExit(walkers(other), destination.yaw ?? s.yaw)
+        if (guests.length) clearSeatExit(guests, destination.yaw ?? s.yaw)
         if (destination.yaw != null) s.yaw = destination.yaw
         if (destination.pitch != null) s.pitch = destination.pitch
       }

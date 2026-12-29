@@ -2421,6 +2421,41 @@ test('guests leave the aisle by a train seat free and the sitter can stand if so
   assert.ok(Math.hypot(s.x - exit.x, s.z - exit.z) > .94)
 })
 
+test('four riders standing up together take separate places in the train aisle', () => {
+  const { u } = coaches[0].rows[3]
+  const riders = [], seated = []
+  for (const slot of [0, 1, 2, 3]) {
+    const { s, p } = trainWalker(u, express.w)
+    s.yaw = slot < 2 ? Math.PI - bearing : -bearing
+    assert.ok(p.toggleSeat(seated))
+    riders.push({ s, p })
+    seated.push({ x: +s.x.toFixed(3), z: +s.z.toFixed(3), y: s.seat.y, seatYaw: s.seat.yaw, slot })
+  }
+  for (const [slot, { s, p }] of riders.entries()) {
+    // No one has received a standing pose yet. The order of arrivals can differ.
+    const others = seated.filter(friend => friend.slot !== slot)
+    if (slot % 2) p.step(.016, 0, -1, false, undefined, false, others.reverse(), slot)
+    else assert.ok(p.toggleSeat(others))
+    assert.ok(!s.seat && aboard(s.x, s.z) && !trainBlocked(s.x, s.z))
+    for (const { s: at } of riders.slice(0, slot)) assert.ok(Math.hypot(at.x - s.x, at.z - s.z) > .6)
+  }
+})
+
+test('the last train rider can stand even when three friends fill the aisle by that row', () => {
+  const { u } = coaches[0].rows[3]
+  const { s, p } = trainWalker(u, express.w)
+  s.yaw = Math.PI - bearing
+  assert.ok(p.toggleSeat())
+  const [line] = railLocal(s.x, s.z)
+  const others = [-.96, 0, .96].map((offset, slot) => {
+    const [x, z] = railPoint(line + offset, express.w)
+    return { slot, x, z, y: datum + deck }
+  })
+  assert.ok(p.toggleSeat(others))
+  assert.ok(!s.seat && aboard(s.x, s.z) && !trainBlocked(s.x, s.z))
+  for (const at of others) assert.ok(Math.hypot(s.x - at.x, s.z - at.z) > .6)
+})
+
 test('simultaneous claims on a train seat leave the other place in the pair usable', () => {
   const { u } = coaches[0].rows[3]
   const { s, p } = trainWalker(u, express.w)

@@ -97,6 +97,8 @@ function trainFloor(u, w) {
   if (w >= 2.17 || door) return deck
 }
 
+const seatLine = row => row.u + row.dir * 0.05
+
 export function trainSeat(state, other) {
   const { x, z, yaw } = state
   const car = aboard(x, z)
@@ -108,7 +110,7 @@ export function trainSeat(state, other) {
   const aim = u - (c * Math.sin(yaw) + s * Math.cos(yaw)) * 0.68
   const row = car.rows.reduce((best, r) => Math.abs(aim - r.u) < Math.abs(aim - best.u) ? r : best)
   if (Math.abs(row.u - u) > 1.21) return
-  const spot = row.u + row.dir * 0.05
+  const spot = seatLine(row)
   for (const offset of [1.21, 0.71]) {
     const [px, pz] = railPoint(spot, express.w + side * offset)
     if (seatTaken(other, px, pz)) continue
@@ -122,6 +124,41 @@ export function trainSeat(state, other) {
     }
   }
 }
+
+// All four places in a row open onto the same point in the aisle. If several
+// riders get up at once, each has only the others' seated poses to go by.
+// Use row and window order so even rounded positions give the same choices.
+export function trainExit(seat, others) {
+  const car = aboard(seat.x, seat.z)
+  if (!car) return seat.exit
+  const seated = [seat], occupied = []
+  for (const friend of others) {
+    const p = friend.told ?? friend
+    if (p.seatYaw != null && aboard(p.x, p.z) === car && (p.y == null || Math.abs(p.y - seat.y) < .32)) seated.push(p)
+    for (const at of friend.told ? [p, friend] : [p]) {
+      if (at.seatYaw == null && (at.y == null || Math.abs(at.y - datum - deck) <= 1.2)) occupied.push(at)
+    }
+  }
+  const riders = seated.map(p => {
+    const [u, w] = railLocal(p.x, p.z)
+    const row = car.rows.find(r => Math.abs(r.u - u) < .2)
+    return { p, u: row ? seatLine(row) : u, w }
+  })
+  riders.sort((a, b) => a.u - b.u || a.w - b.w)
+  // Keep looking along the aisle even for the last sitter. The other three
+  // can already be standing shoulder to shoulder around that row.
+  for (const { p, u } of riders) {
+    for (const offset of [0, .96, -.96, 1.92, -1.92, 2.88, -2.88]) {
+      const [x, z] = railPoint(u + offset, express.w)
+      if (!aboard(x, z) || trainBlocked(x, z) || occupied.some(at => Math.hypot(at.x - x, at.z - z) < .68)) continue
+      if (p === seat) return { ...seat.exit, x, z }
+      occupied.push({ x, z })
+      break
+    }
+  }
+  return seat.exit
+}
+
 export const islandTrain = [
   { u: -40.6, w: 9.816, turn: 0.0043, length: 17.6, loco: true },
   ...[-19.15, 6.17, 31.49].map((u) => ({
