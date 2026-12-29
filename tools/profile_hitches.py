@@ -16,7 +16,8 @@ default_cases = ('turn', 'sprint', 'shop', 'night')
 looking = ('turn', 'spins', 'power', 'weave', 'market', 'stairs', 'road-turn')
 snacks = ('actions', 'tuesday-actions')
 returns = ('resume', 'pause-resume')
-summer_nights = ('actions', 'stairs', 'road-turn', 'inventory', 'arrivals') + returns
+condition_cases = ('actions', 'stairs', 'road-turn', 'inventory', 'arrivals') + returns
+summer_night = ('summer', 'overcast', 'night')
 porch = '61.12222657,29.88245054,111.801,15.255,65'  # the missing-cat poster at the front door
 street = '61.120568,29.881136,238,4,56'  # southwest walk after Settings
 entrance = '61.12283027,29.88452301,311.6177,1.2,68'  # Pyaterochka
@@ -61,6 +62,12 @@ def desktop_size(value):
     return int(width), int(height)
 
 
+def walk_conditions(scenario, conditions):
+    if scenario in condition_cases:
+        return conditions or summer_night
+    return 'summer', 'clear', 'morning' if scenario == 'tuesday-actions' else 'daytime'
+
+
 def save_recording(page, path):
     # Stop before identifying the renderer. Even that query can wait
     # several seconds for the driver and show up as a spurious freeze.
@@ -100,7 +107,7 @@ def save_recording(page, path):
 
 
 def visit(browser, base, scenario, device, cpu, timeout, diagnostics=False, require_gpu=False, viewport=None,
-          *, recording=None):
+          *, recording=None, conditions=None):
     mobile = device == 'mobile'
     width, height = viewport or screens[device]
     page = browser.new_page(viewport={'width': width, 'height': height},
@@ -123,10 +130,9 @@ def visit(browser, base, scenario, device, cpu, timeout, diagnostics=False, requ
           })
           observer.observe(document, {childList: true, subtree: true})
         }""")
-        query = 'season=summer&sky=clear&time=daytime'
-        if scenario in summer_nights:
-            query = 'season=summer&sky=overcast&time=night'
-        elif scenario == 'tuesday-actions':
+        season, sky, hour = walk_conditions(scenario, conditions)
+        query = f'season={season}&sky={sky}&time={hour}'
+        if scenario == 'tuesday-actions':
             query = 'game=tuesday'
         if scenario == 'inventory':
             page.add_init_script("""if (self === top && location.protocol.startsWith('http')) {
@@ -268,15 +274,14 @@ def check_view(state, link):
     require(distance(state, target) < 2 and abs(state['heading'] - heading) < 1, f'Wrong walk location: {state}')
 
 
-def validate(scenario, data):
+def validate(scenario, data, conditions=None):
     start, rows = data['start'], data['results']
-    hour = 'night' if scenario in summer_nights else 'morning' if scenario == 'tuesday-actions' else 'daytime'
+    season, sky, hour = walk_conditions(scenario, conditions)
     require(start['mode'] == 'walk' and start['timeOfDay'] == hour, f'Expected {hour} walk: {start}')
     check_view(start, starts[scenario])
-    if scenario in summer_nights or scenario == 'tuesday-actions':
-        sky = 'clear' if scenario == 'tuesday-actions' else 'overcast'
+    if scenario in condition_cases or scenario == 'tuesday-actions':
         for point in [start, *(row['end'] for row in rows.values())]:
-            require(point['season'] == 'Summer' and point['weather'] == sky and point['timeOfDay'] == hour,
+            require(point['season'] == season.title() and point['weather'] == sky and point['timeOfDay'] == hour,
                     f'Changed test conditions: {point}')
     for name, row in rows.items():
         require(row['end']['mode'] == 'walk' and len(row['gaps']) >= 10, f'Incomplete {name} sample')
@@ -550,6 +555,8 @@ def compare(report, baseline, fields, tolerance):
     for name, sample in report['samples'].items():
         require(name in baseline['samples'], f'Baseline missing {name}')
         previous = baseline['samples'][name]
+        require(previous['settings'].get('conditions') == sample['settings'].get('conditions'),
+                f'{name} baseline uses different walk conditions')
         require(previous['settings'] == sample['settings'], f'{name} baseline uses different renderer, viewport or CPU settings')
         defaults = ['p95', 'p99', 'max']
         if 'redrawMs' in sample['median']:
@@ -595,13 +602,16 @@ def shader_lookups(report):
     return found
 
 
-def measure(browser, base, args, freeze_reports=None):
+def measure(browser, base, args, freeze_reports=None, conditions=None):
     samples = {}
     recordings = []
     for run in range(args.runs):
         for device in dict.fromkeys(args.device or screens):
             viewport = args.desktop_size if device == 'desktop' else screens[device]
             settings = {'viewport': list(viewport), 'cpu': args.mobile_cpu if device == 'mobile' else 1}
+            # Keep default reports comparable with runs made before --conditions.
+            if conditions and tuple(conditions) != summer_night:
+                settings['conditions'] = dict(zip(('season', 'sky', 'time'), conditions))
             for scenario in dict.fromkeys(args.case or default_cases):
                 label = f'{device}/{scenario}'
                 recording = None
@@ -612,8 +622,8 @@ def measure(browser, base, args, freeze_reports=None):
                             'Write the benchmark and freeze report to different files')
                 print(f'Run {run + 1}/{args.runs} {label}', file=sys.stderr, flush=True)
                 data = visit(browser, base, scenario, device, settings['cpu'], args.timeout,
-                             args.diagnostics, args.require_gpu, viewport, recording=recording)
-                validate(scenario, data)
+                             args.diagnostics, args.require_gpu, viewport, recording=recording, conditions=conditions)
+                validate(scenario, data, conditions)
                 if recording:
                     recordings.append({'sample': label, 'run': run + 1, **data['recording']})
                 current = {**settings, 'renderer': data['renderer']}
@@ -665,6 +675,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('build', nargs='?', default='http://127.0.0.1:5177/', help='Build folder or URL')
     parser.add_argument('--case', choices=starts, action='append', help='Repeat to select cases. Defaults to turn, sprint, shop and night.')
+    parser.add_argument('--conditions', nargs=3, metavar=('SEASON', 'SKY', 'TIME'),
+                        help='Change the overcast summer night in ' + ', '.join(condition_cases))
     parser.add_argument('--device', choices=screens, action='append', help='By default both')
     parser.add_argument('--desktop-size', type=desktop_size, default=screens['desktop'], metavar='WIDTHxHEIGHT',
                         help='Desktop viewport in CSS pixels, default 1280x720')
@@ -688,6 +700,14 @@ def main():
     parser.add_argument('--metric', action='append', choices=('median', 'p95', 'p99', 'max', 'over33', 'over50'),
                         help='Compare these fields, default p95, p99, max and measured redraws')
     args = parser.parse_args()
+    if args.conditions:
+        if not args.case or any(case not in condition_cases for case in args.case):
+            parser.error('Use --conditions only with cases from ' + ', '.join(condition_cases))
+        for value, choices in zip(args.conditions, ('spring summer autumn winter',
+                                                   'clear overcast rain snow mist thunderstorm',
+                                                   'morning daytime evening night')):
+            if value not in choices.split():
+                parser.error(f'Unknown condition {value!r}. Choose from {choices}')
     if args.require_warm_shaders and not args.diagnostics:
         parser.error('--require-warm-shaders needs --diagnostics')
     if args.freeze_reports and not any(key in returns for key in args.case or ()):
@@ -704,7 +724,7 @@ def main():
         with sync_playwright() as pw:
             with pw.chromium.launch(headless=True, channel=args.channel, executable_path=args.executable_path,
                                     args=['--mute-audio']) as browser:
-                report = measure(browser, base, args, args.freeze_reports)
+                report = measure(browser, base, args, args.freeze_reports, args.conditions)
         if args.baseline:
             report['comparison'] = compare(report, baseline, args.metric, args.tolerance)
         pauses = []
