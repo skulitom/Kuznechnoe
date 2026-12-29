@@ -71,6 +71,20 @@ export function flight({ x, y, z, vx, vy, vz }, { surface, soil = surface, wallA
   let [ax, ay, az] = air ?? [0, -gravity, 0]
   const spare = () => mostNumbers - legs.flat().length
   const place = () => [from.x + from.vx * t + ax / 2 * t * t, from.y + from.vy * t + ay / 2 * t * t, from.z + from.vz * t + az / 2 * t * t]
+  const velocity = () => ({ vx: from.vx + ax * t, vy: from.vy + ay * t, vz: from.vz + az * t })
+  // The last step can span twelve centimetres. End the incoming arc
+  // and start the rebound at the same instant, just outside the surface.
+  function contact(tick, inside) {
+    let low = t - tick, high = t
+    for (let i = 0; i < 8; i++) {
+      t = (low + high) / 2
+      if (inside(...place())) high = t
+      else low = t
+    }
+    t = low
+    ;[x, y, z] = place()
+    return velocity()
+  }
   const turnTo = (vx, vy, vz) => {
     if (t) legs.push([from.x, from.y, from.z, from.vx, from.vy, from.vz, t, ...air ? [ax, ay, az] : []])
     total += t
@@ -116,7 +130,7 @@ export function flight({ x, y, z, vx, vy, vz }, { surface, soil = surface, wallA
     const tick = min(1 / 30, .12 / hypot(from.vx + ax * t, from.vy + ay * t, from.vz + az * t))
     t += tick
     let [nx, ny, nz] = place()
-    const v = { vx: from.vx + ax * t, vy: from.vy + ay * t, vz: from.vz + az * t }
+    const v = velocity()
     // Down through the opening of a litter bin.
     const above = v.vy < 0 && bins.find(b => b !== heap && y >= b.y && ny < b.y + .4 && hypot(nx - b.x, nz - b.z) < b.r)
     const open = above || heap && hypot(nx - heap.x, nz - heap.z) < heap.r + .04
@@ -147,7 +161,8 @@ export function flight({ x, y, z, vx, vy, vz }, { surface, soil = surface, wallA
     const hurt = !struck && bodies.find(p => inBody(p, nx, ny, nz) && !inBody(p, x, y, z))
     if (hurt) {
       struck = hurt
-      turnTo(v.vx * -.16, max(0, v.vy * .3) + .5, v.vz * -.16)
+      const hit = contact(tick, (a, h, b) => inBody(hurt, a, h, b))
+      turnTo(hit.vx * -.16, max(0, hit.vy * .3) + .5, hit.vz * -.16)
       continue
     }
     if (rings && !net) {
@@ -187,7 +202,8 @@ export function flight({ x, y, z, vx, vy, vz }, { surface, soil = surface, wallA
       t -= tick * (1 - max(0, min(1, (hit.distance - .04 - thick) / way)))
       ;[nx, ny, nz] = place()
     } else if (here && v.vy > 0 && ny > here.ceiling - thick) {
-      turnTo(v.vx * .7, -.2 * v.vy, v.vz * .7)
+      const top = contact(tick, (_, h) => h > here.ceiling - thick)
+      turnTo(top.vx * .7, -.2 * top.vy, top.vz * .7)
       continue
     }
     const base = open ? -Infinity : level(nx, y + .04, nz, at, v.vy > 0 ? 0 : y - ny + .04 + thick)

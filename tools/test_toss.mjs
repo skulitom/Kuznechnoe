@@ -425,6 +425,23 @@ test('it bounces off walls, stays out of them and slides off a roof', () => {
   assert.ok(top < 2.75, `under the ceiling: ${top}`)
 })
 
+test('a throw rebounds at the same point where it reaches a friend or the ceiling', () => {
+  for (const balloon of [false, true]) for (const ceiling of [false, true]) {
+    const friend = { x: 0, y: 0, z: -1.25 }
+    const contact = ceiling ? { room: () => ({ floor: 0, ceiling: 2.35 }) } : { bodies: [friend] }
+    const end = flight(from(balloon ? 3.5 : 9, ceiling ? 1.2 : 0), {
+      ...open, ...contact, balloon, air: balloon ? [0, -1.65, 0] : undefined,
+    })
+    const [[x, y, z, vx, vy, vz, t, , ay = -9.81], [u, v, w]] = end.legs
+    assert.ok(Math.hypot(x + vx * t - u, y + vy * t + ay * t * t / 2 - v, z + vz * t - w) < .00001)
+    const gap = ceiling ? 2.35 - (end.y + v + 2 * thick) : Math.hypot(end.x + u, end.z + w - friend.z) - .28
+    assert.ok(gap >= -1e-8 && gap < .001)
+    const item = readThing(writeThing({ ...end, k: balloon ? 'balloon-red' : 'myach', r: 1, s: 1 }))
+    const at = item.legs[0][6], a = along(item, at, {}), b = along(item, at + .000001, {})
+    assert.ok(Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) < .02)
+  }
+})
+
 // A hall 6 by 8 metres with a counter a metre high, and nothing but its faces.
 const hall = { floor: 0, ceiling: 2.6 }
 const boxes = [[-3, 3, 0, 2.6, -6, 2, true], [-1, 1, 0, 1, -3.4, -2.6]]
