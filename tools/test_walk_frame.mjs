@@ -80,11 +80,12 @@ test('landings sound without counting a pace, and progress uses the new position
   const s = { x: 0, z: 0, autoLens: true }
   const seen = [], others = [{ x: 2, z: 3 }]
   const walk = frame(s, {
-    friends: { others, sound: 'company', moved() { seen.push('moved') } },
+    friends: { others, slot: 2, sound: 'company', moved() { seen.push('moved') } },
     ambience: { footfall(...args) { seen.push(args) } },
     bag: { earned: new Set(), step() { seen.push('pace') }, unlock(name) { seen.push(name) } },
-    player: { stand: () => 'deck', onRoof: false, step(time, x, z, fast, footfall, duck, nearby) {
+    player: { stand: () => 'deck', onRoof: false, step(time, x, z, fast, footfall, duck, nearby, slot) {
       assert.equal(nearby, others)
+      assert.equal(slot, 2)
       footfall(1, false, .7)
       footfall(2, true)
       ;[s.x, s.z] = railPoint(20, express.w)

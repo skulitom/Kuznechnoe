@@ -47,7 +47,8 @@ export function findBar(rows, s, surface, other) {
     const along = dx * c + dz * t, across = dz * c - dx * t
     if (hypot(limit(along, width / 2) - along, across) > range) continue
     // Two people fit side by side on the high bar and one on the low bar.
-    const taken = walkers(other).flatMap(p => {
+    const taken = walkers(other).flatMap(friend => {
+      const p = friend.told ?? friend
       const ox = p.x - x, oz = p.z - z
       return p.hang && abs(oz * c - ox * t) < 0.5 ? [ox * c + oz * t] : []
     })
@@ -72,6 +73,16 @@ export function findBar(rows, s, surface, other) {
   }
   return nearest
 }
+
+// Two players can take the same grip before either sees the other.
+// Use the same tie breaker as shared rides, ignoring display interpolation.
+export function lostGrip(hang, others, slot) {
+  return walkers(others).some(friend => {
+    const p = friend.told ?? friend
+    return friend.slot < slot && p.hang && hypot(p.x - hang.x, p.z - hang.z) < .8
+  })
+}
+
 // Height of the soles.
 export const hangFeet = ({ y, lift, crouch }) => y - hangDrop - eye + crouch + pullHeight * lift
 

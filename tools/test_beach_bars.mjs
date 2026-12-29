@@ -105,6 +105,26 @@ test('friends share the long slab without sitting in each other', () => {
   for (const [i, a] of places.entries()) for (const b of places.slice(i + 1)) assert.ok(Math.hypot(a[0] - b[0], a[1] - b[1]) > .5)
 })
 
+test('simultaneous claims from opposite sides of the low bar leave one person on their feet', () => {
+  const a = under(low), b = under(low, -1)
+  const { x, z } = b.s
+  assert.ok(a.p.useBar() && b.p.useBar())
+  const seen = who => readPosition(JSON.stringify(position(who.s, who.p)))
+  const first = { ...seen(a), slot: 0 }
+  still(a.p, .25, [{ ...seen(b), slot: 2 }], 0)
+  still(b.p, .25, [first], 2)
+  assert.ok(a.s.hang && !b.s.hang && !b.s.jump && !b.p.climbing)
+  assert.equal(b.s.x, x)
+  assert.equal(b.s.z, z)
+  // The neighbouring high bar is still within reach.
+  const next = b.p.barAction({ ...first, x: x + 3, told: first })
+  assert.ok(next.y > a.s.hang.y)
+  const original = a.s.hang.y
+  a.p.jump()
+  assert.ok(b.p.useBar(seen(a)))
+  assert.equal(b.s.hang.y, original)
+})
+
 test('both bars can be reached from either side, and each press is one pull-up', () => {
   for (const rail of [low, high]) for (const side of [-1, 1]) for (const season of [1, 3]) {
     const { s, p, eyes } = under(rail, side, { season })

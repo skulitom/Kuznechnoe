@@ -72,7 +72,7 @@ import { beachPlan } from './beach.js'
 import { addLandings } from './landings.js'
 import { powerBoundary, powerDoorBlocked, powerObstacles, underPowerLintel } from './substationPlan.js'
 import { findBed, findSeat } from './seating.js'
-import { advancePull, barRows, findBar, hangFeet, startPull } from './pullUpBar.js'
+import { advancePull, barRows, findBar, hangFeet, lostGrip, startPull } from './pullUpBar.js'
 import { restingPlaces } from './flatSeats.js'
 import { chairSeat } from './chairPlan.js'
 import { throughWindow, useWindow } from './casements.js'
@@ -1116,6 +1116,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     }
     const hang = barAction(other)
     if (!hang) return false
+    hang.from = { x: s.x, z: s.z }
     glide(0.4, () => {
       reset()
       s.x = hang.x
@@ -1699,7 +1700,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     s.arms = Math.min(1, s.arms + .3 * armRecovery(s) * dt)
     if (s.arms > .5) spent = 0
   }
-  function step(dt, right, back, run, onFootfall, crouch = false, others) {
+  function step(dt, right, back, run, onFootfall, crouch = false, others, slot = 0) {
     if (story()) {
       s.sprinting = false
       if (s.dazed > 0 && !s.swimming) run = false
@@ -1756,9 +1757,23 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       toggleSeat()
     }
     if (s.hang) {
+      if (slot && lostGrip(s.hang, others, slot)) {
+        // Give back the contested spot. Once moving along the ladder,
+        // drop here instead of jumping back to the point of entry.
+        const { from } = s.hang
+        if (!from) letGo()
+        else glide(.25, () => {
+          letGo()
+          s.x = from.x
+          s.z = from.z
+          s.jump = s.crouch = 0
+        })
+        return true
+      }
       if (s.hang.rung && !crouch && Math.abs(right) < Math.max(.48, Math.abs(back))) {
         if (Math.abs(back) > .28 && !s.seatMotion) nextRung(s.hang, others, back < 0 ? 1 : -1)
         if (crossRung(s.hang, dt, surface)) {
+          s.hang.from = null
           s.x = s.hang.x
           s.z = s.hang.z
           hangOn(s.hang)

@@ -17,7 +17,7 @@ function visitor([x, z], yaw, season = 1) {
   Object.assign(s, { x, z })
   assert.ok(!p.start(x, z, 0).error)
   return { p, s, seen: () => readPosition(JSON.stringify(position(s, p))),
-    step: (back = 0, other) => p.step(dt, 0, back, false, undefined, false, other) }
+    step: (back = 0, other, slot) => p.step(dt, 0, back, false, undefined, false, other, slot) }
 }
 
 const under = (i, dir = 1, season) => visitor([cx + spacing * i * Math.cos(a), cz + spacing * i * Math.sin(a)], -a - dir * Math.PI / 2, season)
@@ -95,6 +95,34 @@ test('friends share the overhead bars, leave room and can carry on once the way 
   assert.equal(behind.s.hang.rung.i, -1)
   for (let i = 0; i < 200; i++) behind.step(-1)
   assert.ok(behind.s.hang.rung.end)
+})
+
+test('two friends grabbing the same rung together settle the claim and can try again', () => {
+  const first = under(-2), second = under(-2, -1), third = under(1, -1)
+  assert.ok(first.p.useBar() && second.p.useBar() && third.p.useBar())
+  const poses = [first, second, third].map((p, i) => ({ ...p.seen(), slot: i + 1 }))
+  first.step(0, poses.slice(1), 1)
+  second.step(0, [poses[2], { ...poses[0], x: cx + 1, told: poses[0] }], 2)
+  third.step(0, poses.slice(0, 2), 3)
+  assert.ok(first.s.hang && third.s.hang)
+  assert.ok(!second.s.hang && !second.p.climbing && !second.s.jump)
+  assert.ok(!second.p.useBar(poses[0]))
+  first.p.jump()
+  assert.ok(second.p.useBar(third.seen()))
+  for (let i = 0; i < 40; i++) second.step(-1, poses[2], 2)
+  assert.equal(second.s.hang.rung.i, -3)
+})
+
+test('a late claim after crossing drops the walker at the current rung', () => {
+  const a = under(-3), b = under(0)
+  assert.ok(a.p.useBar() && b.p.useBar())
+  for (let i = 0; i < 93; i++) a.step(-1)
+  assert.equal(a.s.hang.rung.i, 0)
+  const friend = { ...b.seen(), slot: 1 }
+  for (let i = 0; i < 45; i++) a.step(0, friend, 3)
+  assert.ok(!a.s.hang && !a.s.jump && !a.p.climbing)
+  assert.ok(Math.abs(u(a.s)) < .01)
+  assert.ok(!a.p.start(a.s.x, a.s.z, 0).error)
 })
 
 test('backing toward another moving walker keeps three rung spaces between them', () => {

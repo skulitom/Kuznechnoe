@@ -64,7 +64,7 @@ export function walkFrame({
     }
     // Whoever holds a hand down kneels, and gets up to walk.
     if (helping.step(dt, -z, !!(x || z))) changed = true
-    if (player.step(dt, x, z, fast && !s.hold && !snowmen.rolling, footfall, duck || s.offer === 'hand', friends.others)) {
+    if (player.step(dt, x, z, fast && !s.hold && !snowmen.rolling, footfall, duck || s.offer === 'hand', friends.others, friends.slot)) {
       changed = true
       friends.moved()
     }
