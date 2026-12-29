@@ -139,11 +139,15 @@ export function tapePlay({ s, player, bag, offBy, touch, pile = () => {}, drops 
     heard(act)
     return true
   }
+  function install(id) {
+    if (bag?.portions(id)) bag.eatFood(id)
+    if (s.food === id && !bag?.portions(id)) hold(bag?.receiver ? null : deckId)
+  }
   // What a deed of mine changes in the hand and in the bag, once it has happened.
   function done(act, old, origin) {
     if (act === 'swap' || act === 'quick') {
       const id = tapeIds[deck.tape], ejected = tapeIds[deck.old]
-      if (bag?.portions(id)) bag.eatFood(id)
+      install(id)
       if (ejected && !bag?.portions(ejected)) bag?.buyFood(ejected)
       // From the inventory it is changed without a look.
       if (s.food === deckId && (act === 'swap' || s.tapes || back)) s.tapes = { ...s.tapes ?? { list: [deck.tape], at: 0, slide: 0, age: 9 }, stage: 'insert', chosen: deck.tape }
@@ -169,7 +173,7 @@ export function tapePlay({ s, player, bag, offBy, touch, pile = () => {}, drops 
       changed(act)
     } else if (act === 'fit' || act === 'unfit') {
       const part = deck.fit
-      if (part !== null) bag?.eatFood(fitIds[part])
+      if (part !== null) install(fitIds[part])
       if (old !== null) bag?.buyFood(fitIds[old])
       if (atHand && s.food === deckId) {
         s.tapes = { list: [], at: 0, slide: 0, age: reduced ? handling(old, part).into : 0, stage: 'fit', part, old }
@@ -200,11 +204,20 @@ export function tapePlay({ s, player, bag, offBy, touch, pile = () => {}, drops 
     atHand = hands
     return act(...piece === undefined ? ['unfit'] : ['fit', n])
   }
+  // A slow reply may arrive after other controls have become available.
+  // Keep the item in the bag, but out of throws, gifts and other projects.
+  const installing = bag?.installing ?? new Map()
+  const insertId = (act, n) => act === 'fit' ? fitIds[n] : act === 'swap' || act === 'quick' ? tapeIds[n] : undefined
+  let askedItem
   function act(what, more) {
+    const id = insertId(what, more)
+    if (id && (!owned(id) || installing.has(id))) return
     if (!guest()) return perform(what, slot(), more) && what
     if (!ask(writeDeed(what, more))) return
     if (what === 'unfit') releasePart ??= bag.reserve(fitIds[deck.fit])
+    if (id) installing.set(id, what)
     asked = what
+    askedItem = id
     waiting = 1.5
     return what
   }
@@ -391,6 +404,17 @@ export function tapePlay({ s, player, bag, offBy, touch, pile = () => {}, drops 
   const positionOf = by => by === slot() ? { x: s.x, y: feet(), z: s.z } : friends().find(p => p.slot === by)
   // What the host says.
   function match(text, clearing = false) {
+    if (typeof text === 'string' && text.startsWith('no ')) {
+      const deed = readDeed(text.slice(3)), id = deed && insertId(deed.act, deed.what)
+      if (!id || installing.get(id) !== deed.act) return false
+      installing.delete(id)
+      if (id === askedItem && deed.act === asked) {
+        asked = askedItem = undefined
+        waiting = 0
+        if (!s.tapes) restore()
+      }
+      return true
+    }
     if (text === 'no' && releasePart) {
       clearPart()
       if (asked === 'unfit') {
@@ -409,6 +433,8 @@ export function tapePlay({ s, player, bag, offBy, touch, pile = () => {}, drops 
     if (was === news.deck.by && (cassette && before === news.deck.tape || attachment && old === news.deck.fit)) return true
     const origin = act === 'take' && was === null ? part(0, .26) : undefined
     Object.assign(deck, news.deck, { old: news.deck.swap > 0 ? act ? before : deck.old : null })
+    if (!act || !mine()) installing.clear()
+    else if (cassette || act === 'fit') installing.delete(insertId(act, cassette ? deck.tape : deck.fit))
     if (!act || act === 'unfit' || !mine()) clearPart()
     if (!clearing) checkStrap(act)
     waiting = 0
@@ -419,7 +445,7 @@ export function tapePlay({ s, player, bag, offBy, touch, pile = () => {}, drops 
     const confirmed = cassette || attachment
       ? had && mine()
       : act && act === asked && (act === 'give' || act === 'put' || act === 'left' || mine() || act === 'play' || act === 'stop')
-    asked = undefined
+    asked = askedItem = undefined
     if (confirmed) done(act, old, origin)
     else {
       if (act === 'give' && mine()) {
@@ -603,9 +629,10 @@ export function tapePlay({ s, player, bag, offBy, touch, pile = () => {}, drops 
     // The host has left and I lead on. What nobody has answered did not happen.
     adopt(left) {
       clearPart()
+      installing.clear()
       waiting = 0
       patience = deck.by === left ? 0 : 20
-      asked = next = undefined
+      asked = askedItem = next = undefined
       checkStrap()
     },
     held,

@@ -17,6 +17,7 @@ import { walkFoley } from '../src/walkFoley.js'
 import { ownKey, play as playGame } from '../src/gameMode.js'
 import { apply, beats, caseSpots, cassettes, fresh, home, playing, readDeck, readDeed, side, swapping, wind, writeDeck, writeDeed } from '../src/tapePlan.js'
 import { tapePlay } from '../src/tapePlay.js'
+import { tossPlay } from '../src/toss.js'
 import { tapeOffer, tapeLabel } from '../src/tapeActions.js'
 import { resolveChoice } from '../src/offers.js'
 import { sizeOf, solidThings } from '../src/solid.js'
@@ -24,6 +25,7 @@ import { tapeSpots } from '../src/tapeSpots.js'
 import { hidden } from '../src/tapeTunes.js'
 import { spot } from '../src/teaPlan.js'
 import { powerHouse } from '../src/powerHousePlan.js'
+import { collectToken } from './tokenFixture.mjs'
 
 const { abs, acos, atan2, cos, hypot, max, min, sin } = Math
 const floor = spot([0, 0]).y, near = (a, b, by = .02) => abs(a - b) < by
@@ -332,6 +334,85 @@ test('after a slow reply the bag follows the tape and part actually installed', 
     assert.equal(bag.portions('tape-waltz'), Number(first === 'speaker'))
     assert.equal(bag.portions('dinamik'), Number(first === 'cassette'))
     assert.equal(play.status().fit, first === 'speaker' ? 'dinamik' : null)
+  }
+})
+
+test('a pending cassette or speaker cannot be given away too, even after the controls unlock', () => {
+  for (const id of ['tape-waltz', 'dinamik']) {
+    const { people: [, guest], run } = walk(2)
+    const { play, bag, s, player, hold } = guest
+    const toss = tossPlay({ s, player, bag, hold, drops: () => new Map() })
+    bag.buyFood(id)
+    guest.look(handle(home))
+    play.use()
+    run(.1)
+    const offer = toss.gift(id)
+    assert.ok(offer)
+    if (isTape(id)) assert.equal(play.change(1), 'quick')
+    else assert.equal(play.refit(id, false), 'fit')
+    assert.ok(!toss.gift(id))
+    guest.run(1.6)
+    assert.ok(play.handy())
+    assert.equal(person({ store: guest.store }).bag.portions(id), 1, 'the change has not been confirmed')
+    if (!isTape(id)) {
+      bag.buyFood(id)
+      assert.ok(toss.handOver(offer), 'the spare is still free')
+      assert.equal(bag.portions(id), 1)
+    }
+    hold(id)
+    assert.ok(!toss.handOver(offer), 'recheck a previous offer')
+    assert.equal(toss.put(id), undefined)
+    run(.1)
+    assert.equal(bag.portions(id), 0)
+    assert.equal(s.food, deckId)
+    assert.equal(isTape(id) ? tapeIds[s.deck.tape] : play.status().fit, id)
+  }
+})
+
+test('a coil on its way to the player cannot go into a parcel or the coat lining', () => {
+  const { people: [, guest], run } = walk(2)
+  const { play, bag } = guest
+  assert.ok(collectToken(bag) && bag.installChip())
+  bag.tryLayer('coat')
+  guest.look(handle(home))
+  play.use()
+  run(.1)
+  bag.buyFood('katushka')
+  assert.ok(bag.canDeposit('katushka', 0, true))
+  assert.equal(play.refit('katushka', false), 'fit')
+  guest.run(1.6)
+  assert.ok(!bag.canDeposit('katushka', 0, true))
+  assert.ok(!bag.fitCoat('katushka', true))
+  bag.buyFood('katushka')
+  assert.ok(!bag.canDeposit('katushka', 0, true), 'a parcel takes the whole stack')
+  assert.ok(bag.fitCoat('katushka', true), 'a spare coil can line the coat')
+  run(.1)
+  assert.ok(bag.fitted('coat'))
+  assert.equal(play.status().fit, 'katushka')
+  assert.equal(bag.portions('katushka'), 0)
+})
+
+test('a refusal releases just the named item, and a new host or a fresh town releases the rest', () => {
+  for (const end of ['no fit 2', 'adopt', 'fresh']) {
+    const { people: [, guest], run } = walk(2)
+    const { play, bag, s, player, hold } = guest
+    const toss = tossPlay({ s, player, bag, hold, drops: () => new Map() })
+    guest.look(handle(home))
+    play.use()
+    run(.1)
+    bag.buyFood('tape-waltz')
+    bag.buyFood('dinamik')
+    assert.equal(play.change(1), 'quick')
+    guest.run(1.6)
+    assert.equal(play.refit('dinamik', false), 'fit')
+    assert.ok(!toss.gift('tape-waltz') && !toss.gift('dinamik'))
+    assert.ok(!play.match('no swap 1') && !toss.gift('tape-waltz'))
+    assert.ok(play.match('no quick 1'))
+    assert.ok(toss.gift('tape-waltz') && !toss.gift('dinamik') && play.changing)
+    if (end === 'adopt') play.adopt(0)
+    else if (end === 'fresh') play.fresh()
+    else assert.ok(play.match(end))
+    assert.ok(toss.gift('dinamik') && !play.changing)
   }
 })
 

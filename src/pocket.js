@@ -857,6 +857,10 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   const foods = () => [...meals.keys()].filter(id => !isRest(id))
   const rests = () => [...meals.keys()].filter(isRest).reverse()
   const portions = id => meals.get(id) ?? 0
+  // One of each of these is going into the shared player. It still belongs
+  // in the pocket and its save until the host confirms the change.
+  const installing = new Map()
+  const lastForDeck = id => installing.has(id) && portions(id) <= 1
   // Room for a guest's purchase or refund until the host replies. These
   // are not possessions yet and never belong in a save or on a shortcut.
   const incoming = new Map()
@@ -914,7 +918,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   }
   function canDeposit(id, limit, gear) {
     return parcels.length < binCapacity(limit, gear) && !parcels.some(p => p.id === id) &&
-      !lent.has(id) && (!looseFinds.includes(id) || !!forage) && validStack(id, stackSize(id))
+      !lent.has(id) && !installing.has(id) && (!looseFinds.includes(id) || !!forage) && validStack(id, stackSize(id))
   }
   function carry(id, amount, remember) {
     if (looseFinds.includes(id)) {
@@ -2350,7 +2354,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     },
     fitCoat(part, canLine) {
       if (!story() || !neural || canLine !== true || !layers.has('coat') || fitted.has('coat') ||
-          part !== liningWire || !meals.has(part) || lent.has(part)) return false
+          part !== liningWire || !meals.has(part) || lent.has(part) || lastForDeck(part)) return false
       const before = portions(part)
       if (before === 1) meals.delete(part)
       else meals.set(part, before - 1)
@@ -2625,7 +2629,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       return !!crackers[id] && changeStock(id, -1, required)
     },
     // Food is counted in bites and sips, so an open bottle stays open.
-    incoming, reserve,
+    incoming, reserve, installing, lastForDeck,
     foods,
     // Empty bottles, tins and wrappers, the latest first.
     rests,

@@ -1795,6 +1795,10 @@ test('things to play with at home are asked for by name and told to everybody', 
   assert.ok(asked.length < 20, 'nobody can rattle the keys')
   c.emit('data', 'home tape unfit')
   assert.equal(c.out.at(-1), 'home tape no', 'release the space reserved for the part')
+  for (const deed of ['quick 2', 'swap 1', 'fit 2']) {
+    c.emit('data', 'home tape ' + deed)
+    assert.equal(c.out.at(-1), 'home tape no ' + deed, 'release only the item that was refused')
+  }
   assert.ok(!host.askHome('tape play'))
 })
 

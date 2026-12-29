@@ -1196,6 +1196,7 @@ export function walkParty(game) {
             if (answer('home snow ', data.slice(10), link.played >= 1, use)) link.played--
           } else if (link.played >= 1 && game.onHome?.(data.slice(5), JSON.parse(link.pose), number(link.id))) link.played--
           else if (data === 'home tape unfit') conn.send('home tape no')
+          else if (/^home tape (?:fit|quick|swap) \d{1,2}$/.test(data)) conn.send('home tape no ' + data.slice(10))
           return
         }
         if (host && link.ready && /^take [1-9]\d{0,9}$/.test(data)) {
