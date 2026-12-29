@@ -161,6 +161,27 @@ test('a cushion goes back to the sofa when its bearer leaves the flat, sits down
   assert.equal(host.s.fort.list[3].at, 'home')
 })
 
+test('a guest can return their cushion after their first step downstairs has already arrived', () => {
+  const asked = [], near = spot([0.8, 5.4]), mate = { slot: 1, ...near, yaw: 0 }
+  const host = builder({ mates: [mate] }), guest = builder({ slot: 1, guest: () => true, ask: text => asked.push(text) })
+  assert.ok(host.play.requested('lift 3', near, 1))
+  guest.play.match(host.sent.at(-1))
+  guest.s.stairStep--
+  mate.y -= 3
+  guest.play.step(.05)
+  assert.equal(asked[0], 'home 3')
+  assert.equal(host.play.requested('lift 4', mate, 2), false)
+  assert.equal(host.play.requested('put 3 u1550,4500,2', { ...spot([1.55, 3.45]), y: mate.y }, 1), false)
+  assert.equal(host.play.requested(asked[0], mate, 2), false, 'only the guest holding it can return it')
+  assert.equal(host.play.requested(asked[0], mate, 1), true)
+  assert.equal(host.play.requested(asked[0], mate, 1), false)
+  guest.play.match(host.sent.at(-1))
+  guest.play.step(1)
+  assert.equal(guest.play.carrying(), false)
+  assert.equal(host.s.fort.list[3].at, 'home')
+  assert.deepEqual(asked, ['home 3'])
+})
+
 test('friends build together and the host decides', () => {
   const asked = [], host = builder({ mates: [{ slot: 1, ...spot([0.8, 5.4]), yaw: 0 }] }), guest = builder({ slot: 1, guest: () => true, ask: text => asked.push(text) })
   guest.look(...back)

@@ -101,10 +101,13 @@ export function fortPlay({ s, player, offBy, friends = () => [], slot = () => 0,
   // A friend asks, and is close enough to do it.
   function requested(text, from, by) {
     const what = readDeed(text)
-    if (!what || !(abs(from.y - floor) < 1.2)) return false
-    const { x, z } = what.piece ? spot([what.piece.x, what.piece.d]) : at3(what.act === 'home' ? homes[what.n].at : pose(fort.list, what.n).at)
-    // One goes back to the sofa from anywhere, as when somebody leaves the flat with it.
-    return (what.act === 'home' || hypot(from.x - x, from.z - z) < 3) && perform(what, by)
+    if (!what) return false
+    // The bearer may already be downstairs when their return reaches us.
+    // apply checks that this is still their cushion.
+    if (what.act === 'home') return perform(what, by)
+    if (!(abs(from.y - floor) < 1.2)) return false
+    const { x, z } = what.piece ? spot([what.piece.x, what.piece.d]) : at3(pose(fort.list, what.n).at)
+    return hypot(from.x - x, from.z - z) < 3 && perform(what, by)
   }
   function match(text) {
     const list = readFort(text)
