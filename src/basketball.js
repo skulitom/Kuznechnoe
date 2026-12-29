@@ -1,16 +1,23 @@
+import { court, courtNet, courtRim, sportLift } from './stadiumPlan.js'
 import { playYard } from './stationGardens.js'
 
 const { cos, sin, hypot, abs, sqrt, tan } = Math
 export const rim = { forward: .434, height: 2.68, radius: .216, tube: .015 }
-const clearance = rim.radius - rim.tube - .079 // rubber ball
+const ballRadius = .079
 export const netKey = site => site === playYard[2] ? 'northNet' : 'southNet'
 
 export function hoops(H) {
-  return [playYard[2], playYard[5]].map((site, id) => {
+  const rings = [playYard[2], playYard[5]].map((site, id) => {
     const [x, z] = site.point(0, rim.forward)
-    return { x, z, y: H(...site.xz) + rim.height, id, key: netKey(site),
+    return { x, z, y: H(...site.xz) + rim.height, id, key: netKey(site), rim,
       fx: -sin(site.angle), fz: cos(site.angle) }
   })
+  for (const side of [-1, 1]) {
+    const [x, z] = court.point(side * courtRim.at, 0)
+    rings.push({ x, z, y: court.height + sportLift + courtRim.height, id: rings.length,
+      key: courtNet(side), rim: courtRim, fx: -side * cos(court.angle), fz: -side * sin(court.angle) })
+  }
+  return rings
 }
 
 // A set shot judges the weight of the ball. The player still aims, so
@@ -43,7 +50,7 @@ function through(from, span, ring) {
   const t = (from.vy + sqrt(disc)) / 9.81
   if (t <= 0 || t > span + .003) return
   const x = from.x + t * from.vx, z = from.z + t * from.vz
-  if (hypot(x - ring.x, z - ring.z) < clearance) return t
+  if (hypot(x - ring.x, z - ring.z) < ring.rim.radius - ring.rim.tube - ballRadius) return t
 }
 
 export function basketTime(item, rings, thick) {
@@ -71,11 +78,12 @@ export function meetRim(rings, from, t, tick, x, y, z, v) {
       const at = through(from, t, ring)
       if (at && at >= t - tick - .00001) return { at, net: ring }
     }
+    const { rim } = ring
     for (const back of [tick * .5, 0]) {
       const dx = x - v.vx * back - ring.x, dz = z - v.vz * back - ring.z
       const rise = y - v.vy * back - 4.905 * back ** 2 - ring.y
       const radius = hypot(dx, dz), length = hypot(radius - rim.radius, rise)
-      if (length >= rim.radius - clearance || !length) continue
+      if (length >= rim.tube + ballRadius || !length) continue
       const k = (radius - rim.radius) / (radius * length)
       const nx = dx * k, ny = rise / length, nz = dz * k
       if (v.vx * nx + v.vy * ny + v.vz * nz < 0) return { at: t - back, nx, ny, nz }
@@ -87,13 +95,13 @@ export function meetRim(rings, from, t, tick, x, y, z, v) {
 // be caught or picked up. Only the host totals confirmed baskets.
 export function basketball({ s, H, hinges, guest = () => false, send = () => {},
   sound = () => {}, cheer = () => {}, reduced }) {
-  const rings = hoops(H), totals = [0, 0]
+  const rings = hoops(H), totals = rings.map(() => 0)
   const row = () => JSON.stringify(totals)
   function match(text) {
-    const parsed = typeof text === 'string' && /^\[(\d{1,6}),(\d{1,6})\]$/.exec(text)
+    // Rooms on the earlier build only sent the two station scores.
+    const parsed = typeof text === 'string' && /^\[(\d{1,6}),(\d{1,6})(?:,(\d{1,6}),(\d{1,6}))?\]$/.exec(text)
     if (!parsed) return false
-    totals[0] = +parsed[1]
-    totals[1] = +parsed[2]
+    for (const { id } of rings) totals[id] = Number(parsed[id + 1] ?? 0)
     return true
   }
   function step(dt) {

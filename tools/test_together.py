@@ -72,12 +72,13 @@ def dist(a,b):
     return math.hypot(a['x']-b['x'],a['z']-b['z'])
 
 
-def meet_on_square(pages, guest_x=1108.6, guest_bag='{"food":{"buratino":4}}'):
+def meet_on_square(pages, guest_x=1108.6, guest_bag='{"food":{"buratino":4}}',
+                   host_bag='{"food":{"alenka":8,"thermos":4}}'):
     """Two players facing each other within arm's reach, one on a phone."""
     def square(x, bearing):
         return f"walk={61.123 + 124 / 111430:.7f},{29.86 + x / 53890:.7f},{bearing},12,65"
     host = open_game(base + '?lang=en&season=summer&time=daytime&sky=clear#' + square(1107, 90),
-                     motion='no-preference', bag='{"food":{"alenka":8,"thermos":4}}')
+                     motion='no-preference', bag=host_bag)
     pages.append(host)
     host.click('#together')
     host.click('#hostWalk')
@@ -102,7 +103,8 @@ def playground_walk():
     """Each person can drive. The guest can also give a push on foot."""
     pages = []
     try:
-        host, guest = meet_on_square(pages, guest_bag='{"food":{"pail-blue":1,"myach":1}}')
+        host, guest = meet_on_square(pages, guest_bag='{"food":{"pail-blue":1,"myach":1}}',
+                                     host_bag='{"food":{"myach":1}}')
         touch = guest.context.new_cdp_session(guest)
 
         def stand(p, link, label):
@@ -190,6 +192,16 @@ def playground_walk():
         guest.locator('#shopDoor').filter(has_text='Shoot basket').tap()
         for p in pages:
             until(p, "s.baskets[0]===1 && s.toss.lying.filter(o=>o.k==='myach').length===1")
+        # The school court is higher, with full-size rings. A point here
+        # belongs to this end of this court, even after a long move together.
+        host.evaluate("location.hash='walk=61.12657044,29.87685826,109.326,-17.259,65'")
+        guest.evaluate("location.hash='walk=61.12658526,29.87686901,132.340,-15.958,65'")
+        until(host, "s.z<-390 && t.players[0].z<-390")
+        take(host, 'myach')
+        host.locator('#shopDoor').filter(has_text='Shoot basket').wait_for()
+        host.keyboard.press('e')
+        for p in pages:
+            until(p, "s.baskets.join(',')==='1,0,0,1'")
         assert not errors, errors
         print('Playground passed', flush=True)
     finally:

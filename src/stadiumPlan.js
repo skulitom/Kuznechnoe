@@ -27,6 +27,8 @@ export const seats = [-25, -17, -9, 9, 17, 25]
 // Back of the spectator benches. Leave both paths and the middle aisle open.
 export const sideNet = { u: 36, height: 3.65, runs: [[-42, -3], [3, 30]] }
 export const courtPost = 11.94
+export const courtRim = { at: 10.46, height: 3.05, radius: .23, tube: .021 }
+export const courtNet = side => side < 0 ? 'westCourtNet' : 'eastCourtNet'
 export const yardCircle = school.point(54.8, 26)
 export const yardLinks = [
   [school.point(-16, 26.2), field.point(33.2, 32.4)],
@@ -143,7 +145,9 @@ export function stadiumLid(x, z, feet, radius = .15) {
   const r = Math.min(.15, radius)
   if (Math.abs(x - court.x) < 14 && Math.abs(z - court.z) < 6) {
     const [a, v] = court.axes(x, z), u = Math.abs(a), y = court.height + sportLift
-    if (Math.abs(Math.hypot(u - 10.46, v) - .23) <= .021 + r && feet <= y + 3.071) return y + 3.029
+    const { at, radius, tube, height } = courtRim
+    if (Math.abs(Math.hypot(u - at, v) - radius) <= tube + r && feet <= y + height + tube)
+      return y + height - tube
     return Infinity
   }
   if (Math.abs(x - field.x) > 23 || Math.abs(z - field.z) > 47) return Infinity

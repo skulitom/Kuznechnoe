@@ -15,6 +15,7 @@ import { fits, headReserved, kinds, space } from '../src/lostPlan.js'
 import { cleanupBonus, pocket, recyclingRate } from '../src/pocket.js'
 import { snowPlay } from '../src/snowPlay.js'
 import { binAhead, bins, openings, urns } from '../src/bins.js'
+import { court as schoolCourt, sportLift } from '../src/stadiumPlan.js'
 import { basketball, basketTime, hoops } from '../src/basketball.js'
 import { flight, gripSound, thick, tossPlay } from '../src/toss.js'
 import { along, askFor, flingTime, fullTime, isThing, knocks, power, readThing, speedOf, tapTime, things, writeThing } from '../src/tossPlan.js'
@@ -1051,19 +1052,23 @@ test('an ordinary lid takes only the held carton and leaves the rest in the bag'
   assert.equal(s.food, k)
 })
 
-test('shoot through either station net, share one score and recover the same ball after the rebound', () => {
-  for (const ring of hoops(open.surface)) for (const distance of [1.55, 3, 5, 7.35]) {
+test('shoot through all four station and school nets, share one score and recover the same ball after the rebound', () => {
+  const rings = hoops(open.surface)
+  assert.equal(rings.length, 4)
+  for (const ring of rings) for (const distance of [1.55, 3, 5, 7.35]) {
     const x = ring.x + distance * ring.fx, z = ring.z + distance * ring.fz
-    const s = { mode: 'walk', x, z, yaw: Math.atan2(ring.fx, ring.fz), pitch: -Math.atan2(ring.y - 1.77, distance) }
+    const floor = ring.id < 2 ? 0 : schoolCourt.height + sportLift
+    const ground = { ...open, surface: () => floor }
+    const s = { mode: 'walk', x, z, yaw: Math.atan2(ring.fx, ring.fz), pitch: -Math.atan2(ring.y - floor - 1.77, distance) }
     const noises = [], updates = [], angles = []
     const hinges = new Map([[ring.key, q => angles.push(q)]])
     const court = basketball({ s, H: open.surface, hinges, sound: k => noises.push(k), send: text => updates.push(text) })
-    const { toss, bag, hold, lying, run } = thrower(s, open, undefined, [], { basketball: court })
+    const { toss, bag, hold, lying, run } = thrower(s, ground, undefined, [], { basketball: court })
     assert.ok(!toss.basket())
     bag.buyFood('myach')
     hold('myach')
     assert.equal(toss.basket().id, ring.id)
-    assert.ok(!toss.shoot(1 - ring.id))
+    assert.ok(!toss.shoot(ring.id ^ 1))
     assert.equal(toss.shoot(ring.id), 'myach')
     assert.equal(toss.shoot(ring.id), undefined)
     const ball = lying.get(1)
@@ -1083,14 +1088,18 @@ test('shoot through either station net, share one score and recover the same bal
     assert.ok(!follower.match('[1.5,2]') && !follower.match('[0,1,2]') && !follower.match('x'))
     assert.ok(follower.match(updates[0]))
     assert.equal(follower.score(ring.id), 1)
-    assert.equal(follower.score(1 - ring.id), 0)
+    assert.equal(follower.score(ring.id ^ 1), 0)
     run(8)
     assert.equal(lying.size, 1)
     assert.ok(Math.hypot(ball.x - ring.x, ball.z - ring.z) > .5)
     toss.collect(ball)
     assert.equal(bag.portions('myach'), 1)
     court.fresh()
-    assert.equal(court.row(), '[0,0]')
+    assert.equal(court.row(), '[0,0,0,0]')
+    assert.ok(follower.match('[1,2]'))
+    assert.equal(follower.row(), '[1,2,0,0]')
+    for (const bad of ['[1,2,-3,4]', '[1,2,3,4,5]', '[0,1,2,1000000]']) assert.ok(!follower.match(bad))
+    assert.equal(follower.row(), '[1,2,0,0]')
   }
 })
 

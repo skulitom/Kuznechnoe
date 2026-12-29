@@ -1,4 +1,5 @@
 import { Color } from 'three'
+import { movingPart } from './playgroundPlan.js'
 import { paving } from './paving.js'
 import { sportsSurface } from './stadiumSurface.js'
 import {
@@ -11,6 +12,8 @@ import {
   seats,
   sideNet,
   courtPost,
+  courtNet,
+  courtRim,
   exercisePosts,
   exerciseRails,
   sportLift,
@@ -19,12 +22,41 @@ import {
   yardCircle,
 } from './stadiumPlan.js'
 
+export function courtBaskets({ frame, rod }) {
+  const white = 0xf5f4e6, iron = 0x405054
+  const { at, height, radius, tube } = courtRim
+  const hoop = frame(court.x, court.height + sportLift, court.z, court.angle)
+  for (const side of [-1, 1]) {
+    const q = (x, y, z) => hoop.local(side * x, y, z)
+    const t = (x, y, z, w, h, d, color) => hoop.box(side * x, y, z, w, h, d, color)
+    t(courtPost, 1.81, 0, 0.16, 3.62, 0.16, 0x235668)
+    for (const z of [-0.53, 0.53]) {
+      rod(q(courtPost, 2.42, 0), q(10.95, 3.31, z), 0.045, 0x235668)
+      rod(q(courtPost, 3.59, 0), q(10.95, 3.69, z), 0.039, 0x235668)
+    }
+    t(10.91, 3.46, 0, 0.085, 1.11, 1.81, white)
+    for (const sign of [-1, 1]) {
+      t(10.855, 3.46, 0.86 * sign, 0.03, 1.1, 0.052, iron)
+      t(10.855, 3.46 + sign * 0.514, 0, 0.03, 0.05, 1.76, iron)
+      t(10.852, 3.29, 0.29 * sign, 0.03, 0.445, 0.042, 0xb5432a)
+      t(10.852, 3.29 + sign * 0.213, 0, 0.03, 0.04, 0.6, 0xb5432a)
+    }
+    t(10.77, height, 0, 0.2, 0.07, 0.12, 0xce461d)
+    const ring = (i, y = height, r = radius) =>
+      q(at + r * Math.cos((i * Math.PI) / 8), y, r * Math.sin((i * Math.PI) / 8))
+    for (let i = 0; i < 16; i++) rod(ring(i), ring(i + 1), tube, 0xe34e1c)
+    movingPart(hoop, courtNet(side), [side * at, height, 0], [0, 0, -side], () => {
+      for (let i = 0; i < 16; i++)
+        for (const d of [-2, 2]) rod(ring(i), ring(i + d, height - .37, .147), .006, white)
+    })
+  }
+}
+
 export function stadium(parts) {
   const { scene, frame, rod, H, strip, footway, apron, gravel, plants, Batch, surface, fences } = parts
   sportsSurface(parts)
   const white = 0xf5f4e6,
-    green = 0x29594f,
-    iron = 0x405054
+    green = 0x29594f
   const { local, box } = frame(field.x, field.height + sportLift, field.z, field.angle)
   const nets = new Batch()
   function web(quad, w, h, color = 0xfffcec) {
@@ -99,30 +131,7 @@ export function stadium(parts) {
   for (const [u, v, h, r] of exercisePosts) rod(local(u, 0, v), local(u, h, v), r, green)
   for (const [u, start, end, h, r] of exerciseRails) rod(local(u, h, start), local(u, h, end), r, 0xf0a63b)
 
-  const hoop = frame(court.x, court.height + sportLift, court.z, court.angle)
-  for (const side of [-1, 1]) {
-    const q = (x, y, z) => hoop.local(side * x, y, z)
-    const t = (x, y, z, w, h, d, color) => hoop.box(side * x, y, z, w, h, d, color)
-    t(courtPost, 1.81, 0, 0.16, 3.62, 0.16, 0x235668)
-    for (const z of [-0.53, 0.53]) {
-      rod(q(courtPost, 2.42, 0), q(10.95, 3.31, z), 0.045, 0x235668)
-      rod(q(courtPost, 3.59, 0), q(10.95, 3.69, z), 0.039, 0x235668)
-    }
-    t(10.91, 3.46, 0, 0.085, 1.11, 1.81, white)
-    for (const sign of [-1, 1]) {
-      t(10.855, 3.46, 0.86 * sign, 0.03, 1.1, 0.052, iron)
-      t(10.855, 3.46 + sign * 0.514, 0, 0.03, 0.05, 1.76, iron)
-      t(10.852, 3.29, 0.29 * sign, 0.03, 0.445, 0.042, 0xb5432a)
-      t(10.852, 3.29 + sign * 0.213, 0, 0.03, 0.04, 0.6, 0xb5432a)
-    }
-    t(10.77, 3.05, 0, 0.2, 0.07, 0.12, 0xce461d)
-    const ring = (i, y = 3.05, r = 0.23) =>
-      q(10.46 + r * Math.cos((i * Math.PI) / 8), y, r * Math.sin((i * Math.PI) / 8))
-    for (let i = 0; i < 16; i++) {
-      rod(ring(i), ring(i + 1), 0.021, 0xe34e1c)
-      for (const d of [-2, 2]) rod(ring(i), ring(i + d, 2.68, 0.147), 0.006, white)
-    }
-  }
+  courtBaskets(parts)
 
   // Keep the drive and the existing paths. Add the last links to the two courts.
   for (const link of yardLinks) strip(footway, link, 1.76, 0.065, 0xd4cfc1, 3)

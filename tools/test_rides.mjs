@@ -4,6 +4,8 @@ import { Box3, Raycaster, Scene, Vector3 } from 'three'
 import { batchesFor } from '../src/townBatch.js'
 import { hoops } from '../src/basketball.js'
 import { streetProps } from '../src/streetProps.js'
+import { courtBaskets } from '../src/stadium.js'
+import { courtRim } from '../src/stadiumPlan.js'
 import { hillCourt } from '../src/hillCourt.js'
 import { playYard } from '../src/stationGardens.js'
 import { playground } from '../src/stationPlots.js'
@@ -88,16 +90,20 @@ test('the actual boards follow their riders with no second seat left at the star
     grass() {}, clump() {}, shrub() {}, pad() {}, strip() {}, random: () => .3, roadLookup: { blocked: () => true } })
   for (const i of [0, 3])
     playground({ ...props, H, solid, Batch, walks: { add() {} } }, playYard[i], playYard[i + 1], playYard[i + 2])
+  courtBaskets(props)
   props.finish()
   const seats = [...props.hinges].filter(([key]) => rides[key])
   assert.equal(seats.length, 8)
-  assert.equal(props.hinges.size, 10)
-  for (const { key, x, y, z } of hoops(H)) {
+  assert.equal(props.hinges.size, 12)
+  for (const { key, x, y, z, rim } of hoops(H)) {
     const net = scene.getObjectByName(key), sway = props.hinges.get(key)
-    const centre = () => new Box3().setFromObject(net, true).getCenter(new Vector3())
+    const centre = () => {
+      scene.updateMatrixWorld(true)
+      return new Box3().setFromObject(net, true).getCenter(new Vector3())
+    }
     const still = centre()
     close(still.x, x, .013)
-    close(still.y, y - .1975)
+    close(still.y, y - (rim === courtRim ? .185 : .1975), .003)
     close(still.z, z, .013)
     sway(.3)
     assert.ok(centre().distanceTo(still) > .025, key)
