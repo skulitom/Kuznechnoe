@@ -4,9 +4,7 @@ dialog.glass.phone:has([data-page=inventory])::backdrop {
   backdrop-filter: none;
 }
 dialog.glass.phone:has([data-page=inventory])::backdrop { background: #061619a8 }
-/* On first open, software rasterization can spend a second blurring
-   the panel, each garment and every pocket. Keep the outlines crisp. */
-.software dialog.glass.phone:has([data-page=inventory]) { box-shadow: 0 0 0 1px #06202b55 }
+/* Keep the outlines of the clothes and pockets crisp on software too. */
 .software .inventoryMirror .mirrorWear .worn > svg:first-of-type,
 .software .inventoryBag svg.bagArt {
   filter: none;

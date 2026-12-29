@@ -1095,6 +1095,9 @@ div.slot {
     top: 38px;
   }
 }
+/* Painting the large blurred rim can block the first frame of any
+   phone page on software graphics. Use the inventory outline throughout. */
+.software dialog.glass.phone { box-shadow: 0 0 0 1px #06202b55 }
 /* Use a darker tint without filtering the moving scene on touch
    displays and on software graphics. */
 .software dialog.phone::backdrop { background: #051625a6 }
