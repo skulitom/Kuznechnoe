@@ -9,12 +9,14 @@ import {
   addStick, aimsAt, bakeTime, burn, camps, campFires, canAdd, coalTime, done, glow, golden, hot, light, log, logsAt, makeFire, most, need, onStick, readDeed, readFire,
   skewers, sticksIn, stickTime, toasted, toastTime, wetness, writeDeed, writeFire,
 } from '../src/firePlan.js'
-import { food, fromFire, isFood } from '../src/foodPlan.js'
+import { food, foodCount, foodIds, fromFire, isFood, roomFor } from '../src/foodPlan.js'
 import { foodModel } from '../src/foodModel.js'
 import { foodPlay } from '../src/foodPlay.js'
+import { foragePlay } from '../src/forage.js'
 import { handful } from '../src/foragePlan.js'
 import { campLogs } from '../src/hearthView.js'
 import { hearthLevel, hearthReach, hearthWave } from '../src/hearthSound.js'
+import { fits, fitsSkewer, kinds, space } from '../src/lostPlan.js'
 import { pocket } from '../src/pocket.js'
 import { roadIndex } from '../src/roads.js'
 import { snowPlay } from '../src/snowPlay.js'
@@ -165,7 +167,8 @@ function camper(party = {}, state = {}) {
     toss?.changed()
   }
   meals = foodPlay({ s, player, bag, inside: () => false, hold, tasted: bag.taste, after: id => fire.after(id) })
-  fire = campfirePlay({ s, player, bag, hold, sound: kind => heard.push(kind), clear: (x, z) => x < 600, ...party })
+  fire = campfirePlay({ s, player, bag, hold, fits: (id, from) => from ? fitsSkewer(s, bag, from) : fits(s, bag, id),
+    sound: kind => heard.push(kind), clear: (x, z) => x < 600, ...party })
   toss = tossPlay({ s, player, bag, hold, drops: () => lying, send: item => !!lying.set(1, readThing(writeThing(item))), random: () => .4 })
   hold(null)
   const wait = (time, step = 1 / 30) => {
@@ -639,6 +642,89 @@ test('a latecomer hears about every fire that is not cold, and lost requests are
   assert.equal(host.fire.requested('{"o":"add","i":1}', { x: 0, z: 0 }), false)
   assert.equal(host.fire.requested('{"o":"lay","x":610,"z":500}', { x: 610, z: 501 }), false)
   assert.equal(host.fire.requested('nonsense', host.s), false)
+})
+
+for (const act of ['lay', 'bury', 'dig']) test('a pending ' + act + ' cannot overfill the bag while the fire is shared', () => {
+  const { host, guest, link } = pair()
+  const { bag, s, fire } = guest
+  if (act === 'lay') guest.sticks(1)
+  else {
+    const f = burning(host)
+    if (act === 'dig') f.potatoes.push(bakeTime)
+    else {
+      bag.buyFood('potato')
+      guest.hold('potato')
+    }
+    for (const row of host.fire.news()) fire.receive(row)
+    guest.face(fire.fires.get(1))
+  }
+  const size = () => kinds(s, bag).length
+  const fill = space(bag) - size() - Number(act === 'dig')
+  for (const id of foodIds.slice(0, fill)) bag.buyFood(id)
+  assert.equal(fire.use()?.act, act)
+  guest.hold(null)
+  assert.equal(fits(s, bag, foodIds[24]), false)
+  assert.equal(size(), space(bag))
+  assert.equal(fits(s, bag, foodIds[0]), true)
+  if (act === 'lay') {
+    link.on = false
+    fire.step(.1)
+    assert.equal(s.sticks, 1)
+  } else if (act === 'bury') {
+    fire.receive('no')
+    assert.equal(bag.portions('potato'), 1)
+  } else {
+    fire.receive('yes')
+    assert.equal(bag.portions('fire-potato'), food('fire-potato').portions)
+  }
+  assert.equal(bag.incoming.size, 0)
+  assert.equal(size(), space(bag))
+})
+
+test('the last shopping place buys only one baked potato even if the guest keeps pressing', () => {
+  const { host, guest, post } = pair()
+  const { bag, fire } = guest
+  burning(host).potatoes.push(bakeTime, bakeTime)
+  for (const row of host.fire.news()) fire.receive(row)
+  guest.face(fire.fires.get(1))
+  bag.buyFood('alenka', (roomFor - 1) * food('alenka').portions)
+  assert.equal(fire.use()?.act, 'dig')
+  assert.equal(foodCount(bag), roomFor)
+  assert.ok(fire.use()?.no)
+  assert.equal(post.host.length, 1)
+  fire.receive('yes')
+  assert.equal(foodCount(bag), roomFor)
+  assert.ok(fire.use()?.no)
+})
+
+test('a stick that may come back still counts towards a full bundle', () => {
+  const { guest } = pair()
+  const { s, bag, player } = guest
+  const twig = { kind: 'branch', crop: 7 }
+  const wild = foragePlay({ s, bag, player, plants: [twig] })
+  guest.sticks(handful.sticks)
+  assert.equal(guest.fire.use()?.act, 'lay')
+  assert.equal(guest.s.sticks, handful.sticks - 1)
+  assert.ok(guest.toss.refuses({ k: 'sticks' }))
+  assert.equal(wild.pick(twig), 'full')
+  guest.fire.receive('yes')
+  assert.ok(!guest.toss.refuses({ k: 'sticks' }))
+  assert.equal(wild.pick(twig), 'sticks')
+  assert.equal(s.sticks, handful.sticks)
+})
+
+test('a last stick on a skewer frees no pocket while another may come back from the fire', () => {
+  const { guest } = pair()
+  const { s, bag, fire } = guest
+  guest.sticks(2)
+  bag.buyFood('sosiski', 2)
+  const fill = space(bag) - kinds(s, bag).length
+  for (const id of foodIds.slice(0, fill)) bag.buyFood(id)
+  assert.equal(fire.use()?.act, 'lay')
+  assert.equal(s.sticks, 1)
+  assert.equal(fitsSkewer(s, bag, 'sosiski'), false)
+  fire.receive('yes')
+  assert.equal(fitsSkewer(s, bag, 'sosiski'), true)
 })
 
 for (const act of ['lay', 'add', 'bury', 'dig']) test('the campfire and the cost of ' + act + ' reach the next host together', () => {

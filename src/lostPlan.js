@@ -183,7 +183,8 @@ export function collectRockets(s, bag, one) {
 export function fitsSkewer(s, bag, from) {
   const n = bag.portions(from)
   if (left(from, n) > 1 && foodCount(bag) >= roomFor) return false
-  if (s.sticks === 1 || n === 1 && !bag.foods().some(id => id !== from && slotOf(id) === slotOf(from))) return true
+  if (s.sticks === 1 && !bag.incoming?.has('sticks')) return true
+  if (n === 1 && !bag.foods().some(id => id !== from && slotOf(id) === slotOf(from))) return true
   return kinds(s, bag, carried(s, bag, false)).length < space(bag)
 }
 

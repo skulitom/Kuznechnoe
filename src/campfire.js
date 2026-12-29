@@ -1,5 +1,6 @@
 import { eyeHeight } from './walk.js'
 import { flaskOptions } from './flask.js'
+import { food, foodCount, roomFor } from './foodPlan.js'
 import { handful } from './foragePlan.js'
 import {
   addStick, aimedGround, aimsAt, around, baked, bakeTime, burn, campFires, canAdd, coldLife, glow, golden, hot, isSkewer, light, logWood, makeFire,
@@ -27,7 +28,7 @@ export function campfirePlay({ s, player, bag, clear = () => true, drawn, hold =
 
   function fires() {
     if (!guest()) {
-      if (away) forget()
+      if (away || asked.length) forget()
       return own
     }
     return away ??= new Map(campFires(player.surface).map(f => [f.id, f]))
@@ -36,7 +37,10 @@ export function campfirePlay({ s, player, bag, clear = () => true, drawn, hold =
   function forget() {
     away = null
     revision++
-    for (const act of asked.splice(0)) refund[act]?.()
+    for (const { act, release } of asked.splice(0)) {
+      release?.()
+      refund[act]?.()
+    }
   }
   // The host has left, and this player looks after the fires of the walk from here on.
   function adopt() {
@@ -166,6 +170,9 @@ export function campfirePlay({ s, player, bag, clear = () => true, drawn, hold =
   // What it costs, and what comes of it. Paid back when the host says no.
   const pay = { lay: () => { s.sticks-- }, add: () => { s.sticks-- }, bury: () => bag.eatFood('potato') }
   const refund = { lay: () => gain(1), add: () => gain(1), bury: () => bag.buyFood('potato', 1) }
+  // The host can refuse the fuel or food, or give us a baked potato.
+  // Keep that much room until each reply arrives, even for repeated digs.
+  const incoming = { lay: 'sticks', add: 'sticks', bury: 'potato', dig: 'fire-potato' }
   const gain = n => { s.sticks = min(handful.sticks, s.sticks + n) }
   function granted(act) {
     if (act !== 'dig') return
@@ -193,11 +200,12 @@ export function campfirePlay({ s, player, bag, clear = () => true, drawn, hold =
     if (act === 'skewer') return (hot(fire) || fire.wood) && onStick[from] === id && skewer(from) ? { act, gained: id } : { act, no: true }
     if (act === 'bury' && (!bag.portions('potato') || bag.lent.has('potato'))) return
     if ((act === 'add' || act === 'lay') && !s.sticks) return
-    if (act === 'dig' && !fits('fire-potato')) return { act, no: true }
+    if (act === 'dig' && (foodCount(bag) >= roomFor || !fits('fire-potato'))) return { act, no: true }
     const deed = act === 'lay' ? { act, x: job.x, z: job.z } : { act, id: fire.id, fire }
     if (guest()) {
       if (asked.length > 5 || !ask(writeDeed(deed))) return { act, no: true }
-      asked.push(act)
+      const id = incoming[act]
+      asked.push({ act, release: id && bag.reserve(id, food(id)?.portions ?? 1) })
     } else if (!apply(deed)) return { act, no: true }
     pay[act]?.()
     if (act === 'lay' || act === 'add') s.stoking = 0
@@ -246,7 +254,8 @@ export function campfirePlay({ s, player, bag, clear = () => true, drawn, hold =
   function receive(text) {
     if (typeof text !== 'string') return
     if (text === 'yes' || text === 'no') {
-      const act = asked.shift()
+      const { act, release } = asked.shift() ?? {}
+      release?.()
       if (text === 'no') refund[act]?.()
       return { gained: text === 'yes' ? granted(act) : undefined }
     }

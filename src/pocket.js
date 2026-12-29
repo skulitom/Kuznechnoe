@@ -983,7 +983,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   function mergedStack({ id, count: units }) {
     if (lent.has(id)) return
     const here = stackSize(id), n = here + units
-    if (!validStack(id, n) || looseFinds.includes(id) && !forage) return
+    if (!validStack(id, n + (incoming.get(id) ?? 0)) || looseFinds.includes(id) && !forage) return
     if (packable.has(id) && foodCount({ foods, portions, incoming }) - count(id, here) + count(id, n) > roomFor) return
     return n
   }

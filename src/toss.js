@@ -852,7 +852,7 @@ export function tossPlay({ s, player, bag, rooms, hold, recycled = () => {}, sto
     if ((isSkewer(k) || single(k)) && bag.portions(k)) return 'hand'
     if (story() && isDevice(k) && !bag.neural) return 'unlinked'
     if (!fits(k)) return 'bag'
-    if (isFind(k)) return s[k] + n > handful[k] && 'hand'
+    if (isFind(k)) return s[k] + n + (bag.incoming?.get(k) ?? 0) > handful[k] && 'hand'
     if (isFood(k) && !isDevice(k)) return foodCount(bag) >= roomFor && 'bag'
     if (isCan(k)) return bag.cans.has(k) && 'can'
     if (k === 'snowball') return s.hasSnowball && 'snowball'

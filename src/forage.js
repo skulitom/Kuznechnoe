@@ -74,7 +74,7 @@ export function foragePosition(plant) {
 
 // `more` finds what lies about in the forest near a place, and `basket` puts
 // a mushroom or a part in with the food if there is room. What is `behind` a trunk is out of reach.
-export function foragePlay({ s, player, rooms, plants, fits = () => true, more = () => [], basket = () => false, swept = () => false, behind = () => false, clothes = [], friends = () => [], touch = () => {}, drawn,
+export function foragePlay({ s, player, bag, rooms, plants, fits = () => true, more = () => [], basket = () => false, swept = () => false, behind = () => false, clothes = [], friends = () => [], touch = () => {}, drawn,
   sound = () => {}, send = () => {}, stick = () => {}, leave, blow = () => {}, onStuck = () => {}, onCaught = () => {},
   onSnag = () => {}, onFreed = () => {}, tasted = () => {}, random = Math.random }) {
   const picked = new Map(), loose = [], brushed = new Map()
@@ -158,7 +158,7 @@ export function foragePlay({ s, player, rooms, plants, fits = () => true, more =
       if (isPart(p.food)) tasted(p.food)
       return p.food
     }
-    const id = finds[p.kind], room = handful[id] - s[id]
+    const id = finds[p.kind], room = handful[id] - s[id] - (bag?.incoming?.get(id) ?? 0)
     if (room <= 0 || !fits(id)) return 'full'
     const crop = left(p), { bunch, most } = crops[p.kind]
     let mask = 0

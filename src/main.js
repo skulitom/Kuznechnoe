@@ -5838,7 +5838,7 @@ async function start(resumeView, intent, lobby) {
     } else aid?.taste(id, id === 'home-tea' ? tea.sip(lumps) : 0)
     if (fromFire(id)) bag.unlock('campfire')
   }
-  wild = foragePlay({ s, player, rooms, fits: room, blow: fluff.blow, plants: world?.forage ?? [], more: world?.litter, basket: (id, key) => meals.stow(id, key), swept: bag.swept, behind: world?.woods.between, clothes: staffClothes(),
+  wild = foragePlay({ s, player, bag, rooms, fits: room, blow: fluff.blow, plants: world?.forage ?? [], more: world?.litter, basket: (id, key) => meals.stow(id, key), swept: bag.swept, behind: world?.woods.between, clothes: staffClothes(),
     friends: () => friends.others, touch: (slot, point) => friends.touch(slot, point),
     sound: handSound, send: shot => friends.throwBur(shot), stick: (slot, bur, seed) => friends.stickBur(slot, bur, seed),
     leave: thing => friends.toss({ ...thing, legs: null }), tasted,

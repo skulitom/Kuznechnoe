@@ -26,6 +26,19 @@ function visit(initial = {}) {
   }
 }
 
+test('a parcel cannot displace the last stick on its way back from a shared fire', () => {
+  const bag = visit().load(), s = { sticks: 1 }
+  bag.bindForage(s)
+  assert.ok(bag.deposit('sticks', a))
+  s.sticks = handful.sticks - 1
+  const release = bag.reserve('sticks')
+  assert.equal(bag.collect(a), false)
+  assert.equal(s.sticks, handful.sticks - 1)
+  release()
+  assert.ok(bag.collect(a))
+  assert.equal(s.sticks, handful.sticks)
+})
+
 test('an open stack moves as a unit and can only be recalled at its starting point before dawn', () => {
   const { load, writes } = visit({ food: { buratino: 7, alenka: 3 } })
   const bag = load()
