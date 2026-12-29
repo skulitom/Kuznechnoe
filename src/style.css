@@ -2421,7 +2421,8 @@ dialog.gallery {
 /* Keep the other rider's face clear. The tip follows the action button
    even on a phone where the controls sit above both thumbs. */
 #app[data-mode='walk'] #status.rideTip {
-  top: auto;
+  /* Together, chat and quest layouts otherwise all set a top inset. */
+  top: auto !important;
   bottom: 166px;
 }
 @media (pointer: coarse) and (orientation: portrait) {
