@@ -42,13 +42,18 @@ export function waterVisibility() {
   const free = [], asked = []
   let active = null, made = 0, visible = true, ignore = 0
   let x, y, z, yawX, yawY, yawZ, fov, aspect
+  let seenX, seenY, seenZ
   return {
     needsMirror(gl, camera, nearWater, inland = false) {
-      while (asked.length && gl.getQueryParameter(asked[0], gl.QUERY_RESULT_AVAILABLE)) {
-        const seen = !!gl.getQueryParameter(asked[0], gl.QUERY_RESULT)
-        free.push(asked.shift())
+      while (asked.length && gl.getQueryParameter(asked[0].query, gl.QUERY_RESULT_AVAILABLE)) {
+        const sample = asked.shift()
+        const seen = !!gl.getQueryParameter(sample.query, gl.QUERY_RESULT)
+        free.push(sample)
         if (ignore) ignore--
-        else visible = seen
+        else {
+          visible = seen
+          seenX = sample.x; seenY = sample.y; seenZ = sample.z
+        }
       }
       const m = camera.matrixWorld.elements
       const across = (m[12] - x) ** 2 + (m[14] - z) ** 2
@@ -62,23 +67,27 @@ export function waterVisibility() {
       aspect = camera.aspect
       // Indoors even a short jump can expose the entire town to the
       // reflection camera. Wait for water pixels from the new position.
-      // A turn in place keeps polling, even if every turn is large enough
-      // to invalidate the previous view. Near a shore respond immediately.
-      if (!still && (!inland || distance2 > 9)) {
+      if (!made || !still && (!inland || distance2 > 9)) {
         visible = !inland || made === 0
+        seenX = yawX; seenY = yawY; seenZ = yawZ
         ignore = asked.length
       }
-      return visible || nearWater
+      // A reply can be several turns old. Inland, water behind us is
+      // no reason to draw the town again. Keep asking in the new view.
+      return nearWater || visible && (!inland || yawX * seenX + yawY * seenY + yawZ * seenZ >= 0)
     },
     begin(gl) {
       if (!free.length && made < 4) {
         const query = gl.createQuery()
         if (!query) return
         made++
-        free.push(query)
+        free.push({ query })
       }
       active = free.pop()
-      if (active) gl.beginQuery(gl.ANY_SAMPLES_PASSED_CONSERVATIVE, active)
+      if (active) {
+        active.x = yawX; active.y = yawY; active.z = yawZ
+        gl.beginQuery(gl.ANY_SAMPLES_PASSED_CONSERVATIVE, active.query)
+      }
     },
     end(gl) {
       if (!active) return

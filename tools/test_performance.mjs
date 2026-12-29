@@ -2216,6 +2216,51 @@ test('short trips upstairs and repeated turns inland wait for visible water', ()
   assert.ok(draw(false), 'a turn by the shore still draws immediately')
 })
 
+test('an about-face inland waits for water in the new view, even with older replies in flight', () => {
+  const camera = new T.PerspectiveCamera(56, 2), visibility = waterVisibility()
+  let ready = 0, samples, issued = 0, finished = 0
+  const gl = {
+    QUERY_RESULT_AVAILABLE: 1, QUERY_RESULT: 2,
+    createQuery: () => ({}),
+    beginQuery(target, query) { query.samples = samples; issued++ },
+    endQuery() { finished++ },
+    getQueryParameter(query, what) {
+      if (what === 1) return ready > 0
+      assert.ok(ready-- > 0)
+      return query.samples
+    },
+  }
+  const draw = (angle, water, replies = 0, inland = true, stream = false) => {
+    camera.rotation.y = angle
+    camera.updateMatrixWorld()
+    samples = water
+    ready = replies
+    const mirror = visibility.needsMirror(gl, camera, stream, inland)
+    visibility.begin(gl)
+    visibility.end(gl)
+    return mirror
+  }
+  assert.ok(draw(0, true))
+  assert.ok(draw(.05, true))
+  assert.ok(draw(.1, true, 1))
+  assert.equal(draw(Math.PI, false), false, 'the old lake is now behind us')
+  assert.equal(draw(Math.PI, false, 1), false, 'one old answer')
+  assert.equal(draw(Math.PI, true, 2), false, 'the other old answer and the first dry view')
+  assert.equal(draw(Math.PI, true, 1), false)
+  assert.ok(draw(Math.PI, true, 1), 'fresh water pixels get a reflection')
+  assert.ok(draw(0, false, 0, true, true), 'a nearby stream still draws at once')
+  assert.ok(draw(Math.PI, false, 0, false), 'a turn on the bank still draws at once')
+  // Several shorter turns can also put the last answer behind us.
+  draw(Math.PI, true, Infinity)
+  assert.ok(draw(Math.PI, true, Infinity))
+  assert.ok(draw(Math.PI - .6, true))
+  assert.ok(draw(Math.PI - 1.2, true))
+  assert.equal(draw(Math.PI - 1.8, true, 1), false)
+  assert.equal(draw(Math.PI - 2.4, true, 1), false)
+  assert.ok(draw(Math.PI - 2.4, true, 1), 'the next answer faces this way')
+  assert.equal(issued, finished)
+})
+
 test('reflection culling never blocks on the GPU or reuses a hidden view after a large move', () => {
   let visibility = waterVisibility()
   const camera = new T.PerspectiveCamera(70)
