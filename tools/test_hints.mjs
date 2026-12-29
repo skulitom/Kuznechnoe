@@ -117,6 +117,23 @@ test('story controls cover pausing the clock and leave later discoveries to the 
   assert.doesNotMatch(explore, /midnight|Objectives in Inventory/)
 })
 
+test('a plugged-in but idle gamepad leaves the bicycle and playground tips on keys', t => {
+  const tips = options => {
+    const sheet = controlSheet({ icon: () => '', mode: 'walk', touch: false, ...options })
+    return [...sheet.matchAll(/<section id="tips-(?:roam|play)"[^>]*>.*?<ul>(.*?)<\/ul>/gs)].map(m => m[1])
+  }
+  function check() {
+    const keys = tips({}), pad = tips({ pad: true, activePad: true })
+    assert.equal(keys.length, 2)
+    assert.deepEqual(tips({ pad: true, activePad: false }), keys)
+    for (const [i, section] of pad.entries()) assert.notEqual(section, keys[i])
+  }
+  check()
+  toggleLanguage()
+  t.after(toggleLanguage)
+  check()
+})
+
 test('a gamepad is explained to whoever has one plugged in', () => {
   const icon = () => '', sheet = pad => controlSheet({ icon, touch: false, mode: 'walk', pad })
   assert(sheet(true).includes('<kbd>LB</kbd>') && sheet(true).includes('<kbd>X</kbd>') && !sheet(false).includes('<kbd>LB</kbd>'))
