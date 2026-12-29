@@ -1,4 +1,4 @@
-import { away, pack, paint, printer } from './sheet.js'
+import { away, pack, paint, printer, slatPanel } from './sheet.js'
 
 // Small clothes, games, cloth and signs for «Умка-2», drawn from scratch.
 const { PI, cos, sin } = Math
@@ -255,7 +255,9 @@ export function umkaPrint(surface, parts) {
       t.text(letters[n], w / 2, h / 2 + 2, 'bold 34px Arial', ['#d8443c', '#2f75b8', '#c98a12', '#3f8a53'][n % 4])
     } else drawings[id](t, w, h)
   })
-  return printer(parts, sheet, crops, size)
+  const print = printer(parts, sheet, crops, size)
+  print.slats = slatPanel(surface)
+  return print
 }
 
 // Warm board-patterned linoleum, worn paler where people walk.

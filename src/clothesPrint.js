@@ -1,6 +1,6 @@
 // Cloth, notices and small pictures for «Одежда +». The garments are drawn
 // here from scratch, and the badges on them belong to no real maker.
-import { away, printer, tools } from './sheet.js'
+import { away, printer, slatPanel, tools } from './sheet.js'
 
 const size = 2048, cellW = 256, cellH = 320
 const garments = [
@@ -388,15 +388,7 @@ export function clothesPrint(surface, parts) {
   })
   const print = printer(parts, map, crops, size)
   // White slatted wall panels, and the wire that baskets and racks are bent from.
-  print.slats = surface(64, 256, (g, w, h) => {
-    const { rect } = tools(g)
-    rect(0, 0, w, h, '#f6f5f0')
-    for (let i = 0; i < 4; i++) {
-      rect(0, i * 64, w, 5, '#9b9c99')
-      rect(0, i * 64 + 5, w, 3, '#d4d4cf')
-      rect(0, i * 64 + 61, w, 3, '#ffffff')
-    }
-  })
+  print.slats = slatPanel(surface)
   print.wire = surface(128, 128, (g, w, h) => {
     const { rect } = tools(g)
     for (let i = 0; i < 4; i++) rect(i * 32 + 12, 0, 6, h, '#e4e5e3')

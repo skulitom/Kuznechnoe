@@ -96,6 +96,19 @@ export function printer(parts, map, crops, size) {
   return print
 }
 
+// A repeating panel behind the clothing rails at both shops.
+export function slatPanel(surface) {
+  return surface(64, 256, (g, w, h) => {
+    const { rect } = tools(g)
+    rect(0, 0, w, h, '#f6f5f0')
+    for (let i = 0; i < 4; i++) {
+      rect(0, i * 64, w, 5, '#9b9c99')
+      rect(0, i * 64 + 5, w, 3, '#d4d4cf')
+      rect(0, i * 64 + 61, w, 3, '#ffffff')
+    }
+  })
+}
+
 export const tools = g => {
   const rect = (x, y, w, h, color) => { g.fillStyle = color; g.fillRect(x, y, w, h) }
   const disc = (x, y, rx, color, ry = rx, turn = 0) => {

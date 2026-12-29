@@ -420,7 +420,7 @@ class Batch {
     return mesh
   }
 }
-const surface = () => new THREE.Texture()
+const surface = (width, height) => new THREE.Texture({ width, height })
 function frame(x, y, z, a) {
   const c = Math.cos(a), s = Math.sin(a), local = (u, v, w) => new THREE.Vector3(x + c * u - s * w, y + v, z + s * u + c * w)
   const on = (u, v, w) => { const p = local(u, 0, w); return p.setY(H(p.x, p.z) + v) }
@@ -486,6 +486,11 @@ function measure(shop, scene, update) {
     assert.equal(material.customProgramCacheKey(), key, shop.title[1] + ' changes an exterior program on approach')
   const interior = root.children.at(-1)
   assert.ok(interior.visible)
+  if (shop === umka) {
+    const slats = interior.children.find(({ material }) =>
+      material?.map?.image?.width === 64 && material.map.image.height === 256)
+    assert.equal(slats?.geometry.attributes.position.count, 8, 'both clothing rails have a printed slat panel')
+  }
   rear()
   assert.equal(interior.visible, shop === milka, 'only the café has rear glazing')
   look((shop.room.left + shop.room.right) / 2, shop.room.back - 0.25)
