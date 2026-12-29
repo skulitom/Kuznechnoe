@@ -120,21 +120,31 @@ export function playgrounds({ s, player, H, hinges, friends = () => [], slot = (
 
   // Allow for the frame and any friends still standing around it.
   // A slide finishes past its lip. Getting off early uses the ladder end.
-  function landing({ play, exit }) {
+  function landing({ play, exit }, displaced) {
     const ride = rides[play.key], base = floor(ride), choices = []
+    // Several people can lose a claim before they see one another. Slot
+    // zero always wins, so the other three can pick separate starting
+    // points without waiting for the next round of positions.
+    const side = displaced ? [0, 0, -1, 1][slot()] : 0
     function add(u, v, face = s.yaw + ride.site[2]) {
       const at = pointOn(ride, u, v, 0, base, face)
       choices.push({ x: at.x, z: at.z, yaw: at.yaw, pitch: .22 })
     }
     if (ride.track) {
       const { steps, chute } = ride.track, down = play.q > slideTime - .8
-      for (const far of [.91, 1.28, 1.66]) for (const side of [0, -.69, .69])
-        add(down ? chute.at(-1)[0] + far : steps[0][0] - far, side, -PI / 2)
+      const offsets = side ? [side * .69, 0, -side * .69] : [0, -.69, .69]
+      for (const far of [.91, 1.28, 1.66]) for (const v of offsets)
+        add(down ? chute.at(-1)[0] + far : steps[0][0] - far, v, -PI / 2)
     } else if (ride.kind === 'swing') {
       const front = play.q > .05 ? -1 : 1
-      for (const dir of [front, -front]) for (const far of [1.32, 1.86])
+      if (side) add(ride.u, side * 2.12)
+      // If the moving seat blocks a short step, try the other side.
+      // A longer step in the same direction would crowd the outer exits.
+      const steps = displaced ? [1.32] : [1.32, 1.86]
+      for (const dir of [front, -front]) for (const far of steps)
         add(ride.u, dir * far)
     } else if (ride.kind === 'seesaw') {
+      if (side) add(play.seat ? 1.36 : -1.36, side * 1.72)
       for (const v of [1, -1, 1.36, -1.36]) add(play.seat ? 1.36 : -1.36, v)
     } else {
       const radial = atan2(s.z - ride.site[1], s.x - ride.site[0]) - ride.site[2]
@@ -161,9 +171,9 @@ export function playgrounds({ s, player, H, hinges, friends = () => [], slot = (
       motion.tilt += old.tilt * blend
     }
   }
-  function leave() {
+  function leave(displaced = false) {
     if (!s.seat?.play) return false
-    s.seat.exit = landing(s.seat)
+    s.seat.exit = landing(s.seat, displaced)
     fromSeat(() => player.toggleSeat())
     tap = 0
     return true
@@ -240,7 +250,7 @@ export function playgrounds({ s, player, H, hinges, friends = () => [], slot = (
       const m = moving.get(mine.key)
       if (m.riders[mine.seat].slot !== slot()) {
         if (!moveOver(m, mine, others)) {
-          leave()
+          leave(true)
           blocked()
         }
         changed = true

@@ -124,6 +124,35 @@ test('a simultaneous seesaw start fills the opposite end and leaves the third pl
   assert.ok(Math.hypot(a.s.x - b.s.x, a.s.z - b.s.z) > 2.5)
 })
 
+test('friends displaced from one ride land apart even before they hear about each other', () => {
+  for (const [key, ride] of Object.entries(rides)) {
+    if (ride.count === 4) continue
+    const party = [0, 1, 2, 3].map(slot => visitor(slot, key, slot < ride.count ? slot : 0))
+    for (const p of party) p.use(ride.track ? 'slide' : 'sit')
+    for (const p of party) p.see(...party.slice(0, ride.count))
+    for (const p of party) p.step()
+    for (const p of party.slice(ride.count)) {
+      assert.ok(!p.s.seat, key)
+      for (const q of party) if (q !== p) assert.ok(Math.hypot(p.s.x - q.s.x, p.s.z - q.s.z) > .62, key)
+    }
+  }
+})
+
+test('a swing already in motion leaves room for two friends getting off on the same frame', () => {
+  const [a, b, c] = [0, 1, 2].map(slot => visitor(slot, 'hillLeft'))
+  for (const p of [a, b, c]) {
+    p.use('sit')
+    p.s.seat.play.q = .44
+    Object.assign(p.s, seatAt(p.s.seat.play, H()))
+  }
+  b.see(a)
+  c.see(a)
+  b.step()
+  c.step()
+  assert.ok(!b.s.seat && !c.s.seat)
+  assert.ok(Math.hypot(b.s.x - c.s.x, b.s.z - c.s.z) > .62)
+})
+
 test('a late claim continues from the camera mid-glide, including when no seat is free', () => {
   for (const key of ['hillLeft', 'seesaw', 'roundabout']) {
     const first = visitor(0, key), { s, others } = visitor(1, key)
