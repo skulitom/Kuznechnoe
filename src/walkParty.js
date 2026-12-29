@@ -1121,6 +1121,7 @@ export function walkParty(game) {
           link.pours = Math.min(6, (link.pours ?? 6) + (now - (link.poured ?? now)) * .004)
           link.poured = now
           if (link.pours >= 1 && game.onTea?.(data.slice(4), JSON.parse(link.pose), number(link.id))) link.pours--
+          else if (conn.metadata?.teaReceipts === true && data.startsWith('tea take ')) conn.send('tea no')
           return
         }
         // Things to use in the flat: the cassette player, the big cushions of the sofa and the taps.
@@ -1687,7 +1688,7 @@ export function walkParty(game) {
           for (const text of game.walkedNews?.() ?? []) conn.send('walked ' + text)
           if (game.trailNow?.()) conn.send('trail ' + game.trailNow())
           if (game.doorsNow) conn.send('doors ' + game.doorsNow())
-          if (game.teaNow) conn.send('tea ' + game.teaNow())
+          if (game.teaNow) conn.send((conn.metadata?.teaReceipts === true ? 'tea all ' : 'tea ') + game.teaNow())
           sendWatch(link, Date.now())
           for (const text of game.homeNow?.() ?? []) {
             const row = snowReceipts && text.startsWith('snow ') ? 'snow all ' + text.slice(5) : text
@@ -1878,7 +1879,7 @@ export function walkParty(game) {
       r.started = Date.now()
       // Says who is coming back. The invite itself is checked afterwards.
       r.conn = peer.connect(pass.id, { serialization: 'raw', reliable: true, metadata: { me: r.me, slot: r.slot,
-        deedReceipts: true, snowReceipts: true, ...(r.back && { face: number(r.slot) }) } })
+        deedReceipts: true, snowReceipts: true, teaReceipts: true, ...(r.back && { face: number(r.slot) }) } })
       old?.close()
       attach(r.conn, peer)
     }

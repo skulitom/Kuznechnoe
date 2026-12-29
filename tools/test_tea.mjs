@@ -5,11 +5,12 @@ import { apartment } from '../src/apartment.js'
 import { cookPlay } from '../src/cooking.js'
 import { couches, flatStep, furniture } from '../src/flatPlan.js'
 import { restingPlaces } from '../src/flatSeats.js'
-import { food, roomFor } from '../src/foodPlan.js'
+import { food, foodCount, foodIds, roomFor } from '../src/foodPlan.js'
 import { foodPlay } from '../src/foodPlay.js'
 import { forageSounds } from '../src/forageSound.js'
 import { play } from '../src/gameMode.js'
 import { firstAid } from '../src/firstAid.js'
+import { fits, kinds, space } from '../src/lostPlan.js'
 import { pocket } from '../src/pocket.js'
 import { flatRoom } from '../src/stairPlan.js'
 import { apply, boilTime, breakfastAt, breakfastDishes, breakfastPlaces, mealAt, mealPrompt, chairs, fresh, full, glass, hot, kettleAt, matAt, places, potful, readDeed, readTea, spans, spot, sugarAt, tableTop, teapotAt, writeDeed, writeTea } from '../src/teaPlan.js'
@@ -429,6 +430,70 @@ test('two people reach for one glass, and one gets it', () => {
   alike(people)
   all(1.6)
   assert.equal(b.tea.target().act, 'pour', 'the other can go on')
+})
+
+test('a requested glass needs the last pocket and shopping place until the host answers', () => {
+  const { people: [host, me], all, deliver } = company()
+  const { s, bag, tea } = me
+  brewed(host)
+  all(spans.brew.time)
+  host.table()
+  host.tea.use()
+  all(spans.pour.time + .1)
+  me.table(places.at(-1))
+  const fill = space(bag) - kinds(s, bag).length - 1
+  for (const id of foodIds.slice(0, fill)) bag.buyFood(id)
+  bag.buyFood('alenka', (roomFor - 1 - foodCount(bag)) * food('alenka').portions)
+  assert.equal(tea.use(), 'take')
+  assert.equal(bag.portions(glass), 0)
+  assert.equal(fits(s, bag, foodIds[26]), false)
+  assert.equal(me.meals.hasRoom('alenka'), false)
+  deliver()
+  assert.equal(bag.portions(glass), full)
+  assert.equal(kinds(s, bag).length, space(bag))
+  assert.equal(foodCount(bag), roomFor)
+  assert.equal(bag.incoming.size, 0)
+})
+
+test('repeating an update about the same cup can only add one glass', () => {
+  const { people: [host, me], all, deliver } = company()
+  brewed(host)
+  all(spans.brew.time)
+  host.table()
+  host.tea.use()
+  all(spans.pour.time + .1)
+  me.table(places.at(-1))
+  assert.equal(me.tea.use(), 'take')
+  deliver()
+  assert.equal(me.bag.portions(glass), full)
+  me.tea.match(host.tea.row() + ' 1 take ' + (places.length - 1))
+  assert.equal(me.bag.portions(glass), full)
+})
+
+test('a slow tea reply keeps the space until acceptance, refusal, a new table or disconnect', () => {
+  for (const answer of ['take', 'no', 'all', 'disconnect', 'failed', 'legacy']) {
+    const who = maker({ slot: 1, guest: () => true, ask: () => answer !== 'failed' })
+    const { tea, bag } = who
+    const table = fresh()
+    table.cups[places.length - 1] = full
+    assert.ok(tea.match((answer === 'legacy' ? '' : 'all ') + writeTea(table)))
+    who.table(places.at(-1))
+    assert.equal(tea.use(), answer === 'failed' ? undefined : 'take')
+    who.run(3)
+    if (answer !== 'legacy' && answer !== 'failed') {
+      assert.equal(bag.incoming.get(glass), full)
+      assert.equal(tea.target().act, 'wait')
+    }
+    if (answer === 'no') tea.match('no')
+    if (answer === 'disconnect') tea.disconnect()
+    if (answer === 'all') tea.match('all ' + writeTea(table))
+    if (answer === 'take' || answer === 'legacy') {
+      if (answer === 'legacy') assert.equal(bag.incoming.size, 0)
+      tea.match(writeTea(fresh()) + ' 1 take ' + (places.length - 1))
+      assert.equal(bag.portions(glass), full)
+    } else assert.equal(bag.portions(glass), 0)
+    assert.equal(bag.incoming.size, 0)
+  }
 })
 
 test('nobody reaches into the kitchen from outside it, or does what cannot be done', () => {

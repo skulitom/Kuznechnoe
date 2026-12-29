@@ -1736,8 +1736,9 @@ test('the host makes the tea for everybody, and guests only ask', t => {
   t.after(() => host.leave())
   host.start()
   peer.emit('open')
-  const join = () => {
+  const join = metadata => {
     const c = connection()
+    c.metadata = metadata
     peer.emit('connection', c)
     c.emit('data', 'join ' + invitation(ticket).key)
     c.emit('data', 'tea boil')
@@ -1753,6 +1754,13 @@ test('the host makes the tea for everybody, and guests only ask', t => {
   assert.deepEqual(asked, [['boil', base.x, 1], ['pour 2', base.x, 2]])
   host.tellTea('- 5 00400 2 pour 2')
   for (const c of [a, b]) assert.equal(poured(c).at(-1), 'tea - 5 00400 2 pour 2')
+  const current = join({ teaReceipts: true })
+  assert.deepEqual(poured(current), ['tea all 32 0 00000'])
+  willing = false
+  current.emit('data', 'tea take 2')
+  assert.equal(poured(current).at(-1), 'tea no')
+  assert.equal(poured(b).at(-1), 'tea - 5 00400 2 pour 2')
+  willing = true
   asked.length = 0
   for (let i = 0; i < 40; i++) a.emit('data', 'tea take 2')
   assert.ok(asked.length < 40 && asked.length > 3, 'nobody can empty the table in a blink')

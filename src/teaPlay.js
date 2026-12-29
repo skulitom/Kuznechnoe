@@ -50,6 +50,18 @@ export function teaPlay({ s, bag, hold, offBy, fits = () => true, sound = () => 
     },
   }
   let previous, previousDish, waiting = 0, last = clock(), day = s.watch?.day
+  // A guest can still use the rest of their pockets while a glass is
+  // on its way. Only the request for this place can receive that glass.
+  let taking, replies = false
+  function clearTake() {
+    taking?.release?.()
+    taking = undefined
+    waiting = 0
+  }
+  function disconnect() {
+    clearTake()
+    replies = false
+  }
 
   const here = () => s.mode === 'walk' && !s.wave && !s.binoculars && s.stairStep === flatStep && flatRoom(s.x, s.z) === 'kitchen'
   // Everybody at the table, by the place of their seat.
@@ -167,8 +179,12 @@ export function teaPlay({ s, bag, hold, offBy, fits = () => true, sound = () => 
     }
     if (act === 'take' && (foodCount(bag) >= roomFor || !fits(glass))) return 'full'
     if (!guest()) return perform({ act, place }, slot()) && act
-    if (!ask(writeDeed({ act, place }))) return
-    waiting = 1.5
+    if (act === 'take') taking = { place, release: bag.reserve(glass, full) }
+    waiting = taking && replies ? Infinity : 1.5
+    if (!ask(writeDeed({ act, place }))) {
+      clearTake()
+      return
+    }
     return act
   }
   // A friend asks, and is close enough to do it.
@@ -180,14 +196,25 @@ export function teaPlay({ s, bag, hold, offBy, fits = () => true, sound = () => 
     return at.some(p => flat(p, pose) < 2.2) && Math.abs(pose.y - hob.y) < 1.2 && perform(what, by)
   }
   function match(text) {
-    const news = readTea(text)
+    if (guest() && text === 'no') {
+      clearTake()
+      return true
+    }
+    const first = guest() && typeof text === 'string' && text.startsWith('all ')
+    const news = readTea(first ? text.slice(4) : text)
     if (!news) return false
+    if (first) replies = true
+    if (news.done?.act === 'take') {
+      const mine = news.done.by === slot()
+      if (mine && taking?.place !== news.done.place) return false
+      if (mine || !replies && taking?.place === news.done.place) clearTake()
+    }
     news.tea.cups.forEach((some, i) => { if (some && !tea.cups[i]) tea.since[i] = Infinity })
     Object.assign(tea, news.tea)
     if (news.done) show(news.done)
     else {
       tea.act = null
-      waiting = 0
+      clearTake()
     }
     return true
   }
@@ -211,6 +238,13 @@ export function teaPlay({ s, bag, hold, offBy, fits = () => true, sound = () => 
   function step(dt) {
     last = clock()
     waiting -= dt
+    if (!guest() && (taking || replies)) disconnect()
+    // Earlier hosts are silent on refusal. Free the pocket after the
+    // usual pause, but still recognise a late answer for this cup.
+    if (taking?.release && !replies && waiting <= 0) {
+      taking.release()
+      taking.release = null
+    }
     if (day !== s.watch?.day || s.food !== glass || s.foodLeft !== full || !tea.placemat) tea.spoon = Infinity
     else if (tea.addingSugar) {
       const before = tea.spoon
@@ -256,7 +290,7 @@ export function teaPlay({ s, bag, hold, offBy, fits = () => true, sound = () => 
     if (gap > .5) step(gap)
   }
   return {
-    target, use, sip, requested, match, step, row: () => writeTea(tea), fresh: reset,
+    target, use, sip, requested, match, step, disconnect, row: () => writeTea(tea), fresh: reset,
     atKettle: () => here() && !tea.act && waiting <= 0 && facingKettle(),
     status: () => {
       const found = target(), settings = tea.settings

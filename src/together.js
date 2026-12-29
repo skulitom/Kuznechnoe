@@ -783,6 +783,7 @@ export function together({ lobby, journal, bagSaved, keepSky, watch, world, s, p
       if (!party.active || next === 'connecting' || next === 'returning') {
         finder.reset()
         home().snow?.disconnect?.()
+        tea?.()?.disconnect?.()
       }
       pass = code
       // Whoever comes after the last friend has left for good does not know of any hiding.
