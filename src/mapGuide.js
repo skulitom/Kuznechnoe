@@ -1,7 +1,8 @@
 import { Search, X, Signpost, CornerDownLeft } from 'lucide'
 import { previewURL } from './assets.js'
 import { tr, english } from './language.js'
-import { searchIndex, mapScale, labelSpace } from './mapLayout.js'
+import { searchIndex, mapScale, labelSpace, matchingGifts } from './mapLayout.js'
+import { money } from './money.js'
 import './map.css'
 
 const priority = ['station', 'beach', 'town', 'rail', 'church', 'power', 'quarry', 'lake', 'pionerskaya', 'ruins', 'stone', 'vulkan', 'volkovskoye']
@@ -95,7 +96,11 @@ export function mapGuide(places, chart, icon, invalidate) {
         }
         row.querySelector('b').textContent = name(p)
         const address = p.shortRu && p.shortRu !== p.ru && !latin
-        row.querySelector('small').textContent = english || address ? p.ru : p.name
+        const [gift, more] = matchingGifts(p.id, input.value)
+        // Explore's map doubles as a price guide. The story uses a separate map.
+        row.querySelector('small').textContent = gift && !more && input.value.trim().length >= 3
+          ? tr(...gift.name) + ' · ' + money(gift.price) + tr(' в «Снова вторник»', ' in Tuesday Again')
+          : english || address ? p.ru : p.name
         list.append(row)
       }
       if (!results.length) list.textContent = tr('Ничего не найдено', 'No matches')

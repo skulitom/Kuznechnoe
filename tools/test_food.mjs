@@ -21,6 +21,8 @@ import { grocerAngle, grocerBlocked, grocerLevel, grocerPoint, inGrocer, lot, op
 import { flow } from '../src/liquid.js'
 import { sloshing, vessel } from '../src/liquidPlan.js'
 import { installMarket } from '../src/marketInterior.js'
+import { matchingGifts, searchIndex } from '../src/mapLayout.js'
+import { places } from '../src/places.js'
 import { inShop, shopBlocked } from '../src/marketPlan.js'
 import { mushroomIds } from '../src/mushroomPlan.js'
 import { partIds } from '../src/partPlan.js'
@@ -237,6 +239,20 @@ function shopper(id, saved = memory()) {
   const run = time => { for (let t = 0; t < time - 1e-9; t += .05) meals.step(.05) }
   return { s, bag, player, snow, meals, heard, tasted, run, saved, look: next => { ware = next && { id: next, price: food(next).price } } }
 }
+
+test('both names on each gift lead to precisely the shops that display it', () => {
+  const find = searchIndex(places, [])
+  const stands = { umka: shops.umka, sunshop: shops.sun, 'sweet-shop': shops.sweetShop }
+  for (const [id, gift] of Object.entries(presents)) {
+    const sellers = Object.keys(stands).filter(p =>
+      stands[p].stalls.some(shop => shop.goods.some(g => g.id === id)))
+    assert.ok(sellers.length, id)
+    for (const name of gift.name) {
+      assert.deepEqual(find(name).map(p => p.id).sort(), sellers.sort(), name)
+      for (const seller of sellers) assert.deepEqual(matchingGifts(seller, name), [gift], name)
+    }
+  }
+})
 
 test('buy the exact toy or bunch on display, keep its colour and leave its neighbours alone', t => {
   play('tuesday')

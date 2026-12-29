@@ -1082,6 +1082,14 @@ def run_and_search():
     p.locator('#mapQuery').fill('кафе')
     p.locator('#settings').focus()
     assert not p.locator('#mapResults').is_visible()
+    russian = p.locator('html').get_attribute('lang') == 'ru'
+    for query, ru, en, price in [('red truck', 'Красный грузовик', 'Red toy truck', 350),
+                                 ('синее ведерко', 'Синее ведёрко с совком', 'Blue bucket and spade', 190)]:
+        p.locator('#mapQuery').fill(query)
+        option = p.locator('#mapResults [role=option]')
+        assert option.count() == 1 and f'{ru if russian else en} · {price} ₽' in option.inner_text()
+        assert option.evaluate('row => row.scrollWidth <= row.clientWidth')
+    key('Escape')
     # Dismissing suggestions or a place must not also start a new walk.
     p.locator('#mapQuery').tap()
     p.fill('#mapQuery', 'церк')

@@ -1,5 +1,6 @@
 import { streetNames } from './language.js'
 import { openGround } from './outskirts.js'
+import { presents } from './presents.js'
 
 // Keep the first map raster and subsequent relief uploads off the software
 // WebGL queue. Detached relief canvases follow the visible map's renderer.
@@ -96,21 +97,42 @@ const aliases = {
   // Players may know what they want to do or buy before they know the shop's name.
   milka: 'милка кафе музей еда cafe museum food',
   pyaterochka: 'магазин продукты супермаркет еда store supermarket grocery groceries food',
-  sunshop: 'магазин игрушки мороженое фейерверки ракеты бенгальские огни shop toys ice cream fireworks rockets sparklers',
+  sunshop: 'магазин игрушки игрушек мишки грузовики мороженое фейерверки ракеты бенгальские огни shop toys bears trucks ice cream fireworks rockets sparklers',
   vulkan: 'верёвка удочка ледянка мяч rope fishing rod snow slider ball',
   tsentralnaya: 'эверест продукты удочка everest groceries fishing rod',
   rink: 'каток коньки турники skating ice pull-ups',
-  umka: 'умка игрушки кукла кубики мишка грузовик книги ведёрко мяч ледянка домино umka toys bear doll truck blocks bucket ball book dominoes snow slider',
-  'sweet-shop': 'цветы розы букет букеты конфеты кондитерская шарики шары roses bouquet flowers sweets candy balloons',
-  'hill-playground': 'площадка карусель горка качели балансир песочница замок playground swings slide seesaw roundabout sandpit sandcastle',
-  'gagarina-yard': 'площадка горка песочница замок рукоход playground slide sandpit sandcastle monkey bars',
+  umka: 'умка игрушки игрушек куклы кубики мишки грузовики книги ведро мяч ледянка umka toys bears dolls trucks blocks buckets pail ball books paints pencils watercolors snow slider',
+  'sweet-shop': 'цветы розы букет букеты конфеты кондитерская шарики шары roses bouquets flowers sweets candy balloons',
+  'hill-playground': 'площадка карусель горка горки качели балансир песочница замок playground swings slides seesaw roundabout sandpit sandcastle',
+  'gagarina-yard': 'площадка горка горки песочница замок рукоход playground slides sandpit sandcastle monkey bars',
   'club-bars': 'дк рукоход перекладины monkey bars climbing frame',
   'gagarina-bars': 'рукоход перекладины турники monkey bars pull-ups',
   molodyozhnaya: 'качели турники swing pull-ups',
-  'north-yard': 'площадка гаражи горка качели баскетбол кольцо playground slide swings basketball hoop',
-  'south-yard': 'площадка станция горка качели баскетбол кольцо playground slide swings basketball hoop',
+  'north-yard': 'площадка гаражи горка горки качели баскетбол кольцо playground slides swings basketball hoop',
+  'south-yard': 'площадка станция горка горки качели баскетбол кольцо playground slides swings basketball hoop',
   stadium: 'спортплощадка школа баскетбол кольцо турники basketball hoops pull-ups',
   hike: 'поход hiking',
+}
+
+// A map can open before the shops are built. Keep colours with the item
+// they describe: a red bucket and a blue truck don't make a red truck.
+const stock = { umka: [], sunshop: [], 'sweet-shop': [] }
+for (const [id, gift] of Object.entries(presents)) {
+  const entry = { gift, labels: gift.name.map(name => normalize(name).split(' ')) }
+  const { kind } = gift
+  if (kind === 'flowers' || kind === 'balloon') stock['sweet-shop'].push(entry)
+  else {
+    if (kind === 'bear' || kind === 'rings' || kind === 'truck') stock.sunshop.push(entry)
+    if (kind !== 'truck' || id === 'truck-green' || id === 'truck-blue') stock.umka.push(entry)
+  }
+}
+export function matchingGifts(id, query) {
+  if (!Object.hasOwn(stock, id) || !query) return []
+  const words = normalize(query).split(' ')
+  if (!words[0]) return []
+  // In «Кубик К» the single К is the letter printed on the block.
+  const match = label => words.every(w => label.some(part => w.length === 1 ? part === w : part.startsWith(w)))
+  return stock[id].filter(entry => entry.labels.some(match)).map(entry => entry.gift)
 }
 
 export function searchIndex(places, streets) {
@@ -123,7 +145,8 @@ export function searchIndex(places, streets) {
   return query => {
     const q = normalize(query)
     const words = q.split(' ')
-    const matches = items.filter(({ terms }) => words.every(w => terms.includes(w)))
+    const matches = items.filter(({ item, terms }) => words.every(w => terms.includes(w)) ||
+      matchingGifts(item.id, q).length)
     const rank = ({ names, terms }) => names.includes(q) ? 0 : names.some(n => n.startsWith(q)) ? 1 :
       terms.includes(' ' + q) ? 2 : 3
     return matches.sort((a, b) => rank(a) - rank(b) ||
