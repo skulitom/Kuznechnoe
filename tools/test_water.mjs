@@ -256,15 +256,15 @@ test('every sound of the water exists, is soft on top and goes round without a c
   assert.ok(['valve', 'shut', 'lid', 'flush'].every(kind => forageSounds.includes(kind)))
   for (const kind of runs) {
     const run = runningWave(kind)
-    // Leave opportunities to pause during filtering and between impacts on
-    // the steel sink. Actual CPU time per step is checked by test:timing.
+    // Leave opportunities to pause during filtering, between groups of bubbles
+    // and between impacts on the steel sink. test:timing measures CPU time.
     let next = run.next(), pauses = 0
     while (!next.done) {
       pauses++
       next = run.next()
     }
     const wave = next.value
-    assert.ok(pauses >= (kind === 'sink' ? 40 : 20) * wave.length / runRate, `${kind} only paused ${pauses} times`)
+    assert.ok(pauses >= (kind === 'sink' ? 70 : 40) * wave.length / runRate, `${kind} only paused ${pauses} times`)
     let sum = 0, peak = 0, top = 0, step = 0
     for (let i = 0; i < wave.length; i++) {
       const jump = Math.abs(wave[i] - wave[i ? i - 1 : wave.length - 1])

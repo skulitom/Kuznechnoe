@@ -43,8 +43,11 @@ export function* runningWave(kind) {
   }
   for (let part = 0; part < parts; part++) {
     const at = (part * (long - 0.1)) / parts, length = (long - 0.1) / parts
-    yield
-    bubbles(wave, rate, random, { at, length, count: round(air[0] * length), low: air[1], high: air[2], level: air[3] })
+    // The first group can take a whole frame while the browser warms up.
+    for (let left = round(air[0] * length); left > 0; left -= 5) {
+      yield
+      bubbles(wave, rate, random, { at, length, count: min(5, left), low: air[1], high: air[2], level: air[3] })
+    }
     yield
     grains(wave, rate, random, { at, length, count: round(drops[0] * length), low: drops[1], high: drops[2], level: drops[3], decay: 520 })
     if (steel) for (let i = 0; i < steel[0] * length; i++) {
