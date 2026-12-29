@@ -166,7 +166,8 @@ export function controlSheet({ icon, touch, mode, pad = false, tale = false, map
           'Pick a seat or the slide ladder. Push the stick forward to pump, back to brake or sideways to spin. From the ground, give a friend a push.')
         : tr('Нажмите E у сиденья или лестницы горки. W — раскачиваться, S — тормозить, A/D — крутить карусель. E — слезть. С земли нажмите E у занятых качелей, чтобы подтолкнуть друга.',
           'Press E by a seat or slide ladder. Hold W to pump, S to brake or A/D to spin. E gets you off. Stand by an occupied swing and press E to give a friend a push.'),
-      tr('На пляже Окунёвки есть турник: повисните и подтягивайтесь. Сделайте шаг, чтобы отпустить.', 'There are pull-up bars on Okunovka beach. Hang on and pull yourself up, then take a step to let go.'),
+      tr('Подтягивайтесь на турниках на Молодёжной и на пляже Окунёвки. Во дворе на Гагарина можно пройти по рукоходу. Перехватывайте перекладины по одной или двигайтесь вперёд.',
+        'Do pull-ups on Molodyozhnaya or at Okunovka beach. Cross the monkey bars on Gagarina one rung at a time or hold forward.'),
       tr('В посёлке спрятаны три баллончика краски.', 'Three cans of spray paint are hidden around town.'),
     ]],
     ['home', tr('Дома', 'At home'), 'home-tea', 'tap', [

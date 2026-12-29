@@ -130,6 +130,10 @@ export const slats = [side(2, 0), side(2, 1)]
 export const meshHigh = 2.9
 // Pull-up bars, a swing frame and a concrete bin: [x, z, turn].
 export const bars = [979.6, -293.6, 1.19], swing = [975.4, -284.4, 1.19], bin = [989.2, -294.4]
+export const pullBars = {
+  at: bars.slice(0, 2), angle: bars[2],
+  rails: [{ from: -1.9, to: 0, height: 2.3 }, { from: 0, to: 1.9, height: 1.95 }],
+}
 
 // The open meadow rises to old granite and the garden plots at the edge of the wood.
 export const meadow = [
@@ -235,6 +239,7 @@ export function streetObstacles() {
   for (const path of [...mesh, slats, ...schoolFence, ...plotFences]) for (let i = 1; i < path.length; i++) wall(path[i - 1], path[i], undefined)
   wall(...gate, undefined)
   list.push({ ring: square(bin[0], bin[1], .4), height: .7 })
+  list.push({ ring: square(bars[0], bars[1], .07) })
   for (const [x, z, a, half] of [[...bars, 1.9], [...swing, 1.6]]) for (const side of [-1, 1])
     list.push({ ring: square(x + side * half * Math.cos(a), z + side * half * Math.sin(a), .07) })
   {

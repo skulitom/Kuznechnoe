@@ -8,7 +8,7 @@ import { blot, roadFurniture, rutPool, spread, zebraBars } from './roadFurniture
 import {
   molodyozhnaya, roadWidth, half, streetLength, spot, along, beside, asphaltFrom, puddles, kerbs, schoolMouth, gravelMouth, corner, flush, dirtMouths, pavements, railings, railPanel, zebras,
   bump, lamps, topped, poplars, thicket, willow, hedge, roses, gapPath, wicketPath, playground, apron as gravelApron, patch, mesh, slats, meshHigh,
-  bars, swing, bin, meadow, trails, trailWidths, trailEdge, rocks, meadowTrees, greenhouse, plotFences, gate, wicket, gateHigh, schoolFence, fenceHigh, driveLamp,
+  bars, pullBars, swing, bin, meadow, trails, trailWidths, trailEdge, rocks, meadowTrees, greenhouse, plotFences, gate, wicket, gateHigh, schoolFence, fenceHigh, driveLamp,
   onMeadow, trodden,
 } from './molodyozhnayaPlan.js'
 
@@ -191,8 +191,8 @@ export function molodyozhnayaStreet({ H, V, frame, rod, cable, solid, apron, bou
   {
     const pull = frame(bars[0], H(bars[0], bars[1]), bars[1], bars[2]), blue = 0x3e6a93
     for (const u of [-1.9, 0, 1.9]) post(pull, u, 2.35, .045, blue)
-    rod(pull.local(-1.9, 2.3, 0), pull.local(0, 2.3, 0), .024, blue)
-    rod(pull.local(0, 1.95, 0), pull.local(1.9, 1.95, 0), .024, blue)
+    for (const { from, to, height } of pullBars.rails)
+      rod(pull.local(from, height, 0), pull.local(to, height, 0), .024, blue)
     const hang = frame(swing[0], H(swing[0], swing[1]), swing[1], swing[2]), green = 0x4a6f52
     for (const u of [-1.6, 1.6]) for (const w of [-.75, .75]) rod(hang.local(u, -.15, w), hang.local(u, 2.4, 0), .035, green)
     rod(hang.local(-1.6, 2.4, 0), hang.local(1.6, 2.4, 0), .038, green)

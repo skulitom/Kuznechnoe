@@ -3791,7 +3791,15 @@ function interact(expected, picked) {
     syncJump()
   } else if (kind === 'bar') {
     const hanging = !!s.hang
-    if (!player.useBar(friends.others) || hanging) return
+    if (!player.useBar(friends.others)) return
+    if (hanging) {
+      friends.moved()
+      syncJump()
+      return
+    }
+    if (s.hang?.rung) hint('rungs', lastHand() === 'keys'
+      ? tr('W / S — по перекладинам · Пробел — спрыгнуть', 'W / S move along the bars · Space drop')
+      : tr('Стик вперёд или назад — по перекладинам', 'Stick forward or back to cross the bars'), 4600, 2)
     if (s.binoculars) lowerLens()
     el('status').hidden = true
     standStill()
@@ -4187,7 +4195,9 @@ function syncDoor() {
     const name = { belay: tr('Страховать · ', 'Belay ') + who, tie: tr('Привязаться · держит ', 'Tie in · held by ') + who, untie: tr('Отвязаться', 'Untie'), rest: tr('Отпустить верёвку', 'Let go of the rope') }[belay.act]
     showOffer(name, Rope, { pose: belay.act === 'rest' ? 'release' : belay.act })
   } else if (bar) {
-    const name = s.hang ? tr('Подтянуться', 'Pull up') + (bar.count ? ' · ' + bar.count : '') : tr('Повиснуть', 'Hang on')
+    const name = !s.hang ? tr('Повиснуть', 'Hang on')
+      : bar.rung ? bar.rung.end ? tr('Спрыгнуть', 'Drop down') : tr('Перехватить', 'Next rung')
+        : tr('Подтянуться', 'Pull up') + (bar.count ? ' · ' + bar.count : '')
     showOffer(name, BicepsFlexed, { pose: s.hang ? 'pull' : 'jump' })
   } else if (edge) {
     const name = tr('Слезть', 'Climb down')
@@ -6863,7 +6873,7 @@ async function start(resumeView, intent, lobby) {
               openShop: { inside: !player.onRoof && shopAt(x, z)?.title[1] || null, doors: (shopAt(x, z)?.doors ?? []).map(({ name }) => s[name + 'Swing'] || 0), action: shopDoors.action(s) || null },
               seated: !!s.seat,
               lying: !!s.seat?.lying,
-              pullUps: s.hang ? { count: s.hang.count, lift: s.hang.lift } : null,
+              pullUps: s.hang ? { count: s.hang.count, lift: s.hang.lift, rung: s.hang.rung?.i } : null,
               canHang: !world.cats.petting && !!player.barAction(friends.others),
               canSit: !world.cats.petting && !canReadMap() && !!player.seatAction(friends.others),
               swimming: s.swimming,

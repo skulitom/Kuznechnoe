@@ -1,3 +1,4 @@
+import { rungReach } from './monkeyBars.js'
 import { walkers } from './partyPlayers.js'
 
 const { sin, cos, hypot, abs, min, max, PI } = Math
@@ -94,5 +95,8 @@ export function advancePull(hang, dt) {
 // Both hands on the bar, from the left one to the right one.
 export function handsOnBar({ x, y, z, yaw }, spread = handSpread) {
   const fx = -sin(yaw), fz = -cos(yaw)
-  return [-1, 1].map(side => ({ side, x: x + fx * barAhead - fz * spread * side, y, z: z + fz * barAhead + fx * spread * side }))
+  return [-1, 1].map(side => {
+    const { ahead = barAhead, drop = 0 } = rungReach({ x, z }, yaw, side) ?? {}
+    return { side, x: x + fx * ahead - fz * spread * side, y: y - drop, z: z + fz * ahead + fx * spread * side }
+  })
 }

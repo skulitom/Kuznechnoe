@@ -8,7 +8,8 @@ import { armRecovery, climbingEffort, gripFactor } from './remedy.js'
 import { shopId as marketId, lid as marketLid, shopBlocked, shopCoords, doorPlanes, inShop } from './marketPlan.js'
 import { hatch } from './pioneerGreen.js'
 import { pionerskaya, streetObstacles } from './pionerskayaPlan.js'
-import { molodyozhnaya, streetObstacles as youthObstacles } from './molodyozhnayaPlan.js'
+import { crossRung, grabRung, nextRung } from './monkeyBars.js'
+import { molodyozhnaya, pullBars, streetObstacles as youthObstacles } from './molodyozhnayaPlan.js'
 import { yubileynaya, yubileynayaObstacles } from './yubileynayaPlan.js'
 import { basin, potRings } from './fountainPlan.js'
 import { novBuildings, yardFences } from './novYards.js'
@@ -304,7 +305,8 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
   if (hasSun) for (const p of shopObstacles()) index(p)
   if (data.roads?.some(([, , , name]) => name === pionerskaya)) for (const item of streetObstacles()) index(item)
   if (data.buildings.some(([id]) => id === towerId)) for (const item of towerObstacles()) index(item)
-  if (data.roads?.some(([, , , name]) => name === molodyozhnaya)) for (const item of youthObstacles()) index(item)
+  const sportsGround = data.roads?.some(([, , , name]) => name === molodyozhnaya)
+  if (sportsGround) for (const item of youthObstacles()) index(item)
   if (data.roads?.some(([, , , name]) => name === yubileynaya)) for (const item of yubileynayaObstacles()) index(item)
   const hasStadium = data.buildings.some(([id]) => id === schoolId)
   if (hasStadium) for (const barrier of [...stadiumObstacles(), ...schoolFrontObstacles(terrain)]) index(barrier)
@@ -351,7 +353,10 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     }
     return low
   }
-  const bars = data.beach ? barRows(terrain ?? (() => 0)) : []
+  const barBase = terrain ?? (() => 0)
+  const bars = data.beach ? barRows(barBase) : []
+  if (sportsGround) bars.push(...barRows(barBase, pullBars))
+  const monkeyBars = data.buildings.some(([id]) => id === 60382270)
   for (const p of beach.obstacles) index(p)
   if (terrain) for (const rail of galleryRails(terrain(mast.x, mast.z))) index(rail)
   const powerFence = powerBoundary(data)
@@ -1089,8 +1094,12 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     if (s.seatMotion) s.seatMotion.time = .32
   }
   function barAction(other) {
-    if (!bars.length || grip || s.climb || vy || s.onShoulders || Number.isFinite(roofY)) return
-    return findBar(bars, s, surface, other)
+    if (grip || s.climb || vy || s.onShoulders || Number.isFinite(roofY)) return
+    if (monkeyBars && s.mode === 'walk' && !s.target && !s.seat && !s.hang && !s.jump && !s.swimming && !s.wading && !s.onIce) {
+      const rung = grabRung(s, surface, barBase, other)
+      if (rung) return rung
+    }
+    if (bars.length) return findBar(bars, s, surface, other)
   }
   function hangOn(hang) {
     s.jump = Math.max(0, hangFeet(hang) - surface(s.x, s.z))
@@ -1099,7 +1108,10 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
   // Take hold of the bar, or pull up when already hanging from it.
   function useBar(other) {
     if (s.hang) {
-      startPull(s.hang)
+      if (s.hang.rung) {
+        if (s.hang.rung.end) letGo()
+        else return nextRung(s.hang, other)
+      } else startPull(s.hang)
       return true
     }
     const hang = barAction(other)
@@ -1109,7 +1121,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       s.x = hang.x
       s.z = hang.z
       s.yaw = hang.yaw
-      s.pitch = 0
+      s.pitch = hang.rung ? -.72 : 0
       s.hang = hang
       hangOn(hang)
     })
@@ -1744,6 +1756,16 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       toggleSeat()
     }
     if (s.hang) {
+      if (s.hang.rung && !crouch && Math.abs(right) < Math.max(.48, Math.abs(back))) {
+        if (Math.abs(back) > .28 && !s.seatMotion) nextRung(s.hang, others, back < 0 ? 1 : -1)
+        if (crossRung(s.hang, dt, surface)) {
+          s.x = s.hang.x
+          s.z = s.hang.z
+          hangOn(s.hang)
+          changed = true
+        }
+        return changed
+      }
       if (Math.hypot(right, back) < 0.1 && !crouch) {
         if (advancePull(s.hang, dt)) {
           hangOn(s.hang)

@@ -1,3 +1,4 @@
+import { frameBars, spacing, barHeight } from './monkeyBars.js'
 import { Color } from 'three'
 import { site } from './allotmentPlan.js'
 import { courtPlay, courtSlide, slideLandings } from './playgroundPlan.js'
@@ -9,7 +10,6 @@ import { forkRim } from './gagarinaFork.js'
 // The mapped triangle is bounded by ways 60382273 and 1302596845
 // and the drive to 5A. The play equipment is estimated from overhead.
 const { slide, sandpit } = courtPlay
-const frameBars = [984.67, -52.82, 0.362]
 export const bench = [981.72, -48.47, -1.205]
 const fence = [1031.91, -60.12, -2.782]
 export const courtParked = [
@@ -423,7 +423,7 @@ export function gagarinaCourt({
       rod(local(u, y, -0.535), local(u, y, 0.535), 0.017, metal)
       rod(local(u, y, -0.431), local(u, y, 0.431), 0.023, paint)
     }
-    for (let j = 0; j <= 10; j++) grip(-1.41 + j * 0.282, 1.978, amber)
+    for (let j = -5; j <= 5; j++) grip(j * spacing, barHeight, amber)
     for (let j = 1; j <= 5; j++) grip(-1.427, 0.315 * j, green)
   }
   {

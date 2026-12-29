@@ -35,6 +35,7 @@ import { crackerKinds } from './crackerPlan.js'
 import { confettiDots } from './confettiDots.js'
 import { sparklerModel } from './sparklerView.js'
 import { shoulderHeight, under } from './dive.js'
+import { rungReach } from './monkeyBars.js'
 import { barAhead, hangDrop, pullHeight } from './pullUpBar.js'
 import { armAngle, legAngle, soles } from './angelPlan.js'
 import { trainers } from './garments.js'
@@ -1122,12 +1123,13 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
   // Hang from a bar with both hands. `bar` is its height above the soles and
   // `lift` goes from straight arms to the chin over the bar. The figure's arms
   // are a little short, so the body follows the hands.
-  function hangFrom(bar, lift) {
+  function hangFrom(bar, lift, heading) {
     chest.rotation.x = -.05
     hips.position.y = bar - .55 + .43 * lift - .499 - chest.position.y
     hips.position.z = .2 - barAhead
     for (const limb of limbs) {
-      target.set(limb.side * .26, bar - hips.position.y - chest.position.y, -.2).applyAxisAngle(across, .05)
+      const { ahead = barAhead, drop = 0 } = rungReach(root.position, heading, limb.side) ?? {}
+      target.set(limb.side * .26, bar - drop - hips.position.y - chest.position.y, -ahead - hips.position.z).applyAxisAngle(across, .05)
       reachFor(limb, target, aside.set(limb.side * .7, -1, .15))
     }
   }
@@ -1844,7 +1846,7 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
     }
     if (p.hang) {
       const bar = p.y + p.hang[0] - pos.y
-      hangFrom(bar, T.MathUtils.clamp((hangDrop + 1.77 - p.crouch - bar) / pullHeight, 0, 1))
+      hangFrom(bar, T.MathUtils.clamp((hangDrop + 1.77 - p.crouch - bar) / pullHeight, 0, 1), p.hang[1])
       for (const { leg, shin, foot } of limbs) {
         leg.rotation.x = .1 + bend
         shin.rotation.x = -.24 - bend * 2
