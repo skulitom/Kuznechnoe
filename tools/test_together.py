@@ -1253,14 +1253,37 @@ def music_walk():
 
 
 def sledding_walk():
-    """Ride down a hill on one sled, and then in a train, on a computer and a phone."""
+    """Use --sledding to ride a sled and two discs. Add --pocket-disc to join with E."""
     pages = []
     top, behind = '61.114797541,29.879224346,231.08', '61.114803460,29.879239506,231.08'
     def riding(page):
         return state(page)['sledding']['riding']
-    def close(far):
-        here, there = state(host), state(guest)
-        assert dist(here, there) < far, (here['x'], here['z'], there['x'], there['z'])
+    def close(driver, passenger, far):
+        # Reading the other profile can take several frames downhill.
+        # Bracket its position with the driver's path during that read.
+        first, rider, last = state(driver), state(passenger), state(driver)
+        dx, dz = last['x'] - first['x'], last['z'] - first['z']
+        x, z = rider['x'] - first['x'], rider['z'] - first['z']
+        along = (x * dx + z * dz) / (dx * dx + dz * dz) if dx or dz else 0
+        t = min(1, max(0, along))
+        gap = math.hypot(x - t * dx, z - t * dz)
+        assert gap < far, (gap, x, z, dx, dz)
+        # Check the actual seat and the length of the grip in each scene.
+        for scene, driving in ((first, True), (rider, False), (last, True)):
+            ride, sleds = scene['sledding']['riding'], scene['sledding']['sleds']
+            assert ride['own'] == driving, ride
+            if driving and not ride['disc']:
+                continue
+            other = next(p for p in sleds if p['key'] != 'me' and p['ridden'])
+            lead, tail = (next(p for p in sleds if p['key'] == 'me'), other) if driving else (other, scene)
+            offset = .16 if ride['disc'] else .37
+            x = tail['x'] - lead['x'] - offset * math.sin(lead['yaw'])
+            z = tail['z'] - lead['z'] - offset * math.cos(lead['yaw'])
+            reach = math.hypot(x, z)
+            if ride['disc']:
+                assert abs(reach - .43) < .01, (ride, reach)
+            else:
+                assert reach < .01, (ride, reach)
     try:
         season = '?season=winter&time=daytime&sky=clear'
         host = open_game(base + season + '#walk=' + top + ',10,66', bag='{"food":{"ledyanka":1,"sanki":1}}')
@@ -1291,7 +1314,7 @@ def sledding_walk():
         shot(guest, 'sledding-behind')
         host.mouse.click(560, 320)
         until(guest, "s.sledding.riding.speed>2.5")
-        close(1.2)
+        close(host, guest, 1.2)
         shot(guest, 'sledding-ride')
         # Whoever sits behind can stop it.
         guest.keyboard.down('s')
@@ -1314,17 +1337,25 @@ def sledding_walk():
         guest.touchscreen.tap(200, 330)
         until(guest, "s.sledding.riding?.disc && s.sledding.riding.own")
         host.evaluate("location.hash='walk=" + behind + ",23,66'")
-        for n in range(4):
-            if 'Прицепиться сзади' in host.locator('#shopDoor').inner_text():
-                break
-            take(host, 'ledyanka')
-            host.wait_for_timeout(400)
-        assert 'Прицепиться сзади' in host.locator('#shopDoor').inner_text()
-        host.mouse.click(560, 320)
+        # E can offer the disc while it is still in a pocket. A mouse
+        # click uses the item in hand, which may still be the wooden sled.
+        pocket = '--pocket-disc' in sys.argv
+        if pocket:
+            until(host, "s.phone.held==='sanki'")
+        else:
+            if state(host)['phone']['held'] != 'ledyanka':
+                take(host, 'ledyanka')
+            until(host, "s.phone.held==='ledyanka'")
+        host.wait_for_function("document.querySelector('#shopDoor:not([hidden])')?.innerText.includes('Прицепиться сзади')")
+        if pocket:
+            host.keyboard.press('e')
+        else:
+            host.mouse.click(560, 320)
+        until(host, "s.phone.held==='ledyanka' && s.sledding.riding?.disc && !s.sledding.riding.own")
         until(guest, "s.sledding.train.length===1")
         guest.touchscreen.tap(200, 330)
         until(host, "s.sledding.riding.speed>2.5 && !s.sledding.riding.own")
-        close(1.5)
+        close(guest, host, 1.5)
         shot(host, 'sledding-train')
         host.mouse.click(560, 320)
         until(host, "s.sledding.riding.own")
