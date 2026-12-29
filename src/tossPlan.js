@@ -5,6 +5,7 @@ import { canIds, isCan } from './sprayPlan.js'
 import { crackerIds, isCracker } from './crackerPlan.js'
 import { findIds, isFind } from './foragePlan.js'
 import { food, isFood } from './foodPlan.js'
+import { blocks } from './presents.js'
 import { isSkewer } from './firePlan.js'
 import { isGlass } from './glassPlan.js'
 import { puffs } from './dandelion.js'
@@ -55,7 +56,7 @@ const names = {
 }
 export const askFor = id => isFood(id) ? food(id).ask : isCan(id) ? ['баллончик', 'spray can'] : names[id] ?? names.rockets
 
-const trim = n => Math.round(n * 100) / 100
+const trim = (n, scale = 100) => Math.round(n * scale) / scale
 // In all legs of a throw together, so that it fits in a message: eight arcs, or more slides.
 export const mostNumbers = 56
 
@@ -70,10 +71,13 @@ export function writeThing(thing) {
   return text.length < 410 ? text : write(thing, 10)
 }
 function write({ x, y, z, k, n, r, dial, t, a, s, w, b, g, by, to, legs }, fine) {
+  // Each letter snaps to the previous one. Centimetre rounding builds up
+  // across a diagonal word until the next letter misses its place.
+  const scale = blocks[k] ? 1000 : 100
+  let X = trim(x, scale), Z = trim(z, scale)
   // Keep the rounded position on the same side of a sloping edge.
-  let X = trim(x), Z = trim(z)
   if (story() && !openGround(X, Z) && openGround(x, z)) {
-    const nearX = trim(X + Math.sign(x - X) * .01), nearZ = trim(Z + Math.sign(z - Z) * .01)
+    const nearX = trim(X + Math.sign(x - X) / scale, scale), nearZ = trim(Z + Math.sign(z - Z) / scale, scale)
     if (openGround(nearX, Z)) X = nearX
     else if (openGround(X, nearZ)) Z = nearZ
     else [X, Z] = [nearX, nearZ]

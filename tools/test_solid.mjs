@@ -100,6 +100,23 @@ test('placed letters face the reader, line up and stack through the shared drop 
   assert.deepEqual(through(items()), [])
 })
 
+test('an eight-letter row on the diagonal stays straight through the shared item messages', () => {
+  const { look, put, items } = thrower()
+  const a = Math.PI / 4, word = ['block-u', 'block-m', 'block-k', 'block-a', 'block-b', 'block-yo', 'block-zh', 'block-ya']
+  for (const [i, letter] of word.entries()) {
+    const side = i ? .08 * i + .012 : 0
+    look(-.52 + side * Math.cos(a), -.52 - side * Math.sin(a))
+    assert.equal(put(letter), letter)
+  }
+  const [start] = items()
+  for (const [i, b] of items().entries()) {
+    assert.equal(b.y, 0)
+    assert.equal(b.a, start.a)
+    assert.ok(Math.hypot(b.x - start.x - i * .08 * Math.cos(start.a), b.z - start.z + i * .08 * Math.sin(start.a)) < .005)
+  }
+  assert.deepEqual(through(items()), [])
+})
+
 test('what is put on a thing that you look at stands on it, up to a tower', () => {
   const { put, look, items, s, take, toss } = thrower()
   look(0, -.9)
