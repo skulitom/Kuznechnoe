@@ -123,16 +123,50 @@ test('only the returning player is asked again and the original deadline stands'
   assert.deepEqual(host.ends, [['late', 2, true]])
 })
 
-for (const strict of [false, true]) test(`four hundred things reach whoever joins, ${strict ? 'through a server' : 'over a direct link'}`, async () => {
+function pair(strict) {
   const net = internet(), player = { surface: () => 10, climbing: false, onRoof: false }
   if (strict) for (const name of ['host', 'guest']) net.strict.add(name)
   const page = (name, x) => {
-    const { Peer, Socket } = net.on(name), me = {}, s = { mode: 'walk', x, z: 0, yaw: 0, pitch: 0, crouch: 0, immersion: 0, jump: 0 }
-    me.party = walkParty({ makePeer: (id, pass, lead) => walkPeer(Peer, id, pass, { Socket, ...lead }), clock: () => performance.now(), sample: () => position(s, player), receive() {},
+    const { Peer, Socket } = net.on(name), me = { words: [] }, s = { mode: 'walk', x, z: 0, yaw: 0, pitch: 0, crouch: 0, immersion: 0, jump: 0 }
+    me.party = walkParty({ makePeer: (id, pass, lead) => walkPeer(Peer, id, pass, { Socket, ...lead }), clock: () => performance.now(), sample: () => position(s, player),
+      receive() { me.joined = true }, onDawn(word) { me.words.push(word) },
       changed(state, code) { Object.assign(me, { state, code: code ?? me.code }) } })
     return me
   }
-  const host = page('host', 0), guest = page('guest', 5)
+  return { net, host: page('host', 0), guest: page('guest', 5) }
+}
+
+for (const strict of [false, true]) test(`late answers cannot settle the next morning vote, ${strict ? 'through a server' : 'over a direct link'}`, async () => {
+  const { net, host, guest } = pair(strict)
+  try {
+    host.party.start()
+    await until(() => host.code)
+    guest.party.start(host.code)
+    await until(() => host.joined && guest.joined)
+    for (const [old, next] of [['yes', 'no'], ['no', 'yes']]) {
+      host.words.length = guest.words.length = 0
+      host.party.tellDawn('ask 0')
+      await until(() => guest.words.length)
+      assert.ok(guest.party.askDawn(old))
+      // Cancel and ask again while the answer is still on its way.
+      host.party.tellDawn('off 0')
+      host.party.tellDawn('ask 0', 1)
+      await until(() => guest.words.length === 3)
+      assert.ok(guest.party.askDawn(next))
+      await until(() => host.words.includes(next))
+      assert.deepEqual(host.words, [next])
+      host.party.tellDawn('off 0')
+      await until(() => guest.words.length === 4)
+    }
+  } finally {
+    guest.party.leave()
+    host.party.leave()
+    net.close()
+  }
+})
+
+for (const strict of [false, true]) test(`four hundred things reach whoever joins, ${strict ? 'through a server' : 'over a direct link'}`, async () => {
+  const { net, host, guest } = pair(strict)
   try {
     host.party.layOut(Array.from({ length: 450 }, (_, i) => JSON.stringify({ x: i / 10, y: 10, z: 3, k: 'sticks', n: 1, a: 0, s: i })))
     assert.equal(host.party.drops.size, 400)

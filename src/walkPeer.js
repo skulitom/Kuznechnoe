@@ -155,7 +155,7 @@ export function walkPeer(Peer, id, pass, { page = '', Socket, urls, speed = 1, t
     if (fresh) {
       link = begin(k, meta && typeof meta === 'object' ? { me: meta.me, slot: meta.slot, face: meta.face,
         deedReceipts: meta.deedReceipts === true, snowReceipts: meta.snowReceipts === true,
-        teaReceipts: meta.teaReceipts === true, pickups: meta.pickups === true } : {})
+        teaReceipts: meta.teaReceipts === true, pickups: meta.pickups === true, dawnRounds: meta.dawnRounds === true } : {})
       link.src = src
       // Like the group announcement, the private backup must be ready
       // before the last click. A closing tab may run no more async work.

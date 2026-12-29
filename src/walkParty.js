@@ -515,6 +515,7 @@ function readHandoff(text, show) {
 }
 const inReach = (a, b) => a && b && a.busy !== 'away' && b.busy !== 'away' &&
   Math.hypot(a.x - b.x, a.z - b.z) <= palReach && Math.abs(a.y - b.y) <= 1.1
+const dawnMessage = (word, round) => 'dawn ' + word + (round ? ' #' + round : '')
 
 // Guests only connect to the host. The host assigns slots, validates each
 // message and relays it to the rest of the group without echoing the sender.
@@ -531,6 +532,7 @@ export function walkParty(game) {
   let { makePeer } = game
   let loading = !!initialLobby
   let room = null
+  let dawnRound = 0
   // The number of whoever is at this place. Places are only for the wire.
   const number = place => room?.faces[place] ?? place
   // Solo drops stay with this world when hosting. Visiting another world
@@ -1358,18 +1360,29 @@ export function walkParty(game) {
         // A new morning for the whole town, see dawn.js. Friends ask for it, agree or refuse, and
         // the host says who asks, who would rather not, and when it comes.
         if (data.startsWith('dawn ')) {
-          const [, word, who] = link.ready && /^dawn ([a-z]{2,4})(?: ([0-3]))?$/.exec(data) || []
+          const [, word, who, round] = link.ready && /^dawn ([a-z]{2,4})(?: ([0-3]))?(?: #([1-9]\d{0,8}))?$/.exec(data) || []
           if (word === 'auto') {
-            if (!host && game.onWatch && who === undefined) game.onDawn?.(word)
+            if (!host && game.onWatch && who === undefined && !round) {
+              link.dawn = undefined
+              game.onDawn?.(word)
+            }
             return
           }
           if (!word || !(host ? ['ask', 'yes', 'no'] : ['ask', 'no', 'late', 'off', 'now']).includes(word)) return
           if (host) {
+            // The previous answer may still be in flight when a new question
+            // opens. Before seeing a number a guest can still ask or cancel
+            // their own request, but cannot vote on somebody else's.
+            const initiating = !round && (word === 'ask' || word === 'no' && link.asked)
+            if (round !== link.dawn && !initiating) return
             const now = Date.now()
             link.wishes = Math.min(4, (link.wishes ?? 4) + (now - (link.wishedAt ?? now)) / 5000)
             link.wishedAt = now
             if (link.wishes < 1) return
             link.wishes--
+          } else {
+            if (round && (word !== 'ask' || who === undefined)) return
+            link.dawn = round
           }
           game.onDawn?.(word, host ? number(link.id) : who === undefined ? undefined : +who)
           return
@@ -1960,7 +1973,7 @@ export function walkParty(game) {
       r.started = Date.now()
       // Says who is coming back. The invite itself is checked afterwards.
       r.conn = peer.connect(pass.id, { serialization: 'raw', reliable: true, metadata: { me: r.me, slot: r.slot,
-        deedReceipts: true, snowReceipts: true, teaReceipts: true, pickups: true, ...(r.back && { face: number(r.slot) }) } })
+        deedReceipts: true, snowReceipts: true, teaReceipts: true, pickups: true, dawnRounds: true, ...(r.back && { face: number(r.slot) }) } })
       old?.close()
       attach(r.conn, peer)
     }
@@ -2164,11 +2177,17 @@ export function walkParty(game) {
       broadcast('doors ' + game.doorsNow(), 0, true)
       room.doorsAt = Date.now() + settled
     },
-    askDawn: word => !!room && !room.host && request('dawn ' + word, true),
+    askDawn: word => !!room && !room.host && request(dawnMessage(word, room.links.get(0)?.dawn), true),
     tellDawn(word, to) {
       if (!room?.host) return
-      if (to === undefined) broadcast('dawn ' + word, 0, true)
-      else sendTo('dawn ' + word, to)
+      const round = word.startsWith('ask ') ? String(++dawnRound) : undefined
+      for (const link of room.links.values()) {
+        if (!link.ready || !link.conn.open || to !== undefined && number(link.id) !== to) continue
+        // Earlier editions understand only the original unnumbered question.
+        link.dawn = link.conn.metadata?.dawnRounds === true ? round : undefined
+        link.asked = word === 'ask ' + number(link.id)
+        link.conn.send(dawnMessage(word, link.dawn))
+      }
     },
     layOut(texts) {
       if (!Array.isArray(texts)) return

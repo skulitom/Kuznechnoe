@@ -366,6 +366,44 @@ test('only the host can announce the time or start an automatic morning', async 
   }
 })
 
+test('morning votes still accept an earlier guest and an immediate change of mind', async () => {
+  const words = [], heard = [], legacy = []
+  const host = person({}, { onDawn(word, by) {
+    words.push([word, by])
+    if (word === 'ask') host.party.tellDawn('ask ' + by)
+  } })
+  const current = person({ x: base.x + 1 }, { onDawn: word => heard.push(word) })
+  const earlier = person({ x: base.x + 2 }, {
+    makePeer(id) {
+      const peer = makePeer(id), connect = peer.connect
+      peer.connect = (to, options) => {
+        delete options.metadata.dawnRounds
+        const channel = connect(to, options)
+        channel.on('data', message => { if (message.startsWith('dawn ')) legacy.push(message) })
+        return channel
+      }
+      return peer
+    },
+    onDawn(word) { if (word === 'ask') earlier.party.askDawn('yes') },
+  })
+  await group(host, current, earlier)
+  try {
+    host.party.tellDawn('ask 0')
+    await until(() => words.length)
+    assert.deepEqual(legacy, ['dawn ask 0'])
+    assert.deepEqual(words, [['yes', 2]])
+    host.party.tellDawn('off 0')
+    await until(() => heard.includes('off'))
+    // The cancellation leaves before the host's echo arrives.
+    assert.ok(current.party.askDawn('ask'))
+    assert.ok(current.party.askDawn('no'))
+    await until(() => words.length >= 3)
+    assert.deepEqual(words.slice(1, 3), [['ask', 1], ['no', 1]])
+  } finally {
+    for (const p of [earlier, current, host]) p.party.leave()
+  }
+})
+
 test('a guest’s equipped watch sets the shared pace until stowed or away', async t => {
   play('tuesday')
   t.after(() => play('explore'))
