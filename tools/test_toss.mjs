@@ -542,6 +542,16 @@ function rest(end) {
   return { speed: Math.hypot(x - end.x, y - end.y, z - end.z) / .02, rolled: slides.reduce((sum, [a, b]) => sum + Math.hypot(a[0] - b[0], a[2] - b[2]), 0) }
 }
 
+test('a nearly vertical rebound settles as readily as a vertical one', () => {
+  for (const lively of [false, true]) for (const vx of [0, .0001, -.002, .01]) {
+    const end = flight({ x: 0, y: 2.68, z: 0, vx, vy: -2, vz: 0 }, { ...open, lively })
+    const thing = readThing(writeThing({ ...end, k: 'myach', r: 1, s: 1 }))
+    assert.ok(thing, 'the throw fits in a shared message')
+    assert.ok(thing.time < 6)
+    assert.ok(thing.legs.every(leg => leg.length === 7), 'no slow slide across level ground')
+  }
+})
+
 test('whatever slides or rolls slows down until it lies still', () => {
   for (const lively of [false, true]) for (const snow of [false, true]) {
     const roll = (speed, more) => rest(flight(from(speed, .1), { ...open, lively, snow, ...more }))

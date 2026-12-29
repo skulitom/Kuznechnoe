@@ -55,6 +55,9 @@ function cuts(way, most) {
   }
 }
 const gain = (a, b) => (b[4] + .05) / (a[4] + .05)
+// A nearly vertical bounce can leave a trace of sideways speed. Stop
+// before the first roll step too, or three centimetres can take minutes.
+const rollingSpeed = speed => speed < .1 ? 0 : speed
 
 // Follow a throw to where it comes to rest. The whole way is worked out once,
 // by whoever throws, so everybody sees the same arcs and the same landing.
@@ -233,7 +236,7 @@ export function flight({ x, y, z, vx, vy, vz }, { surface, soil = surface, wallA
     }
     turnTo(0, 0, 0)
     // From here it slides or rolls, slower uphill and faster downhill, until friction has the better of it.
-    const track = [[x, y, z, 0, hypot(tx, tz) * (lively ? .8 : .5)]], pull = gravity * (lively || high ? .6 : 1)
+    const track = [[x, y, z, 0, rollingSpeed(hypot(tx, tz) * (lively ? .8 : .5))]], pull = gravity * (lively || high ? .6 : 1)
     let speed = track[0][4], ux = tx / (hypot(tx, tz) || 1), uz = tz / (hypot(tx, tz) || 1), age = 0, asked = 0, grip, over = false
     for (let n = 0; n < 900 && total + age < 18; n++) {
       if (n % 8 === 0 || !speed) {
@@ -268,9 +271,7 @@ export function flight({ x, y, z, vx, vy, vz }, { surface, soil = surface, wallA
       // A foot stops it.
       if (bodies.some(p => inBody(p, c, y, d))) break
       const was = speed
-      speed = sqrt(max(0, was * was - 2 * step * (grip + (lively ? .08 * was * was : 0)) - 2 * pull * max(-step, next + thick - y)))
-      // Nothing creeps the last centimetres.
-      if (speed < .1) speed = 0
+      speed = rollingSpeed(sqrt(max(0, was * was - 2 * step * (grip + (lively ? .08 * was * was : 0)) - 2 * pull * max(-step, next + thick - y))))
       age += 2 * step / (was + speed)
       x = c
       y = next + thick
