@@ -426,6 +426,69 @@ test('a pending gift holds only its remaining portions until the receipt or fina
   }
 })
 
+function wake({ exchange, bag, s }) {
+  exchange.dawn()
+  bag.nextDay(s)
+}
+
+test('yesterday’s handoff cannot deliver, return or take this morning’s chocolate', () => {
+  for (const beforeDawn of [0, 1, 2, 3]) for (const refuse of [false, true]) {
+    const { a, b, deliver, finish } = pair()
+    a.bag.buyFood('alenka', 3)
+    assert.ok(a.exchange.give(1, 'alenka'))
+    for (let i = 0; i < beforeDawn; i++) {
+      if (i === 2) b.busy = refuse
+      deliver()
+    }
+    b.busy = false
+    wake(a)
+    wake(b)
+    assert.equal(a.bag.incoming.size, 0)
+    a.bag.buyFood('alenka', 3)
+    finish()
+    assert.equal(a.load().portions('alenka'), 3)
+    assert.equal(b.load().portions('alenka'), 0)
+    assert.equal(a.gestures.length, 0)
+    assert.ok(a.exchange.give(1, 'alenka'))
+    finish()
+    assert.equal(b.load().portions('alenka'), 3)
+  }
+})
+
+test('a late refusal cannot pour yesterday’s tea into a new thermos', () => {
+  const { a, b, deliver, finish } = teaPair()
+  assert.ok(a.exchange.pour(1))
+  deliver()
+  deliver()
+  wake(b)
+  wake(a)
+  a.bag.buyFood('thermos', 1)
+  finish()
+  assert.equal(a.load().portions('thermos'), 1)
+  for (const p of [a, b]) assert.equal(p.load().portions('flask-tea'), 0)
+})
+
+test('a paid hat or money transfer still settles once across dawn, without replaying the gesture', () => {
+  for (const id of ['cap', 'roubles']) for (const collected of [false, true]) {
+    const { a, b, deliver, finish, messages } = pair()
+    if (id === 'cap') a.bag.takeHat(id, false)
+    assert.ok(a.exchange.give(1, id, 250))
+    deliver()
+    deliver()
+    const delivery = messages[0]
+    if (collected) deliver()
+    wake(a)
+    wake(b)
+    messages.push(delivery)
+    finish()
+    assert.equal(a.bag.incoming.size, 0)
+    assert.equal(a.gestures.length, 0)
+    const [from, to] = [a.load(), b.load()]
+    if (id === 'cap') assert.deepEqual([from.hats(id), to.hats(id)], collected ? [0, 1] : [1, 0])
+    else assert.deepEqual([from.roubles, to.roubles], collected ? [1000, 1500] : [1250, 1250])
+  }
+})
+
 test('a failed save on either side cannot copy or erase a gift across reloads', () => {
   for (const [id, add, amount] of [
     ['alenka', bag => bag.buyFood('alenka', 3), bag => bag.portions('alenka')],

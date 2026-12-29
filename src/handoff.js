@@ -225,14 +225,30 @@ export function handoffPlay({ s, player, bag, friends, tosses, pickedUp, changed
       else if (outgoing?.tea && bag.thermosReserved) changed(outgoing.item)
     }
   }
+  function expire() {
+    reply(incoming, 'expired')
+    incoming = null
+  }
+  // The town has actually turned overnight. An old delivery cannot enter
+  // the new bag, and a late "ready" cannot spend this morning's shopping.
+  function dawn() {
+    if (incoming) expire()
+    if (!outgoing) return
+    // Money and packed hats survive the night. A payment already made
+    // still needs its receipt, but the handoff animation belongs to yesterday.
+    if (outgoing.paid && (isCash(outgoing.item) || isHat(outgoing.item.k))) {
+      outgoing.waiting = true
+      return
+    }
+    if (!outgoing.paid && outgoing.visit === visit(outgoing.slot)) send('cancel', outgoing)
+    outgoing.release?.()
+    outgoing = null
+  }
   function step() {
     if (refund && now() >= refund.checkAt) retryRefund()
     if (!incoming && !outgoing) return
     const time = now()
-    if (incoming && (time >= incoming.until || incoming.visit !== visit(incoming.slot))) {
-      reply(incoming, 'expired')
-      incoming = null
-    }
+    if (incoming && (time >= incoming.until || incoming.visit !== visit(incoming.slot))) expire()
     if (!outgoing) return
     if (time >= outgoing.until) {
       if (!outgoing.paid && outgoing.visit === visit(outgoing.slot)) send('cancel', outgoing)
@@ -252,7 +268,7 @@ export function handoffPlay({ s, player, bag, friends, tosses, pickedUp, changed
     send('check', outgoing)
   }
   return {
-    give, pour, canPour, nearby, available, receive, step, retryRefund,
+    give, pour, canPour, nearby, available, receive, step, dawn, retryRefund,
     get active() { return friends.active && friends.awake.length > 0 },
     show(text, from, to) {
       const item = text === cash ? story() && { k: cash } : readGift(text)

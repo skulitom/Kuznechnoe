@@ -2037,6 +2037,7 @@ function nightPasses(turn, automatic, resumedDay) {
       if (modal.open) modal.close()
       letGo()
       putInHand(null)
+      handoff?.dawn()
       bag.nextDay(s)
       kitchen?.dawn()
       selection.clear()
