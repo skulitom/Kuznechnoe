@@ -46,9 +46,11 @@ export function feats({ s, player, bag, friends, fishing, sledding, campfire, ca
     for (const slot of others.keys()) if (!list.some(p => p.slot === slot)) others.delete(slot)
     for (const p of list) {
       const far = hypot(p.x - s.x, p.z - s.z), was = others.get(p.slot)
-      const parted = far > lost || !!was?.parted && hypot(p.x - was.x, p.z - was.z) < leap
+      // A new arrival can take the same slot between two looks.
+      const visit = friends.visit?.(p.slot)
+      const parted = far > lost || !!was?.parted && was.visit === visit && hypot(p.x - was.x, p.z - was.z) < leap
       if (parted && far < found) bag.unlock('reunion')
-      others.set(p.slot, { x: p.x, z: p.z, parted: parted && far >= found })
+      others.set(p.slot, { x: p.x, z: p.z, visit, parted: parted && far >= found })
     }
     if (s.onShoulders) leapt = now
     else if (s.swimming && now - leapt < 3) bag.unlock('dive')

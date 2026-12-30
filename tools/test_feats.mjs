@@ -182,6 +182,25 @@ test('friends who have lost each other have to meet on foot', () => {
   assert.ok(t.won.includes('reunion'))
 })
 
+test('a replacement in the same slot has to make their own return journey', () => {
+  const t = life()
+  let visit = {}
+  t.friends.visit = () => visit
+  const meet = distance => {
+    const x = 1000 + distance
+    t.friends.others[0] = { slot: 1, x, z: 1000, y: terrain(x, 1000) }
+    t.after()
+  }
+  for (let d = lost + 2; d >= found; d -= 2) meet(d)
+  assert.deepEqual(t.extra.status().parted, [1])
+  visit = {}
+  meet(found - 1)
+  assert.ok(!t.won.includes('reunion'))
+  assert.deepEqual(t.extra.status().parted, [])
+  for (let d = lost + 2; d >= found - 2; d -= 2) meet(d)
+  assert.ok(t.won.includes('reunion'))
+})
+
 test('a train of sleds, one fire and a jump off the shoulders', () => {
   const t = life()
   t.s.ride = { speed: 5, own: true }
