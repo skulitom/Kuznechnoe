@@ -199,7 +199,7 @@ export async function drawLater(renderer, scene, camera, queue, streets, rooms =
         for (const material of materials) {
           if (prepared.has(material)) continue
           for (const map of sheetsOf(renderer, material)) {
-            if (!map?.version || map.isVideoTexture || map.isRenderTargetTexture) continue
+            if (!uploadable(map)) continue
             if (!uploads.has(map)) uploads.set(map, upload(map))
             await uploads.get(map)
           }
@@ -315,7 +315,7 @@ export function roomAtStart({ at, reach }, { mode, x, z }, extra = 0) {
 }
 
 // Queuing a shop's programs does not upload its stock. On desktop keep
-// the shelves out of sight until drawLater sends the last strip, unless
+// the shelves out of sight until drawLater finishes the room, unless
 // somebody steps inside. The flat still opens for a walk from home.
 export function queueRoomAtStart(room, queue, { near, mode, small, flat }) {
   // Collect even the distant rooms before the street list takes their geometry.
@@ -323,9 +323,31 @@ export function queueRoomAtStart(room, queue, { near, mode, small, flat }) {
   if (!near && small) return
   // Desktop has already built these models. Link their programs behind
   // the loading screen, after the ones needed for the opening view.
-  // Sheet and buffer uploads still follow the walker in drawLater.
+  // The buffer uploads can still follow the walker in drawLater.
   for (const object of surfaces) queue.add(object, () => near ? 0 : 1)
   if (near && mode === 'walk' && (small || room.make === flat)) room.sent?.()
+}
+
+// At a shop door the first step can demand a whole sheet of goods,
+// even if drawLater has already sent a few strips. Send nearby stock
+// while loading. Leave the geometry and the decision to show it to
+// the usual queues. The flat gets its own first draw.
+export function* stockAtStart(renderer, rooms, home, start) {
+  const sent = new Set()
+  for (const room of rooms) {
+    if (room === home || !room.sent || !roomAtStart(room.make, start)) continue
+    for (const { material } of room.surfaces) for (const item of [material].flat()) {
+      for (const map of sheetsOf(renderer, item)) {
+        if (!uploadable(map) || sent.has(map)) continue
+        sent.add(map)
+        if (renderer.properties?.get(map)?.__version === map.version) continue
+        const strokes = strokesFor(map)
+        if (strokes) yield* strokes
+        yield* sendSheet(renderer, map)
+        yield
+      }
+    }
+  }
 }
 
 // Finish pending canvas work in idle slices before showing the shelves.
@@ -427,6 +449,7 @@ export function roomsAhead(rooms, prepare, reach = 120) {
 // All pictures of a material. Those that its own program asks for are known once that is made.
 const sheetsOf = ({ properties }, material) => new Set([material.map, material.emissiveMap,
   ...Object.values(properties?.get(material).uniforms ?? {}).map(({ value }) => value).filter(value => value?.isTexture)])
+const uploadable = map => map?.version && !map.isVideoTexture && !map.isRenderTargetTexture
 
 // The compiler goes through all that hangs on an object. Show it only the object.
 export const alone = object => ({ traverse: see => see(object), traverseVisible() {} })

@@ -20,7 +20,9 @@ import { heath } from '../src/heath.js'
 import { loversSites } from '../src/loversRockPlan.js'
 import { shoreClearing, shoreRock, shoreSites } from '../src/shoreRockPlan.js'
 import * as T from 'three'
-import { drawLater, queueRoomAtStart, roomAtStart, surfacesOf } from '../src/warmUp.js'
+import { drawLater, queueRoomAtStart, roomAtStart, stockAtStart, surfacesOf } from '../src/warmUp.js'
+import { paintLater } from '../src/latePaint.js'
+import { shopRoom } from '../src/shopKit.js'
 import { classicPrint } from '../src/classicPrint.js'
 import { installSunShop } from '../src/sunInterior.js'
 import { coarseIndex, distantDetail } from '../src/cellMeshes.js'
@@ -219,6 +221,65 @@ test('desktop asks for distant programs after the opening view without revealing
   requests.length = 0
   queueRoomAtStart(room, queue, { near: true, mode: 'walk', small: false })
   assert.deepEqual(requests, room.surfaces.map(mesh => [mesh, 0]))
+})
+
+test('a walk at a shop door can enter on its first frame without rushing a single strip', t => {
+  globalThis.ImageBitmap = class extends Sheet {}
+  t.after(() => { delete globalThis.ImageBitmap })
+  const gl = card(), strips = [], root = new T.Group()
+  const map = new T.Texture(new ImageBitmap(true, 1024, 2048))
+  map.needsUpdate = true
+  const { furnish, show } = shopRoom(root, inside => {
+    inside.add(new T.Mesh(new T.BoxGeometry(), new T.MeshBasicMaterial({ map })))
+  }, 55)
+  const inside = furnish(), room = { make: furnish, sent: furnish.sent, surfaces: surfacesOf([inside]) }
+  gl.texSubImage2D = (...args) => strips.push(args[5])
+  quickSheets(gl, () => true)
+  const renderer = {
+    getContext: () => gl,
+    initTexture(texture) {
+      gl.bindTexture('2d', texture)
+      send(gl, texture.image)
+      gl.bindTexture('2d', null)
+    },
+  }
+  for (const _ of stockAtStart(renderer, [room], null, { mode: 'walk', x: 1, z: 2 })) {
+    assert.equal(show(5, false), false, 'uploading does not reveal the shelves')
+  }
+  assert.deepEqual(strips, Array(8).fill(256))
+  assert.equal(show(5, true), true)
+  gl.bindTexture('2d', map)
+  assert.equal(strips.length, 8)
+})
+
+test('opening stock covers only nearby shops and sends shared paint once, after it dries', () => {
+  const make = { at: new T.Group(), reach: 60 }, start = { mode: 'walk', x: 0, z: 59 }
+  const sent = () => assert.fail('too early to show the shelves')
+  const home = { make, sent, get surfaces() { assert.fail('flat') } }
+  const away = { make: { ...make, reach: 58 }, sent, get surfaces() { assert.fail('outside reach') } }
+  const visitor = { make, get surfaces() { assert.fail('no stock') } }
+  const sheet = () => {
+    const map = new T.Texture(new Sheet(true))
+    map.needsUpdate = true
+    return map
+  }
+  const map = sheet(), ready = sheet(), extra = sheet(), material = { map, emissiveMap: ready }
+  const order = []
+  paintLater(map, (function* () { order.push('begin'); yield; order.push('dry') })())
+  const properties = { get(item) {
+    if (item === ready) return { __version: ready.version }
+    if (item === material) return { uniforms: { extra: { value: extra } } }
+    return {}
+  } }
+  const renderer = { properties, initTexture(texture) { order.push(texture); assert.ok(texture.image) } }
+  const skip = [new T.Texture(), Object.assign(sheet(), { isVideoTexture: true }), Object.assign(sheet(), { isRenderTargetTexture: true })]
+  const shop = { make, sent, surfaces: [{ material: [material, ...skip.map(map => ({ map }))] }, { material: { map } }] }
+  for (const mode of ['map', 'aerial']) assert.deepEqual([...stockAtStart(renderer, [home], null, { ...start, mode })], [])
+  const steps = stockAtStart(renderer, [home, away, visitor, shop, shop], home, start)
+  steps.next()
+  assert.deepEqual(order, ['begin'])
+  for (const _ of steps);
+  assert.deepEqual(order, ['begin', 'dry', map, extra])
 })
 
 test('a turn from the flat never interrupts the nearby shop’s stock upload', async t => {

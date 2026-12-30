@@ -156,7 +156,7 @@ import { roadIndex } from './roads.js'
 import { approaches, routePlants } from './okunovka.js'
 import { landFiles, worldPictures } from './worldAssets.js'
 import { roomLamps } from './roomLamps.js'
-import { changePrograms, drawBehind, drawFirstRoom, drawLater, drawn, firstDraws, flatAtStart, largeFacades, lightsOf, measureStreet, nearestFirst, paintRoom, prepareFacades, queueRoomAtStart, roomAtStart, roomUploads, roomsAhead, sendBuffers, sized, surfacesOf } from './warmUp.js'
+import { changePrograms, drawBehind, drawFirstRoom, drawLater, drawn, firstDraws, flatAtStart, largeFacades, lightsOf, measureStreet, nearestFirst, paintRoom, prepareFacades, queueRoomAtStart, roomAtStart, roomUploads, roomsAhead, sendBuffers, sized, stockAtStart, surfacesOf } from './warmUp.js'
 import { firstView, programQueue, visiblePrograms } from './programQueue.js'
 import { unpainted } from './latePaint.js'
 import { sightline } from './sightline.js'
@@ -1223,7 +1223,10 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
       // A linked program may still wait for its first visible pixels.
       // Cover both sides of the opening street before giving control.
       firstTurn = firstRoom || s.mode === 'walk' && !s.target
-      if (!small) await inTurns(sendBuffers(renderer, camera, streets), rest, 8)
+      if (!small) {
+        await inTurns(sendBuffers(renderer, camera, streets), rest, 8)
+        await inTurns(stockAtStart(renderer, indoors, home, s), rest, 8)
+      }
       const samples = warmDesktop ? firstDraws(renderer, scene, known) : []
       samples.push(...actions)
       // The room groups are still hidden. Give their first actual draw
