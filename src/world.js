@@ -1082,6 +1082,14 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     // street that went to the driver before them.
     const effects = [showLightning.prepare(), ...prepareWildlife(warmMist)], gestures = [], actions = []
     if (freight?.prepare) effects.push(...freight.prepare(output.prepare))
+    // A first turn out of a doorway can uncover both before the
+    // background queue reaches the street. Draw one sample of each.
+    for (const object of [field.sample, cats.streetSample()]) {
+      known.add(object)
+      output.prepare(object.material)
+      queue.add(object, () => 0)
+      actions.push(object)
+    }
     const { sheet } = grassTrail(scene).paths
     if (sheet) effects.push(sheet)
     if (!coarse) {

@@ -26,6 +26,24 @@ const H = sampler(readHeights())
 const roads = roadIndex(town.roads), tick = 1 / 30
 const far = (a, b) => Math.hypot(a.x - b.x, a.z - b.z)
 
+test('the street sample uses the outdoor coat without placing a cat in the world', () => {
+  const scene = new T.Scene(), pets = neighbourhoodCats(scene, H, roads, dice(3))
+  const old = scene.children.slice()
+  const sample = pets.streetSample()
+  assert.deepEqual(scene.children, old)
+  assert.equal(sample.parent, null)
+  assert.ok(sample.geometry.attributes.position.count <= 4)
+  const home = pets.prepareHome().getObjectByName('face')
+  const street = pets.models[0]().getObjectByName('face')
+  assert.equal(sample.material, street.material)
+  assert.equal(sample.receiveShadow, street.receiveShadow)
+  assert.ok(home.material.userData.cabin)
+  assert.ok(!sample.material.userData.cabin)
+  for (const key of ['position', 'normal', 'color', 'uv']) {
+    assert.equal(sample.geometry.attributes[key].itemSize, street.geometry.attributes[key].itemSize)
+  }
+})
+
 // Somebody a few steps from the place where one of the cats starts out.
 function meet(name, x, z, { seed = 5, land = true, ...more } = {}) {
   const home = cats.find(c => c.name === name)

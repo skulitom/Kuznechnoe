@@ -2006,6 +2006,16 @@ export function neighbourhoodCats(scene, terrain, roads, random, shy = Math.rand
     materials: all.flatMap(({ lighting }) => [lighting.material, lighting.heart]),
     locations: s => (s ? spots.filter(c => outNow(c, s)) : roaming).map(({ name, x, z }) => ({ name, x, z })),
     action, step, pet, disturb, status, draw, models, furnish, news, hear, words,
+    // The coat indoors uses the flat's lighting. Exercise the outdoor
+    // coat separately without building a second cat during loading.
+    streetSample() {
+      const geometry = new T.PlaneGeometry()
+      const colours = new Float32Array(geometry.attributes.position.count * 3).fill(1)
+      geometry.setAttribute('color', new T.BufferAttribute(colours, 3))
+      const sample = new T.Mesh(geometry, spots[0].lighting.material)
+      sample.receiveShadow = true
+      return sample
+    },
     // Only the cat who lives in the flat, without the hand or its treats.
     prepareHome() {
       if (!nyusha.root) {

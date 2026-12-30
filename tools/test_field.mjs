@@ -318,6 +318,17 @@ test('roadside grass skips the empty corners of long tiles and keeps two metres 
   assert.deepEqual(visible(-10), [false, false, true])
 })
 
+test('the loading view has a single grass tuft even when no plots have been planted', () => {
+  const scene = new T.Scene(), plan = { tufts: [], flowers: new Map() }
+  for (const small of [true, false]) {
+    const { sample, plots } = fieldView(scene, plan, { value: new T.Vector3() }, { value: 0 }, { value: 0 }, small)
+    assert.equal(plots.size, 0)
+    assert.equal(sample.visible, false)
+    assert.equal(sample.geometry.instanceCount, 1)
+    for (const key of ['root', 'arid', 'rank']) assert.equal(sample.geometry.attributes[key].count, 1)
+  }
+})
+
 test('grass switches between the same two meshes through steps and reversals', () => {
   const scene = new T.Scene(), camera = new T.PerspectiveCamera(60, 1.5, .1, 100)
   const tufts = [8, 0, 8, 1, .01, 8.5, 0, 8, .5, .5]

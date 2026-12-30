@@ -422,7 +422,7 @@ export function fieldView(scene, plan, season, overcast, breeze, small) {
     geometry.setAttribute('arid', plot.arid)
     geometry.setIndex(index)
     // Plot visibility is handled below, but Three still uses the centre
-    // for near-to-far drawing. Only the empty warm-up mesh has no plot.
+    // for near-to-far drawing. Only the loading sample has no plot.
     const centre = new T.Vector3()
     if (plot.count) centre.set((plot.i + .5) * side, plot.root.getY(0), (plot.j + .5) * side)
     geometry.boundingSphere = new T.Sphere(centre, Infinity)
@@ -434,7 +434,9 @@ export function fieldView(scene, plan, season, overcast, breeze, small) {
   }
   // The shared programs need something to draw before the first plot is there.
   const one = size => new T.InstancedBufferAttribute(new Float32Array(size), size)
-  plant({ root: one(4), rank: one(1), arid: one(1) }, full).geometry.instanceCount = 0
+  const sample = plant({ root: one(4), rank: one(1), arid: one(1) }, full)
+  sample.geometry.instanceCount = 1
+  sample.visible = false
 
   const shorten = (rows, x, z, r) => {
     let any = false
@@ -669,5 +671,5 @@ export function fieldView(scene, plan, season, overcast, breeze, small) {
     }
     showFlowers(camera, changed)
   }
-  return { draw, part, plots, most: tuftsPerPlot }
+  return { draw, part, plots, sample, most: tuftsPerPlot }
 }
