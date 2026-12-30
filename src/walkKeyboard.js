@@ -68,7 +68,10 @@ export function walkKeyboard({ s, modal, canvas, keys, tuning, hint, browser = w
     }
     if (!movement.includes(k)) return false
     e.preventDefault()
-    if (s.mode === 'walk' && k !== 'shift' && !e.repeat) keys.press(k, e.timeStamp)
+    // A held key already counts on every frame. After sitting down or
+    // losing focus, only a fresh press should start the walker again.
+    if (e.repeat) return false
+    if (s.mode === 'walk' && k !== 'shift') keys.press(k, e.timeStamp)
     else keys.add(k)
     return true
   }

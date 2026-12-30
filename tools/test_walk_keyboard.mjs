@@ -44,6 +44,26 @@ test('physical keys work across layouts and quick taps belong only to the walk',
   assert.equal(keys.sample(.05).z, 0)
 })
 
+test('auto-repeat cannot get a seated walker back up or restart a cancelled step', () => {
+  const { keyboard, keys, down, up } = setup()
+  for (const cancel of [keyboard.standStill, () => keys.stopMoving(), () => keys.clear()]) {
+    for (const [key, code] of [['ц', 'KeyW'], ['ArrowLeft', 'ArrowLeft']]) {
+      down(key, code)
+      down(key, code, { repeat: true })
+      const held = keys.sample(.05)
+      assert.equal(held.x + held.z, -1)
+      cancel()
+      down(key, code, { repeat: true })
+      assert.deepEqual(keys.sample(.05), { x: 0, z: 0, turn: 0 })
+      up(key, code)
+      down(key, code)
+      up(key, code)
+      const { x, z } = keys.sample(.05)
+      assert.equal(x + z, -.5)
+    }
+  }
+})
+
 test('stride toggles once per Shift press and only a jump consumes the Space release', () => {
   const { down, up, keys, tuning, s } = setup()
   tuning.stride = true

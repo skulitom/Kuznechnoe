@@ -4,7 +4,9 @@ export class WalkKeys extends Set {
   fresh = new Map()
 
   press(key, time) {
-    if (!this.has(key)) this.fresh.set(key, { time })
+    // Several taps can finish in one slow frame. Keep their combined
+    // duration until sample() caps it at one held step.
+    if (!this.has(key)) this.fresh.set(key, { time, duration: this.fresh.get(key)?.duration ?? 0 })
     this.add(key)
   }
 
@@ -13,7 +15,7 @@ export class WalkKeys extends Set {
     const tap = this.fresh.get(key)
     // Two events can even have the same timestamp. Allow one 60 Hz step for
     // such a tap, without stretching it over a whole slow frame.
-    if (tap) tap.duration = Math.max(1 / 60, (time - tap.time) / 1000)
+    if (tap) tap.duration += Math.max(1 / 60, (time - tap.time) / 1000)
     return true
   }
 

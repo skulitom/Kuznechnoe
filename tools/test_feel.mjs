@@ -69,6 +69,19 @@ test('a tap between frames walks and turns once, even after a long frame', () =>
   }
 })
 
+test('two quick taps share a slow frame without exceeding a held step or spilling into the next', () => {
+  const keys = new WalkKeys()
+  for (const dt of [.04, .1]) {
+    for (const key of ['w', 'j']) for (const time of [0, 50]) {
+      keys.press(key, time)
+      keys.release(key, time + 25)
+    }
+    const amount = Math.min(1, .05 / dt)
+    assert.deepEqual(keys.sample(dt), { x: 0, z: -amount, turn: amount })
+    assert.deepEqual(keys.sample(dt), { x: 0, z: 0, turn: 0 })
+  }
+})
+
 test('held keys stop on release and shorter taps take their share of the frame', () => {
   const keys = new WalkKeys()
   keys.press('arrowright', 10)
