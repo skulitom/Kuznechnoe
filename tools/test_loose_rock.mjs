@@ -122,6 +122,35 @@ test('friends see the same stones, worked out from where the hands are, and hear
   assert.equal(mine.rock.stones.length, 0)
 })
 
+test('a change of climber is not a move to a loose hold', () => {
+  const first = holds(.7)[0], middle = x => (Math.floor(x / .3) + .5) * .3
+  const hold = { ...first, x: middle(first.x), y: middle(first.y) }, lower = { ...hold, y: hold.y - .8 }
+  const c = { x: hold.x, y: hold.y - 1.4, z: .4, nx: 0, nz: 1 }
+  const pose = hand => ({ slot: 2, x: c.x, y: c.y, z: c.z, grip: writeGrip({ ...c, limbs: [hand, lower, lower, lower] }) })
+  for (const gap of ['swap', 'gone', 'map']) {
+    const firstVisit = {}
+    const friends = [{ ...pose(lower), visit: firstVisit }], mine = page({ x: hold.x, z: 3 }, friends)
+    mine.rock.step(0)
+    if (gap !== 'swap') {
+      if (gap === 'gone') friends.length = 0
+      else mine.s.mode = 'map'
+      mine.rock.step(.1)
+      mine.s.mode = 'walk'
+    }
+    const visit = gap === 'swap' ? {} : firstVisit
+    friends[0] = { ...pose(hold), visit }
+    mine.rock.step(0)
+    assert.equal(mine.rock.stones.length, 0)
+    assert.deepEqual(mine.calls, [])
+    for (const hand of [lower, hold]) {
+      friends[0] = { ...pose(hand), visit }
+      mine.rock.step(0)
+    }
+    assert.ok(mine.rock.stones.length)
+    assert.deepEqual(mine.calls, [2])
+  }
+})
+
 test('whoever stands right below is hit, a helmet makes it a click, and nobody is hit by their own stones', () => {
   const hold = holds(.7).find(at => at.x > 0), drop = at => {
     const p = page(at)
@@ -158,6 +187,15 @@ test('whoever stands right below is hit, a helmet makes it a click, and nobody i
   watching.rock.crumble(hold, quarried, 0, 1, 3)
   watching.run(3)
   assert.deepEqual(watching.hurt, [1])
+  // Falling stones spare the climber who loosened them, not whoever came next.
+  for (const change of [false, true]) {
+    const visit = {}, friends = [{ slot: 3, visit, ...under }]
+    const view = page({ x: 9, z: 9 }, friends)
+    view.rock.crumble(hold, quarried, 0, 1, 3)
+    friends[0] = { slot: 3, visit: change ? {} : visit, ...under }
+    view.run(3)
+    assert.deepEqual(view.hurt, change ? [3] : [])
+  }
   const own = page({ ...under, ...climbing })
   own.rock.tell('hold', hold)
   own.s.arms = 1

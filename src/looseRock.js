@@ -1,4 +1,5 @@
 import { natural, quarried } from './cragField.js'
+import { walkerId } from './partyPlayers.js'
 
 // Loose rock. Blasting has shaken the walls of the quarry, and frost works in the cracks of every
 // other one, so here and there a hold crumbles under a hand or a boot. Every page finds out alone,
@@ -42,6 +43,8 @@ export function looseRock({ s, player, ground = () => -Infinity, faces = () => {
     if (!loose || gone.has(key)) return
     gone.add(key)
     const count = 2 + floor(3.99 * mixed(...at, 2)), big = loose > .6
+    // A falling stone misses its own climber, even if their slot changes hands.
+    const owner = by === undefined ? undefined : friends().find(p => p.slot === by)?.visit ?? by
     // Clear of the wall, whose ground may come up behind the drawn rock.
     let free = .06
     while (free < .6 && below(x + free * nx, y + .1, z + free * nz) > y - .2) free += .09
@@ -49,7 +52,7 @@ export function looseRock({ s, player, ground = () => -Infinity, faces = () => {
       const r = n => mixed(...at, 10 + 7 * i + n), out = .3 + .7 * r(0), aside = .5 * (r(1) - .5)
       if (stones.length === most) stones.shift()
       stones.push({ x: x + free * nx, y, z: z + free * nz, vx: out * nx + aside * nz, vy: -.3 * r(2), vz: out * nz - aside * nx, nx, nz,
-        size: big && !i ? heavy + .03 * r(3) : .008 + .016 * r(3), turn: 6 * r(4), spin: 5 + 14 * r(5), shade: r(6), rest: 0, by })
+        size: big && !i ? heavy + .03 * r(3) : .008 + .016 * r(3), turn: 6 * r(4), spin: 5 + 14 * r(5), shade: r(6), rest: 0, by: owner })
     }
     sound('crumble', { x, y, z }, big ? 1 : .6)
     if (!big) return
@@ -71,10 +74,10 @@ export function looseRock({ s, player, ground = () => -Infinity, faces = () => {
     return made
   }
   function watch(p) {
-    const { grip } = p, before = grips.get(p.slot)
-    if (!grip) return void grips.delete(p.slot)
+    const { grip } = p, id = walkerId(p), before = grips.get(id)
+    if (!grip) return void grips.delete(id)
     const now = [p.x, p.y, p.z, p.x, p.y, p.z, p.x, p.y, p.z, p.x, p.y, p.z].map((d, i) => d + grip[i + 1] / 100)
-    grips.set(p.slot, now)
+    grips.set(id, now)
     if (before) for (let i = 0; i < 12; i += 3) {
       const [x, y, z] = now.slice(i, i + 3)
       if (hypot(x - before[i], y - before[i + 1], z - before[i + 2]) < .08 || !looseness(x, y, z, quarried) || cord(x, y, z)) continue
@@ -106,7 +109,7 @@ export function looseRock({ s, player, ground = () => -Infinity, faces = () => {
     stone.y += stone.vy * dt
     stone.z += stone.vz * dt
     stone.turn += stone.spin * dt
-    for (const p of all) if (p.slot !== stone.by && strikes(stone, before, p)) return hit(stone, p, p.slot === undefined)
+    for (const p of all) if (walkerId(p) !== stone.by && strikes(stone, before, p)) return hit(stone, p, p.slot === undefined)
     const floor = below(stone.x, before + .3, stone.z)
     if (stone.y - .6 * stone.size > floor) return
     stone.y = floor + .6 * stone.size
@@ -124,12 +127,14 @@ export function looseRock({ s, player, ground = () => -Infinity, faces = () => {
     tell, stones, crumble,
     // Says whether there is anything new to see.
     step(dt) {
-      const walks = s.mode === 'walk'
-      if (walks) for (const p of friends()) watch(p)
+      const walks = s.mode === 'walk', others = walks ? friends() : []
+      // The first pose after a break is not a reach from the previous hold.
+      for (const id of grips.keys()) if (!others.some(p => walkerId(p) === id)) grips.delete(id)
+      for (const p of others) watch(p)
       let lively = jerk > 0
       jerk = max(0, jerk - dt / .4)
       if (!stones.length) return lively
-      const all = walks ? [...friends(), { x: s.x, y: feet(), z: s.z, crouch: s.crouch, helmet: s.helmet }] : []
+      const all = walks ? [...others, { x: s.x, y: feet(), z: s.z, crouch: s.crouch, helmet: s.helmet }] : []
       for (const stone of stones) {
         if (stone.rest) stone.rest -= dt
         else for (let t = min(dt, .25); t > 1e-6 && !stone.rest; t -= 1 / 60) fall(stone, min(t, 1 / 60), all)
