@@ -336,6 +336,7 @@ test('a pickup or return confirmed mid-jump can still use the empty place reserv
     const incoming = returned ? t.pending : item
     const release = toss.reserve(incoming)
     s.jump = .3
+    assert.equal(toss.refuses(item), 'bag', 'the reserved place can only hold one piece')
     release()
     assert.equal(toss.refuses(item), 'bag', 'a new pickup has to wait for landing')
     assert.ok(toss.collect(incoming, returned).equipped, id)
@@ -343,6 +344,23 @@ test('a pickup or return confirmed mid-jump can still use the empty place reserv
     assert.ok(again.wears(id), id)
     assert.equal(kinds(s, again).length, space(again))
   }
+})
+
+test('two pickups of the same piece can share the last real pocket even in mid-jump', () => {
+  const { s, bag, toss, load } = walker()
+  const item = { k: toss.put('starterBoots') }
+  for (const k of foodIds.slice(0, 40)) if (kinds(s, bag).length < space(bag) - 1) bag.buyFood(k)
+  const first = toss.reserve(item)
+  s.jump = .3
+  assert.ok(!toss.refuses(item))
+  const second = toss.reserve(item)
+  for (const release of [second, first]) {
+    release()
+    assert.equal(toss.collect(item).equipped, false)
+  }
+  const again = load()
+  assert.equal(again.packed(item.k), 2)
+  assert.equal(kinds(s, again).length, space(again))
 })
 
 test('a refused throw shares its stack, and wearing the other copy still needs room for the old outfit', () => {
