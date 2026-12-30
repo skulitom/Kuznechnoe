@@ -2,6 +2,8 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { openGround } from '../src/outskirts.js'
 import { front, lastStep, stairPoint, stairStep } from '../src/stairPlan.js'
+import { shopPoint } from '../src/shopPlan.js'
+import { stair, sunUpper } from '../src/sunPlan.js'
 import { friendsWalk, readWalkLink, shareWalk, walkCoordinates } from '../src/walkLink.js'
 
 const page = 'https://example.test/town/?lang=en&game=tuesday&crew=aabbccddeeff&weather=mist#together=old'
@@ -60,6 +62,18 @@ test('the sixth field preserves stair treads and the upper floor of Solnishko', 
   assert.equal(readWalkLink(friendsWalk({ ...outside, ...shop, sunUpper: true })).upper, true)
   const edge = shareWalk(page, { ...outside, x: 1191.8, z: 63.6, sunUpper: true })
   assert.equal(readWalkLink(new URL(edge.text).hash).upper, true)
+})
+
+test('walk links keep the same flight at the turning point of the Solnishko stairs', () => {
+  for (const [side, depth] of [[-.012, 6.904], [.00001, 6.967]]) {
+    const [x, z] = shopPoint(stair.divider + side, -depth)
+    const s = { ...outside, x, z, sunUpper: side < 0 }
+    for (const hash of [friendsWalk(s), new URL(shareWalk(page, s).text).hash]) {
+      const at = readWalkLink(hash)
+      assert.equal(sunUpper(at.x, at.z, at.upper), s.sunUpper, hash)
+      assert.ok(Math.hypot(at.x - x, at.z - z) < .002, hash)
+    }
+  }
 })
 
 test('rounding right beside a riser keeps the walker on the same tread', () => {

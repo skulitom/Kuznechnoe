@@ -1,7 +1,7 @@
 import { shareConditions } from './conditions.js'
 import { openGround } from './outskirts.js'
 import { inStairs, lastStep, stairStep } from './stairPlan.js'
-import { inSunShop } from './sunPlan.js'
+import { inSunShop, sunUpper } from './sunPlan.js'
 
 // The town uses metres east (+x) and south (+z) of this point. Links put
 // latitude first and measure the heading clockwise from north in degrees.
@@ -17,10 +17,13 @@ export function walkCoordinates({ x, z }, precision = 6) {
 function linkCoordinates(s, player) {
   const stairs = inStairs(s.x, s.z)
   const tread = stairs && stairStep(s.x, s.z, s.stairStep)
+  // At Solnishko the side of the half landing selects the flight.
+  const floor = (x, z) => inSunShop(x, z) ? sunUpper(x, z, !!s.sunUpper) : null
+  const level = floor(s.x, s.z)
   const pair = walkCoordinates(s, stairs ? 8 : 6)
   function fits(point) {
     const [x, z] = metres(...point)
-    return openGround(x, z) && (!s.sunUpper || inSunShop(x, z)) &&
+    return openGround(x, z) && floor(x, z) === level &&
       (!stairs || inStairs(x, z) && stairStep(x, z, s.stairStep) === tread) &&
       !player?.start?.(x, z, 0, s.sunUpper, true, s.stairStep).error
   }
