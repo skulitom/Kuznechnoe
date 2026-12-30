@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { putAway } from './putAway.js'
+import { hitInstances } from './shelfShapes.js'
 import { stall } from './wares.js'
 import { atOnce } from './frameBudget.js'
 
@@ -140,9 +141,13 @@ export function brandedStock(group, atlas, assets) {
         list: [],
       })
     }
-    const part = [key, variants.get(key).list.push([x, y, d, Math.atan2(nx, -nd) + turn, brightness]) - 1]
+    // The shelf faces the aisle, but the pack turns a little in its slot.
+    // Pick and remove the same copy, including its real neck or folded seam.
+    const angle = Math.atan2(nx, -nd), bounds = new T.Box3()
+    const list = variants.get(key).list, parts = [[key, list.length]]
+    list.push([x, y, d, angle + turn, brightness, bounds])
     shop.offer(drink ? sodaIds[flavour] : flavour === 1 ? 'korochki' : 'snack-' + flavour, x, y, d, drink ? [0.1, 0.326, 0.1] : [0.17, 0.18, 0.075],
-      { angle: Math.atan2(nx, -nd), take: gone => hide([part], gone) })
+      { angle, bounds, pick: (eye, look) => hitInstances(meshes, parts, eye, look), take: gone => hide(parts, gone) })
   }
   function* steps() {
     const m = new T.Object3D(),
@@ -151,10 +156,12 @@ export function brandedStock(group, atlas, assets) {
       yield
       const inst = new T.InstancedMesh(geo, mat, list.length)
       inst.name = name
-      list.forEach(([x, y, d, angle, gain], j) => {
+      if (!geo.boundingBox) geo.computeBoundingBox()
+      list.forEach(([x, y, d, angle, gain, bounds], j) => {
         m.position.set(x, y, -d)
         m.rotation.y = angle
         m.updateMatrix()
+        bounds.copy(geo.boundingBox).applyMatrix4(m.matrix)
         inst.setMatrixAt(j, m.matrix)
         inst.setColorAt(j, tint.setScalar(gain))
       })

@@ -221,6 +221,23 @@ test('a glancing view of a supermarket carton picks its own flavor, row and cap'
   assert.ok(Math.abs(cap - (.2 - carton.h - .0175)) < .0001)
 })
 
+test('the supermarket crosshair follows the edges of crisp bags, dip jars and hanging snacks', () => {
+  const [shop] = shops.market.stalls
+  const crisps = aimAt(shop, [10.557761, 1.1, -12.233655], [11.413231, .662821, -13.12234])
+  const dip = aimAt(shop, [10.516821, 1.77, -11.887605], [11.333557, 1.60567, -11.555898])
+  const garlic = aimAt(shop, [15.668623, 1.1, -11.225811], [16.221509, 2.057343, -11.363211])
+  const water = aimAt(shop, [15.024366, 1.77, -9.209194], [16.229904, 1.120508, -8.52878])
+  assert.deepEqual([crisps?.id, dip?.id, garlic?.id, water?.id], ['chips-classic', 'dip-ranch', 'hanging-garlic', 'borjomi'])
+})
+
+test('a slanting view of the lemonade and crouton rows selects the flavour on display', () => {
+  const [shop] = shops.market.stalls
+  const pear = aimAt(shop, [10.444329, 1.77, -5.27708], [9.065728, .68696, -5.894521])
+  const buratino = aimAt(shop, [9.962859, 1.77, -4.957487], [9.299467, 1.847323, -5.900003])
+  const curry = aimAt(shop, [10.882955, 1.1, -5.300679], [11.307301, .616435, -6.877111])
+  assert.deepEqual([pear?.id, buratino?.id, curry?.id], ['dushes', 'chernoburatino', 'korochki'])
+})
+
 test('the open space above a triangular milk carton leaves the bottle behind it in reach', () => {
   const [shop] = shops.market.stalls
   const glass = aimAt(shop, [2.921354, 1.77, -15.659927], [1.97672, 1.93985, -16.45027])
