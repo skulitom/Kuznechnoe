@@ -339,6 +339,58 @@ test('a large sheet goes over a few rows at a time, or at once when something dr
   assert.deepEqual(gl.log, ['small 0+512', 'blur small'])
 })
 
+test('a lost canvas or a deleted texture releases only its own unfinished bitmap upload', t => {
+  globalThis.ImageBitmap = class extends Sheet { close() { this.closed = true } }
+  t.after(() => { delete globalThis.ImageBitmap })
+  const gl = Object.assign(card(), {
+    canvas: new EventTarget(), UNPACK_SKIP_ROWS: 'skip',
+    texSubImage2D(...args) { assert.ok(!args.at(-1).closed) },
+  })
+  quickSheets(gl)
+  const renderer = { getContext: () => gl, initTexture({ texture, sheet }) {
+    gl.bindTexture('2d', texture)
+    send(gl, sheet)
+    gl.bindTexture('2d', null)
+  } }
+  const start = (sheet, texture) => {
+    const rows = sendSheet(renderer, { texture, sheet })
+    assert.equal(rows.next().done, false)
+    return rows
+  }
+  const abandoned = new ImageBitmap(true, 1024, 704), stale = {}
+  const lost = start(abandoned, stale)
+  discard(abandoned)
+  gl.canvas.dispatchEvent(new Event('webglcontextlost'))
+  gl.canvas.dispatchEvent(new Event('webglcontextrestored'))
+  assert.ok(lost.next().done)
+  assert.equal(abandoned.closed, true)
+  gl.isTexture = texture => texture !== stale
+  gl.deleteTexture(stale)
+  assert.deepEqual(gl.log, [])
+  const shared = new ImageBitmap(true, 1024, 704), first = {}, other = {}
+  const cancelled = start(shared, first), kept = start(shared, other)
+  discard(shared)
+  gl.deleteTexture(first)
+  assert.ok(cancelled.next().done)
+  assert.ok(!shared.closed)
+  assert.equal([...kept].length, 2)
+  assert.equal(shared.closed, true)
+  const single = new ImageBitmap(true, 1024, 704), last = start(single, other)
+  discard(single)
+  gl.deleteTexture(other)
+  assert.ok(last.next().done)
+  assert.equal(single.closed, true)
+  // Another picture starts using the same texture during the pause.
+  const old = new ImageBitmap(true, 1024, 704), next = new ImageBitmap(true, 1024, 704)
+  const target = {}, previous = start(old, target)
+  discard(old)
+  const replacement = start(next, target)
+  assert.ok(previous.next().done)
+  assert.equal(old.closed, true)
+  assert.equal([...replacement].length, 2)
+  assert.ok(!next.closed)
+})
+
 test('the loading screen waits for the first picture, but not for ever', async () => {
   const gl = left => ({ TIMEOUT_EXPIRED: 'later', fenceSync: () => 'mark', flush() {}, clientWaitSync: () => --left < 0 ? 'done' : 'later', deleteSync(mark) { this.gone = mark } })
   const quick = gl(3), stuck = gl(Infinity), lost = { fenceSync: () => null }
