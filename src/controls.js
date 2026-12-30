@@ -165,6 +165,11 @@ export function controlSheet({ icon, touch, mode, pad = false, tale = false, map
           'Ride a bicycle outside Solnishko. Push the stick forward to pedal, sideways to steer or back to brake. Pull back again to reverse. If you get stuck, push it sideways to turn on the spot.')
         : tr('У «Солнышка» нажмите E у велосипеда, чтобы сесть или слезть. W — крутить педали, Shift — быстрее, A/D — рулить, S — тормозить, ещё раз S — откатиться. Застряли — стойте и держите A/D: велосипед развернётся на месте. ЛКМ — звонок.',
           'Press E by a bicycle outside Solnishko to ride or park. W pedals, Shift goes faster, A/D steer and S brakes. Press S again to reverse. If you get stuck, stop and hold A/D to turn on the spot. Click to ring the bell.'),
+      hand === 'keys'
+        ? tr('Зажмите E у велосипеда или в седле и выберите «Вести велосипед рядом». W/S — вперёд и назад, A/D — повернуть. Зажмите E, чтобы снова сесть.',
+          'Hold E beside a bike or in the saddle and choose Push bicycle. Use W/S to go forwards or back and A/D to turn. Hold E again to ride.')
+        : tr('Зажмите кнопку действия у велосипеда или в седле и выберите «Вести велосипед рядом». Рулите стиком. Зажмите кнопку ещё раз, чтобы сесть.',
+          'Hold the action button beside a bike or in the saddle and choose Push bicycle. Steer with the stick. Hold again to ride.'),
       tr('В посёлке спрятаны три баллончика краски.', 'Three cans of spray paint are hidden around town.'),
     ]],
     ['play', tr('Во дворе', 'Playground'), 'swing', 'swing', [

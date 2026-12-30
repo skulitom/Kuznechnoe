@@ -41,7 +41,7 @@ test('a bicycle goes through the host with turning wheels, hands free and feet a
 
 test('a bad bicycle or a conflicting seat stays out of a validated pose', () => {
   const p = ride(0)
-  for (const cycle of ['bike', [], [...p.cycle, 1], [4, 0, 0, 0, 0, 0], [0, 600, 241, 0, 0, 0],
+  for (const cycle of ['bike', [], [...p.cycle, 2], [...p.cycle, 0], [4, 0, 0, 0, 0, 0], [0, 600, 241, 0, 0, 0],
     [1, 0, 0, -900, 0, 0], [0, 0, 0, 0, 70000, 2], [1, 0, 0, 0, null, 0], [0, 0, 0, 0, 0, .1]]) {
     assert.equal(readPosition(JSON.stringify({ ...p, cycle })).cycle, undefined)
   }
@@ -120,5 +120,16 @@ test('upper sleeves stay out of the riding view while both forearms and gloves r
       assert.equal(front.has('arm' + side), !own)
       assert.ok(front.has('fore' + side) && front.has('hand' + side))
     }
+  }
+})
+
+test('the host relays which side the walker is on and accepts steeper angles only on foot', () => {
+  for (const push of [-1, 1]) {
+    const raw = JSON.stringify(ride(3, { pitch: .685, push, wheel: 6.25 }))
+    const { cycle } = readPosition(passOn(raw))
+    assert.equal(cycle.push, push)
+    assert.equal(cycle.id, 3)
+    assert.equal(cycle.pitch, .685)
+    assert.ok(!readPosition(JSON.stringify(ride(3, { pitch: .685 }))).cycle)
   }
 })

@@ -62,7 +62,7 @@ import { snowLabel, snowOffer, winterLabel, winterOffer } from './snowActions.js
 import { footing, softGround } from './footing.js'
 import { treadOf, wetnessOf } from './tread.js'
 import { onRink } from './centralPlan.js'
-import { actionPrompt, choose, focusPosition, sameOffer, tappedOffer } from './offers.js'
+import { actionPrompt, choices, choose, focusPosition, sameOffer, tappedOffer } from './offers.js'
 import { warePosition } from './wares.js'
 import { adjustField, gamepad, plugged } from './gamepad.js'
 import { WalkKeys, walkControls } from './walkKeys.js'
@@ -2631,7 +2631,10 @@ const providers = [
   },
   () => {
     const what = cycling?.target()
-    return what && { ...located('cycle', what, what, .24), intent: what.steal ? 'steal' : 'ride', subject: what.id }
+    if (!what) return
+    const bike = { ...located('cycle', what, what, .24), subject: what.id }
+    if (what.steal) return { ...bike, intent: 'steal' }
+    return choices([{ ...bike, intent: 'ride' }, { ...bike, intent: 'pushBike' }])
   },
   () => {
     if (!sledding || !friends.others.length) return
@@ -2875,7 +2878,10 @@ function offer() {
   if (s.mode !== 'walk' || !player) return
   if (s.seat?.wagon) return siding.target()
   if (s.seat?.play) return { kind: 'playground', what: { act: 'off', key: s.seat.play.key }, off: 0 }
-  if (s.seat?.cycle) return { kind: 'cycle', what: 'park', off: 0 }
+  if (s.seat?.cycle) {
+    const bike = { kind: 'cycle', what: 'park', off: 0, subject: s.seat.cycle.id }
+    return choices([{ ...bike, intent: 'park' }, { ...bike, intent: s.seat.cycle.push ? 'remount' : 'walkBike' }])
+  }
   // With a cushion of the sofa in both arms there is only one thing to do.
   if (fort?.carrying()) {
     const what = fort.target()
@@ -3376,15 +3382,20 @@ function interact(expected, picked) {
     return
   }
   if (kind === 'cycle') {
-    if (what === 'park') cycling.park()
-    else if (!cycling.mount(what.id)) return refuse()
+    if (intent === 'park') cycling.park()
+    else if (what === 'park' ? !cycling.push(intent === 'walkBike') : !cycling.mount(what.id, intent === 'pushBike')) {
+      tell(intent === 'remount' ? tr('Выкатите велосипед на ровное место', 'Push onto level ground to ride')
+        : tr('Не хватает места для велосипеда', 'Not enough room for the bike'), 1900)
+      return
+    }
     standStill()
     friends.moved()
     prompt.clear()
     syncJump()
     el('status').hidden = true
-    if (s.seat?.cycle) hint('cycle', lastHand() === 'keys'
-      ? tr('W — ехать · S — тормоз', 'W pedal · S brake')
+    if (s.seat?.cycle?.push) walkingBike()
+    else if (s.seat?.cycle) hint('cycle', lastHand() === 'keys'
+      ? tr('W — ехать · S — тормоз · Зажмите E, чтобы вести рядом', 'W pedal · S brake · Hold E to push')
       : tr('Стик вперёд — ехать, назад — тормоз', 'Stick forward to pedal, back to brake'), 5500, 2)
     return
   }
@@ -3962,7 +3973,19 @@ function takeFind({ id, day }, origin) {
   }
   take(id, { [id]: 1 }, origin)
 }
+function walkingBike() {
+  hint('walkBike', lastHand() === 'keys'
+    ? tr('Ведёте велосипед · W / S — вперёд и назад · Зажмите E, чтобы сесть', 'Pushing bike · W / S forwards and back · Hold E to ride')
+    : tr('Ведёте велосипед · Рулите стиком · Зажмите действие, чтобы сесть', 'Pushing bike · Steer with the stick · Hold the action to ride'), 4800, 3)
+}
 function actionLabel(here, menu = false) {
+  if (here.kind === 'cycle') {
+    if (here.intent === 'steal') return [tr('Угнать велосипед Коли', 'Steal Kolya’s bicycle'), Bike]
+    if (here.intent === 'park') return s.seat?.cycle?.push
+      ? [tr('Отпустить велосипед', 'Let go of bicycle'), Hand] : [tr('Слезть с велосипеда', 'Park bicycle'), Bike]
+    if (here.intent === 'pushBike' || here.intent === 'walkBike') return [tr('Вести велосипед рядом', 'Push bicycle'), Footprints]
+    return [tr('Сесть на велосипед', 'Ride bicycle'), Bike]
+  }
   if (here.kind === 'hoop') {
     const n = baskets.score(here.what.id)
     return [tr('Бросить в кольцо', 'Shoot basket') + (n ? tr(' · Счёт ', ' · Score ') + n : ''), CircleDot, { pose: 'hoop' }]
@@ -4078,9 +4101,6 @@ function syncDoor() {
   const contextual = here && actionLabel(here)
   if (contextual) {
     showOffer(...contextual)
-  } else if (cycle) {
-    const name = cycle.steal ? tr('Угнать велосипед Коли', 'Steal Kolya’s bicycle') : cycle === 'park' ? tr('Слезть с велосипеда', 'Park bicycle') : tr('Сесть на велосипед', 'Ride bicycle')
-    showOffer(name, Bike)
   } else if (is('aidFriend')) {
     const name = is('aidFriend').act === 'ask' ? tr('Попросить о перевязке', 'Ask for a dressing') : tr('Перевязать друга', 'Bandage friend')
     showOffer(name, Bandage)
@@ -6098,7 +6118,7 @@ async function start(resumeView, intent, lobby) {
     empty: () => putInHand(null),
     blocked: () => hint('seatTaken', tr('Здесь уже сидят', 'That seat is taken'), 2200, 2) })
   cycling = cyclePlay({ s, player, reduced, indoors, friends: company, slot: mySlot, underfoot: groundAt,
-    npcBike: () => world?.residents?.bike(),
+    npcBike: () => world?.residents?.bike(), walking: walkingBike,
     drawn: underPaws, empty: () => putInHand(null), sound: ambience.cycle, guest, ...homeMessages('bikes'),
     blocked: () => hint('cycleTurn', lastHand() === 'keys'
       ? tr('A / D — развернуть велосипед на месте', 'A / D turn the bike on the spot')

@@ -22,6 +22,7 @@ import { discHigh, isSled, sledHigh, sledId } from './sledPlan.js'
 import { rideBody } from './rideBody.js'
 import { cycleGrip, cycleModel, cyclePedal } from './cycleModel.js'
 import { cycleTints } from './cyclePlan.js'
+import { besideBike } from './cycleWalk.js'
 import { packModel } from './packModel.js'
 import { again, food, mealPose, openTime, sealed, swallow } from './foodPlan.js'
 import { story } from './gameMode.js'
@@ -840,14 +841,61 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
   const playPose = rideBody({ root, hips, chest, head, limbs, stand, reachFor })
   const bikes = []
   let bicycle
-  function pedal(p) {
-    const { id, steer, wheel, crank, pitch, lean } = p.cycle
+  // Use the wheel as an odometer. The local rider gets a mutable bike and
+  // friends get wrapped angles without a speed. Both can walk backwards.
+  let pushSide = 0, pushWheel, pushYaw, walked = 0
+  function pushSteps({ push, wheel, pitch }, dt, snap) {
+    const first = snap || pushSide !== push
+    const change = wheel - pushWheel
+    // On a tight turn the person on the outside walks a little further.
+    const along = first ? 0 : .345 * Math.atan2(Math.sin(change), Math.cos(change)) + besideBike * push * (yaw - pushYaw)
+    pushSide = push
+    pushWheel = wheel
+    pushYaw = yaw
+    walked = first ? 0 : walked - along
+    // Work on a straight section of the slope in the frame of the bicycle.
+    const grade = Math.tan(pitch)
+    return steps.walk({ x: 0, z: walked, dx: 0, dz: -along, dt, facing: 0, snap: first,
+      ground: (_, z) => T.MathUtils.clamp((walked - z) * grade, -.33, .33) })
+  }
+  function guideBike(p, gait) {
+    const { push, pitch, lean, steer } = p.cycle
+    // The bars reach further ahead on a descent. Step up alongside them
+    // and bend at the waist, leaving the rider's legs below the hips.
+    const down = Math.max(0, -pitch), up = Math.max(0, pitch)
+    const x = besideBike * push, z = .12 - .79 * down + .1 * up, y = -z * Math.tan(pitch)
+    // Leave room for the elbow when the grip comes up close to the shoulder.
+    const out = push * .25 * T.MathUtils.smoothstep(Math.abs(pitch), .28, .46)
+    const { hips: step, feet, swing } = gait
+    hips.position.set(x + step.x, y + step.y, z)
+    hips.rotation.set(0, step.twist, step.roll)
+    chest.position.set(0, 0, 0)
+    chest.rotation.set(-.16 + .2 * up - .46 * Math.min(1, 2 * down), -step.twist, -step.roll - out)
+    head.rotation.x = -.63 * p.pitch - chest.rotation.x
+    head.rotation.z = out
+    for (const [i, limb] of limbs.entries()) {
+      const foot = feet[i]
+      stand(limb, { x: x + foot.x, y: y + foot.y, z: z + foot.z, yaw: foot.yaw, tip: foot.tip - pitch })
+      if (limb.side === push) {
+        limb.arm.rotation.set(.4 * swing[1 - i] - chest.rotation.x, 0, push * .12)
+        limb.fore.rotation.set(.26 + .35 * gait.pace, 0, 0)
+      } else {
+        // The left hand holds the right grip, or vice versa.
+        turn.copy(hips.quaternion).multiply(chest.quaternion).invert()
+        cycleGrip(push, steer, target).applyEuler(euler.set(pitch, 0, lean)).sub(hips.position).applyQuaternion(turn)
+        reachFor(limb, target, aside.set(-.6 * push, -1, .6), handDown)
+      }
+    }
+  }
+  function pedal(p, gait) {
+    const { id, steer, wheel, crank, pitch, lean, push } = p.cycle
     if (own) view.hollow()
     else {
       bicycle = bikes[id] ??= cycleModel(root, cycleTints[id])
       bicycle.visible = true
-      bicycle.pose({ x: 0, y: 0, z: 0, yaw: 0, steer, crank, wheel })
+      bicycle.pose({ x: 0, y: 0, z: 0, yaw: 0, steer, crank, wheel, pitch: push ? pitch : 0, lean: push ? lean : 0 })
     }
+    if (push) return guideBike(p, gait)
     root.rotation.set(pitch, yaw, lean)
     hips.position.set(0, 1.018, .205)
     hips.rotation.set(0, 0, 0)
@@ -1433,7 +1481,12 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
       const y = around.ground(x, z, p.y)
       return (snow ? Math.max(y, bed.surface(x, z) - snow) : y) - p.y
     } : undefined
-    const gait = steps.walk({ x: pos.x, z: pos.z, dx, dz, dt, facing: yaw, snow, ground: onFeet ? floor : undefined, snap: snap || instant || turned || !onFeet, glide: !!p.sliding, duck: Math.min(1, duck + knees), kneel: duck * (1 - heave) })
+    const pushing = cycling && p.cycle.push
+    if (pushSide && !pushing) {
+      pushSide = 0
+      steps.forget()
+    }
+    const gait = pushing ? pushSteps(p.cycle, dt, snap) : steps.walk({ x: pos.x, z: pos.z, dx, dz, dt, facing: yaw, snow, ground: onFeet ? floor : undefined, snap: snap || instant || turned || !onFeet, glide: !!p.sliding, duck: Math.min(1, duck + knees), kneel: duck * (1 - heave) })
     // Turn the back and the arm on the same frame. Nothing stays in a hand
     // that has just thrown it, even if word of that comes later.
     const cord = p.food === sledId
@@ -1885,7 +1938,7 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
       if (mittens !== wool) right.fore.add(hand)
     }
     if (gear) gear(p, exchange ? exchange.holding && p.handoff.k : carrying && (p.lens ? 'lens' : p.food), !!shining, !!paper?.visible)
-    if (cycling) pedal(p)
+    if (cycling) pedal(p, gait)
     if (playing) {
       if (own) view.hollow()
       playPose(p, yaw)

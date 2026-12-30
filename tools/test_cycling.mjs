@@ -122,7 +122,7 @@ test('a bell needs a rider and the spring needs time to reset, even when stopped
 
 test('a thin wall blocks one parked bike without hiding another on this side', () => {
   const s = { mode: 'walk', x: 0, z: 0, yaw: 0, pitch: .2 }
-  const player = { surface: () => 0, waterAt: () => null, sled: { level: () => 0, stops: () => false },
+  const player = { surface: () => 0, waterAt: () => null, bike: { level: () => 0, stops: () => false }, sled: { level: () => 0, stops: () => false },
     rest: seat => { s.seat = seat } }
   const play = cyclePlay({ s, player })
   play.visible[0] = play.visible[1] = true
@@ -391,5 +391,30 @@ test('Kolya’s parked or moving roadster changes hands once, including when a g
     assert.ok(host.scene.children.at(-1).getObjectByName('Frame'))
     host.play.fresh()
     assert.equal(host.play.taken(), false)
+  }
+})
+
+test('walk a bike out of every stand, back up, pivot, ride and switch back to pushing', () => {
+  const { s, play, approach, draw } = rider()
+  for (const id of racks.keys()) {
+    play.fresh()
+    approach(id, id === 2 ? 1 : -1)
+    assert.ok(play.mount(id, true), 'stand ' + id)
+    const p = s.seat.cycle, start = { ...p }
+    assert.ok(p.push)
+    play.drive(.55, 0, -1, true)
+    assert.ok(distance(p, start) > .65 && distance(p, start) < 1)
+    assert.ok(p.wheel > 1 && !p.pedalling && !p.crank)
+    play.drive(.7, 0, 1)
+    const after = { ...p }
+    assert.ok(distance(p, start) < .22)
+    play.drive(.12, 1, 0)
+    assert.ok(p.yaw !== after.yaw && distance(p, after) === 0)
+    assert.ok(play.push(false))
+    assert.ok(!p.push)
+    assert.ok(play.push(true))
+    assert.ok(play.park())
+    draw()
+    assert.equal(play.target()?.id, id)
   }
 })

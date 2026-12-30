@@ -448,7 +448,7 @@ const actionKeys = ['jumping', 'onShoulders', 'swimming', 'climbing', 'lying', '
 function changedAction(a, b) {
   if (gearMark(a) !== gearMark(b)) return true
   // A sled turns under whoever sits on it, so only sitting down and getting up count.
-  if (!!a.cast !== !!b.cast || a.cycle?.id !== b.cycle?.id) return true
+  if (!!a.cast !== !!b.cast || a.cycle?.id !== b.cycle?.id || a.cycle?.push !== b.cycle?.push) return true
   if (a.play?.key !== b.play?.key || a.play?.seat !== b.play?.seat ||
       a.play?.input !== b.play?.input || a.nudge?.seq !== b.nudge?.seq) return true
   if ((a.crouch >= .55) !== (b.crouch >= .55) || !!a.sparkTime !== !!b.sparkTime || (a.seatYaw == null) !== (b.seatYaw == null)) return true

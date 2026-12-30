@@ -331,7 +331,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
   if (data.buildings.some(([id]) => id === milkaId)) for (const item of milkaObstacles()) index(item)
   for (const site of [hotel, serviceHouse])
     if (data.buildings.some(([id]) => id === site.id)) for (const ring of vergeObstacles(site.id)) index(ring)
-  if (data.buildings.some(([id]) => cornerShops.has(id))) for (const item of cornerObstacles()) index(item)
+  if (data.buildings.some(([id]) => cornerShops.has(id))) for (const item of cornerObstacles(!!movable?.loads)) index(item)
   if (data.buildings.some(([id]) => id === hallId)) for (const item of pineRoadObstacles(data, terrain)) index(item)
   if (data.buildings.some(([id]) => id === longHouses[0].id)) for (const item of southObstacles(data)) index(item)
   for (const item of stationRoadsObstacles(data)) index(item)
@@ -407,8 +407,9 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     if (!tops || hasStairs && inStairs(x, z) || inRoom(x, z, y)) return -Infinity
     return tops.under(x, z, y, .2) ?? -Infinity
   }
-  // `bare` leaves out the logs, stones and slabs that lie on the ground.
-  function baseSurface(x, z, bare, margin) {
+  // `bare` leaves out logs, stones and slabs. A wheel can climb a kerb
+  // but anything higher than its step from the paving is a barrier.
+  function baseSurface(x, z, bare, margin, maxRise = Infinity) {
     if (hasStairs) {
       const h = stairFloor(x, z, s.stairStep)
       if (h != null) return h
@@ -427,7 +428,9 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       if (level != null) return level
     }
     const ground = floor ? (bare ? soil : floor)(x, z) : hasStation ? stationFloor(x, z, datum) : 0
-    return bare ? ground : Math.max(ground, landingHeight(x, z, margin))
+    if (bare) return ground
+    const top = landingHeight(x, z, margin)
+    return top > ground + maxRise ? Infinity : Math.max(ground, top)
   }
   // Somebody in the air, on a wall or on top of something also meets what is only drawn there, see
   // drawnTops.js.
@@ -639,7 +642,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
   // Place a marker at the nearest usable point when a click lands on a roof.
   function start(x, z, max = 25, upper = false, allowWater = false, step = 0, open = () => true) {
     const blocked = (a, b) => obstacle(a, b, false, -Infinity, upper, step) ||
-      (!allowWater && waterAt(a, b) ? 'water' : open(a, b) ? undefined : 'wall')
+      (movable?.loadAt?.(a, b) ? 'wall' : !allowWater && waterAt(a, b) ? 'water' : open(a, b) ? undefined : 'wall')
     const hit = blocked(x, z)
     if (!hit) return { x, z }
     const around = (r, room) => {
@@ -1781,16 +1784,29 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     }
     return false
   }
-  // What stops a sled whose runners are at the height `y`, with somebody on it.
-  function stopsSled(x, z, y) {
-    const head = y + 1.35
+  function stopsRider(x, z, y, step, height) {
+    const head = y + height
     if (head > overhead(x, z, y)) return true
-    if (obstacle(x, z, true, y + sledStep)) return true
+    if (obstacle(x, z, true, y + step)) return true
     if (hasStation && (aboard(x, z) || head > ticketCeiling(x, z))) return true
     if (hasSun && head > sunCeiling(x, z, s.sunUpper, y)) return true
     if (hasGrocer && head > grocerCeiling(x, z, y)) return true
     if (hasStairs && !Number.isFinite(roofY) && head > stairCeiling(x, z, s.stairStep)) return true
-    return head > shopCeiling(x, z, y) || (roof?.lid(x, z, y + sledStep) ?? Infinity) < head || supportSurface(x, z) > y + sledStep
+    return head > shopCeiling(x, z, y) || (roof?.lid(x, z, y + step) ?? Infinity) < head
+  }
+  // What stops a sled whose runners are at the height `y`, with somebody on it.
+  function stopsSled(x, z, y) {
+    return stopsRider(x, z, y, sledStep, 1.35) || supportSurface(x, z) > y + sledStep
+  }
+  // Each wheel follows its own last tread. Check the water against the new
+  // tread, and keep a rail or a fence from counting as a place to park.
+  function stopsBike(x, z, previous, others) {
+    const y = baseSurface(x, z, false, undefined, stepHeight)
+    if (!Number.isFinite(y) || Math.abs(y - previous) > stepHeight || room(x, y, z)) return true
+    const lake = waterAt(x, z)
+    if (lake && lake.level >= y - .12) return true
+    if (others?.length && gap(floorPositions(others, y), x, z) < .46) return true
+    return stopsRider(x, z, y, stepHeight, standingHeight)
   }
   // Move along with it, and say how high the ground is there.
   function carrySled(x, z, y) {
@@ -2715,6 +2731,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     // What a foot finds there, for somebody whose soles are at the height y.
     footing: (x, z, y) => Math.max(surface(x, z), paving(x, z, y)),
     rest: seat => toggleSeat(undefined, seat),
+    bike: { level: (x, z) => baseSurface(x, z), stops: stopsBike, step: stepHeight },
     // A sled under the player goes by the same walls, steps and roofs.
     sled: { stops: stopsSled, carry: carrySled, level: (x, z) => Math.max(supportSurface(x, z), Number.isFinite(roofY) ? roof?.height(x, z, false, roofY + .5) ?? -Infinity : -Infinity), thick: (x, z) => Number.isFinite(roofY) ? 0 : brush(x, z, 0),
       ice(x, z) { const ice = iceAt(x, z); return Number.isFinite(ice) && baseSurface(x, z) <= ice + .01 } },

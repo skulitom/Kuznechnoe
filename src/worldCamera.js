@@ -3,6 +3,7 @@ import { eyeHeight } from './walk.js'
 import { away } from './sledPlan.js'
 import { tremor } from './quarry.js'
 import { seatView } from './seating.js'
+import { besideBike } from './cycleWalk.js'
 import { rideView } from './ridePlan.js'
 import { openAir } from './openAir.js'
 import { raining } from './conditions.js'
@@ -12,7 +13,7 @@ import { swayed } from './climbTrees.js'
 // petting a cat, riding and recoil can adjust it in that order.
 export function worldCamera(camera, { H, floor = H, eye, treeAt, cats, reduced }) {
   const view = new T.Vector3()
-  let hugged = {}, rush = 0, drawnAt = 0
+  let hugged = {}, rush = 0, drawnAt = 0, bike, offset = 0
 
   function aim(state, time, walkSurface, slot) {
     const { x, z, yaw, pitch, r, mode, target: at } = state
@@ -44,7 +45,12 @@ export function worldCamera(camera, { H, floor = H, eye, treeAt, cats, reduced }
       if (cycle) {
         const seated = 1 - (state.seatMotion?.remaining ?? 0)
         // Follow the grips up a slope without tilting the horizon.
-        const back = (.27 + Math.sin(cycle.pitch)) * seated, side = -Math.sin(cycle.lean) * seated
+        const sideGoal = cycle.push || 0
+        if (bike !== cycle || reduced) offset = sideGoal
+        else offset = T.MathUtils.damp(offset, sideGoal, 12, Math.max(0, time - drawnAt))
+        bike = cycle
+        const back = T.MathUtils.lerp(.27 + Math.sin(cycle.pitch), .12, Math.abs(offset)) * seated
+        const side = (offset * besideBike - Math.sin(cycle.lean)) * seated
         const sin = Math.sin(cycle.yaw), cos = Math.cos(cycle.yaw)
         for (const point of [camera.position, view]) {
           point.x += back * sin + side * cos

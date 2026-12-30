@@ -4,6 +4,7 @@ import { clearLine } from './clearLine.js'
 import { openGround } from './outskirts.js'
 import { cycleTyre } from './cycleTyres.js'
 import { readCycle } from './cyclePose.js'
+import { besideBike, pushSide, walkBike, wheelFooting } from './cycleWalk.js'
 
 const { sin, cos, hypot, atan2, abs, max } = Math
 const wrap = a => atan2(sin(a), cos(a))
@@ -14,7 +15,9 @@ const arm = .7, carry = .7
 // A moving bike belongs to the pose of the person riding it.
 export function cyclePlay({ s, player, friends = () => [], slot = () => 0, indoors = () => false,
   underfoot = () => 'asphalt', drawn = () => {}, empty = () => {}, sound = () => {},
-  guest = () => false, send = () => {}, ask = () => {}, blocked = () => {}, reduced = false, npcBike = () => {} }) {
+  guest = () => false, send = () => {}, ask = () => {}, blocked = () => {}, reduced = false,
+  npcBike = () => {}, walking = () => {} }) {
+  const path = player.bike
   const visible = [], ground = {
     level: player.sled.level,
     stops(x, z, y) {
@@ -50,12 +53,16 @@ export function cyclePlay({ s, player, friends = () => [], slot = () => 0, indoo
   const clearing = (p, side) => freeSpot(ground, p, at => !player.start(at.x, at.z, 0).error &&
     !friends().some(q => hypot(q.x - at.x, q.z - at.z) < .9) && clearLine(player.wallAt, p, at, p.level + 1.22), side)
   const shown = (x, z, y) => max(y, drawn(x, y, z) ?? y, s.season === 3 ? player.snowTop(x, z) : y)
-  function mount(id) {
+  function mount(id, pushIt = false) {
     const here = target()
     if (here?.id !== id) return false
     const start = here.steal ? here : left.get(id) ?? fromRack(id, s)
     let { x, z } = start, yaw = wrap(start.yaw)
     let at = footingAt(ground, x, z, yaw, ground.level(x, z))
+    // A parked bike can still be walked away from the middle of a flight.
+    const side = (pushIt || !at && !ground.stops(x, z, ground.level(x, z))) && pushSide(path, start, friends())
+    if (side) at = wheelFooting(path, start)
+    else if (pushIt) return false
     if (!at) {
       // Something has come to stand in its way since. Pull it clear first.
       const free = clearing({ x, z, yaw, level: ground.level(x, z) })
@@ -70,9 +77,10 @@ export function cyclePlay({ s, player, friends = () => [], slot = () => 0, indoo
     cycle.slope = cycle.pitch = at.pitch
     cycle.y = shown(x, z, at.y)
     empty()
-    player.rest({ x, z, yaw, y: cycle.y, cycle, eye: 1.52, pitch: .31, exit: { x, z } })
+    if (side) cycle.push = side
+    player.rest({ x, z, yaw, y: cycle.y, cycle, eye: side ? 1.65 : 1.52, pitch: .31, exit: { x, z } })
     if (here.steal) {
-      cycle.speed = Math.min(3, here.speed || 0)
+      if (!side) cycle.speed = Math.min(3, here.speed || 0)
       // Keep a fallback at the handover if the rider disconnects before parking.
       left.set(id, parkedAt(cycle))
       if (guest()) ask('take')
@@ -82,14 +90,33 @@ export function cyclePlay({ s, player, friends = () => [], slot = () => 0, indoo
     return true
   }
 
+  function push(on, direction = 0) {
+    const p = s.seat?.cycle
+    if (!p || p.lift || !!p.push === on) return false
+    const side = on && pushSide(path, p, friends(), direction)
+    if (on && !side) return false
+    const at = on ? wheelFooting(path, p) : footingAt(ground, p.x, p.z, p.yaw, p.level)
+    if (!at) return false
+    if (on) p.push = side
+    else delete p.push
+    Object.assign(p, { speed: 0, steer: 0, lean: 0, heave: 0, spun: 0, effort: 0, pedalling: false,
+      backing: false, braking: false, told: false, pitch: at.pitch, slope: at.pitch, level: at.y })
+    s.seat.eye = on ? 1.65 : 1.52
+    follow(p, 0)
+    if (direction) walking()
+    else sound('mount', p)
+    return true
+  }
+
   // Check the whole step to the side, so the rider never gets off on
   // the other side of a rail. In a tight gap put both feet straight down.
   function beside(p) {
-    for (const side of [-1.05, 1.05, -.8, .8, -.58, .58]) {
+    for (const side of p.push ? [p.push * besideBike, -p.push * besideBike] : [-1.05, 1.05, -.8, .8, -.58, .58]) {
       const dx = cos(p.yaw) * side, dz = -sin(p.yaw) * side
       const x = p.x + dx, z = p.z + dz
-      if (player.start(x, z, 0).error || player.start(p.x + dx / 2, p.z + dz / 2, 0).error ||
-          abs(ground.level(x, z) - p.level) > .24 || ground.stops(x, z, p.level) ||
+      if (player.start(x, z, 0, false, true).error || player.start(p.x + dx / 2, p.z + dz / 2, 0, false, true).error ||
+          path.stops(x, z, p.level) || path.stops(p.x + dx / 2, p.z + dz / 2, p.level) ||
+          abs(path.level(x, z) - p.level) > .24 ||
           friends().some(q => hypot(q.x - x, q.z - z) < .6)) continue
       return { x, z, yaw: atan2(dx, dz), pitch: .75 }
     }
@@ -151,6 +178,7 @@ export function cyclePlay({ s, player, friends = () => [], slot = () => 0, indoo
       const turn = pedal(p, dt, right, back, fast, ground)
       if (p.speed || !turns) return turn
     }
+    if (way && p.effort >= .22 && push(true, way)) return 0
     const { x, z, yaw } = p, turn = turns ? swing(p, dt, right, ground) : 0
     const moved = p.x !== x || p.z !== z || p.yaw !== yaw
     // Once right round without finding a way on is enough.
@@ -200,7 +228,8 @@ export function cyclePlay({ s, player, friends = () => [], slot = () => 0, indoo
     }
     if (!right && !back && !p.speed && !p.steer && !p.lean && !p.braking && !p.heave) return false
     p.swings = false
-    const turn = wriggle(p, dt, right, back, fast) ?? pedal(p, dt, right, back, fast, ground)
+    const turn = p.push ? walkBike(path, p, dt, right, back, friends())
+      : wriggle(p, dt, right, back, fast) ?? pedal(p, dt, right, back, fast, ground)
     if (p.heave && !p.swings) {
       // The wheel comes down again.
       p.heave = p.heave < .02 ? 0 : p.heave * Math.exp(-9 * dt)
@@ -214,7 +243,7 @@ export function cyclePlay({ s, player, friends = () => [], slot = () => 0, indoo
   // rider position everybody sees, never coordinates in a parking request.
   function parkedAt({ id, x, z, yaw }) {
     const y = ground.level(x, z)
-    return { id, x, z, yaw, y: shown(x, z, y), pitch: footingAt(ground, x, z, yaw, y)?.pitch ?? 0, parked: true }
+    return { id, x, z, yaw, y: shown(x, z, y), pitch: wheelFooting(path, { x, z, yaw })?.pitch ?? 0, parked: true }
   }
   function requested(text, pose) {
     const id = readCycle(pose?.cycle)?.id
@@ -224,7 +253,7 @@ export function cyclePlay({ s, player, friends = () => [], slot = () => 0, indoo
       if (id !== roadsterId || left.has(id) || !onRidePath(x, z)) return false
     } else if (text !== String(id) || id === roadsterId && !left.has(id) && !onRidePath(x, z)) return false
     if (![x, z, yaw].every(Number.isFinite) || abs(yaw) > 3.142) return false
-    if (!openGround(x, z) || !footingAt(ground, x, z, yaw, ground.level(x, z))) return false
+    if (!openGround(x, z) || !wheelFooting(path, { x, z, yaw })) return false
     left.set(id, parkedAt({ id, x, z, yaw }))
     send(row())
     return true
@@ -249,7 +278,7 @@ export function cyclePlay({ s, player, friends = () => [], slot = () => 0, indoo
     return true
   }
   return {
-    target, mount, park, ring, drive, visible, occupied, taken, requested, row, match,
+    target, mount, push, park, ring, drive, visible, occupied, taken, requested, row, match,
     left: id => left.get(id),
     fresh() { left.clear() },
     status: () => ({ riding: s.seat?.cycle ?? null, parked: [...left.values()].filter(p => !occupied(p.id)) }),
