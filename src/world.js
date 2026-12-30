@@ -879,8 +879,9 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     if (toys?.bubbles.length || toys?.drops.length) showToys ??= toyView(scene)
     if (toys) showToys?.draw(toys, climate.daylight.value, pixels.height * camera.projectionMatrix.elements[5] / 2)
     const casts = mode === 'walk' && !wrist && !at && state.food === rodId && !state.wave && !state.binoculars && !cats.petting && !(state.fling < Infinity)
-    if (casts || others?.some(p => p.line)) showLines ??= fishView(scene, camera, reduced)
-    showLines?.draw(casts ? { line: { ...state.line }, ...showSnow.tackle() } : null, visitors.flatMap(({ visible, userData: { slot, tackle } }) => {
+    const heldRod = casts && showSnow.tackle()
+    if (heldRod || others?.some(p => p.line)) showLines ??= fishView(scene, camera, reduced)
+    showLines?.draw(heldRod ? { line: { ...state.line }, ...heldRod } : null, visitors.flatMap(({ visible, userData: { slot, tackle } }) => {
       const p = visible && tackle && others?.find(o => o.slot === slot)
       return p?.line ? [{ slot, line: p.line, x: p.floatX, z: p.floatZ, id: p.fish, ...tackle }] : []
     }), time, climate.daylight.value, lakeAt, state.season === 3)

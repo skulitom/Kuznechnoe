@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import * as T from 'three'
 import { carryView, foodHand } from '../src/carryHand.js'
+import { contactTime } from '../src/carryMotion.js'
 import { fishPlay } from '../src/fishing.js'
 import { forageLevel } from '../src/forageSound.js'
 import {
@@ -479,6 +480,30 @@ function canvas(t) {
   globalThis.document = { createElement: () => ({ width: 0, height: 0, getContext: () => paint }) }
   t.after(() => { globalThis.document = before })
 }
+
+test('switching to a rod shows the line only after the old hand has lowered', t => {
+  canvas(t)
+  const camera = new T.PerspectiveCamera(60, 1.6, .05, 900)
+  const hands = carryView(camera, new T.Group())
+  const s = { mode: 'walk', yaw: 0, pitch: 0, foodLeft: 1, mealAge: Infinity, fling: Infinity,
+    line: { stage: 'ready', age: 0, force: 0 } }
+  function draw(food, lift, visible = true, reduced = false) {
+    s.food = food
+    hands(s, { lift, release: 9, pickup: 'swap' }, visible, 1, reduced)
+    if (food === rodId) return hands.tackle()
+  }
+  // Both the first use and a rod already in the model cache.
+  for (let i = 0; i < 2; i++) {
+    draw('myach', 1)
+    assert.ok(!draw(rodId, 0))
+    assert.ok(!draw(rodId, contactTime - .001))
+    assert.ok(draw(rodId, contactTime).rod.model)
+    assert.ok(!draw(rodId, 1, false))
+    assert.ok(draw(rodId, 1).rod.model)
+  }
+  draw('myach', 1)
+  assert.ok(draw(rodId, 0, true, true).rod.model)
+})
 
 test('the line runs from the rod to the float, in the own hands and in those of a friend', t => {
   canvas(t)

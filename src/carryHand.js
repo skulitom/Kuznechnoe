@@ -820,7 +820,7 @@ export function carryView(camera, ball) {
   }
   let leftWay = 'left'
   // The rod and the hand under the fish, for the line between them.
-  const tackle = () => ({ rod: { ...meals.udochka.userData.rod, model: meals.udochka.userData.item, long: pole.long }, palm: snacks['fish ' + pole.fish]?.userData.item })
+  let tackle
   // The fire is paid for on the click. Keep the outermost branch in the
   // bundle until the hand tips it out, then let it fall clear of the wrist.
   let dropped
@@ -925,6 +925,9 @@ export function carryView(camera, ball) {
   const pass = handoffHands(group, meals)
   let pointing, lowering, tucked, snack
   function draw(s, play, visible, slot, reduced, sleeveFromPoint) {
+    // The selected item changes before the old hand has lowered. Only
+    // attach a line to a rod that was actually posed this frame.
+    tackle = undefined
     snack = false
     hands.dress(slot, s)
     if (upper.scale.y !== 1) extendSleeve(upperLength)
@@ -1247,8 +1250,9 @@ export function carryView(camera, ball) {
         other.position.y += h * .1 * Math.sin(Math.PI * swing)
         other.rotation.set(-.2 - .28 * swing - .31 * flick, .25 + .3 * flick, -.95 + .55 * flick)
       } else if (kind === 'rod') {
-        pole.fish = s.line.id
         angling(s, meals[meal], h, narrow, size, reduced, play.time)
+        const { rod, item } = meals[meal].userData
+        tackle = { rod: { ...rod, model: item, long: pole.long }, palm: snacks['fish ' + s.line.id]?.userData.item }
       } else if (kind === 'handle') {
         // Held out low and flat, like a racket.
         group.position.set(h * camera.aspect * (.6 - .06 * narrow), h * (-.62 + .16 * narrow), -.5)
@@ -1715,5 +1719,5 @@ export function carryView(camera, ball) {
   // Peeling the wrapper can bring up a second hand. Falling crumbs
   // and other things attached to the camera still need the full view.
   const biteHands = () => snack && group.visible ? 1 + Number(other.visible) : 0
-  return Object.assign(draw, { furnish, occupied: () => group.visible, biteHands, tackle, prepareBall: make.palm, prepareBites, releasePose })
+  return Object.assign(draw, { furnish, occupied: () => group.visible, biteHands, tackle: () => tackle, prepareBall: make.palm, prepareBites, releasePose })
 }
