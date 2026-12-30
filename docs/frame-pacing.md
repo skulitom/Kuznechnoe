@@ -184,4 +184,6 @@ Some transfers happen before the first draw or between frames. `bufferBytes` tot
 
 For a program check, `slowCall.query` identifies the kind of question. `ACTIVE_UNIFORMS` and `ACTIVE_ATTRIBUTES` describe what inputs a shader uses. `COMPLETION_STATUS_KHR` and `LINK_STATUS` check progress and link success. For a buffer allocation, `slowCall.bytes` is that call's size. The driver may have been waiting for earlier work.
 
+For a slow `texSubImage2D` upload, `slowCall.columns` and `slowCall.rows` measure the transferred rectangle in pixels. `firstRow` is its vertical offset in the destination texture, starting at zero. For example, if a walk makes a shop visible before its sheets finish uploading, the first draw can send the remaining rows at a nonzero offset. The report saves only the dimensions and offset of that transfer.
+
 When water needs another view of the town, `reflection` gives its submission time in milliseconds, calls and triangles. That time is part of `renderMs`. Three.js resets the draw counters at the start of this extra pass, so the final counters include that pass and the rest of the main view. They can undercount the full scene.

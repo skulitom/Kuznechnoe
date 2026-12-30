@@ -361,7 +361,20 @@ test('slow WebGL calls are timed only while recording, including a sheet sent be
   assert.deepEqual(compile.slowCall, { call: 'getProgramParameter', phase: 'render', ms: 310 })
   assert.equal(compile.bufferBytes, 900)
   assert.equal(strip.bufferBytes, undefined)
-  assert.deepEqual(strip.slowCall, { call: 'texSubImage2D', phase: 'outside', ms: 13000 })
+  assert.deepEqual(strip.slowCall, {
+    call: 'texSubImage2D', phase: 'outside', ms: 13000, columns: 1024, rows: 256, firstRow: 0,
+  })
+  draw(() => gl.bindTexture(gl.TEXTURE_2D, texture))
+  paint()
+  assert.equal(steps.next().done, true)
+  assert.deepEqual(log.report().events.at(-1).slowCall, {
+    call: 'texSubImage2D', phase: 'render', ms: 13000, columns: 1024, rows: 512, firstRow: 256,
+  })
+  draw(() => renderer.initTexture({ width: 10, height: 5, naturalWidth: 4096, naturalHeight: 1984, src: 'private' }))
+  paint()
+  assert.deepEqual(log.report().events.at(-1).slowCall, {
+    call: 'texSubImage2D', phase: 'render', ms: 13000, columns: 4096, rows: 1984, firstRow: 0,
+  })
   draw(() => assert.equal(gl.getQueryParameter(), true))
   paint()
   assert.deepEqual(log.report().events.at(-1).slowCall, { call: 'getQueryParameter', phase: 'render', ms: 411 })

@@ -15,6 +15,23 @@ function programQuery(gl, key) {
   if (key === 0x91b1) return 'COMPLETION_STATUS_KHR'
 }
 
+// A shop door can interrupt an upload. Record the rectangle actually
+// sent, including the first row if a few strips had already arrived.
+// The short form uses the image's natural size, regardless of CSS.
+function callDetails(gl, name, args) {
+  if (name === 'getProgramParameter') {
+    const query = programQuery(gl, args[1])
+    if (query) return { query }
+  }
+  if (name !== 'texSubImage2D' || args.length !== 7 && args.length < 9) return
+  const image = args[6]
+  const columns = args.length === 7 ? image?.videoWidth ?? image?.naturalWidth ?? image?.width : args[4]
+  const rows = args.length === 7 ? image?.videoHeight ?? image?.naturalHeight ?? image?.height : args[5]
+  const firstRow = args[3]
+  if ([columns, rows, firstRow].every(Number.isSafeInteger) && columns > 0 && rows > 0 && firstRow >= 0)
+    return { columns, rows, firstRow }
+}
+
 // Uploads can run before the first draw or between animation callbacks.
 // Observe existing calls on this context only, without querying the
 // driver. Record sizes without retaining the buffers or their contents.
@@ -29,7 +46,7 @@ function traceTransfers(gl, now, note) {
       const result = call.apply(this, args)
       const elapsed = now() - start
       if (name === 'bufferData') note(name, elapsed, typeof args[1] === 'number' ? args[1] : args[1]?.byteLength)
-      else if (elapsed > 8) note(name, elapsed, undefined, name === 'getProgramParameter' && programQuery(gl, args[1]))
+      else if (elapsed > 8) note(name, elapsed, undefined, callDetails(gl, name, args))
       return result
     }
     if (!Reflect.set(target, name, timed)) return
@@ -106,15 +123,14 @@ export function freezeLog(state, now = () => performance.now(), notify, inSettin
     viaPause = false
     serial++
   }
-  function transfer(call, elapsed, bytes, query) {
+  function transfer(call, elapsed, bytes, details) {
     const frame = current ?? previous
     if (!frame) return
     if (Number.isFinite(bytes)) frame.bufferBytes = (frame.bufferBytes ?? 0) + bytes
     if (elapsed <= (frame.slowCall?.ms ?? 8)) return
     const phase = !current ? 'outside' : current.updateMs == null ? 'update' :
       current.prepareMs == null ? 'prepare' : current.renderMs == null ? 'render' : 'finish'
-    frame.slowCall = { call, phase, ms: ms(elapsed) }
-    if (query) frame.slowCall.query = query
+    frame.slowCall = { call, phase, ms: ms(elapsed), ...details }
     if (Number.isFinite(bytes)) frame.slowCall.bytes = bytes
   }
   function record(frame, kind, duration) {
