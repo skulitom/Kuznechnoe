@@ -1844,8 +1844,15 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     slotFor: id => slots[id],
     position: id => layout.get(id),
     moveCells, moveInGrid,
-    releaseCell(id) {
-      if (layout.delete(id)) save()
+    swapEquipmentCells(id, previous, pos) {
+      // Counts are after the swap. The new piece can leave a spare
+      // behind, or the one taken off can join an existing stack.
+      if (id === 'lens' ? lenses > 1 : packed(id)) return
+      const released = id && layout.delete(id)
+      const joins = previous === 'lens' ? lenses > 1 : packed(previous) > 1
+      // A helmet covers the hat without packing it.
+      if (previous && pos != null && !joins && id !== 'helmet') moveCells([previous, pos])
+      else if (released) save()
     },
     itemAt: owner,
     keySet: n => keySets.has(n) ? { ...keySets.get(n).keys } : null,

@@ -1078,10 +1078,7 @@ export function makePhone({ modal, dialog, icon: drawIcon, inspectItem, turnStam
       }
       return false
     }
-    // A second copy keeps its square. A helmet covers the hat without packing it.
-    const stacked = isStarterWear(id) && bag.packed(id)
-    if (id && !stacked) bag.releaseCell(id)
-    if (previous && pos != null && !stacked && id !== 'helmet') bag.moveCells([previous, pos])
+    bag.swapEquipmentCells(id, previous, pos)
     if (place === 'light') flashlightButton?.()
     const pair = place === 'hands' || place === 'feet'
     // The returned item can land under this popover, including after

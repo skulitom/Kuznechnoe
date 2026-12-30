@@ -83,6 +83,30 @@ test('spare binoculars keep their numbered cell while the neck pair stays equipp
   assert.equal(cells(load()).filter(id => id === 'lens').length, 1)
 })
 
+test('dragging a replacement onto the body leaves both kinds of spare in their own cells', t => {
+  for (const [place, worn, next, data] of [
+    ['head', 'cap', 'ushanka', { hat: 'cap', hats: { cap: 1, ushanka: 1 } }],
+    ['coat', 'starterJacket', 'jacketAmber', { clothes: { starterJacket: 2, jacketAmber: 1 } }],
+    ['feet', 'starterBoots', 'trainers', { clothes: { starterBoots: 2, trainers: 1 } }],
+    ['neck', 'lens', 'whistle', { lenses: 2, food: { whistle: 1 } }],
+  ]) for (const pos of [3, 14]) {
+    const { s, cells, load } = pack(t, data)
+    const bag = load()
+    bag.moveCells([worn, pos], [next, 8])
+    assert.equal(cells(bag)[pos], worn)
+    assert.ok(changeWear(s, bag, place, next))
+    bag.swapEquipmentCells(next, worn, 8)
+    const again = load()
+    assert.equal(cells(again)[pos], worn, place)
+    assert.ok(!cells(again).includes(next))
+    assert.ok(changeWear(s, again, place, worn))
+    again.swapEquipmentCells(worn, next, pos)
+    const final = cells(load())
+    assert.equal(final[pos], worn, place)
+    assert.equal(final.filter(id => id === next).length, 1)
+  }
+})
+
 test('stowing the backpack and moving another stack leaves displaced items where they landed', t => {
   const { s, cells, load } = pack(t, { pack: true })
   const bag = load()
