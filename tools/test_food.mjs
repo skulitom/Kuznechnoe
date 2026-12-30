@@ -137,6 +137,25 @@ for (const [name, counter, count] of [['grocer', bonnet, 5], ['volcano', volcano
   })
 }
 
+test('aiming through gaps in the upper Solnyshko toys selects the truck color or rings in sight', () => {
+  const shop = shops.sun.stalls.find(s => s.goods.some(g => g.id === 'truck-purple'))
+  const buy = (from, to) => aimAt(shop, from, to)?.id
+  assert.equal(buy([4.31042, 1.77, -4.20393], [3.71333, .8693, -5.18686]), 'truck-purple')
+  assert.equal(buy([2.0888, 1.1, -4.5193], [1.5329, .9151, -5.4345]), 'truck-yellow')
+  assert.equal(buy([2.94064, 1.77, -4.10719], [2.96807, .94183, -5.43452]), 'truck-purple')
+  assert.equal(buy([2.73394, 1.1, -.63045], [4.02593, 1.01085, -1.01767]), 'pyramid')
+  assert.equal(buy([3.00479, 1.77, -3.95849], [3.47219, 1.2611, -5.46725]), 'pyramid')
+  // A direct hit on the poppers still leaves the till action in charge.
+  assert.equal(buy([3.198, 1.1, -4.07], [3.198, 1.18, -5.11]), undefined)
+})
+
+test('a crouching shopper picks the nesting doll in sight at Umka', () => {
+  const [shop] = shops.umka.stalls
+  const doll = aimAt(shop, [1.14466, 1.1, -2.29953], [.26281, .69345, -2.73152])
+  assert.equal(doll?.id, 'matryoshka')
+  assert.ok(Math.abs(doll.z + 2.775) < .001)
+})
+
 test('the trucks, bears and stacking rings fit between the Solnyshko toy shelves', t => {
   const { scene, stalls } = shops.sun
   const shop = stalls.find(s => s.goods.some(g => g.id === 'teddy'))

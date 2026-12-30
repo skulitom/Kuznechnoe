@@ -130,7 +130,8 @@ function toyWall(kit) {
   function toy(id, t, y, v, k = 1) {
     const gift = presents[id]
     const [scale, width, height, depth] = toysOnWall[gift.kind]
-    sell(kit, w, id, t, y, v, [width * k, height * k, depth * k], () => shelfToy(w, gift, t, y, v, scale * k))
+    sell(kit, w, id, t, y, v, [width * k, height * k, depth * k],
+      () => shelfToy(w, gift, t, y, v, scale * k), { loose: true })
   }
   // Bottom shelf: buckets, balls and lorries.
   spread(...third(0), 4, (t, i) => toy(['pail-red', 'pail-blue', 'pail-green', 'pail-orange'][i], t, .09, .22))

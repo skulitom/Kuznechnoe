@@ -23,7 +23,7 @@ function toy(parts, shop, id, x, y, d) {
   const gift = presents[id], [scale, ...size] = toySizes[gift.kind]
   const wall = side({ ...parts, print: {} }, x, d, 0, -1)
   offered({ ...parts, shop }, id, [x, y, d], size, () => shelfToy(wall, gift, 0, y, 0, scale),
-    { open: true, arm: d < 4 ? 2.3 : shop.arm })
+    { open: true, arm: d < 4 ? 2.3 : shop.arm, loose: true })
 }
 // What the ground floor sells, a list of products from the shared range for
 // every shelf, lowest first.
@@ -325,7 +325,7 @@ export function fitCounter(parts, sign, glass, upper, shop) {
     const { x, d, pack } = rocketStand
     // A direct hit on the toys wins over the wide till prompt. The trays
     // themselves still stop the ray before it reaches the toys behind them.
-    shop.wall(3.64, 1.24, d, 1.40, .3, .30)
+    shop.wall(crackerStand.x, 1.24, crackerStand.d, .896, .3, .30)
     shop.wall(x, 1.30, d, .896, .57, .31)
     for (const side of [-1, 1]) {
       const u = x + side * .224
@@ -349,7 +349,12 @@ export function fitCounter(parts, sign, glass, upper, shop) {
       sparkler(parts, x + .224 + (i - 2.5) * .055, d + (i % 2 ? .044 : -.044), .09 + .016 * (i % 3), (2.5 - i) * .034)
     }
     firecrackers(parts, sign)
+    // At the end of the counter the trucks and rings show past the
+    // poppers. Only their actual tray and paper tubes block a toy sale.
+    const before = parts.mark()
     partyPoppers(parts, sign)
+    shop.offer(null, popperStand.x, 1.10, popperStand.d, [.434, .38, .31],
+      { open: true, ...parts.pickShape(parts.since(before), true) })
   } else {
     shopkeeper(parts, sign)
     const ledge = center + 0.184
