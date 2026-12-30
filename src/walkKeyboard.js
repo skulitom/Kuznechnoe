@@ -1,9 +1,10 @@
 const steps = ['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright']
-const movement = [...steps, 'shift', 'j', 'l']
+const movement = [...steps, 'shift', 'shiftRight', 'j', 'l']
 
 // Keep the same physical controls with a Cyrillic keyboard layout.
 function keyName(e) {
   if (e.key === 'Control') return e.code === 'ControlRight' ? 'ctrlRight' : 'ctrlLeft'
+  if (e.code === 'ShiftRight') return 'shiftRight'
   return /^Key[A-Z]$/.test(e.code) ? e.code.slice(3).toLowerCase() : e.key.toLowerCase()
 }
 
@@ -62,7 +63,8 @@ export function walkKeyboard({ s, modal, canvas, keys, tuning, hint, browser = w
   }
 
   function move(e, k) {
-    if (k === 'shift' && s.mode === 'walk' && tuning.stride) {
+    const shift = k === 'shift' || k === 'shiftRight'
+    if (shift && s.mode === 'walk' && tuning.stride) {
       if (!e.repeat) keys.has('stride') ? keys.delete('stride') : keys.add('stride')
       return false
     }
@@ -71,7 +73,7 @@ export function walkKeyboard({ s, modal, canvas, keys, tuning, hint, browser = w
     // A held key already counts on every frame. After sitting down or
     // losing focus, only a fresh press should start the walker again.
     if (e.repeat) return false
-    if (s.mode === 'walk' && k !== 'shift') keys.press(k, e.timeStamp)
+    if (s.mode === 'walk' && !shift) keys.press(k, e.timeStamp)
     else keys.add(k)
     return true
   }

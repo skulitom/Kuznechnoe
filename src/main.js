@@ -5748,7 +5748,7 @@ function navigate(groundStep, preview) {
     readPad(dt)
     if (route || modal.open) return
     const { x, z, turn } = controls.sample(dt)
-    const speed = dt * (keys.has('shift') ? 3 : 1) * (s.mode === 'map' ? 405 : s.r * 0.56)
+    const speed = dt * (keys.shiftHeld ? 3 : 1) * (s.mode === 'map' ? 405 : s.r * 0.56)
     if (turn && s.mode !== 'map') {
       s.yaw += turn * dt
       dirty = true

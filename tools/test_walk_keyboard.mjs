@@ -64,14 +64,33 @@ test('auto-repeat cannot get a seated walker back up or restart a cancelled step
   }
 })
 
+test('swapping hands on Shift keeps a run or a fast pan until the last key comes up', () => {
+  for (const mode of ['walk', 'map', 'aerial']) {
+    for (const first of ['ShiftLeft', 'ShiftRight']) {
+      const { s, down, up, keys } = setup()
+      s.mode = mode
+      const last = first === 'ShiftLeft' ? 'ShiftRight' : 'ShiftLeft'
+      down('Shift', first)
+      down('Shift', last)
+      up('Shift', first)
+      assert.ok(mode === 'walk' ? keys.fast : keys.shiftHeld, mode + ' after lifting ' + first)
+      up('Shift', last)
+      assert.ok(!keys.fast)
+    }
+  }
+})
+
 test('stride toggles once per Shift press and only a jump consumes the Space release', () => {
   const { down, up, keys, tuning, s } = setup()
   tuning.stride = true
+  down('Shift', 'ShiftRight')
+  down('Shift', 'ShiftRight', { repeat: true })
+  up('Shift', 'ShiftRight')
+  assert.ok(keys.has('stride'))
+  assert.ok(!keys.shiftHeld)
   down('Shift')
   down('Shift', 'ShiftLeft', { repeat: true })
   up('Shift')
-  assert.ok(keys.has('stride'))
-  down('Shift')
   assert.ok(!keys.has('stride'))
   assert.ok(down(' '))
   assert.equal(up(' '), false)

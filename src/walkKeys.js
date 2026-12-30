@@ -3,8 +3,12 @@
 export class WalkKeys extends Set {
   fresh = new Map()
 
+  get shiftHeld() {
+    return this.has('shift') || this.has('shiftRight')
+  }
+
   get fast() {
-    return this.has('shift') || this.has('stride') || this.has('stickRun') || this.has('padRun')
+    return this.shiftHeld || this.has('stride') || this.has('stickRun') || this.has('padRun')
       || this.has('touchSwim') || this.has('padSwim')
   }
 
