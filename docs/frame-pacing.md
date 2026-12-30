@@ -185,7 +185,9 @@ A `callback` event describes the frame immediately before a long gap between ani
 
 When `renderMs` accounts for most of a pause, check `slowDraw` for the longest individual draw over 8 ms, including the pass and whether the renderer allocated a new program or texture during that draw. `programDelta` and `textureDelta` are the net changes across the whole render. `shadows` records a pending shadow refresh. These counters help locate a wait. They cannot identify the cost of a particular shader because the driver may still have earlier work queued.
 
-Some transfers happen before the first draw or between frames. `bufferBytes` totals new WebGL buffer allocations in the interval. `slowCall` identifies the longest observed upload, shader or visibility query, or readback over 8 ms. Its `phase` is `outside` for work between callbacks. These timings can overlap `slowDraw` and should not be added to it. The recorder observes existing calls without reading back extra data or saving buffer contents.
+Some transfers happen before the first draw or between frames. `bufferBytes` totals new WebGL buffer allocations in the interval. `slowCall` identifies the longest observed canvas resize, upload, shader or visibility query, or readback over 8 ms. Its `phase` is `outside` for work between callbacks. These timings can overlap `slowDraw` and should not be added to it. The recorder observes existing calls without reading back extra data or saving buffer contents.
+
+A `setDrawingBufferSize` call changes the backing store of the 3D canvas. The browser can wait for earlier graphics work, including painting a menu. The recorder watches from the start of scene preparation, so this can appear in `prepareMs` on the very first frame back from Settings. Changing the viewport alone keeps the same backing store.
 
 For a program check, `slowCall.query` identifies the kind of question. `ACTIVE_UNIFORMS` and `ACTIVE_ATTRIBUTES` describe what inputs a shader uses. `COMPLETION_STATUS_KHR` and `LINK_STATUS` check progress and link success. For a buffer allocation, `slowCall.bytes` is that call's size. The driver may have been waiting for earlier work.
 

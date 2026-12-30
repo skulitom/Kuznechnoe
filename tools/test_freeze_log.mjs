@@ -342,6 +342,38 @@ test('the recorder isolates the nested reflection before the screen counters res
   assert.deepEqual(frame.reflection, { ms: 346, calls: 800, triangles: 2500000 })
 })
 
+test('the first picture after Settings records canvas waits before submitting a draw', () => {
+  let open = true
+  const { log, advance, paint } = setup(() => open)
+  const renderer = {
+    setDrawingBufferSize(w, h, scale) {
+      assert.equal(this, renderer)
+      advance(646)
+      return w * h * scale
+    },
+  }
+  const resize = renderer.setDrawingBufferSize
+  log.ready(true)
+  log.set(true)
+  open = false
+  const p = log.active
+  p.begin()
+  p.updated()
+  p.preparing(renderer)
+  assert.equal(renderer.setDrawingBufferSize(800, 600, .5), 240000)
+  p.submit()
+  p.submitted({ calls: 1, triangles: 20 }, { width: 400, height: 300 })
+  p.end()
+  paint()
+  const [e] = log.report().events
+  assert.equal(e.sinceSettingsMs, 0)
+  assert.equal(e.prepareMs, 646)
+  assert.equal(e.renderMs, 0)
+  assert.deepEqual(e.slowCall, { call: 'setDrawingBufferSize', phase: 'prepare', ms: 646 })
+  log.set(false)
+  assert.equal(renderer.setDrawingBufferSize, resize)
+})
+
 test('slow WebGL calls are timed only while recording, including a sheet sent between frames', t => {
   const { log, advance, paint } = setup()
   const oldBitmap = globalThis.ImageBitmap
@@ -375,6 +407,7 @@ test('slow WebGL calls are timed only while recording, including a sheet sent be
     const p = log.active
     p.begin()
     p.updated()
+    p.preparing(renderer)
     p.submit()
     const restore = p.trace(renderer)
     f?.()

@@ -793,6 +793,8 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
       gathered, drifting, hearth, snow, snowmen, angels, sledding, treads,
       points, toys, ropes, belaying, loose,
     } = features
+    const profile = window.walkProfiler ?? features.diagnostics?.recording
+    profile?.preparing?.(renderer)
     beginFrame(state, frames?.overloaded)
     output.updateSight(state)
     const { x, z, mode } = state
@@ -971,7 +973,6 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
         }
       }
     }
-    const profile = window.walkProfiler ?? features.diagnostics?.recording
     profile?.submit(features, state)
     const stop = profile?.trace?.(renderer, lake.target)
     try {

@@ -35,7 +35,8 @@ function callDetails(gl, name, args) {
 // Uploads can run before the first draw or between animation callbacks.
 // Observe existing calls on this context only, without querying the
 // driver. Record sizes without retaining the buffers or their contents.
-function traceTransfers(gl, now, note) {
+function traceTransfers(renderer, now, note) {
+  const gl = renderer.getContext?.()
   const restore = []
   function watch(target, name) {
     const call = target[name]
@@ -56,6 +57,9 @@ function traceTransfers(gl, now, note) {
       else delete target[name]
     })
   }
+  // Writing the canvas dimensions can wait for the browser to
+  // finish painting the previous view and the controls above it.
+  watch(renderer, 'setDrawingBufferSize')
   if (gl) {
     for (const name of [
       'getParameter', 'getQueryParameter', 'getProgramParameter', 'getUniformLocation',
@@ -191,13 +195,15 @@ export function freezeLog(state, now = () => performance.now(), notify, inSettin
       }
     },
     updated() { phase('updateMs') },
+    preparing(renderer) {
+      stopTracing ??= traceTransfers(renderer, now, transfer)
+    },
     submit(features) {
       phase('prepareMs')
       current.watch = !!features?.wrist
       current.particles = !!(features?.shells?.length || features?.poppers?.length)
     },
     trace(renderer, mirror) {
-      stopTracing ??= traceTransfers(renderer.getContext?.(), now, transfer)
       return traceDraws(renderer, current, now, mirror)
     },
     submitted(info, { width, height }) {
