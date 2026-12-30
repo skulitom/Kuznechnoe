@@ -72,7 +72,6 @@ const hair = .006, brim = .012
 // overlap the crate. Don't let either end fall through the side.
 const over = (b, at) => away(b, at.x, at.z) < brim || b.solid && at.of && out(at, b)
 const on = (b, at) => (b.base ? at.y > b.y + .08 && at.y < b.top + .06 : abs(at.y - b.top) < hair) && over(b, at)
-const supported = (under, b) => under.solid && b.riding === under.id || under.y < b.y && on(under, b)
 const cell = v => floor(v / 1.5), key = (i, j) => i * 65536 + j
 
 export function solidThings() {
@@ -228,7 +227,7 @@ export function solidThings() {
       // Normally the car or log moves without anything on top.
       if (gone.length === 1) {
         let loaded = false
-        for (const b of boxes.values()) if (b.of && supported(gone[0], b)) { loaded = true; break }
+        for (const b of boxes.values()) if (b.of && on(gone[0], b)) { loaded = true; break }
         if (!loaded) return []
       }
       const pile = gone.slice(), gaps = [], moved = new Map()
@@ -237,14 +236,18 @@ export function solidThings() {
       for (const b of pile) {
         const { x, y: from, z, id } = b
         const item = boxes.get(id) === b && b.of
-        let y = item ? Infinity : b.low ?? from
-        for (const { under, low } of gaps) if (supported(under, b)) {
-          if (!under.solid) { y = min(y, low); continue }
-          // Keep the same pile until the crate stops or slides out from under
-          // it. Replacing every brick each frame would race pickups by friends.
-          const next = boxes.get(under.id), stays = next && over(next, b)
-          if (stays && next.sliding && item) { b.riding = under.id; continue }
-          delete b.riding
+        let y = item ? Infinity : b.low ?? from, sliding = false
+        // A missing brick may be the only one wide enough to reach the rim.
+        // Test the remaining bricks against the prop with their own footprints.
+        if (!item && b.of && near(x, z).some(o => o.solid && on(o, b))) y = floor?.(x, z) ?? y
+        for (const { under, low } of gaps) if (under.y < from && on(under, b)) {
+          if (!under.solid) {
+            y = min(y, low)
+            sliding ||= moved.get(under.id)?.sliding
+            continue
+          }
+          const next = boxes.get(under.id), stays = item && next && over(next, b)
+          sliding ||= stays && next.sliding
           // A shove can go uphill too. On a slope the ground beneath the
           // pile needn't be at the same height as the ground under the crate.
           y = min(y, stays ? next.top : floor?.(x, z) ?? low)
@@ -253,12 +256,28 @@ export function solidThings() {
           if (y === Infinity) continue
           // Stop on whatever is still underneath, at its new height if it fell too.
           for (const o of near(x, z)) if (!o.base && o.y < from && o.top < from + hair && over(o, b)) y = max(y, moved.get(o.id)?.top ?? o.top)
-          if (abs(from - y) < .003) continue
-          moved.set(id, { id, item, from, y, top: y + b.top - from })
+          if (!sliding && b.startY === undefined && abs(from - y) < .003) continue
+          moved.set(id, { id, item, from, y, top: y + b.top - from, sliding })
         }
         gaps.push({ under: b, low: y })
       }
-      return [...moved.values()]
+      // Keep both the pile and its colliders at the current height, even if a
+      // friend picks something up between frames. Send just the final change.
+      const settled = []
+      for (const move of moved.values()) {
+        const b = boxes.get(move.id)
+        if (move.sliding) b.startY ??= move.from
+        else if (b.startY === undefined || abs(b.startY - move.y) >= .003) {
+          settled.push(move)
+          continue
+        } else {
+          move.y = b.startY
+          delete b.startY
+        }
+        b.top += move.y - b.y
+        b.y = move.item.y = move.y
+      }
+      return settled
     },
   }
 }

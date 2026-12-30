@@ -260,11 +260,27 @@ test('a pile on a sliding crate gets one correction per brick, even with a stati
     Object.assign(crate, { sliding: true, x: .04 * i, y: .01 * i, low: .01 * i, top: 1 + .01 * i })
     run(.03)
     assert.deepEqual([...lying.keys()], [1, 2, 3])
+    for (const [j, item] of items().entries()) assert.ok(Math.abs(item.y - crate.top - j * .125) < .001)
   }
   crate.sliding = false
   run(.03)
   assert.deepEqual([...lying.keys()], [4, 5, 6])
   assert.deepEqual(items().map(o => o.y), [1.05, 1.175, 1.3])
+})
+
+test('a pickup between two downhill steps leaves the top brick on the moving crate', () => {
+  const crate = { x: 0, z: -.9, a: 0, y: 0, top: 1, low: 0, u: .65, v: .55, solid: true }
+  const { lay, items, lying, run } = thrower({ more: { bases: () => [['crate1', crate]] } })
+  for (let i = 0; i < 2; i++) lay({ k: 'kirpich', x: 0, y: 1 + i * .125, z: -.9, a: 0, s: 80 + i, r: 5 })
+  run(.03)
+  Object.assign(crate, { sliding: true, x: .3, y: -.04, low: -.04, top: .96 })
+  run(.1)
+  lying.delete(1)
+  run(.2)
+  assert.deepEqual(items().map(o => o.y), [.96])
+  Object.assign(crate, { sliding: false, x: .9, y: -.08, low: -.08, top: .92 })
+  run(.6)
+  assert.deepEqual(items().map(o => o.y), [0])
 })
 
 test('a shove must clear the ends of a brick and the wider sled above it', () => {
@@ -283,6 +299,21 @@ test('a shove must clear the ends of a brick and the wider sled above it', () =>
   crate.x = 1.3
   run(.6)
   assert.deepEqual(pile(), [0, .125])
+})
+
+test('taking the only brick still over the rim drops a narrower brick to the ground', () => {
+  for (const together of [false, true]) {
+    const crate = { x: 0, z: -.9, a: 0, y: 0, top: 1, low: 0, u: .65, v: .55, solid: true }
+    const { lay, items, lying, run } = thrower({ more: { bases: () => [['crate1', crate]] } })
+    lay({ k: 'kirpich', x: 0, y: 1, z: -.9, a: Math.PI / 2, s: 4, r: 5 })
+    lay({ k: 'kirpich', x: 0, y: 1.125, z: -.9, a: 0, s: 5, r: 5 })
+    run(.03)
+    crate.x = .6
+    if (!together) run(.03)
+    lying.delete(1)
+    run(.6)
+    assert.deepEqual(items().map(o => o.y), [0])
+  }
 })
 
 test('a ball that went through a hoop can fall again when its support is picked up', () => {
