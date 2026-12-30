@@ -2,16 +2,19 @@ import * as T from 'three'
 
 const ray = new T.Ray(), a = new T.Vector3(), b = new T.Vector3(), c = new T.Vector3(), point = new T.Vector3()
 // Test just the triangles of one pack in shop coordinates.
-function hitShape({ page, start, end }, eye, look) {
+function hitShape(page, pieces, eye, look) {
   if (!page.index) return Infinity
   const { points, index: { array } } = page
   ray.set(eye, look)
   let nearest = Infinity
-  for (let i = start; i < end; i += 3) {
-    a.fromArray(points, array[i] * 3)
-    b.fromArray(points, array[i + 1] * 3)
-    c.fromArray(points, array[i + 2] * 3)
-    if (ray.intersectTriangle(a, b, c, false, point)) nearest = Math.min(nearest, eye.distanceToSquared(point))
+  for (const { start, end, box } of pieces) {
+    if (pieces.length > 1 && !ray.intersectsBox(box)) continue
+    for (let i = start; i < end; i += 3) {
+      a.fromArray(points, array[i] * 3)
+      b.fromArray(points, array[i + 1] * 3)
+      c.fromArray(points, array[i + 2] * 3)
+      if (ray.intersectTriangle(a, b, c, false, point)) nearest = Math.min(nearest, eye.distanceToSquared(point))
+    }
   }
   return Math.sqrt(nearest)
 }
@@ -20,7 +23,7 @@ function hitShape({ page, start, end }, eye, look) {
 // the reusable prototypes alone, baking the shop's light as we place them.
 export function shelfShapes() {
   const items = [], page = {}
-  const place = new T.Object3D(), box = new T.Box3()
+  const place = new T.Object3D()
   let vertices = 0, count = 0
   function shape(geometry, x, y, d, w = 1, h = 1, l = 1, color = 0xffffff, angle = 0, tilt = 0, roll = 0) {
     const n = geometry.attributes.position.count
@@ -37,14 +40,16 @@ export function shelfShapes() {
   // Called just after laying one sale. A low crust or a tilted pile can
   // extend beyond the ticket's box, even below the lip of the tray.
   function target(part) {
-    const bounds = new T.Box3()
+    const bounds = new T.Box3(), pieces = []
     for (let i = items.length - 1; i >= 0 && items[i].end > part.start; i--) {
       const item = items[i], { geometry } = item
       if (!geometry.boundingBox) geometry.computeBoundingBox()
       placeShape(item)
-      bounds.union(box.copy(geometry.boundingBox).applyMatrix4(place.matrix))
+      const box = geometry.boundingBox.clone().applyMatrix4(place.matrix)
+      bounds.union(box)
+      pieces.push({ box, start: items[i - 1]?.end ?? 0, end: item.end })
     }
-    return { bounds, pick: hitShape.bind(null, part) }
+    return { bounds, pick: hitShape.bind(null, page, pieces) }
   }
 
   function* build(group) {

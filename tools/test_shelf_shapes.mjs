@@ -85,6 +85,23 @@ test('a biscuit hanging over a tilted tray is still the one under the pointer', 
   assert.equal(aimedWare(beside, 0, 0)?.ware.id, 'kurabye')
 })
 
+test('aiming at a handful only checks the triangles of pieces under the pointer', t => {
+  const room = new T.Group(), cube = new T.BoxGeometry()
+  room.position.x = 250
+  const kit = { ...batch(room), shop: stall(room) }
+  offered(kit, 'kurabye', [0, .97, 1], [.7, .06, .06], () => {
+    for (let n = -3; n <= 3; n++) kit.shape(cube, .1 * n, 1, 1, .06, .06, .06)
+  })
+  kit.finish()
+  room.updateMatrixWorld()
+  const triangles = t.mock.method(T.Ray.prototype, 'intersectTriangle')
+  for (const x of [249.7, 250, 250.3]) {
+    assert.equal(aimedWare({ x, y: 1, z: 0 }, 0, 0, 0)?.ware.id, 'kurabye')
+    assert.ok(triangles.mock.callCount() <= cube.index.count / 3)
+    triangles.mock.resetCalls()
+  }
+})
+
 for (const when of ['while building', 'before measuring', 'before the first throw', 'after a throw']) {
   test(`buying ${when} leaves both kinds of shelf goods solid again on return`, () => {
     const scene = new T.Scene(), room = new T.Group(), parts = batch(room)
