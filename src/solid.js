@@ -255,7 +255,7 @@ export function movables({ s, lying, heavy, fort, snowmen }) {
   let ticks = 0, was = false, last
   return {
     loads: !!heavy,
-    loadAt: (x, z) => heavy?.()?.loads?.blocks(x, z),
+    loadAt: (x, z, low, high, wide) => heavy?.()?.loads?.blocks(x, z, low, high, wide),
     // Changes when the feet have to look again at what carries them.
     get changes() {
       const ball = snowmen()?.footing(s.x, s.z, Infinity) > none

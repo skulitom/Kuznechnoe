@@ -6112,7 +6112,8 @@ async function start(resumeView, intent, lobby) {
       if (what === 'flush') tip('hands', [Hand, Droplets], tr('А руки помыть?', 'Now wash your hands'))
     } })
   heavy = heavyPlay({ s, player, reduced, friends: company, slot: mySlot, guest,
-    loads: { ...homeMessages('loads'), indoors, bikes: () => cycling, loose: () => tosses?.solid },
+    loads: { ...homeMessages('loads'), indoors, bikes: () => cycling, loose: () => tosses?.solid,
+      syncSupports: () => tosses?.solidify() },
     empty: () => putInHand(null), sound: ambience.forage, fires: campfire.around, feed: campfire.feed })
   const groundAt = (x, z, stand = player.stand(x, z)) => underfoot({ x, z, season: s.season }, false, stand)
   player.groundAt = groundAt

@@ -16,7 +16,7 @@ const labels = {
 }
 
 export function pushLoads({ s, player, friends, guest, sound, reduced, send = () => {}, ask = () => false,
-  indoors = () => false, loose = () => {}, bikes = () => {} }) {
+  indoors = () => false, loose = () => {}, bikes = () => {}, syncSupports = () => {} }) {
   const level = (x, z) => player.stand?.(x, z).level ?? player.snowGround(x, z)
   // Use the same axes and half-widths as the solid boxes for dropped items.
   const box = ({ id, kind, x, z, width, depth, h, turn }) => {
@@ -106,6 +106,10 @@ export function pushLoads({ s, player, friends, guest, sound, reduced, send = ()
         put(m.b, m.x, m.z)
         moving.delete(m.b.id)
       }
+      // Someone still rising can clear the load. On the way down, check
+      // the corner as it arrives under their feet, not its future position.
+      if (s.mode === 'walk' && s.jump && boxGap(m.b, s.x, s.z) < .2 && player.velocity?.().up < 0)
+        player.giveWay?.(undefined, friends(), blocks)
     }
     return true
   }
@@ -220,16 +224,23 @@ export function pushLoads({ s, player, friends, guest, sound, reduced, send = ()
       if (!id || changes.has(id) || !openGround(x, z) || indoors(x, z) || player.waterAt?.(x, z)) return false
       changes.set(id, { x, z })
     }
-    let nearby = false
+    let nearby = false, instant = false
     for (const b of loads) {
       const to = changes.get(b.id) ?? homes.get(b.id), was = moving.get(b.id) ?? b
       if (was.x === to.x && was.z === to.z) continue
+      const near = close(b, s) || close(to, s)
       slide(b, to.x, to.z)
-      if (close(to, s)) nearby = true
+      if (near) {
+        nearby = true
+        if (!moving.has(b.id)) instant = true
+      }
     }
     // The guest can have entered the path after the host checked it.
-    // Use the new loads directly, before the loose items refresh their bases.
-    if (nearby && s.mode === 'walk') player.giveWay?.(undefined, friends(), blocks)
+    // Instant arrivals can support a landing before the next simulation tick.
+    if (nearby && s.mode === 'walk') {
+      if (instant) syncSupports()
+      if (instant || !s.jump) player.giveWay?.(undefined, friends(), blocks)
+    }
     return true
   }
   function fresh() {

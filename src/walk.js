@@ -962,6 +962,9 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     s.sunUpper = false
     s.stairStep = 0
     roofY = -Infinity
+    // A seat or a return to the walk can reuse the same coordinates
+    // after the support under the last pair of footprints has moved.
+    Object.assign(laid, { x: undefined, z: undefined, y: -Infinity })
     grip = null
     shortHop = false
     reach = -Infinity
@@ -2523,7 +2526,11 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
           if (s.swimming && !reduced && vy < -5) plunge = Math.min(0.6, -0.045 * vy)
         } else if (airborne) {
           footPhase = 0
-          if (!Number.isFinite(roofY) && giveWay(ground + stepHeight, friends)) ground = surface(s.x, s.z)
+          if (!Number.isFinite(roofY)) {
+            const clearance = ground + stepHeight
+            const load = movable?.loadAt?.(s.x, s.z, clearance, ground + standingHeight, wide)
+            if (giveWay(clearance, friends, load ? movable.loadAt : undefined)) ground = surface(s.x, s.z)
+          }
           if (vy < -2) {
             icy = onIce(ground)
             feel(ground)
@@ -2666,8 +2673,8 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     if (s.seat || s.hang) return false
     const base = surface(s.x, s.z)
     if (loadAt) {
-      if (grip || s.climb || s.jump || s.onShoulders || s.ride) return false
-      clearance = base + stepHeight
+      if (grip || s.climb || s.onShoulders || s.ride) return false
+      clearance = base + Math.max(stepHeight, s.jump || 0)
       if (!loadAt(s.x, s.z, clearance, base + standingHeight, wide)) return false
     } else if (!obstacle(s.x, s.z, true, clearance)) return false
     let positions = floorPositions(people, base)

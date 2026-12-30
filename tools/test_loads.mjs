@@ -29,7 +29,8 @@ function game({ town = false, reduced = true, friends = () => [], guest = false,
     const H = sampler(raw), movable = movables({ s, heavy: () => heavy, lying: () => toss?.solid, snowmen: () => {}, fort: () => {} })
     player = walker(readTown(), s, true, H, H, [], undefined, { movable, blocked: (x, z, drawn) => !drawn && heavy?.blocks(x, z) })
   } else player = { wallAt: () => false, surface: () => 0, snowGround: () => 0 }
-  heavy = heavyPlay({ s, player, reduced, guest: () => guest, friends, loads: { indoors, loose: () => toss?.solid, ...messages } })
+  heavy = heavyPlay({ s, player, reduced, guest: () => guest, friends,
+    loads: { indoors, loose: () => toss?.solid, syncSupports: () => toss?.solidify(), ...messages } })
   toss = tossPlay({ s, player, drops: () => new Map(), bases: () => heavy.boxes() })
   toss.step(0)
   const step = dt => { heavy.step(dt); toss.step(dt) }
@@ -118,6 +119,36 @@ test('a late shove leaves the guest beside the load, including with reduced moti
       assert.ok(!loads.blocks(s.x, s.z))
     }
     assert.equal(loads.row(), row)
+  }
+})
+
+test('a jumping guest can land on the arriving load or beside it, never through it', () => {
+  const home = loadHomes.find(b => b.id === 'gardenBarrow')
+  const ahead = d => ({ x: home.x - d * cos(home.turn), z: home.z - d * sin(home.turn) })
+  const end = ahead(1.03), row = JSON.stringify([[home.code, Math.round(end.x * 100), Math.round(end.z * 100)]])
+  for (const reduced of [false, true]) {
+    const { s, player, loads, step, solid } = game({ town: true, guest: true, reduced })
+    const b = s.heavy.loads.find(q => q.id === home.id)
+    for (const age of [8, 31]) {
+      loads.fresh()
+      step(0)
+      Object.assign(s, ahead(1.18))
+      player.reset()
+      assert.equal(player.surface(s.x, s.z), player.stand().level, 'no takeoff from the previous cart')
+      player.jump()
+      for (let i = 0; i < age; i++) player.step(.025, 0, 0, false, () => {})
+      assert.ok(s.jump)
+      assert.ok(loads.match(row))
+      if (reduced) assert.equal(solid.get(b.id).x, b.x, 'instant arrivals support feet immediately')
+      for (let i = 0; i < 20; i++) {
+        player.step(.05, 0, 0, false, () => {})
+        step(.05)
+        assert.ok(boxGap(b, s.x, s.z) >= .19 || player.surface(s.x, s.z) + s.jump >= b.top - .01)
+      }
+      assert.equal(s.jump, 0)
+      if (age === 8) assert.equal(player.surface(s.x, s.z), b.top, 'the cart arrived under the jump')
+      else assert.ok(boxGap(b, s.x, s.z) >= .19, 'landed too soon to stand on the cart')
+    }
   }
 })
 

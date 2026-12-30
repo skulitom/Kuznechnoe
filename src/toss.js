@@ -1022,7 +1022,7 @@ export function tossPlay({ s, player, bag, rooms, basketball, hold, recycled = (
     return { item: k === 'rockets' ? 'rocket' : k === 'sparklers' ? 'sparkler' : k, gained: { [k]: n } }
   }
   return {
-    press, release, cancel, step, changed, basket, shoot, reserve, refuses, give, gift, handOver, put, collect, inHand, bin, opening, looseEmpty, binOne, tidy, empties, top, aimed, solid,
+    press, release, cancel, step, changed, basket, shoot, reserve, refuses, give, gift, handOver, put, collect, inHand, bin, opening, looseEmpty, binOne, tidy, empties, top, aimed, solid, solidify,
     get charging() { return held !== undefined },
     get usingItem() { return eating() },
     // Whatever is drawn is measured a little at a time, ahead of a throw and
