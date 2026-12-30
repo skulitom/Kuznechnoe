@@ -83,6 +83,22 @@ test('a wall breaks a bottle, and the pieces drop down in front of it', () => {
   assert.ok(!thrower({ ground: wall, pitch: 0 }).go('rest-borjomi', .1).g, 'a light toss does not')
 })
 
+test('the walk reports broken glass at impact, never while the bottle is still leaving the hand', () => {
+  const { go, run, toss, heard } = thrower({ pitch: 1.15 })
+  for (const [index, id] of ['pepsi', 'rest-pepsi'].entries()) {
+    go(id, 1.6)
+    const broken = () => toss.status().lying.filter(item => item.broken)
+    assert.equal(broken().length, index)
+    run(2)
+    assert.equal(heard.filter(sound => sound === 'shatter').length, index + 1)
+    assert.equal(broken().length, index + 1)
+    assert.equal(broken().at(-1).k, id)
+  }
+  go('rest-pepsi', .1)
+  run(2)
+  assert.ok(!toss.status().lying.at(-1).broken)
+})
+
 test('friends are told where a thing broke, and only glass can', () => {
   const leg = [0, 1, 0, 1, 0, 0, .4], thing = more => readThing(JSON.stringify({ x: 800, y: 12, z: 1000, k: 'pepsi', r: food('pepsi').portions, s: 7, a: 0, ...more }))
   assert.equal(thing({ legs: [leg, leg], g: 1 }).crash, .4)

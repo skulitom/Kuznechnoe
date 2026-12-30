@@ -4,6 +4,7 @@ async ({scenario, entrance, finger, courtyard, upstairs, arrivals}) => {
   const frame = () => new Promise(requestAnimationFrame)
   const gestures = scenario === 'stadium' || scenario === 'church'
   const snacks = scenario === 'actions' || scenario === 'tuesday-actions'
+  const bottles = scenario === 'bottles'
   const roadTurn = scenario === 'road-turn'
   const paused = scenario === 'pause-resume'
   const returning = paused || scenario === 'resume'
@@ -11,7 +12,7 @@ async ({scenario, entrance, finger, courtyard, upstairs, arrivals}) => {
     const game = JSON.parse(render_game_to_text())
     const {mode, heading, x, z, timeOfDay, shop, apartment, flashlight, weather, elevation} = game
     const view = {mode, heading, x, z, timeOfDay, shop}
-    if (snacks || returning || roadTurn || arrivals || ['stairs', 'inventory'].includes(scenario)) Object.assign(view, {weather, season: game.season})
+    if (snacks || bottles || returning || roadTurn || arrivals || ['stairs', 'inventory'].includes(scenario)) Object.assign(view, {weather, season: game.season})
     if (arrivals) view.room = apartment.room
     if (scenario === 'inventory') {
       const dialog = document.querySelector('dialog[open]')
@@ -26,6 +27,10 @@ async ({scenario, entrance, finger, courtyard, upstairs, arrivals}) => {
     if (snacks) Object.assign(view, {
       heard: !!game.phone.heard?.includes('Tishka'), tearing: game.posters.tearing,
       held: game.phone.held, eating: game.food.eating, left: game.food.left,
+    })
+    if (bottles) Object.assign(view, {
+      pitch: game.pitchDown, hand: game.toss.hand, charging: game.toss.charging, force: game.toss.force,
+      thrown: game.toss.thrown, broken: game.toss.lying.filter(item => item.broken).map(item => item.k),
     })
     if (scenario === 'flat') Object.assign(view, {room: apartment.room, flashlight})
     if (scenario === 'storm-shop') Object.assign(view, {weather, flashlight})
@@ -44,7 +49,7 @@ async ({scenario, entrance, finger, courtyard, upstairs, arrivals}) => {
     key(name, false)
   }
   const start = state(), results = {}, profile = window.walkProfiler
-  const action = profile && (gestures || snacks || returning || roadTurn || ['stairs', 'night', 'shop', 'storm-shop', 'swim', 'quarry'].includes(scenario))
+  const action = profile && (gestures || snacks || bottles || returning || roadTurn || ['stairs', 'night', 'shop', 'storm-shop', 'swim', 'quarry'].includes(scenario))
   const completions = []
   async function measure(name, play, delay = 0, response = action && firstDraw(name)) {
     const gaps = [], origin = state(), frames = profile && []
@@ -105,7 +110,7 @@ async ({scenario, entrance, finger, courtyard, upstairs, arrivals}) => {
       const first = submitMs == null
       const step = walking && stepSubmitMs == null && pose &&
         Math.hypot(pose.x - start.x, pose.z - start.z) > .02
-      if (!info.calls || !first && !step || !ready()) return
+      if (!info.calls || !first && !step || !ready(pose)) return
       const sent = performance.now() - started, done = fence()
       if (first) {
         submitMs = sent
@@ -279,6 +284,32 @@ async ({scenario, entrance, finger, courtyard, upstairs, arrivals}) => {
       }
       await measure(name, toggle)
       await measure(name + '-close', toggle)
+    }
+  } else if (bottles) {
+    const canvas = document.querySelector('#world'), button = document.querySelector('#throw')
+    if (finger) canvas.dispatchEvent(new PointerEvent('pointercancel', {pointerId: finger.id, pointerType: 'touch'}))
+    function aim(down) {
+      if (finger) {
+        if (button.hidden) throw Error('Missing throw control')
+        button.dispatchEvent(new PointerEvent(down ? 'pointerdown' : 'pointerup', {
+          bubbles: true, cancelable: true, pointerType: 'touch', pointerId: finger.id,
+          isPrimary: true, button: 0, buttons: down ? 1 : 0,
+        }))
+      } else canvas.dispatchEvent(new MouseEvent(down ? 'mousedown' : 'mouseup', {
+        bubbles: true, cancelable: true, button: 2, buttons: down ? 2 : 0,
+      }))
+    }
+    for (const [slot, kind, item] of [['1', 'full', 'pepsi'], ['2', 'empty', 'rest-pepsi']]) {
+      await measure('hold-' + kind, async (_, hold) => { tap(slot); await hold(1300) })
+      await measure('aim-' + kind, async (_, hold) => { aim(true); await hold(1600) })
+      const name = 'break-' + kind
+      // Flight is visible too. Time the first picture after impact, including
+      // the travel from the hand, and keep measuring until the fragments settle.
+      await measure(name, async (_, hold) => { aim(false); await hold(2400) }, 0, profile && firstDraw(name, pose => {
+        if (!pose || !state().broken.includes(item)) return false
+        pose.broken = item
+        return true
+      }))
     }
   } else if (snacks) {
     const canvas = document.querySelector('#world')

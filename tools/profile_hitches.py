@@ -16,7 +16,7 @@ default_cases = ('turn', 'sprint', 'shop', 'night')
 looking = ('turn', 'spins', 'power', 'weave', 'market', 'stairs', 'road-turn')
 snacks = ('actions', 'tuesday-actions')
 returns = ('resume', 'pause-resume')
-condition_cases = ('actions', 'stairs', 'road-turn', 'inventory', 'arrivals', 'monuments') + returns
+condition_cases = ('actions', 'bottles', 'stairs', 'road-turn', 'inventory', 'arrivals', 'monuments') + returns
 summer_night = ('summer', 'overcast', 'night')
 porch = '61.12222657,29.88245054,111.801,15.255,65'  # the missing-cat poster at the front door
 street = '61.120568,29.881136,238,4,56'  # southwest walk after Settings
@@ -30,6 +30,7 @@ starts = {
     'monuments': street,
     **dict.fromkeys(returns, street),
     'inventory': street,
+    'bottles': entrance.rsplit(',', 2)[0] + ',66,68',  # pavement outside the supermarket
     'swim': '61.13662290,29.84476526,180,9,67',  # Okunovka Beach
     'quarry': '61.12962299,29.83262015,295,8,72',  # upper rim
     'bridge': '61.12395962,29.86519540,239.7,4,72',  # marsh footbridge
@@ -160,6 +161,12 @@ def visit(browser, base, scenario, device, cpu, timeout, diagnostics=False, requ
                 slots:{stakan:'1', lakomka:'2', alenka:'3', pogoda:'4', rockets:'5', sparklers:'6'}
               }))
             }""")
+        if scenario == 'bottles':
+            page.add_init_script("""if (self === top && location.protocol.startsWith('http')) {
+              localStorage.setItem('kuznechnoe.pocket.v1', JSON.stringify({
+                food:{pepsi:4, 'rest-pepsi':1}, slots:{pepsi:'1', rests:'2'}
+              }))
+            }""")
         if scenario in snacks:
             # A fresh browser context for each visit. Both packs must be
             # unopened on every run, including repeats of the benchmark.
@@ -171,7 +178,7 @@ def visit(browser, base, scenario, device, cpu, timeout, diagnostics=False, requ
         page.goto(base + '?' + query + '&lang=en#walk=' + starts[scenario], wait_until='commit')
         page.wait_for_function('window.walkReady !== undefined')
         finger = None
-        if scenario in looking + snacks or (scenario in returns and not mobile):
+        if scenario in looking + snacks + ('bottles',) or (scenario in returns and not mobile):
             if mobile:
                 page.evaluate("""() => document.querySelector('#world').addEventListener('pointerdown',
                   e => window.finger = {id:e.pointerId, x:e.clientX, y:e.clientY}, {once:true})""")
@@ -580,6 +587,25 @@ def validate(scenario, data, conditions=None):
             require(max(distance(start, point) for point in (opened, closed)) < .5, 'Moved while checking the bag')
             if page == 'inventory':
                 require(opened['packed'] >= 6, 'Expected a populated inventory')
+    elif scenario == 'bottles':
+        expected = [f'{part}-{kind}' for kind in ('full', 'empty') for part in ('hold', 'aim', 'break')]
+        require(list(rows) == expected and not start['thrown'] and not start['broken'], 'Expected two fresh bottles')
+        broken = []
+        for kind, item in (('full', 'pepsi'), ('empty', 'rest-pepsi')):
+            for part in ('hold', 'aim', 'break'):
+                name = f'{part}-{kind}'
+                row = rows[name]
+                end = row['end']
+                if part == 'break':
+                    broken.append(item)
+                require(end['hand'] == (None if part == 'break' else item) and end['charging'] == (part == 'aim')
+                        and (part != 'aim' or end['force'] >= .99), f'Missed {name}: {end}')
+                require(end['thrown'] == len(broken) and end['broken'] == broken, f'Wrong impact at {name}: {end}')
+                require(distance(start, end) < .5 and abs(end['pitch'] - 66) < 1, f'Wrong aim in {name}')
+                if 'frames' in row:
+                    first = next((i for i, frame in enumerate(row['frames']) if frame['calls'] and
+                                  (part != 'break' or frame.get('pose', {}).get('broken') == item)), None)
+                    check_redraw(row, first, row.get('submitMs', -1), row.get('redrawMs', -1), name)
     elif scenario in snacks:
         expected = {'poster'} | {f'{phase}-{food}' for phase in ('hold', 'open', 'bite', 'stow')
                                  for food in ('stakan', 'lakomka')}

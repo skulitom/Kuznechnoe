@@ -207,6 +207,34 @@ class TestHitches(unittest.TestCase):
             with patch.dict(point, invalid), self.assertRaises(ValueError):
                 profile.validate('swim', data)
 
+    def test_bottles_require_each_impact_and_the_picture_after_it(self):
+        start = dict(walk(profile.starts['bottles']), season='Summer', weather='overcast', timeOfDay='night',
+                     pitch=66, hand=None, charging=False, force=0, thrown=0, broken=[])
+        rows = {}
+        data = dict(start=start, results=rows)
+        current = start
+        for kind, item in (('full', 'pepsi'), ('empty', 'rest-pepsi')):
+            for part in ('hold', 'aim', 'break'):
+                current = dict(current, hand=item, charging=part == 'aim', force=int(part == 'aim'))
+                if part == 'break':
+                    current.update(hand=None, thrown=current['thrown'] + 1, broken=[*current['broken'], item])
+                row = rows[f'{part}-{kind}'] = sample(current)
+                row['frames'] = [{'calls': 1} for _ in row['gaps']]
+                if part == 'break':
+                    row['frames'][8]['pose'] = {'broken': item}
+                row.update(submitMs=130 if part == 'break' else 10, redrawMs=192)
+        profile.validate('bottles', data)
+        row = rows['break-empty']
+        for change in [dict(submitMs=10), dict(end=dict(row['end'], broken=['pepsi'])),
+                       dict(frames=[{'calls': 1} for _ in row['gaps']])]:
+            with patch.dict(row, change), self.assertRaises(ValueError):
+                profile.validate('bottles', data)
+        with patch.dict(rows['aim-full']['end'], force=.1), self.assertRaises(ValueError):
+            profile.validate('bottles', data)
+        del rows['break-empty']
+        with self.assertRaises(ValueError):
+            profile.validate('bottles', data)
+
     def test_new_actions_must_repeat_and_restore_the_walk(self):
         for case in ('quarry', 'bridge', 'stadium', 'church'):
             start = walk(profile.starts[case])

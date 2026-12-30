@@ -1074,7 +1074,9 @@ export function tossPlay({ s, player, bag, rooms, basketball, hold, recycled = (
     get force() { return held === undefined ? 0 : power(held) },
     status: () => ({
       charging: held !== undefined, force: power(time()), thrown, hand: inHand()?.k ?? null,
-      lying: Array.from(drops(), ([id, { k = 'rockets', n = 1, r, x, y, z, w, age = 0, time = 0, by }]) => ({ id, k, n, r, x, y, z, floats: !!w, flying: age < time, by })),
+      lying: Array.from(drops(), ([id, { k = 'rockets', n = 1, r, x, y, z, w, age = 0, time = 0, by, g, crash }]) => ({
+        id, k, n, r, x, y, z, floats: !!w, flying: age < time, by, ...(g && age >= crash && { broken: true }),
+      })),
     }),
   }
 }

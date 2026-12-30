@@ -53,6 +53,7 @@ Each case starts in a fresh browser context. Unless specified below, the walk st
 | `resume` | On an overcast summer night, open Settings → Display, enable freeze recording and close the dialog. The first sample starts at dismissal. Walk forward about 7.5 metres, back and repeat, checking the direction, weather and return position. |
 | `pause-resume` | Enable recording from Settings on the pause menu. Measure from the click on Resume exploring, including mouse capture and the first redraw. Repeat the same walk as `resume`. |
 | `inventory` | At the same spot as `resume`, open and close a populated bag twice with I, then the phone with Z. Check the contents and the return to the walk each time. |
+| `bottles` | Outside Pyaterochka on an overcast summer night, look down at the pavement. Select a full glass bottle, draw the arm back to full strength and throw. Repeat with an empty bottle. Require two separate impacts and a clear hand after each throw. |
 | `actions` | On an overcast summer night, tear off a Tishka strip at the front door. Take out, unwrap, bite and put away each of two ice creams. Check the strip animation, the new entry in the phone, both eating animations and the portions left after each bite. |
 | `tuesday-actions` | Repeat the same actions in Tuesday Again, using the story’s clear summer morning. The two unopened packs and their shortcut keys exist only in the test context. |
 | `road-turn` | Walk from the street to the flat’s missing-cat poster and back on an overcast summer night. Turn 180° on the road to face the courtyard. Measure the approach, return and turn separately, then repeat the route. |
@@ -79,7 +80,7 @@ The two food cases seed the same two unopened packs in each fresh context. They 
 To repeat the Settings walk and the poster test on a snowy winter night, run
 `python tools/profile_hitches.py dist --device desktop --case resume --case actions --conditions winter snow night --diagnostics --require-warm-shaders --gap-limit-ms 1000 --timeout 600`.
 
-`--conditions SEASON SKY TIME` replaces the usual overcast summer night in `resume`, `pause-resume`, `actions`, `stairs`, `inventory`, `road-turn`, `arrivals` and `monuments`. Choose one value from each row, in order.
+`--conditions SEASON SKY TIME` replaces the usual overcast summer night in `resume`, `pause-resume`, `actions`, `bottles`, `stairs`, `inventory`, `road-turn`, `arrivals` and `monuments`. Choose one value from each row, in order.
 
 | Argument | Values |
 | --- | --- |
@@ -102,6 +103,8 @@ The game and the benchmark recognize SwiftShader, llvmpipe, softpipe, lavapipe, 
 For `--case inventory`, compare the callback gaps for the first visit and the repeat. An open panel can suspend 3D drawing, so these phases do not require a new scene submission.
 
 With `--diagnostics`, every `night`, `shop`, `resume`, `pause-resume`, `actions`, `tuesday-actions`, `stairs`, `road-turn`, `swim`, `quarry`, `stadium`, `church` and `storm-shop` phase also measures from the first input to the first 3D scene submission (`submitMs`) and observed GPU completion (`redrawMs`). The WebGL fence includes queued work and polling delay. A skipped draw does not count. A submission must occur within its phase, but completion may follow the next input. The runner checks outstanding fences after all phases, leaving input durations and frame intervals unchanged. This measures the first new frame, which may precede the full gesture or dive. The map uses a 2D canvas, so `bridge` only checks frame intervals and game state.
+
+For `bottles`, the test gives a fresh browser context one drink on key 1 and an empty bottle on key 2. Desktop uses the right mouse button and touch uses the Throw button. With `--diagnostics`, holding and aiming use the first 3D response. For each break, `submitMs` and `redrawMs` start at release and include flight time up to the first picture after impact. The frame's `pose.broken` names the bottle. The rest of the sample covers the settling fragments.
 
 For `shop`, the arrival timer ignores any final picture of the old street before the walk link takes effect. Entry starts at the door action. Neither measurement delays the next input to wait for the graphics card.
 
