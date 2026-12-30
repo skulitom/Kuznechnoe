@@ -71,13 +71,12 @@ test('the host can park a guest’s bike when rounding puts one wheel just insid
   const s = { mode: 'walk', season: 1, stairStep: 0, x, z, yaw, pitch: .5, crouch: 0 }
   const player = walker(town, s, true, floor, H, handrails)
   const host = cyclePlay({ s: {}, player })
-  let pose
-  const guest = cyclePlay({ s, player, guest: () => true, ask: () => {
-    pose = JSON.parse(passOn(JSON.stringify(position(s, player))))
-  } })
+  const guest = cyclePlay({ s, player, guest: () => true })
   guest.visible[0] = true
   assert.ok(guest.match(JSON.stringify([[0, x, z, yaw]])))
   assert.ok(guest.mount(0, true))
+  // Older guests use the rounded riding pose for parking too.
+  const pose = JSON.parse(passOn(JSON.stringify(position(s, player))))
   assert.ok(guest.park())
   assert.ok(!wheelFooting(player.bike, { ...pose, yaw: pose.seatYaw }))
   assert.ok(host.requested('0', pose))
@@ -107,6 +106,28 @@ test('a dismount cannot step through the end of either footbridge or stair rails
       assert.ok(!player.bike.stops(x + (s.x - x) * i / 44, z + (s.z - z) * i / 44, y))
     }
   }
+})
+
+test('a guest who parks on the lip of a stair can still take the bike by hand', () => {
+  const x = 1470.112985, z = -92.344666, yaw = -.332042
+  const s = { mode: 'walk', season: 1, stairStep: 0, x, z, yaw, pitch: .5, crouch: 0 }
+  const player = walker(town, s, true, floor, H, handrails)
+  const host = cyclePlay({ s: {}, player })
+  const guest = cyclePlay({ s, player, guest: () => true, ask: id => {
+    const pose = JSON.parse(passOn(JSON.stringify(position(s, player))))
+    assert.deepEqual([pose.x, pose.z], [x, z])
+    assert.ok(wheelFooting(player.bike, { ...pose, yaw: pose.seatYaw }))
+    assert.ok(host.requested(id, pose))
+  } })
+  guest.visible[0] = true
+  assert.ok(guest.match(JSON.stringify([[0, x, z, yaw]])))
+  assert.ok(guest.mount(0, true))
+  assert.ok(guest.park())
+  assert.ok(guest.match(host.row()))
+  assert.equal(guest.target()?.id, 0)
+  assert.ok(guest.mount(0, true))
+  assert.equal(s.seat.cycle.push, -1)
+  assert.ok(Math.hypot(s.x - x, s.z - z) < .002)
 })
 
 test('resume keeps the same footing after parking close to a creek rail or a stair kerb', () => {

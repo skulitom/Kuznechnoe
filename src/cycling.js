@@ -174,8 +174,10 @@ export function cyclePlay({ s, player, friends = () => [], slot = () => 0, indoo
     const spot = parkedAt(p)
     left.set(p.id, spot)
     // Ask before getting up, while the pose still includes the bike.
-    if (guest()) ask(String(p.id))
-    else send(row())
+    if (guest()) {
+      p.parked = true
+      ask(String(p.id))
+    } else send(row())
     player.toggleSeat()
     sound('park', spot)
     return true

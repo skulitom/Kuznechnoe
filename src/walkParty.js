@@ -184,17 +184,20 @@ export function dressPosition(step, s) {
 
 export function position(s, player) {
   const cycle = s.seat?.cycle, play = s.seat?.play
+  // The last pose before getting off places the parked bike. Rounding a
+  // wheel or a foot onto the next tread can make it impossible to push.
+  const place = cycle?.parked ? n => n : round
   const b = breakfastMark(s)
   return dressPosition({
-    x: round(s.x),
-    z: round(s.z),
+    x: place(s.x),
+    z: place(s.z),
     // Off a seat, share the actual height of the soles in the snow.
     y: round(s.climb ? s.climb.y : s.seat && (s.ride || s.seat.snow || cycle || play) ? s.seat.y : player.surface(s.x, s.z) + s.jump + (s.snowLift || 0)),
     yaw: round(Math.atan2(Math.sin(s.yaw), Math.cos(s.yaw))),
     pitch: round(s.pitch),
     crouch: round(s.crouch),
     // Whoever is under the shower stands in the bath.
-    ...(s.seat && !s.seat.tub && { seatYaw: round(Math.atan2(Math.sin(s.seat.yaw), Math.cos(s.seat.yaw))), ...(s.seat.lying && { lying: true }), ...(s.seat.den != null && { low: true }), ...(s.seat.snow && { sweep: round(s.sweep) }) }),
+    ...(s.seat && !s.seat.tub && { seatYaw: place(Math.atan2(Math.sin(s.seat.yaw), Math.cos(s.seat.yaw))), ...(s.seat.lying && { lying: true }), ...(s.seat.den != null && { low: true }), ...(s.seat.snow && { sweep: round(s.sweep) }) }),
     // Whose sled they sit on. Their own has their own number. On a disc of
     // their own it is whoever they hold on to.
     ...(s.ride && s.seat && { ride: s.ride.at, ...(s.ride.disc && { disc: true }), ...(s.ride.lean && { lean: s.ride.lean }), ...(s.ride.heels && { heels: true }), ...(s.ride.pushing && { feet: true }) }),
