@@ -1,9 +1,9 @@
 import * as T from 'three'
 import { boundFurniture } from './spatialBatches.js'
-import { distantDetail, preparedDetail } from './cellMeshes.js'
+import { preparedDetail } from './cellMeshes.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { pit, ruinsPoint, wallDistance, wallTop } from './forestPlan.js'
-import { gravelHeight, scatter, wallBlocks } from './ridgeShapes.js'
+import { gravelHeight, scatter, wallBlocks, wallDetail } from './ridgeShapes.js'
 import { unshaped } from './unshaped.js'
 
 // All surfaces use tiled CC0 materials. Vertex channels store distance
@@ -89,14 +89,14 @@ function material(assets, season, slab) {
 
 export function forestRuins(scene, H, season, assets, plants, rand) {
   const floor = gravelHeight(H)
-  const add = (name, mat, shadow, ready) => {
-    const mesh = unshaped(name, ['position', 'normal', 'uv', 'color'], mat, sparse => ready(mesh, sparse))
+  const add = (name, mat, shadow, detail) => {
+    const mesh = unshaped(name, ['position', 'normal', 'uv', 'color'], mat, sparse => preparedDetail(mesh, detail, sparse))
     mesh.castShadow = shadow
     mesh.receiveShadow = true
     scene.add(mesh)
   }
-  add('gravel', material(assets, season, false), false, (mesh, sparse) => preparedDetail(mesh, 0.5, sparse))
-  add('walls', material(assets, season, true), true, mesh => distantDetail(mesh, 0.35))
+  add('gravel', material(assets, season, false), false, 0.5)
+  add('walls', material(assets, season, true), true, wallDetail)
   // The dice go on from behind the blocks of the walls.
   wallBlocks(rand)
   debris(scene, season, rand, floor)

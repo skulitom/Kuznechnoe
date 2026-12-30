@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { coarseIndex } from './cellMeshes.js'
 
 // Some shapes take long to work out, are nothing but numbers, and are not looked at before the walk
 // begins. Their meshes join the scene without them. The worker for the ground makes the numbers
@@ -41,8 +42,12 @@ export function readyMade(name, make) {
 }
 
 // Only the numbers of a shape, which can leave a worker without a copy.
-export function numbers({ attributes, index }) {
+// Build the distant list here too for detailed carvings. Otherwise the
+// first turn towards one draws every face while the walk builds the list.
+export function numbers(geometry, detail) {
+  const { attributes, index } = geometry
   const lists = index ? { index: index.array } : {}
+  if (detail) lists.sparse = new index.array.constructor(coarseIndex(geometry, detail))
   for (const name in attributes) lists[name] = attributes[name].array
   return lists
 }

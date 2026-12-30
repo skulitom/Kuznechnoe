@@ -5,6 +5,7 @@ import { courses, excavation, pitEdge, ridge, ridgeCaps, ridgePoint, ruinsPoint,
 import { numbers } from './unshaped.js'
 
 // The bare rock of the ridge in the forest, and the gravel and the walls of the ruins beside it.
+export const wallDetail = 0.35
 export const ridgeShapes = H => ({ rock: rock(H), gravel: gravel(H), walls: walls(wallBlocks(ridgeDice())) })
 
 // Keep the forest clearing independent of the garden on the hill.
@@ -160,5 +161,5 @@ function walls(blocks) {
     chunk.setAttribute('color', new T.Float32BufferAttribute(colours, 3))
     chunk.rotateY(-angle).translate(x, y, z)
     return chunk
-  })))
+  })), wallDetail)
 }

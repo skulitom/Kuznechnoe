@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { distantDetail } from './cellMeshes.js'
+import { preparedDetail } from './cellMeshes.js'
 import { noise } from './stoneSurface.js'
 import { club, clubPoint, bustCentre } from './plazas.js'
 import { unshaped } from './unshaped.js'
@@ -47,6 +47,7 @@ const bell = (v, r) => Math.exp(-((v / r) ** 2))
 const fade = (a, b, x) => T.MathUtils.smoothstep(x, a, b)
 const joint = 2.369
 
+export const bustDetail = 0.05
 export function bustGeometry() {
   const points = [],
     shades = [],
@@ -337,7 +338,7 @@ export function graniteBust({ scene, H, season, assets }) {
       `,
       )
   }
-  const mesh = unshaped('bust', ['position', 'normal', 'color'], mat, () => distantDetail(mesh, 0.05))
+  const mesh = unshaped('bust', ['position', 'normal', 'color'], mat, sparse => preparedDetail(mesh, bustDetail, sparse))
   mesh.position.set(x, H(x, z) + 0.103, z)
   mesh.rotation.y = -club.angle
   mesh.receiveShadow = mesh.castShadow = true

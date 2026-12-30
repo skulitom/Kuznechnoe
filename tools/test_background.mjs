@@ -23,7 +23,7 @@ import * as T from 'three'
 import { drawLater, queueRoomAtStart, roomAtStart, surfacesOf } from '../src/warmUp.js'
 import { classicPrint } from '../src/classicPrint.js'
 import { installSunShop } from '../src/sunInterior.js'
-import { distantDetail } from '../src/cellMeshes.js'
+import { coarseIndex, distantDetail } from '../src/cellMeshes.js'
 import { keepOnCard } from '../src/onCard.js'
 import { buffersOf, groundTiles } from '../src/groundTiles.js'
 import { sampler } from '../src/paving.js'
@@ -814,12 +814,17 @@ test('small plants and animals have the same shapes from the worker as from the 
 test('some meshes stand in the scene from the start and take their shapes from the worker later', async t => {
   const H = sampler(heights), here = lateShapes(H, plan.shoreHeight), sent = lateShapes(H, plan.shoreHeight), buffers = buffersIn(sent), moved = structuredClone(sent, { transfer: buffers })
   assert.equal(new Set(buffers).size, buffers.length)
-  assert.ok(buffers.length === 6 + 6 + 5 + 6 + 4 && buffers.every(buffer => !buffer.byteLength), 'nothing is copied')
+  assert.equal(buffers.length, 6 + 6 + 6 + 6 + 5)
+  assert.ok(buffers.every(buffer => !buffer.byteLength), 'nothing is copied')
   assert.deepEqual(moved, here)
   for (const { index, sparse, ...lists } of Object.values(moved)) {
     const points = lists.position.length / 3
     assert.ok(points > 5000 && lists.normal.length === 3 * points && Object.values(lists).every(list => list.every(Number.isFinite)))
-    assert.ok([index, sparse].every(faces => !faces || faces.length > 20000 && faces.every(k => k < points)))
+    if (index) assert.ok(index.length > 20000 && index.every(k => k < points))
+    if (sparse) {
+      if (sparse !== moved.bust.sparse) assert.ok(sparse.length > 20000)
+      assert.ok(sparse.length && sparse.length < index.length && sparse.every(k => k < points))
+    }
   }
   // The slabs lie on the bank that is drawn at the shore, not on the bare ground.
   const shore = plan.shoreHeight, start = shore(...slabs[0].at), corners = moved.slabs.position.length / 3 / slabs.length
@@ -847,6 +852,26 @@ test('some meshes stand in the scene from the start and take their shapes from t
   assert.deepEqual(lists(), names)
   assert.deepEqual(empty.map(({ geometry }) => geometry.attributes.position.array), [moved.rock, moved.gravel, moved.walls, moved.bust].map(({ position }) => position))
   assert.ok(empty.every(({ geometry }) => geometry.index.count && geometry.boundingSphere.radius > 1))
+  // The first distant view must already use the same list that used to
+  // take many frames to build. A shadow or a close look needs every face.
+  for (const [mesh, data, size] of [[empty[2], moved.walls, 0.35], [empty[3], moved.bust, 0.05]]) {
+    const { geometry } = mesh, camera = new T.PerspectiveCamera(56, 2)
+    const renderer = { domElement: { height: 911 }, info: { render: { frame: 1 } } }
+    assert.deepEqual(data.sparse, new data.index.constructor(coarseIndex(geometry, size)))
+    assert.equal(geometry.userData.full.array, data.index)
+    mesh.updateMatrixWorld()
+    const here = geometry.boundingSphere.center.clone().applyMatrix4(mesh.matrixWorld)
+    camera.position.copy(here)
+    camera.position.x += 1000
+    mesh.onBeforeRender(renderer, scene, camera)
+    assert.equal(geometry.index.array, data.sparse)
+    mesh.onBeforeShadow()
+    assert.equal(geometry.index.array, data.index)
+    mesh.onBeforeRender(renderer, scene, camera)
+    camera.position.copy(here)
+    mesh.onBeforeRender(renderer, scene, camera)
+    assert.equal(geometry.index.array, data.index)
+  }
   // The grit and the plants of the ruins go on from the dice that the blocks of the walls leave.
   let thrown = 0
   const dice = ridgeDice(), blocks = wallBlocks(() => (thrown++, dice()))
