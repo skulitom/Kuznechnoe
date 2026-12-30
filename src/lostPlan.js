@@ -81,8 +81,9 @@ function stored(items, gear, bag) {
     return true
   })
   // Outstanding requests can share an existing stack just like a pickup.
+  // Clothing already in a pocket is counted separately by packedGear.
   for (const [id] of bag.incoming ?? []) {
-    if (light(id)) continue
+    if (light(id) || bag.packed?.(id) > 0) continue
     const slot = slotOf(id)
     if (!seen.has(slot)) packed.push({ id, slot })
     seen.add(slot)
@@ -112,9 +113,10 @@ export function placeReserved(s, bag, id) {
     inPockets(s, bag, carried(s, bag, false)).length > space(bag)
 }
 export const headReserved = (s, bag) => placeReserved(s, bag, hatIds[0])
-// Swapping in the last of a stack frees a cell for the piece coming off. One
-// of several does not, and an expected piece may need the bare place.
-const crowded = (s, bag, id) => placeReserved(s, bag, id) && (bag.packed(id) > 1 || bag.incoming.has(id))
+// The last copy only frees its pocket once a throw or gift is confirmed.
+// A refusal would put the other copy straight back into that stack.
+const stackStays = (bag, id) => bag.packed?.(id) > 1 || bag.incoming?.has(id)
+const crowded = (s, bag, id) => placeReserved(s, bag, id) && stackStays(bag, id)
 
 export function changeClip(s, bag, place, id) {
   const items = carried(s, bag)
@@ -126,7 +128,7 @@ export function changeClip(s, bag, place, id) {
 // it off or buying a new item needs a free pocket unless only the base is on.
 export function roomToDress(s, bag, part, id) {
   const worn = wornGarment(bag, part)
-  return !worn || bag.ownsGarment(id) && !(bag.packed?.(id) > 1) || fits(s, bag, worn)
+  return !worn || bag.ownsGarment(id) && !stackStays(bag, id) || fits(s, bag, worn)
 }
 
 export function changeGarment(s, bag, part, id) {
@@ -148,13 +150,13 @@ export function changeWear(s, bag, place, id) {
     if (id === 'helmet') return toggleHelmet(s)
     if (!stow && !isHat(id)) return false
     if (crowded(s, bag, id)) return false
-    if (bag.hat && (stow || bag.hats(id) > 1) && !fits(s, bag, bag.hat)) return false
+    if (bag.hat && (stow || stackStays(bag, id)) && !fits(s, bag, bag.hat)) return false
     return bag.wearHat(id)
   }
   if (place === 'feet' || place === 'hands') {
     if (!canChangeShoes(s)) return false
     const previous = bag.wornPair(place)
-    if (id === previous || crowded(s, bag, id) || previous && (stow || bag.packed(id) > 1) && !fits(s, bag, previous)) return false
+    if (id === previous || crowded(s, bag, id) || previous && (stow || stackStays(bag, id)) && !fits(s, bag, previous)) return false
     return bag.wearPair(place, id)
   }
   if (layerRack.some(layer => layer.id === place)) {

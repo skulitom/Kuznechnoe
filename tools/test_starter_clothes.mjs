@@ -327,6 +327,32 @@ test('with full pockets a found piece goes straight on a bare body and nothing e
   }
 })
 
+test('a refused throw shares its stack, and wearing the other copy still needs room for the old outfit', () => {
+  const cases = [
+    ['head', 'cap', { hat: 'ushanka', hats: { cap: 2 } }],
+    ['coat', 'jacketAmber', { clothes: { jacketAmber: 2 } }],
+    ['legs', 'starterTrousers', { clothes: { starterTrousers: 2 }, wardrobe: ['jeans'], outfit: { bottom: 'jeans' } }],
+    ['hands', 'starterGloves', { clothes: { starterGloves: 2 }, layers: ['hands'], wearing: ['hands'] }],
+    ['feet', 'trainers', { clothes: { trainers: 2 } }],
+  ]
+  for (const [place, id, saved] of cases) for (const spare of [0, 1]) {
+    const t = walker(saved, { game: 'tuesday' }), { s, bag, toss } = t
+    const used = space(bag) - spare
+    for (const k of foodIds.slice(0, 40)) if (kinds(s, bag).length < used) bag.buyFood(k)
+    assert.equal(kinds(s, bag).length, used)
+    assert.equal(toss.put(id, true), id)
+    const release = toss.reserve(t.pending)
+    assert.equal(kinds(s, bag).length, used, id)
+    assert.equal(changeWear(s, bag, place, id), !!spare, id)
+    release()
+    assert.ok(toss.collect(t.pending, true))
+    const again = t.load()
+    assert.equal(again.packed(id), 2 - spare, id)
+    assert.equal(again.wears(id), !!spare, id)
+    assert.equal(kinds(s, again).length, space(again), id)
+  }
+})
+
 test('a throw that comes back goes where it came from', () => {
   for (const id of original) {
     const { bag, s, toss, load } = walker(), k = loose(id)
