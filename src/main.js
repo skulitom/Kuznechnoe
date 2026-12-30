@@ -6777,7 +6777,7 @@ async function start(resumeView, intent, lobby) {
     let redrawn = stirred
     stirred = false
     // The walker may have come to a stop just after the last question.
-    if (prompt.due(performance.now())) dirty = true
+    const asking = prompt.due(performance.now())
     if (redraw.walkInfoDue(time, document.pointerLockElement)) updateWalkInfo()
     if (dirty || redraw.animationDue(time)) {
       if (s.mode === 'map') {
@@ -6801,7 +6801,7 @@ async function start(resumeView, intent, lobby) {
         gathered: wild, drifting: fluff.seeds, meals, hearth: campfire, finds, banknotes,
         snow, snowmen, angels, sledding, cycling, castles, treads, points, heavy, toys, ropes, belaying, loose,
       })
-      if (dirty) {
+      if (dirty || asking) {
         const cat = syncDoor()
         syncAim(cat)
         syncThrow()
@@ -6821,6 +6821,10 @@ async function start(resumeView, intent, lobby) {
       picture.drawn(s, views.overWalk)
       redraw.drawn(time, dirty)
       dirty = crowded = false
+    } else if (asking) {
+      // Only the button and the aiming mark can change when a delayed
+      // reach check finishes on a still view.
+      syncAim(syncDoor())
     }
     const dt = redraw.sketchDelta(time)
     if (s.mode === 'map') sketch.step(dt, redrawn)
