@@ -159,6 +159,41 @@ test('friends see one bicycle per rider and the lower slot settles simultaneous 
   assert.equal(play.left(0), undefined)
 })
 
+test('three walkers losing the same roadster claim step to different places before updates arrive', () => {
+  const bike = { x: 570, z: -118.98, yaw: Math.PI / 2, speed: 1.5 }
+  let jacket
+  const { play, s, player, others } = rider(1, { slot: () => jacket, npcBike: () => bike })
+  const crowd = [bike]
+  for (jacket = 1; jacket <= 3; jacket++) {
+    others.length = 0
+    play.fresh()
+    player.reset()
+    const x = 569 + jacket * .78
+    Object.assign(s, { x, z: -120.6, yaw: Math.atan2(x - bike.x, -1.62), pitch: .48 })
+    assert.ok(play.mount(3))
+    for (let i = 0; i < jacket; i++) play.drive(.04, .1, -1)
+    others.push({ ...bike, slot: 0, cycle: { id: 3 } })
+    assert.ok(play.drive(.04, 0, 0))
+    assert.ok(!s.seat && !player.start(s.x, s.z, 0).error)
+    assert.ok(crowd.every(p => distance(p, s) >= .6), 'a clear exit for jacket ' + jacket)
+    crowd.push({ x: s.x, z: s.z })
+  }
+})
+
+test('a rider leaves room for the latest reported position before a friend finishes moving there', () => {
+  const { play, s, others, approach } = rider()
+  approach(0, 1)
+  assert.ok(play.mount(0))
+  assert.ok(play.park())
+  const told = { x: s.x, z: s.z }
+  play.fresh()
+  approach(0, 1)
+  assert.ok(play.mount(0))
+  others.push({ x: s.x + 3, z: s.z, slot: 1, told })
+  assert.ok(play.park())
+  assert.ok(distance(told, s) >= .6)
+})
+
 test('a guest parks from the last riding pose and only a complete valid row replaces the bikes', () => {
   const host = rider(), guest = rider(1)
   guest.approach(1)

@@ -87,7 +87,7 @@ export function cyclePlay({ s, player, friends = () => [], slot = () => 0, indoo
     cycle.y = shown(x, z, at.y)
     empty()
     if (side) cycle.push = side
-    player.rest({ x, z, yaw, y: cycle.y, cycle, eye: side ? 1.65 : 1.52, pitch: .31, exit: { x, z } })
+    player.rest({ x, z, yaw, y: cycle.y, cycle, pickup: { x, z, yaw, level: at.y }, eye: side ? 1.65 : 1.52, pitch: .31, exit: { x, z } })
     if (here.steal) {
       if (!side) cycle.speed = Math.min(3, here.speed || 0)
       // Keep a fallback at the handover if the rider disconnects before parking.
@@ -129,15 +129,34 @@ export function cyclePlay({ s, player, friends = () => [], slot = () => 0, indoo
   }
   // Check the whole step to the side, so the rider never gets off on
   // the other side of a rail. In a tight gap put both feet straight down.
-  function beside(p) {
+  function beside(p, pickup) {
+    const others = friends()
+    const blocked = (x, z, y) => player.start(x, z, 0, false, true).error || path.stops(x, z, y)
+    const safe = (x, z, from) => abs(path.level(x, z) - from.level) <= .24 &&
+      !blocked(x, z, from.level) && !blocked((from.x + x) / 2, (from.z + z) / 2, from.level)
+    const clear = (x, z) => !others.some(q => hypot(q.x - x, q.z - z) < .6 ||
+      q.told && hypot(q.told.x - x, q.told.z - z) < .6)
+    const exit = (x, z) => ({ x, z, yaw: atan2(x - p.x, z - p.z), pitch: .75 })
+    // The three losing jackets may only have heard from the winner.
+    // Count clear steps around the pickup in slot order, even if one
+    // rider has already pedalled a little before hearing the news.
+    if (pickup) {
+      const at = hypot(pickup.x - p.x, pickup.z - p.z) < .75 ? pickup : p
+      let places = 0, spare
+      for (const [r, n] of [[1.3, 12], [.68, 6]]) for (let i = 0; i < n; i++) {
+        const a = at.yaw + Math.PI * (2 * i / n - .5)
+        const x = at.x + r * sin(a), z = at.z + r * cos(a)
+        if (!safe(x, z, at) || besideAnother(x, z)) continue
+        places++
+        if (!clear(x, z) || at !== p && !safe(x, z, p)) continue
+        if ((places - 1) % 3 === slot() - 1) return exit(x, z)
+        if (!spare || places > 3) spare = exit(x, z)
+      }
+      if (spare) return spare
+    }
     for (const side of p.push ? [p.push * besideBike, -p.push * besideBike] : [-1.05, 1.05, -.8, .8, -.58, .58]) {
-      const dx = cos(p.yaw) * side, dz = -sin(p.yaw) * side
-      const x = p.x + dx, z = p.z + dz
-      if (player.start(x, z, 0, false, true).error || player.start(p.x + dx / 2, p.z + dz / 2, 0, false, true).error ||
-          path.stops(x, z, p.level) || path.stops(p.x + dx / 2, p.z + dz / 2, p.level) ||
-          abs(path.level(x, z) - p.level) > .24 || besideAnother(x, z) ||
-          friends().some(q => hypot(q.x - x, q.z - z) < .6)) continue
-      return { x, z, yaw: atan2(dx, dz), pitch: .75 }
+      const x = p.x + cos(p.yaw) * side, z = p.z - sin(p.yaw) * side
+      if (clear(x, z) && safe(x, z, p) && !besideAnother(x, z)) return exit(x, z)
     }
     return { x: p.x, z: p.z, pitch: .2 }
   }
@@ -237,7 +256,7 @@ export function cyclePlay({ s, player, friends = () => [], slot = () => 0, indoo
     // Simultaneous pickups resolve the same way on both screens.
     if (friends().some(q => q.cycle?.id === p.id && q.slot < slot())) {
       if (p.lift) follow(p, setDown(p))
-      seat.exit = beside(p)
+      seat.exit = beside(p, seat.pickup)
       player.toggleSeat()
       return true
     }
