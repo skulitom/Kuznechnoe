@@ -114,7 +114,21 @@ function hank() {
   return shape.scale(.175 / size.x, .419 / size.y, .103 / size.z)
 }
 
-let whole, material
+let whole, material, shelf
+// Keep the stopper knots and dark sleeves on display. The braid only needs
+// its fine woven texture once the player picks it up.
+export function hangingRope() {
+  if (shelf) return shelf
+  whole ??= hank()
+  shelf = whole.clone()
+  const { color } = shelf.attributes, thread = new T.Color(0xd3482c)
+  for (let i = 0; i < color.count; i++) {
+    const light = color.getX(i)
+    if (light === color.getY(i) && light === color.getZ(i))
+      color.setXYZ(i, thread.r * light, thread.g * light, thread.b * light)
+  }
+  return shelf
+}
 export function ropeInHand() {
   whole ??= hank()
   material ??= new T.MeshLambertMaterial({ map: braid(), vertexColors: true, userData: { late: true, unpainted: true } })

@@ -1,3 +1,4 @@
+import { bright } from './shopKit.js'
 import { giftShapes } from './giftShapes.js'
 
 const { PI, sin, cos, hypot } = Math
@@ -15,6 +16,27 @@ export function turnedToy(w, t, y, v, k, profile, color, { twist = 0, upright, p
     if (upright) return [t + x * k, y + z * k, v - h * k]
     return [t + (x * b - h * a) * k, y + (h * b + x * a) * k, v + z * k]
   })), color)
+}
+
+// A red rubber ball with a cream band and a recessed valve.
+export function rubberBall(w, t, y, v, r = .079) {
+  const half = [[-1, 0], [-.966, .259], [-.866, .5], [-.707, .707], [-.5, .866], [-.259, .966], [-.135, .99]]
+  const shell = (profile, color) => turnedToy(w, t, y + r, v, r, profile, color, { twist: .35 })
+  shell(half, 0xc73932)
+  shell([[-.135, .99], [0, 1], [.135, .99]], 0xf3dea0)
+  shell(half.map(([h, a]) => [-h, a]).reverse(), 0xc73932)
+  w.ball(t + .50 * r, y + 1.57 * r, v + .65 * r, .077 * r, .077 * r, .018 * r, 0x922321, -.67, .3)
+  w.ball(t + .51 * r, y + 1.58 * r, v + .66 * r, .019 * r, .019 * r, .019 * r, 0x342021)
+}
+
+// Both the toy counter and the beach display carry this blue bottle.
+export function bubbleBottle(w, t, base, v, k) {
+  const y = base + .052 * k, red = 0xe04a32
+  turnedToy(w, t, y, v, k, [[-.052, .02], [-.048, .023], [.022, .023], [.026, .022], [.033, .0165]], 0x208ab1)
+  turnedToy(w, t, y, v, k, [[-.038, .02335], [.015, .02335]], bright(1.12), { print: w.crop('soap') })
+  w.rod(t, y + .0385 * k, v, .019 * k, .013 * k, 0xf5bd29)
+  w.rod(t, y + .06 * k, v, .0022 * k, .033 * k, red)
+  turnedToy(w, t, y + .092 * k, v, k, hoopProfile(.0165, .00225), red, { upright: true })
 }
 
 // The distance up from the foot to the palm origin of each hand model.

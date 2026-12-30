@@ -1,3 +1,4 @@
+import { counterGlass, dispenser } from './counterDrinks.js'
 import { displayCrop, fillCrate } from './shelfProduce.js'
 import * as T from 'three'
 import { abacus, board, register, saucer, scales, showcase } from './everestStock.js'
@@ -189,12 +190,6 @@ function tapsOf(kit, top) {
   cylinder(x, top + 0.4, d + 0.05, 0.034, 0.8, chrome, 0, PI / 2)
   box(x, top + 0.014, d - 0.06, 0.86, 0.026, 0.3, steel)
   for (let i = 0; i < 14; i++) box(x - 0.39 + i * 0.06, top + 0.029, d - 0.06, 0.03, 0.004, 0.24, 0x5b6468)
-  const pour = (u, beer) => {
-    cylinder(u, top + 0.09, d - 0.1, 0.04, 0.115, beer)
-    cylinder(u, top + 0.158, d - 0.1, 0.041, 0.026, 0xf6ead0)
-    for (const h of [0.06, 0.13]) box(u + 0.055, top + h, d - 0.1, 0.034, 0.012, 0.014, 0xdce6e4)
-    box(u + 0.072, top + 0.095, d - 0.1, 0.012, 0.08, 0.014, 0xdce6e4)
-  }
   for (const [k, id] of ['kvass', 'dark', 'pale'].entries()) {
     const u = x + (k - 1) * 0.27
     cylinder(u, top + 0.38, d - 0.02, 0.016, 0.13, chrome, PI / 2)
@@ -203,9 +198,13 @@ function tapsOf(kit, top) {
     produce(u, top + 0.55, d - 0.03, 0.022, 0.03, 0.022, [0x7b4218, 0x3a1c10, 0xc98a1f][k])
     print(id, u, top + 0.4, d - 0.09, 0.15, 0.15)
   }
-  offered(kit, 'kruzhka', [x - 0.27, top + 0.03, d - 0.06], [0.24, 0.5, 0.3], () => pour(x - 0.27, 0x7a3f18), { open: true, refill: 3 })
-  // Clean mugs upside down on a tray.
-  for (let i = 0; i < 6; i++) { const u = x + 0.56 + (i % 3) * 0.1, v = d - 0.1 + floor(i / 3) * 0.12; cylinder(u, top + 0.06, v, 0.04, 0.115, 0xd9e5e4); cylinder(u, top + 0.118, v, 0.036, 0.004, 0xb5c9ca) }
+  dispenser(kit, 'kruzhka', [x - .27, top + .03, d - .06], [.24, .5, .3], () =>
+    counterGlass(kit, 'kruzhka', x - .27, top + .031, d - .1))
+  // Clean mugs upside down on a tray, handles across the gap between rows.
+  for (let i = 0; i < 6; i++) {
+    const u = x + .56 + (i % 3) * .1, v = d - .1 + floor(i / 3) * .14
+    counterGlass(kit, 'kruzhka', u, top, v, { share: 0, upsideDown: true, angle: -PI / 2 })
+  }
   hanging(kit, 'taps', x + 0.24, 2.44, counter.front + 0.24, 1.45, 0.202)
 }
 

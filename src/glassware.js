@@ -9,10 +9,20 @@ function bow(points, radius, sides) {
   return new T.TubeGeometry(path, 24, radius, sides)
 }
 
+// The drinks on tap have the same glass, contents and fill line on the
+// counter and in the player's hand.
+export const counterDrinks = {
+  kruzhka: [0xdcebe9, 0x662a09, .96], soktomat: [0xdcebe9, 0xb5331c, 1, .5], sokyabloko: [0xdcebe9, 0xd9a03a, .86], sokbereza: [0xdcebe9, 0xdfe8dc, .5],
+  gazirovka: [0xdcebe9, 0xe07f4e, .74], mors: [0xdcebe9, 0xb0182f, .84], travyanoy: [0xdcebe9, 0xb8791c, .8],
+}
+const pint = { mug: true, r: .041, h: .125, full: .125 - .006 }
+const glass = { mug: false, r: .034, h: .115, full: .115 - .014 }
+export const glassSize = id => id === 'kruzhka' ? pint : glass
+
 // Pressed glass. The flat panels soften into a round drinking lip and a
 // heavy foot. Only the outside is fluted, the liquid can still roll freely.
-function vessel(r, h, mug) {
-  const sides = mug ? 12 : 16, count = sides * 4
+export function vessel({ r, h, mug }, cuts = 4) {
+  const sides = mug ? 12 : 16, count = sides * cuts
   const profile = [[.003, 0], [.003, .72], [.001, .78], [.001, .84], [.004, .89], [.009, .89],
     [.012, .89], [.016, .89], [h - .025, .984], [h - .021, .985], [h - .018, .985],
     [h - .016, .99], [h - .002, 1], [h, .994], [h + .0005, .957], [h, .922],
@@ -22,7 +32,7 @@ function vessel(r, h, mug) {
   for (let i = 0; i <= count; i++) {
     const a = i * 2 * PI / count
     for (let j = 6; j <= 9; j++) {
-      const k = profile.length * i + j, facet = i % 4 === 0 ? 0 : i % 2 ? .78 : 1
+      const k = profile.length * i + j, facet = i % cuts === 0 ? 0 : i % cuts === cuts / 2 ? 1 : .78
       const cut = (mug ? .050 : .034) * facet * (j === 6 || j === 9 ? .32 : 1)
       const outer = r * (profile[j][1] - cut)
       p.setXYZ(k, ...at(a, p.getY(k), outer))
@@ -71,13 +81,13 @@ function holder(r) {
 
 let mugShape, tumbler, metal
 export function glassware(id, [tint, color, opacity, film]) {
-  const mug = id === 'kruzhka', r = mug ? .041 : .034, h = mug ? .125 : .115
+  const size = glassSize(id), { mug, r, h, full } = size
   const group = new T.Group(), grip = h * .45
   const drink = drinkIn(mug ? 'mug' : 'tumbler', {
-    outline: [[.01, r * .83], [h, r - .0008]], full: h - (mug ? .006 : .014),
+    outline: [[.01, r * .83], [h, r - .0008]], full,
     color, opacity, film, foam: mug ? .012 : 0, fizzy: mug || id === 'gazirovka',
   })
-  const wall = mug ? mugShape ??= vessel(r, h, true) : tumbler ??= vessel(r, h, false)
+  const wall = mug ? mugShape ??= vessel(size) : tumbler ??= vessel(size)
   group.add(drink.group, drink.glass(tint, .21, wall))
   if (id === 'home-tea') group.add(new T.Mesh(metal ??= holder(r), gloss()))
   group.position.y = -grip

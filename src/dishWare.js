@@ -55,7 +55,7 @@ function transfer(bowl) {
 
 // Height and radius in mm, and distance into the strip of print. The foot
 // stands on a narrow unglazed ring. The well stays clear of the decoration.
-const plate = [[2, 0], [2, 40], [0, 41], [0, 45], [3, 46], [5, 51], [13, 60], [24, 68],
+export const plate = [[2, 0], [2, 40], [0, 41], [0, 45], [3, 46], [5, 51], [13, 60], [24, 68],
   [26, 71], [30, 95, 137], [31, 98, 53], [32.5, 99.5, 10], [33.5, 98.5, 0], [33, 97, 14],
   [28, 70, 149], [27, 68], [14, 57.5], [9, 50], [8.5, 46], [7, 0]]
 const bowl = [[2, 0], [2, 26], [0, 27], [0, 31], [5, 34], [10, 45], [16, 54], [22, 61],

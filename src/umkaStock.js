@@ -3,7 +3,8 @@ import { pair } from './clothesStock.js'
 import { offered } from './wares.js'
 import { bakedDisplay } from './loaves.js'
 import { blocks, boxes, presents } from './presents.js'
-import { hoopProfile, shelfToy, turnedToy } from './toyShelf.js'
+import { bubbleBottle, rubberBall, shelfToy, turnedToy } from './toyShelf.js'
+import { snowSlider } from './shopGear.js'
 import { discId } from './sledPlan.js'
 import { blade, bright, cycle, faces, plainWalls, side as against, spread } from './shopKit.js'
 import { shopkeeper } from './sunStock.js'
@@ -64,17 +65,6 @@ function humTop(w, t, y, v, scale) {
       .003 * k, .0014 * k, .003 * k, 0x243136)
   }
 }
-// A red rubber ball with a cream band and a recessed valve.
-export function rubberBall(w, t, y, v, r = .079) {
-  const half = [[-1, 0], [-.966, .259], [-.866, .5], [-.707, .707], [-.5, .866], [-.259, .966], [-.135, .99]]
-  const shell = (profile, color) => turnedToy(w, t, y + r, v, r, profile, color, { twist: .35 })
-  shell(half, 0xc73932)
-  shell([[-.135, .99], [0, 1], [.135, .99]], 0xf3dea0)
-  shell(half.map(([h, a]) => [-h, a]).reverse(), 0xc73932)
-  w.ball(t + .50 * r, y + 1.57 * r, v + .65 * r, .077 * r, .077 * r, .018 * r, 0x922321, -.67, .3)
-  w.ball(t + .51 * r, y + 1.58 * r, v + .66 * r, .019 * r, .019 * r, .019 * r, 0x342021)
-}
-
 function lid(w, image, t, y, v, width, depth) {
   const row = z => [[t - width / 2, y, z], [t + width / 2, y, z]]
   w.cloth(image, [row(v - depth / 2), row(v + depth / 2)], bright(1.02))
@@ -181,14 +171,9 @@ function toyWall(kit) {
   toy('teddy', .5, 1.985, .2, 1.55)
   toy('teddy-cream', 2.5, 1.985, .2, 1.45)
   for (const t of [1.05, 1.95]) {
-    for (const [k, c] of [0x3c78c8, 0xf0a23a, 0xd42a3c].entries()) {
-      const u = t + (k - 1) * 0.11, v = 0.085 + 0.022 * k
-      sell(kit, w, discId, u, 1.985 + .01 * k, v, [.366, .55, .018], () => {
-        w.ball(u, 2.185 + 0.01 * k, v, 0.183, 0.2, 0.009, c)
-        w.box(u, 2.41 + 0.01 * k, v, 0.07, 0.07, 0.006, c)
-        for (const s of [-1, 1]) w.box(u + 0.045 * s, 2.485 + 0.01 * k, v, 0.016, 0.1, 0.006, c)
-        w.box(u, 2.53 + 0.01 * k, v, 0.106, 0.016, 0.006, c)
-      })
+    for (let k = 0; k < 3; k++) {
+      const u = t + (k - 1) * .11, v = .085 + .022 * k, base = 1.985 + .01 * k
+      sell(kit, w, discId, u, base, v, [.366, .55, .018], () => snowSlider(kit, w, u, base, v))
     }
   }
   for (const [i, t] of [0.48, 1.48, 2.5].entries()) for (let j = 1; j < 5; j++) w.art('price', t + 0.12 * ((i + j) % 3 - 1), levels[j] - 0.018, deep + 0.002, 0.05, 0.026)
@@ -400,14 +385,7 @@ function counterTop(kit) {
   w.box(3.0, 0.932, 0.38, 0.17, 0.018, 0.14, 0xb98f62)
   for (let i = 0; i < 6; i++) {
     const x = 2.947 + 0.053 * (i % 3), v = 0.415 - 0.062 * (i / 3 | 0)
-    sell(kit, w, 'puzyri', x, 0.941, v, [0.05, 0.13, 0.05], () => {
-      const k = .8, y = .941 + .052 * k, red = 0xe04a32
-      turnedToy(w, x, y, v, k, [[-.052, .02], [-.048, .023], [.022, .023], [.026, .022], [.033, .0165]], 0x208ab1)
-      turnedToy(w, x, y, v, k, [[-.038, .02335], [.015, .02335]], bright(1.12), { print: w.crop('soap') })
-      w.rod(x, y + .0385 * k, v, .019 * k, .013 * k, 0xf5bd29)
-      w.rod(x, y + .06 * k, v, .0022 * k, .033 * k, red)
-      turnedToy(w, x, y + .092 * k, v, k, hoopProfile(.0165, .00225), red, { upright: true })
-    }, { loose: true })
+    sell(kit, w, 'puzyri', x, .941, v, [.05, .13, .05], () => bubbleBottle(w, x, .941, v, .8), { loose: true })
   }
   for (let k = 0; k < 3; k++) w.art('pattern' + k % 2, 0.12 + 0.12 * k, 0.6, deep - 0.01 + 0.001 * k, 0.17, 0.24)
   shopkeeper(kit, print, { position: seller, skin: 0xffcfab, hair: 0xb98548, apron: 0x5c8fbe, shirt: 0xf6e3e6 })

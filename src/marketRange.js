@@ -71,6 +71,13 @@ export const range = {
   },
 }
 
+// The same sauces, twist lids and juice spouts on the shelf and in hand.
+export const dipFinish = {
+  salsa: { filling: 0xb8301a, lid: 0xc3131e },
+  ranch: { filling: 0xf0c25a, lid: 0x22449b },
+}
+export const juiceLid = key => ['pear', 'village'].includes(key) ? 0x136f34 : 0xf4f0e6
+
 // Each line is one physical shelf, read left to right from the aisle.
 // Adjacent facings belong to the same flavour, as in the reference rows.
 export const displays = {

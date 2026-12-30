@@ -468,6 +468,12 @@ function levels(group, key, make, material) {
   }
 }
 
+// The café tables have the same full portion as the one in hand.
+export function servedSoup() {
+  const y = dishes.uha.level(1)
+  return merge(fishSoup(1, y, reach(insidePlate, y)))
+}
+
 export function dishModel(id, portions) {
   const { bowl, level, fill, piece } = dishes[id], inside = bowl ? insideBowl : insidePlate, group = new T.Group(), inner = new T.Group()
   const [r, h] = bowl ? [.0775, .0555] : [.0995, .0335]

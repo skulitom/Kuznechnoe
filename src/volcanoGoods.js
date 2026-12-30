@@ -1,7 +1,10 @@
 import * as T from 'three'
-import { foldedRod, offered } from './grocerStock.js'
+import { offered } from './grocerStock.js'
+import { foldedRod, snowSlider } from './shopGear.js'
+import { hangingRope } from './ropeModel.js'
+import { rubberBall } from './toyShelf.js'
 import { ropeId } from './ropePlan.js'
-import { blade, bright, cycle, side as against, spread } from './shopKit.js'
+import { blade, bright, cycle, faces, side as against, spread } from './shopKit.js'
 import { cloth, covered, kitchen, room, table, tools, wall, yard } from './volcanoPlan.js'
 
 // The household side of «Вулкан»: enamel pots, buckets, tools, garden things,
@@ -91,17 +94,6 @@ function wateringCan(w, t, y, v, color) {
   w.rod(t + 0.318, y + 0.305, v, 0.045, 0.02, 0xd9b25a, 0, -0.85)
   hoop(w, t - 0.05, y + 0.2, v, 0.105, 0.008, color, { from: -PI, to: 0.4 })
 }
-// Plastic discs to slide on, hung by their handles, one in front of the other.
-function sliders(w, t, y, v) {
-  for (const [i, color] of [0x2f75b8, 0x3f9a58, 0xd42a3c].entries()) {
-    const u = t + (i - 1) * 0.035, h = y + 0.2 + 0.012 * i, d = v + i * 0.022
-    w.ball(u, h, d, 0.183, 0.2, 0.009, color)
-    hoop(w, u, h, d + 0.004, 0.184, 0.0055, color)
-    w.box(u, h + 0.22, d, 0.07, 0.07, 0.006, color)
-    hoop(w, u, h + 0.305, d, 0.058, 0.0085, color)
-  }
-}
-
 // An open rack with a painted name over it.
 function rack(w, l, pitch, id, levels, deep, top, coat = wood) {
   const t = l + pitch / 2
@@ -147,7 +139,7 @@ function backRacks(kit) {
     // Rubber balls, one behind another.
     else for (const v of [0.12, 0.3]) {
       const [x, y, d] = w.at(t, levels[0], v)
-      offered(kit, 'myach', [x, y, d], [0.16, 0.16, 0.16], () => { w.ball(t, levels[0] + 0.08, v, 0.079, 0.079, 0.079, 0xc8403a); w.rod(t, levels[0] + 0.08, v, 0.0797, 0.02, 0xf4e3a2, 0, 0.35) })
+      offered(kit, 'myach', [x, y, d], [.16, .16, .16], () => rubberBall(w, t, levels[0], v))
     }
   })
   spread(e - half, e + half, 2, (t, i) => {
@@ -176,14 +168,9 @@ function toolWall(kit) {
   spread(0.12, 1.0, 5, (t, i) => { for (const s of [-1, 1]) { w.box(t + s * 0.018, 1.3, 0.055, 0.013, 0.15, 0.014, cycle([0xc8403a, 0x2f75b8, 0xe8b53a], i), 0, s * 0.13); w.box(t + s * 0.007, 1.41, 0.055, 0.014, 0.07, 0.014, steel, 0, s * 0.08) } })
   for (let k = 0; k < 4; k++) hoop(w, 1.2, 1.36 + 0.004 * k, 0.05 + k * 0.016, 0.105, 0.0085, 0xe6d9b4)
   // The long one has knots for climbing.
-  offered(kit, ropeId, w.at(1.52, 1.35, 0.09), [0.1, 0.34, 0.3], () => {
-    for (let k = 0; k < 7; k++) {
-      const t = 1.52 + 0.012 * sin(k * 2.4), y = 1.36 + 0.01 * cos(k * 1.7), v = 0.05 + k * 0.013
-      hoop(w, t, y, v, 0.128, 0.0075, k % 3 ? 0xc8452c : 0xb83e28)
-      for (let i = 0; i < 3; i++) w.ball(t + 0.128 * sin(k * 1.3 + i * 2.1), y + 0.128 * cos(k * 1.3 + i * 2.1), v, 0.014, 0.014, 0.014, 0xd2543a)
-    }
-    w.box(1.52, 1.488, 0.09, 0.05, 0.07, 0.12, 0xb83e28)
-  }, { open: true })
+  w.rod(1.52, 1.49, .1, .004, .14, steel, PI / 2)
+  offered(kit, ropeId, w.at(1.52, 1.19, .09), [.1, .34, .3], () =>
+    kit.shape(hangingRope(), ...w.at(1.52, 1.47, .09), .82, .82, .82, 0xffffff, faces(w)), { open: true })
   spread(1.8, 2.34, 4, (t, i) => { w.box(t, 1.36, 0.06, 0.06, 0.055, 0.024, i % 2 ? 0xc9a24d : iron); hoop(w, t, 1.388, 0.06, 0.02, 0.005, steel, { from: -PI / 2, to: PI / 2 }) })
   spread(1.72, 2.34, 3, (t, i) => { for (const s of [-1, 1]) w.ball(t + s * 0.04, 1.62, 0.06, 0.036, 0.075, 0.014, i % 2 ? 0x8fb7c0 : 0xf0ead8, 0, s * 0.1) })
   for (const [id, t, y] of [['axe', 1, 1.46], ['rope', 1.2, 1.2], ['knots', 1.52, 1.175], ['glove', 2.03, 1.5]]) tag(w, id, t, y, 0.05)
@@ -241,8 +228,9 @@ function underWindow(kit) {
   for (const y of [0.06, 0.48]) w.rod(l + 0.17, y, 0.52, 0.136, 0.025, 0x55636a)
   for (let i = 0; i < 5; i++) { const a = i * 1.26, t = l + 0.17 + 0.07 * sin(a), v = 0.52 + 0.07 * cos(a); w.rod(t, 1.15, v, 0.007, 2.1, cycle([0xc79a52, 0x8a5a34, 0xd2ab63], i), 0.03 * cos(a), -0.03 * sin(a)); w.rod(t, 0.62, v, 0.013, 0.26, 0xb88a5a); w.rod(t, 2.15, v, 0.006, 0.03, 0xc8403a) }
   tag(w, 'rod', l + 0.17, 0.3, 0.654)
-  offered(kit, 'udochka', w.at(l + 0.17, 0.36, 0.6), [0.13, 1.06, 0.13], () => foldedRod(w, l + 0.17, 0.36, 0.6), { open: true })
-  offered(kit, 'ledyanka', w.at(l + 0.6, high + 0.26, 0.05), [0.4, 0.58, 0.1], () => sliders(w, l + 0.6, high + 0.26, 0.05), { open: true })
+  offered(kit, 'udochka', w.at(l + 0.17, 0.36, 0.6), [0.13, 1.06, 0.13], () => foldedRod(kit, w, l + 0.17, 0.36, 0.6), { open: true })
+  offered(kit, 'ledyanka', w.at(l + .6, high + .26, .05), [.4, .58, .1], () =>
+    snowSlider(kit, w, l + .6, high + .26, .05), { open: true })
   tag(w, 'slider', l + 0.6, high + 0.17, 0.05)
   spread(l + 0.86, l + 1.92, 3, (t, i) => { pail(w, t, high + 0.024, 0.17, [colors[0], 0x4f9a63, zinc][i], 1.05, 3 - i % 2); pail(w, t + 0.02, 0.04, 0.54, [0x2f75b8, zinc, colors[0]][i], 1.1, 2) })
   tag(w, 'pail', l + 1.4, 0.24, 0.35)

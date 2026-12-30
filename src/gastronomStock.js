@@ -1,3 +1,4 @@
+import { counterGlass, dispenser } from './counterDrinks.js'
 import { fillCrate } from './shelfProduce.js'
 import * as T from 'three'
 import { abacus, board, register, saucer, scales, showcase } from './everestStock.js'
@@ -378,9 +379,12 @@ function sodaWater(kit) {
     // Pointing anywhere at the niche or the buttons over it will do, and the
     // machine soon pours the next one.
     const at = w.at(t, low + 0.02, deep + drain.offset)
-    offered(kit, 'gazirovka', at, [0.1, high - low + 0.1, 2 * half], () => tumbler(kit, at[0], at[1], at[2], 0.085, 0xe58a5e), { open: true, refill: 3 })
+    dispenser(kit, 'gazirovka', at, [.1, high - low + .1, 2 * half], () =>
+      counterGlass(kit, 'gazirovka', ...at))
     // Clean glasses wait upside down on the top.
-    for (let k = 0; k < 3; k++) w.rod(t - 0.16 + k * 0.1, tall + 0.13, deep - 0.16 - (k % 2) * 0.07, 0.033, 0.11, 0xdcebe9)
+    for (let k = 0; k < 3; k++)
+      counterGlass(kit, 'gazirovka', ...w.at(t - .16 + k * .1, tall + .075, deep - .16 - (k % 2) * .07),
+        { share: 0, upsideDown: true })
   }
   w.art('sodaSign', pitch, 2.16, 0.012, 1.4, 0.23)
   const x = (table.left + table.right) / 2, d = (table.front + table.back) / 2
@@ -388,21 +392,10 @@ function sodaWater(kit) {
   cylinder(x, 0.53, d, 0.026, 1.0, chrome)
   cylinder(x, 1.04, d, 0.29, 0.028, marble)
   cylinder(x, 1.036, d, table.round, 0.018, chrome)
-  tumbler(kit, x - 0.1, 1.055, d + 0.05, 0.03, 0xe58a5e)
-  tumbler(kit, x + 0.13, 1.055, d - 0.08, 0, 0)
+  counterGlass(kit, 'gazirovka', x - .1, 1.055, d + .05, { share: .34 })
+  counterGlass(kit, 'gazirovka', x + .13, 1.055, d - .08, { share: 0 })
   box(x + 0.02, 1.1, d - 0.06, 0.1, 0.09, 0.035, green)
   for (let k = 0; k < 3; k++) box(x + 0.02, 1.13 + k * 0.004, d - 0.066 + k * 0.006, 0.09, 0.1, 0.004, 0xfaf8f0)
-}
-// A faceted glass, filled to some height.
-function tumbler({ cylinder }, x, y, d, full, color) {
-  cylinder(x, y + 0.005, d, 0.03, 0.01, 0xcfe0e0)
-  if (full) {
-    cylinder(x, y + 0.01 + full / 2, d, 0.032, full, color)
-    cylinder(x, y + 0.011 + full, d, 0.031, 0.003, 0xf6cdb4)
-  }
-  const rest = 0.115 - 0.01 - full
-  cylinder(x, y + 0.01 + full + rest / 2, d, 0.0335, rest, 0xdcebe9)
-  cylinder(x, y + 0.116, d, 0.029, 0.002, full ? 0xf2b594 : 0xb7cbcc)
 }
 
 // Notices, the door to the store rooms and the rest of the furniture.

@@ -199,9 +199,12 @@ function build(held) {
 }
 let plastic
 const made = []
+export function sliderShell(held = false) {
+  return made[+held] ??= build(held)
+}
 export function discModel(held = false) {
   plastic ??= new T.MeshPhongMaterial({ userData: late, map: finish(), vertexColors: true, shininess: 43, specular: 0x383437 })
-  return new T.Mesh(made[+held] ??= build(held), plastic)
+  return new T.Mesh(sliderShell(held), plastic)
 }
 
 // Carried by the handle: the bar goes through the fist, and the disc hangs from

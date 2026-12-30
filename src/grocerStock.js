@@ -1,3 +1,5 @@
+import { counterGlass } from './counterDrinks.js'
+import { counterDrinks } from './glassware.js'
 import { fillCrate } from './shelfProduce.js'
 import * as T from 'three'
 import { bags, bonnet, chest, cooler, counter, counterTop, crates, deli as glassCase, entry, greens, rack, radiators, roadWindow, sacks, scales, shell, store, till } from './grocerPlan.js'
@@ -14,17 +16,6 @@ const plaster = bright(1.18, 0.98, 0.74), ledge = bright(1.15, 1.14, 1.08), skir
 const { width, depth, wall, height } = shell
 const back = depth - wall, right = width - wall
 const tau = 2 * Math.PI
-
-// A telescopic rod with its reel, folded and standing on the end of its grip.
-export function foldedRod(w, t, y, v) {
-  w.rod(t, y + 0.17, v, 0.015, 0.34, 0xc89c68)
-  w.rod(t, y + 0.01, v, 0.0155, 0.02, 0x2b2f33)
-  w.rod(t, y + 0.38, v, 0.012, 0.08, 0x9aa2a6)
-  w.rod(t, y + 0.72, v, 0.0095, 0.62, 0x8c5a30)
-  w.rod(t, y + 1.035, v, 0.011, 0.04, 0x2a1a12)
-  w.ball(t, y + 0.375, v + 0.058, 0.012, 0.045, 0.045, 0x23272b)
-  w.ball(t + 0.011, y + 0.375, v + 0.058, 0.006, 0.03, 0.03, 0xc9d6c4)
-}
 
 // Every shelf, lowest first, read from left to right. A bar parts the
 // fridges from one another.
@@ -424,7 +415,8 @@ export function serving(kit) {
 }
 
 // Kvass on draught, with a glass mug under the tap.
-function onTap({ box, cylinder, produce, print, shop }, x, y) {
+function onTap(kit, x, y) {
+  const { box, cylinder, produce, print, shop } = kit
   const d = 2.42
   // The seller fills a fresh mug for everybody.
   shop.offer('kruzhka', x, y, d, [0.17, 0.54, 0.36], { open: true })
@@ -436,33 +428,37 @@ function onTap({ box, cylinder, produce, print, shop }, x, y) {
   cylinder(x, y + 0.31, d - 0.1, 0.011, 0.06, steel)
   cylinder(x, y + 0.39, d - 0.1, 0.012, 0.09, 0x2a201a)
   produce(x, y + 0.44, d - 0.1, 0.018, 0.018, 0.018, 0x2a201a)
-  cylinder(x, y + 0.085, d - 0.1, 0.04, 0.11, 0x8a4a1c)
-  cylinder(x, y + 0.148, d - 0.1, 0.041, 0.024, 0xf2e3c4)
+  counterGlass(kit, 'kruzhka', x, y + .024, d - .1)
 }
 
 // Three glass cones on a chrome stand, filled from the big jars of juice.
-function juices({ box, cylinder, print, shop }, u, top, d) {
+function juices(kit, u, top, d) {
+  const { box, cylinder, print, shop } = kit
   cylinder(u, top + 0.012, d, 0.18, 0.024, steel)
   cylinder(u, top + 0.33, d, 0.013, 0.64, steel)
   box(u, top + 0.55, d, 0.56, 0.014, 0.03, steel)
-  for (const [k, id, color] of [[-1, 'tomato', 0xc2391f], [0, 'apple', 0xe0a02f], [1, 'birch', 0xe9e7c8]]) {
-    const cx = u + k * 0.22, cd = d - (k ? 0 : 0.13)
-    shop.offer({ tomato: 'soktomat', apple: 'sokyabloko', birch: 'sokbereza' }[id], cx, top + 0.12, cd, [0.2, 0.52, 0.2], { open: true })
+  for (const [k, id, drink] of [[-1, 'tomato', 'soktomat'], [0, 'apple', 'sokyabloko'], [1, 'birch', 'sokbereza']]) {
+    const cx = u + k * .22, cd = d - (k ? 0 : .13), [, color] = counterDrinks[drink]
+    // A ready glass under each tap. Either the drink or the dispenser
+    // above it tells the seller which juice to pour.
+    shop.offer(drink, cx, top + .024, cd, [.2, .616, .2], { open: true })
+    if (k) cylinder(cx, top + .012, cd, .055, .024, steel)
+    counterGlass(kit, drink, cx, top + .024, cd)
     const ring = (r, y) => Array.from({ length: 15 }, (_, i) => {
       const a = i * tau / 14
       return [cx + r * Math.sin(a), top + y, cd - r * Math.cos(a)]
     })
-    print.sheet([ring(0.001, 0.545), ring(0.088, 0.545), ring(0.012, 0.21), ring(0.009, 0.17)], color, i => i ? 1 : 1.08)
+    print.sheet([ring(.088, .545), ring(.012, .21), ring(.009, .17)], color, i => i ? .75 : 1.19)
     cylinder(cx, top + 0.553, cd, 0.108, 0.012, 0xdfe6e4)
-    cylinder(cx, top + 0.63, cd, 0.1, 0.012, 0xe6ecea)
-    cylinder(cx, top + 0.155, cd, 0.014, 0.05, steel)
+    cylinder(cx, top + .564, cd, .096, .014, 0xe6ecea)
+    cylinder(cx, top + .581, cd, .023, .022, steel)
+    cylinder(cx, top + .17, cd, .014, .04, steel)
     box(cx + 0.02, top + 0.165, cd, 0.05, 0.012, 0.012, ink)
     print(id, cx, top + 0.45, cd - 0.098, 0.13, 0.065)
   }
   for (let i = 0; i < 4; i++) {
     const a = u - 0.2 + i * 0.075 + (i > 1 ? 0.18 : 0)
-    cylinder(a, top + 0.055, d - 0.2, 0.031, 0.11, 0xd4e4e4)
-    cylinder(a, top + 0.112, d - 0.2, 0.028, 0.004, 0xa9c3c6)
+    counterGlass(kit, 'sokbereza', a, top, d - .2, { share: 0, upsideDown: true })
   }
 }
 

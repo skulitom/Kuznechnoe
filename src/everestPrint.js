@@ -1,3 +1,5 @@
+import { discPrint, soapLabel } from './toyPrint.js'
+import { food } from './foodPlan.js'
 import { away, pack, paint, printer } from './sheet.js'
 
 // Signs, posters and everything for the beach at «Эверест», drawn from
@@ -11,12 +13,12 @@ export const headings = {
   drinks: ['ЛИМОНАД', '#23698f'], snacks: ['К ЧАЮ И В ДОРОГУ', '#7b3f7a'], beach: ['ВСЁ ДЛЯ ПЛЯЖА', '#0f7fa8'], lake: ['НА ОЗЕРО', '#0f7fa8'],
 }
 // The price cards of the things that are not food.
-export const tags = { ring: ['Круг', 390], ball: ['Мяч', 250], bucket: ['Ведёрко', 180], hat: ['Панама', 350], towel: ['Полотенце', 590], slippers: ['Сланцы', 290], mattress: ['Матрас', 990], coal: ['Уголь', 210], cream: ['От солнца', 320], set: ['Формочки', 160], frisbee: ['Тарелка', 140], flask: ['Термос', 890] }
+export const tags = { ring: ['Круг', 390], ball: ['Мяч', food('myach').price], bucket: ['Ведёрко', 180], hat: ['Панама', 350], towel: ['Полотенце', 590], slippers: ['Сланцы', 290], mattress: ['Матрас', 990], coal: ['Уголь', 210], cream: ['От солнца', 320], set: ['Формочки', 160], frisbee: ['Тарелка', food('tarelka').price], flask: ['Термос', 890] }
 export const cards = ['goggles', 'shades', 'floats', 'armbands', 'pistol', 'badminton', 'kite', 'dominoes']
 const sizes = {
   mural: [1240, 190], ice: [640, 104], chest: [640, 240], chestEnd: [230, 180], menu: [300, 400], lakeside: [300, 410], corner: [400, 280], notices: [300, 220],
   hours: [150, 210], calendar: [180, 260], clock: [128, 128], badge: [150, 47], till: [150, 45], dial: [160, 160], push: [120, 40],
-  ball: [160, 96], frisbee: [96, 96], mattress: [140, 340], straw: [96, 64], cream: [64, 120], spray: [56, 120], coal: [160, 200], set: [120, 150], slipper: [60, 130], reeds: [256, 128],
+  ball: [160, 96], frisbee: [192, 192], soap: [192, 72], mattress: [140, 340], straw: [96, 64], cream: [64, 120], spray: [56, 120], coal: [160, 200], set: [120, 150], slipper: [60, 130], reeds: [256, 128],
 }
 for (const id of Object.keys(headings)) sizes['head_' + id] = [470, 62]
 for (const id of Object.keys(tags)) sizes['tag_' + id] = [110, 40]
@@ -270,7 +272,17 @@ export const draw = {
   },
   push(t, w, h) { frame(t, w, h, '#f3f1e6', '#5b4634', 3); t.text('Склад', w / 2, h / 2 + 1, 'bold 22px Arial', '#5b4634', w - 14) },
   ball(t, w, h) { ['#df3f38', '#ffffff', '#2f77b8', '#ffffff', '#f2bd33', '#ffffff', '#3d9a5c', '#ffffff'].forEach((c, i) => t.rect(i * w / 8, 0, w / 8 + 1, h, c)); for (const y of [0, h - 9]) t.rect(0, y, w, 9, '#ffffff') },
-  frisbee(t, w) { t.disc(w / 2, w / 2, 47, '#ef7f2c'); for (const [r, c] of [[38, '#ffd25a'], [26, '#ef7f2c'], [17, '#ffffff']]) t.disc(w / 2, w / 2, r, c); flake(t, w / 2, w / 2, 14, '#2f77b8', 3) },
+  frisbee({ g }, w, h) {
+    g.scale(w / 512, h / 512)
+    g.beginPath()
+    g.arc(256, 256, 255, 0, 2 * PI)
+    g.clip()
+    discPrint(g)
+  },
+  soap({ g }, w, h) {
+    g.scale(w / 512, h / 192)
+    soapLabel(g)
+  },
   mattress(t, w, h) { for (let i = 0; i < 7; i++) t.rect(i * w / 7, 0, w / 7 + 1, h, i % 2 ? '#ffffff' : '#1f8fc0'); t.rect(0, h * 0.76, w, 7, '#0f5f86'); for (let i = 0; i < 7; i++) t.rect(i * w / 7, 0, 3, h, '#0b3f5a40') },
   straw(t, w, h, random) { t.rect(0, 0, w, h, '#e6c988'); for (let y = 0; y < h; y += 6) for (let x = 0; x < w; x += 8) t.rect(x + (y / 6 % 2) * 4, y, 5, 4, random() < 0.5 ? '#f3dda6' : '#cfa95f') },
   cream(t, w, h) { t.rect(0, 0, w, h, '#f7a62a'); t.disc(w / 2, 34, 17, '#fff0a8'); for (let k = 0; k < 10; k++) t.line('#fff0a8', 3, [w / 2 + 21 * cos(k * PI / 5), 34 + 21 * sin(k * PI / 5)], [w / 2 + 28 * cos(k * PI / 5), 34 + 28 * sin(k * PI / 5)]); t.rect(0, 70, w, 30, '#ffffff'); t.text('ЗАГАР', w / 2, 80, 'bold 16px Arial', '#d1541f', w - 6); t.text('SPF 30', w / 2, 93, 'bold 11px Arial', '#d1541f', w - 6) },
@@ -293,7 +305,7 @@ const things = {
   shades(t) { for (const s of [-1, 1]) { t.disc(55 + s * 23, 84, 20, '#26262b', 15); t.disc(55 + s * 23 - 5, 79, 6, '#7d8fa3', 4); t.line('#d23b52', 5, [55 + s * 41, 78], [55 + s * 47, 98]) } t.line('#d23b52', 6, [40, 74], [70, 74]) },
   floats(t) { for (const [x, y, c] of [[26, 74, '#d8382f'], [55, 82, '#f0b52e'], [84, 74, '#3d9a5c']]) { t.line('#2b2f35', 2.4, [x, y - 24], [x, y + 36]); t.disc(x, y, 9, '#ffffff', 15); t.shape(c, [x - 9, y], [x + 9, y], [x + 5, y - 14], [x - 5, y - 14]) } for (const x of [30, 46, 62, 78]) { t.line('#8d8f94', 2, [x, 118], [x, 132], [x + 5, 136], [x + 8, 130]) } },
   armbands(t) { for (const s of [-1, 1]) { t.disc(55 + s * 23, 86, 21, '#f07a2a', 30); t.disc(55 + s * 23, 86, 9, '#fbe3c8', 17); t.disc(55 + s * 23, 66, 4, '#ffffff') } },
-  pistol(t) { t.shape('#3fae5c', [18, 66], [84, 66], [84, 84], [56, 84], [48, 114], [30, 114], [36, 84], [18, 84]); t.rect(84, 70, 12, 9, '#f0722a'); t.shape('#f2c43a', [34, 52], [66, 52], [70, 66], [30, 66]); t.rect(50, 86, 5, 14, '#f0722a') },
+  pistol(t) { t.shape('#269968', [18, 66], [84, 66], [84, 84], [56, 84], [48, 114], [30, 114], [36, 84], [18, 84]); t.rect(84, 70, 12, 9, '#f0722a'); t.rect(23, 68, 30, 13, '#159dc0'); t.rect(23, 68, 30, 4, '#a1e5ce'); t.rect(23, 61, 10, 5, '#ed6723'); t.rect(50, 86, 5, 14, '#f0722a') },
   badminton(t) { for (const s of [-1, 1]) { t.line('#8a5a34', 5, [55 + s * 6, 132], [55 + s * 20, 92]); t.disc(55 + s * 25, 74, 15, '#c0392f', 20, s * 0.32); t.disc(55 + s * 25, 74, 11, '#f7f4e8', 16, s * 0.32) } t.shape('#ffffff', [47, 104], [63, 104], [58, 120], [52, 120]); t.disc(55, 122, 5, '#d23b32') },
   kite(t) { t.shape('#e2543c', [55, 50], [84, 78], [55, 78]); t.shape('#f2bd33', [55, 50], [26, 78], [55, 78]); t.shape('#2f77b8', [55, 118], [84, 78], [55, 78]); t.shape('#3d9a5c', [55, 118], [26, 78], [55, 78]); t.line('#4a4a4a', 2, [55, 118], [68, 126], [54, 132], [66, 140]) },
   dominoes(t) { for (const [x, y, a] of [[34, 78, 3], [62, 94, 5]]) { t.rect(x - 12, y - 24, 26, 50, '#1f2226'); t.rect(x - 10, y, 22, 1.6, '#f3f1e6'); for (let k = 0; k < a; k++) { t.disc(x - 5 + (k % 2) * 12, y - 17 + Math.floor(k / 2) * 6, 2.4, '#f3f1e6'); t.disc(x - 5 + ((k + 1) % 2) * 12, y + 7 + Math.floor(k / 2) * 6, 2.4, '#f3f1e6') } } },

@@ -54,25 +54,26 @@ function samolyotik() {
 }
 
 export const discColors = [0xf07f2c, 0xf9c23a]
+export function discRim(sides = 64) {
+  const [orange, gold] = discColors
+  // Shallow moulded grip rings are part of the lip, with a hollow underside.
+  const profile = [[.004, 0], [.004, .084], [.001, .097], [-.003, .105], [-.009, .11],
+    [-.018, .111], [-.02, .113], [-.0195, .115], [-.016, .1165], [-.009, .116],
+    [-.004, .114], [0, .109]]
+  for (let i = 0; i < 5; i++) {
+    const y = .0016 + i * .0009, a = .103 - i * .004
+    profile.push([y, a + .001], [y + .001, a], [y + .0003, a - .001])
+  }
+  profile.push([.006, .084])
+  return solid(profile, (x, y, z) => {
+    const a = Math.hypot(x, z)
+    if (a > .0985 && a < .1 && y > .002) return gold
+    return y < -.005 && a < .113 ? 0xb5461d : orange
+  }, sides)
+}
 function tarelka() {
   const group = new T.Group(), r = .115
-  const disc = mesh(group, 'disc', () => {
-    const [orange, gold] = discColors
-    // Shallow moulded grip rings are part of the lip, with a hollow underside.
-    const profile = [[.004, 0], [.004, .084], [.001, .097], [-.003, .105], [-.009, .11],
-      [-.018, .111], [-.02, .113], [-.0195, .115], [-.016, .1165], [-.009, .116],
-      [-.004, .114], [0, .109]]
-    for (let i = 0; i < 5; i++) {
-      const y = .0016 + i * .0009, a = .103 - i * .004
-      profile.push([y, a + .001], [y + .001, a], [y + .0003, a - .001])
-    }
-    profile.push([.006, .084])
-    return solid(profile, (x, y, z) => {
-      const a = Math.hypot(x, z)
-      if (a > .0985 && a < .1 && y > .002) return gold
-      return y < -.005 && a < .113 ? 0xb5461d : orange
-    }, 64)
-  }, gloss())
+  const disc = mesh(group, 'disc', discRim, gloss())
   disc.position.set(.03 - r, .006, 0)
   const face = mesh(group, 'swallow', () => {
     const g = solid([[.006, .084], [.0068, .076], [.0075, .044], [.0078, 0]], 0xffffff, 64)
@@ -212,52 +213,66 @@ function puzyri() {
 // A translucent reservoir clipped between two halves of the green shell.
 // The liquid uses the same free surface as the bottles, with the tank on its side.
 export const muzzle = [0, .062, -.158]
-function pistolet() {
-  const group = new T.Group(), green = 0x269968, dark = 0x126349, mint = 0x52c58a
-  const orange = 0xed6723, amber = 0xffab3c
-  const axial = (profile, color) => solid(profile, color, 28).rotateX(-PI / 2).translate(0, .062, 0)
-  mesh(group, 'pistol', () => {
-    const parts = [
-      block(.026, .088, .034, green, { soft: .006, fine: .006 }).rotateX(-.16).translate(0, -.008, .008),
-      block(.027, .014, .086, dark, { soft: .006, fine: .006 }).translate(0, .037, -.006),
-      block(.03, .039, .067, green, { soft: .009, fine: .006 }).translate(0, .058, -.073),
-      block(.03, .038, .014, green, { soft: .005 }).translate(0, .058, .038),
-      block(.016, .008, .115, mint, { soft: .003, fine: .008 }).translate(0, .076, -.027),
-      block(.022, .011, .029, green, { soft: .004 }).translate(0, .077, .021),
-      // The ribbed fill plug, shoulder and bright stepped nozzle.
-      solid([[.081, .011], [.083, .0135], [.089, .0135], [.091, .011], [.091, 0]], orange, 24).translate(0, 0, .022),
-      rod(.009, .001, amber, 20).translate(0, .0906, .022),
-      axial([[.099, .0145], [.107, .0145], [.11, .012], [.111, .009]], dark),
-      axial([[.11, .01], [.113, .011], [.123, .011], [.125, .008], [.137, .0065],
-        [.139, .0048], [.155, .0048], [.158, .0038], [.158, .0022], [.152, .0022]], orange),
-      axial([[.152, 0], [.153, .0024]], 0x74321c),
-      tube([[0, .04, -.06], [0, .012, -.064], [0, .002, -.044], [0, .002, -.006]], .003, dark),
-    ]
-    for (let j = 0; j < 16; j++) parts.push(part(new T.BoxGeometry(.002, .005, .002), amber)
-      .translate(0, .086, .013).rotateY(j * PI / 8).translate(0, 0, .022))
-    for (const k of [.114, .118, .122, .148, .152]) {
-      const radius = k < .14 ? .0116 : .0054
-      parts.push(axial([[k - .001, radius - .0008], [k, radius], [k + .001, radius - .0008]], amber))
+const nozzle = 0xed6723
+function pistolShell(shelf = false) {
+  const green = 0x269968, dark = 0x126349, mint = 0x52c58a
+  const orange = nozzle, amber = 0xffab3c
+  const axial = (profile, color) => solid(profile, color, shelf ? 10 : 28).rotateX(-PI / 2).translate(0, .062, 0)
+  const mould = shelf ? (w, h, d, ink, options) => block(w, h, d, ink, { ...options, fine: .02 }) : block
+  const parts = [
+    mould(.026, .088, .034, green, { soft: .006, fine: .006 }).rotateX(-.16).translate(0, -.008, .008),
+    mould(.027, .014, .086, dark, { soft: .006, fine: .006 }).translate(0, .037, -.006),
+    mould(.03, .039, .067, green, { soft: .009, fine: .006 }).translate(0, .058, -.073),
+    mould(.03, .038, .014, green, { soft: .005 }).translate(0, .058, .038),
+    mould(.016, .008, .115, mint, { soft: .003, fine: .008 }).translate(0, .076, -.027),
+    mould(.022, .011, .029, green, { soft: .004 }).translate(0, .077, .021),
+    // The ribbed fill plug, shoulder and bright stepped nozzle.
+    solid([[.081, .011], [.083, .0135], [.089, .0135], [.091, .011], [.091, 0]], orange, shelf ? 10 : 24).translate(0, 0, .022),
+    rod(.009, .001, amber, shelf ? 10 : 20).translate(0, .0906, .022),
+    axial([[.099, .0145], [.107, .0145], [.11, .012], [.111, .009]], dark),
+    axial([[.11, .01], [.113, .011], [.123, .011], [.125, .008], [.137, .0065],
+      [.139, .0048], [.155, .0048], [.158, .0038], [.158, .0022], [.152, .0022]], orange),
+    axial([[.152, 0], [.153, .0024]], 0x74321c),
+    tube([[0, .04, -.06], [0, .012, -.064], [0, .002, -.044], [0, .002, -.006]], .003, dark, shelf ? 4 : 8),
+  ]
+  for (let j = 0; j < 16; j += shelf ? 2 : 1) parts.push(part(new T.BoxGeometry(.002, .005, .002), amber)
+    .translate(0, .086, .013).rotateY(j * PI / 8).translate(0, 0, .022))
+  for (const k of [.114, .118, .122, .148, .152]) {
+    const radius = k < .14 ? .0116 : .0054
+    parts.push(axial([[k - .001, radius - .0008], [k, radius], [k + .001, radius - .0008]], amber))
+  }
+  // Moulded grip pads, retaining screws and three ribs ahead of the tank.
+  for (const s of [-1, 1]) {
+    parts.push(mould(.0016, .054, .021, dark, { soft: .001, fine: .006 })
+      .rotateX(-.16).translate(s * .0129, -.013, .009))
+    for (let j = -3; j <= 3; j++) parts.push(part(new T.BoxGeometry(.001, .0022, .017), green)
+      .translate(s * .0137, j * .006, 0).rotateX(-.16).translate(0, -.013, .009))
+    for (let j = 0; j < 3; j++) parts.push(part(new T.BoxGeometry(.001, .017, .003), mint)
+      .rotateX(-.28).translate(s * .015, .058, -.069 - j * .007))
+    for (const [y, z] of [[.057, -.053], [.057, .038]]) {
+      parts.push(rod(.003, .001, 0xd7dec8, 10).rotateZ(PI / 2).translate(s * .015, y, z),
+        part(new T.BoxGeometry(.0004, .00075, .0042), 0x59635b).rotateX(.6).translate(s * .0155, y, z))
     }
-    // Moulded grip pads, retaining screws and three ribs ahead of the tank.
-    for (const s of [-1, 1]) {
-      parts.push(block(.0016, .054, .021, dark, { soft: .001, fine: .006 })
-        .rotateX(-.16).translate(s * .0129, -.013, .009))
-      for (let j = -3; j <= 3; j++) parts.push(part(new T.BoxGeometry(.001, .0022, .017), green)
-        .translate(s * .0137, j * .006, 0).rotateX(-.16).translate(0, -.013, .009))
-      for (let j = 0; j < 3; j++) parts.push(part(new T.BoxGeometry(.001, .017, .003), mint)
-        .rotateX(-.28).translate(s * .015, .058, -.069 - j * .007))
-      for (const [y, z] of [[.057, -.053], [.057, .038]]) {
-        parts.push(rod(.003, .001, 0xd7dec8, 10).rotateZ(PI / 2).translate(s * .015, y, z),
-          part(new T.BoxGeometry(.0004, .00075, .0042), 0x59635b).rotateX(.6).translate(s * .0155, y, z))
-      }
-    }
-    return merge(parts)
-  }, gloss())
+  }
+  return merge(parts)
+}
+const paddle = () => tube([[0, 0, 0], [0, -.012, -.0015], [0, -.021, -.006]], .0037, nozzle)
+const pumpAt = [0, .035, -.024]
 
-  const trigger = mesh(group, 'pump', () => tube([[0, 0, 0], [0, -.012, -.0015], [0, -.021, -.006]], .0037, orange), gloss())
+// The display has the same parts fixed at rest. Bake the colour of the
+// water into the moulded reservoir so it needs no liquid simulation.
+export function shelfPistol() {
+  const tank = solid([[0, .012], [.003, .0155], [.072, .0155], [.075, .012]],
+    (x, y, z) => z > .006 ? 0xa1e5ce : z > .004 ? 0x76d5df : 0x159dc0, 14)
+  return merge([pistolShell(true), paddle().translate(...pumpAt), tank.rotateX(-PI / 2).translate(0, .058, .033)])
+}
+
+function pistolet() {
+  const group = new T.Group()
+  mesh(group, 'pistol', pistolShell, gloss())
+  const trigger = mesh(group, 'pump', paddle, gloss())
   trigger.name = 'trigger'
-  trigger.position.set(0, .035, -.024)
+  trigger.position.set(...pumpAt)
   const tank = drinkIn('water pistol', {
     outline: [[0, .012], [.003, .0155], [.072, .0155], [.075, .012]],
     full: .049, wall: .0012, color: 0x159dc0, opacity: .83,

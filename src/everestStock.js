@@ -1,11 +1,14 @@
 import * as T from 'three'
+import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
 import { aisle, counter, entry, freezer, height, opening, radiator, reach, rodBin, room, seller, shelf, staffDoor, table, windowBoard, windows, wings } from './everestPlan.js'
 import { cards } from './everestPrint.js'
-import { geranium, foldedRod, offered } from './grocerStock.js'
+import { geranium, offered } from './grocerStock.js'
 import { bakedDisplay, loafSize } from './loaves.js'
 import { bright, cycle, faces, pierced, side as against, spread } from './shopKit.js'
 import { shopkeeper } from './sunStock.js'
-import { rubberBall } from './umkaStock.js'
+import { foldedRod } from './shopGear.js'
+import { discRim, shelfPistol } from './toyModel.js'
+import { bubbleBottle, rubberBall } from './toyShelf.js'
 
 const { PI, sin, cos, max, floor } = Math
 // Upright faces lose a quarter of their light, so paint starts brighter than
@@ -168,20 +171,8 @@ function bottle(w, t, y, v, id, r, h, color) {
   w.cloth(w.crop(id), [h * 0.96, h * 0.04].map(k => Array.from({ length: 7 }, (_, i) => { const a = -1.2 + i * 0.4; return [t + (r + 0.001) * sin(a), y + k, v + (r + 0.001) * cos(a)] })), bright(1.12))
 }
 
-// Water pistols and soap bubbles on the pegs, and frisbees below them.
-function pistol(w, t, y, v) {
-  w.box(t, y + 0.03, v, 0.15, 0.04, 0.03, 0x3fbf6a)
-  w.box(t + 0.02, y + 0.056, v, 0.1, 0.012, 0.018, 0x23804a)
-  w.box(t + 0.05, y - 0.025, v, 0.032, 0.08, 0.026, 0x3fbf6a, 0, 0.16)
-  w.box(t + 0.02, y + 0.03, v + 0.0005, 0.07, 0.024, 0.0312, 0x9fe0f2)
-  w.rod(t - 0.09, y + 0.034, v, 0.0085, 0.04, 0xf07f2c, 0, PI / 2)
-  w.rod(t + 0.062, y + 0.066, v, 0.0135, 0.016, 0xf07f2c)
-}
-function soap(w, t, y, v, color) {
-  w.rod(t, y + 0.039, v, 0.023, 0.078, color)
-  w.rod(t, y + 0.037, v, 0.0236, 0.016, 0xf6f3e6)
-  w.rod(t, y + 0.089, v, 0.0165, 0.022, 0xf0c23a)
-}
+// Mould the loose toys once. The print and shape leave the shelf together.
+let pistol, rim
 function beachBays(kit, w, pitch, first) {
   const sell = (id, t, y, v, size, lay) => offered(kit, id, w.at(t, y, v), size, lay, { angle: faces(w) })
   const a = (first + 0.5) * pitch, b = (first + 1.5) * pitch, half = pitch / 2 - 0.05
@@ -210,9 +201,19 @@ function beachBays(kit, w, pitch, first) {
   w.box(b, 1.56, 0.05, pitch - 0.06, 1.34, 0.02, lit(0xe9ddc2, 1.2))
   for (let i = 0; i < 15; i++) for (let j = 0; j < 13; j++) w.box(b + (i - 7) * 0.095, 0.96 + j * 0.1, 0.061, 0.008, 0.008, 0.003, 0x8a7a60)
   spread(b - half, b + half, 7, (t, i) => {
-    w.rod(t, 1.6, 0.11, 0.004, 0.13, steel, PI / 2)
-    if (i % 2) sell('puzyri', t, 1.42, 0.13, [0.06, 0.12, 0.06], () => soap(w, t, 1.42, 0.13, [0x4fb3e0, 0xe07fae, 0x7fc06a][i >> 1]))
-    else sell('pistolet', t, 1.43, 0.12, [0.23, 0.17, 0.06], () => pistol(w, t, 1.5, 0.12))
+    if (i % 2) {
+      w.rod(t, 1.6, .11, .004, .13, steel, PI / 2)
+      const at = w.at(t, 1.46, .13)
+      offered(kit, 'puzyri', at, [.05, .16, .05], () => bubbleBottle(w, t, 1.46, .13, .95),
+        { angle: faces(w), loose: true })
+    } else {
+      // The peg passes through the trigger guard.
+      w.rod(t + .012, 1.494, .11, .004, .13, steel, PI / 2)
+      sell('pistolet', t, 1.43, .12, [.23, .17, .06], () => {
+        pistol ??= mergeVertices(shelfPistol().deleteAttribute('uv'))
+        kit.shape(pistol, ...w.at(t + .056, 1.47, .12), 1, 1, 1, 0xffffff, faces(w) + PI / 2)
+      })
+    }
   })
   for (const [j, y] of [2.08, 1.79].entries()) spread(b - half, b + half, 7, (t, i) => {
     if ((i * 5 + j * 3) % 17 === 9) return
@@ -229,11 +230,9 @@ function beachBays(kit, w, pitch, first) {
   spread(b + 0.2, b + half, 2, (t, i) => { for (const back of [0, 1]) {
     const y = five[1] + 0.02 + 0.02 * back, v = 0.17 - 0.045 * back
     sell('tarelka', t, y, v, [0.23, 0.23, 0.035], () => {
-      w.rod(t, y + 0.115, v, 0.115, 0.018, 0xf07f2c, PI / 2)
-      w.rod(t, y + 0.115, v + 0.004, 0.098, 0.014, 0xf9c23a, PI / 2)
-      w.rod(t, y + 0.115, v + 0.006, 0.088, 0.014, 0xf07f2c, PI / 2)
-      w.rod(t, y + 0.115, v + 0.008, 0.045, 0.014, 0xf9c23a, PI / 2)
-      w.rod(t, y + 0.115, v + 0.01, 0.032, 0.014, 0xf07f2c, PI / 2)
+      rim ??= mergeVertices(discRim(32).deleteAttribute('uv'))
+      kit.shape(rim, ...w.at(t, y + .115, v), 1, 1, 1, 0xffffff, faces(w), PI / 2)
+      w.art('frisbee', t, y + .115, v + .0065, .169, .169, bright(1.12))
     })
   } })
   tag('set', b - 0.3, five[1])
@@ -556,7 +555,7 @@ function customers(kit) {
     other.rod(t, 0.5, v, 0.014, 0.3, 0xb88a5a)
     other.rod(t, 0.7, v + 0.026, 0.024, 0.03, steel)
   }
-  offered(kit, 'udochka', other.at(1.31, 0.42, 0.37), [0.13, 1.06, 0.13], () => foldedRod(other, 1.31, 0.42, 0.37), { open: true })
+  offered(kit, 'udochka', other.at(1.31, 0.42, 0.37), [0.13, 1.06, 0.13], () => foldedRod(kit, other, 1.31, 0.42, 0.37), { open: true })
   for (const [t, v, a, b] of [[1.25, 0.33, 0xd8443c, 0xf4f1e6], [1.4, 0.31, 0x2f75b8, 0xf2c43a]]) {
     other.rod(t, 0.75, v, 0.012, 1.3, 0xe9ebe8)
     for (let k = 0; k < 6; k++) other.rod(t, 0.62 + k * 0.12, v, 0.052 - k * 0.007, 0.121, k % 2 ? b : a)

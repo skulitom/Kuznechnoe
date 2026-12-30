@@ -1,4 +1,9 @@
 import * as T from 'three'
+import { counterGlass } from './counterDrinks.js'
+import { servedSoup } from './dishModel.js'
+import { crockery, plate, spoon } from './dishWare.js'
+import { solid } from './foodParts.js'
+import { shelfContact } from './shelfContact.js'
 import { offered } from './grocerStock.js'
 import { bakedDisplay } from './loaves.js'
 import { shopkeeper } from './sunStock.js'
@@ -171,7 +176,6 @@ function mannequin({ sheet, cylinder, produce, print }, [x, d], k, { gown, color
 // A cup on its saucer, a glass of tea, and plates of every pattern.
 const cup = (w, t, y, v, color = 0xf4f3ee) => { w.rod(t, y + 0.005, v, 0.068, 0.008, 0xf6f4ec); w.rod(t, y + 0.045, v, 0.038, 0.07, color); w.rod(t, y + 0.079, v, 0.033, 0.004, 0x7a4322); w.ball(t + 0.045, y + 0.045, v, 0.012, 0.022, 0.006, color) }
 const dish = (w, t, y, v, id, r = 0.115) => { w.rod(t, y + 0.006, v, r * 0.93, 0.012, 0xf2f0e8); lying(w, id, t, y + 0.0145, v, 2 * r, 2 * r, bright(1.02)) }
-const tumbler = (w, t, y, v, color, full = 0.08) => { w.rod(t, y + full / 2, v, 0.031, full, color); w.rod(t, y + 0.1, v, 0.035, 0.012, 0xdfe8e6) }
 const spoons = (w, t, y, v) => { for (let i = 0; i < 4; i++) { const a = 0.24 * (i - 1.5); w.rod(t + a * 0.15, y + 0.12, v + 0.012 * (i % 2), 0.0035, 0.17, brass, 0, -a); w.ball(t + a * 0.3, y + 0.205, v + 0.012 * (i % 2), 0.013, 0.02, 0.005, brass) } }
 function teapot(w, t, y, v, color, k = 1) {
   w.ball(t, y + 0.075 * k, v, 0.088 * k, 0.075 * k, 0.088 * k, color)
@@ -442,12 +446,34 @@ function dining(kit) {
     for (const [x, d, a] of table.chairs) chair(kit, x, d, a)
   }
 }
+// A full plate of pike perch, potatoes and dill. Turn the same printed
+// band over the lip as on the porcelain in the player's hand.
+let porcelain, broth, transfer, soupspoon
+function soup(kit, x, y, d) {
+  if (!porcelain) {
+    porcelain = solid(plate, 0xf4f0e6, 48).scale(.001, .001, .001)
+    transfer = crockery(false).material.map
+    broth = servedSoup()
+  }
+  kit.shape(porcelain, x, y, d)
+  kit.shape(broth, x, y, d)
+  const rim = plate.slice(12, 15).map(([h, r]) => Array.from({ length: 49 }, (_, i) => {
+    const a = i * PI / 24
+    return [x - .001 * r * sin(a), y + .001 * h + .0003, d - .001 * r * cos(a)]
+  }))
+  kit.sheet(transfer, rim, { closed: true, uv: [0, 0, 8, 1] })
+  shelfContact(kit, x, y, d, .105, .105, 0, 0, 0)
+}
+
 // Laid for whoever comes in, so help yourself: the hostess soon brings more.
 // x and d are map directions of the room here.
 function laid(kit) {
   const w = side(kit, 0, 0, 0, -1), y = 0.76
   const serve = (id, x, y, v, size, lay) => offered(kit, id, w.at(x, y, v), size, lay, { refill: 20, open: true })
-  const drink = (id, x, y, v, color) => serve(id, x, y, v, [0.075, 0.11, 0.075], () => tumbler(w, x, y, v, color, 0.094))
+  const drink = (id, x, y, v) => serve(id, x, y, v, [.075, .11, .075], () => {
+    counterGlass(kit, id, ...w.at(x, y, v))
+    shelfContact(kit, ...w.at(x, y, v), .057, .057, 0, 0, 0)
+  })
   {
     const d = -tables[0].front - 0.4
     // The red pot with white spots, napkins in one glass and spoons in another.
@@ -455,9 +481,9 @@ function laid(kit) {
     w.cloth(w.crop('dots'), [ring(0.045, y + 0.13, 1.62, d), ring(0.078, y + 0.1, 1.62, d), ring(0.086, y + 0.06, 1.62, d), ring(0.06, y, 1.62, d)], bright(1.3))
     w.rod(1.62, y + 0.134, d, 0.047, 0.012, brass)
     for (const s of [-1, 1]) w.ball(1.62 + s * 0.095, y + 0.075, d, 0.008, 0.026, 0.008, steel)
-    tumbler(w, 1.8, y, d + 0.02, 0xe8eeec, 0.1)
+    counterGlass(kit, 'travyanoy', ...w.at(1.8, y, d + .02), { share: 0 })
     for (const [a, b] of [[-0.3, 0.1], [0.24, -0.12], [0.02, 0.28]]) w.box(1.8 + a * 0.1, y + 0.13, d + 0.02 + b * 0.08, 0.075, 0.13, 0.003, 0xffffff, b, a)
-    tumbler(w, 1.95, y, d - 0.03, 0xdbe4e2, 0.1)
+    counterGlass(kit, 'travyanoy', ...w.at(1.95, y, d - .03), { share: 0 })
     spoons(w, 1.95, y, d - 0.03)
     w.ball(1.42, y + 0.045, d - 0.05, 0.095, 0.045, 0.095, 0xa9cf9c)
     w.rod(1.42, y + 0.07, d - 0.05, 0.088, 0.006, 0xd9ecd0)
@@ -467,7 +493,7 @@ function laid(kit) {
       w.ball(x + 0.17, y + 0.008, d + v - 0.1, 0.012, 0.003, 0.022, brass)
     }
     cup(w, 1.4, y, d + 0.22)
-    drink('travyanoy', 2.0, y, d + 0.24, 0xb8791c)
+    drink('travyanoy', 2.0, y, d + .24)
     w.rod(2.3, y + 0.03, d - 0.04, 0.05, 0.05, 0xc79a68)
   }
   {
@@ -481,20 +507,13 @@ function laid(kit) {
     }
     for (const [x, v] of [[1.15, 0.17], [2.75, 0.17]]) {
       dish(w, x, Y, d + v, 'plate1', 0.12)
-      serve('uha', x, Y + 0.012, d + v, [0.18, 0.075, 0.18], () => {
-        w.ball(x, Y + 0.045, d + v, 0.088, 0.034, 0.088, 0xf6f4ec)
-        w.rod(x, Y + 0.071, d + v, 0.081, 0.012, 0xfbf8ef)
-        w.rod(x, Y + 0.0735, d + v, 0.073, 0.01, 0xd2a94e)
-        for (let k = 0; k < 15; k++) {
-          const a = k * 2.4, r = 0.062 * ((k + 0.5) / 15) ** 0.5
-          w.ball(x + r * cos(a), Y + 0.078, d + v + r * sin(a), k % 3 ? 0.0075 : 0.012, 0.003, k % 3 ? 0.0075 : 0.008, [0xfaf3e4, 0xe8842c, 0x4c7a2c][k % 3])
-        }
-      })
-      w.rod(x + 0.17, Y + 0.004, d + v, 0.004, 0.17, steel, PI / 2)
+      serve('uha', x, Y + .012, d + v, [.18, .075, .18], () => soup(kit, ...w.at(x, Y + .015, d + v)))
+      soupspoon ??= spoon([]).rotateX(-PI / 2 - .05)
+      kit.shape(soupspoon, ...w.at(x + .145, Y + .0054, d + v), 1, 1, 1, 0xffffff, PI)
     }
     w.rod(2.35, Y + 0.09, d - 0.06, 0.055, 0.18, 0xb5283c)
     w.rod(2.35, Y + 0.2, d - 0.06, 0.05, 0.05, 0xdfe8e6)
-    for (const [x, v] of [[1.42, 0.1], [2.5, 0.16], [1.55, -0.2]]) drink('mors', x, Y, d + v, 0xb8243a)
+    for (const [x, v] of [[1.42, 0.1], [2.5, 0.16], [1.55, -0.2]]) drink('mors', x, Y, d + v)
     w.box(1.2, Y + 0.012, d - 0.16, 0.34, 0.02, 0.2, 0xb98548)
     for (let i = 0; i < 6; i++) w.box(1.08 + i * 0.045, Y + 0.06, d - 0.16, 0.03, 0.085, 0.11, i % 2 ? 0x5a3520 : 0x6b4228, 0, 0.22)
   }
@@ -509,7 +528,7 @@ function laid(kit) {
     w.box(1.95, Y + 0.008, d - 0.02, 0.46, 0.014, 0.32, 0xc4262e)
     teapot(w, 1.9, Y + 0.016, d - 0.04, 0x3f6fa8, 1.1)
     cup(w, 2.1, Y + 0.016, d + 0.06)
-    for (const [x, v] of [[1.25, 0.2], [2.25, 0.24]]) drink('travyanoy', x, Y, d + v, 0xb8791c)
+    for (const [x, v] of [[1.25, 0.2], [2.25, 0.24]]) drink('travyanoy', x, Y, d + v)
     dish(w, 1.05, Y, d - 0.12, 'plate2', 0.12)
     for (const [x, v] of [[1.01, -0.14], [1.09, -0.14], [1.05, -0.07]]) serve('chernichnik', x, Y + 0.013, d + v, [0.078, 0.05, 0.078], () => bakedDisplay(kit, 'chernichnik', ...w.at(x, Y + .013, d + v), { scale: .93 }))
     w.rod(1.5, Y + 0.07, d - 0.18, 0.035, 0.14, 0xc9b28a)

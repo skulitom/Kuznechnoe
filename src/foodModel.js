@@ -2,7 +2,7 @@ import * as T from 'three'
 import { body, labelled, outlines, packForms } from './classicShelves.js'
 import { classics, packs } from './classicRange.js'
 import { face } from './classicPrint.js'
-import { range } from './marketRange.js'
+import { dipFinish, juiceLid, range } from './marketRange.js'
 import { sizes } from './marketShelves.js'
 import { wrapper } from './marketPrint.js'
 import { bottleShape, bottles, snackShape, sodaIds, sodaOutline } from './marketProducts.js'
@@ -16,7 +16,7 @@ import { foil, gloss, merge, milky, oval, paperBack, part, plain, smeared, solid
 import { cap, seal, spout, spread, tinLining, tinTop, tubPrint } from './packageDetails.js'
 import { arrange, deliRoll, foldedPack, milkCarton, outside, sweetTin } from './packetModel.js'
 import { scraps } from './foodRemains.js'
-import { glassware } from './glassware.js'
+import { counterDrinks, glassware } from './glassware.js'
 import { drinkIn, late } from './liquid.js'
 import { isSkewer } from './firePlan.js'
 import { onSkewer } from './skewerModel.js'
@@ -250,8 +250,8 @@ function dipJar(id) {
     }
   })
   return {
-    size, skin, shape: 'jar', label: readable(part(fit(form.sleeve, [w * 1.012, h * .62, d * 1.012], h * .13))), solid: part(fit(form.jar, size), key === 'salsa' ? 0xb8301a : 0xf0c25a),
-    lid: cap('jar', w * .9, h * .13, h * .885, key === 'salsa' ? 0xc3131e : 0x22449b),
+    size, skin, shape: 'jar', label: readable(part(fit(form.sleeve, [w * 1.012, h * .62, d * 1.012], h * .13))), solid: part(fit(form.jar, size), dipFinish[key].filling),
+    lid: cap('jar', w * .9, h * .13, h * .885, dipFinish[key].lid),
   }
 }
 function marketPack(id) {
@@ -265,7 +265,7 @@ function marketPack(id) {
   return {
     size, skin, shape: boxed ? 'block' : 'pillow', label: readable(foldedPack(boxed ? 'block' : 'pillow', size)),
     solid: shape === 'carton' && spout(h),
-    lid: shape === 'carton' && cap('juice', .0288, .014, h + .0035, ['pear', 'village'].includes(key) ? 0x136f34 : 0xf4f0e6).clone().translate(0, 0, .008),
+    lid: shape === 'carton' && cap('juice', .0288, .014, h + .0035, juiceLid(key)).clone().translate(0, 0, .008),
   }
 }
 function photoPack(id) {
@@ -322,8 +322,7 @@ export const drinks = {
   shipovnik: [0x8a4a1c, 0x8c2412, .95, .3],
   steklo: [0xdde7e5, 0xfaf8ee, 1, .9], kefirchik: [0xdde7e5, 0xf6f5e6, 1, 1],
   dushes: [, 0xcc9a50, .96], baikal: [, 0x1c0c07, 1], tarhun: [, 0x1fa414, .96], chernoburatino: [, 0xcd9a52, .96],
-  kruzhka: [0xdcebe9, 0x662a09, .96], soktomat: [0xdcebe9, 0xb5331c, 1, .5], sokyabloko: [0xdcebe9, 0xd9a03a, .86], sokbereza: [0xdcebe9, 0xdfe8dc, .5],
-  gazirovka: [0xdcebe9, 0xe07f4e, .74], mors: [0xdcebe9, 0xb0182f, .84], travyanoy: [0xdcebe9, 0xb8791c, .8],
+  ...counterDrinks,
   'home-tea': [0xdcebe9, 0x9c3d0a, .9], 'home-coffee': [0xdcebe9, 0x2c140a, .99], 'home-barley': [0xdcebe9, 0xa06b40, 1, .4], 'home-cocoa': [0xdcebe9, 0x7b4a2e, 1, .6], 'home-kisel': [0xdcebe9, 0xa61f3c, .95, .4],
 }
 const fullTo = { glass: .865, pet: .9, milk: .9, soda: .774 }
