@@ -422,6 +422,27 @@ test('a restored canvas never polls or deletes work from the lost context', asyn
   assert.deepEqual(calls, [['wait', 3], ['delete', 3]])
 })
 
+test('a frame started during a context loss still yields without creating an invalid fence', async () => {
+  const calls = [], canvas = new EventTarget()
+  let lost = true
+  const gl = {
+    canvas, isContextLost: () => lost,
+    // Chromium can return a non-null placeholder even while the context is lost.
+    fenceSync() { calls.push('mark'); return {} },
+    flush() {}, clientWaitSync() { calls.push('wait'); return 'done' },
+    deleteSync() { calls.push('delete') },
+  }
+  canvas.dispatchEvent(new Event('webglcontextlost'))
+  await drawn(gl, 1000, () => {
+    calls.push('yield')
+    lost = false
+    canvas.dispatchEvent(new Event('webglcontextrestored'))
+  })
+  assert.deepEqual(calls, ['yield'])
+  await drawn(gl, 1000, () => calls.push('fresh'))
+  assert.deepEqual(calls, ['yield', 'mark', 'fresh', 'wait', 'delete'])
+})
+
 test('the opening walk measures nearby ground only while waiting for the graphics card', async () => {
   for (const polls of [1, 5]) {
     const events = []

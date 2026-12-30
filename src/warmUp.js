@@ -42,6 +42,9 @@ export function laterShape() {
 // can take in one frame. The loading screen stays until that picture is finished,
 // so that the walk does not begin with a stop.
 export async function drawn(gl, patience = 3000, rest = pause) {
+  // A job can start after the loss event. Chromium may still hand out a
+  // placeholder fence then, which the restored context cannot use.
+  if (gl.isContextLost?.()) return rest()
   const mark = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0), late = performance.now() + patience
   if (!mark) return rest()
   // The canvas can lose and regain its context during a single pause.
