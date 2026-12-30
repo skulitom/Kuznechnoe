@@ -51,8 +51,10 @@ export function tapePlay({ s, player, bag, offBy, touch, pile = () => {}, drops 
   }
   const free = () => s.mode === 'walk' && !s.wave && !s.binoculars && !s.swimming && !player?.climbing && !s.onShoulders && !(s.fling < Infinity)
   const feet = () => player?.surface(s.x, s.z) ?? 0
-  // Whether a cassette is somewhere else than at its place: with me, in the player or lying about.
-  const taken = i => bag?.portions(tapeIds[i]) > 0 || deck.tape === i || deck.old === i || [...drops()].some(([, d]) => d.k === tapeIds[i])
+  // Keep the case off the desk while a pickup or a refused gift can
+  // still put this same cassette in the bag.
+  const taken = i => bag?.portions(tapeIds[i]) > 0 || bag?.incoming?.has(tapeIds[i]) ||
+    deck.tape === i || deck.old === i || [...drops()].some(([, d]) => d.k === tapeIds[i])
   const inHand = () => isTape(s.food) ? tapeNumber(s.food) : -1
   const heldPart = () => isPart(s.food) ? s.food : undefined
   const owned = id => bag?.portions(id) && !bag.lent?.has(id)

@@ -138,6 +138,26 @@ test('it is never left in the water, and it goes home when the ice melts', () =>
   assert.ok(s.deck.home && near(s.deck.x, home.x))
 })
 
+test('a desk cassette waits for the receipt even if its prompt was already open', () => {
+  const { s, bag, play, look, run } = person()
+  const at = caseSpots[1], id = tapeIds[at.tape]
+  look(at)
+  const offer = play.target()
+  assert.equal(offer.tape, at.tape)
+  const release = bag.reserve(id, 1)
+  run(.1)
+  assert.equal(s.deck.beside[at.tape], false)
+  assert.notEqual(play.target()?.tape, at.tape)
+  assert.equal(play.use(offer), undefined)
+  assert.equal(bag.portions(id), 0)
+  release()
+  run(.1)
+  assert.ok(s.deck.beside[at.tape])
+  assert.equal(play.use(), 'tape')
+  assert.equal(play.use(offer), undefined)
+  assert.equal(bag.portions(id), 1)
+})
+
 test('each cassette is a thing of its own, and one is chosen, put in and played', () => {
   const me = person(), { s, bag, play } = me
   // The first one is in the player. The two beside it are taken one by one, and are gone from the desk.
