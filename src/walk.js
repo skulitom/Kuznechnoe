@@ -826,6 +826,9 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
   let stretch = stepHeight
   // How the ground gives way, where and in what weather that was asked, and which way it falls.
   const soft = s.shoes != null ? sinking(s, reduced) : null
+  // Explore also needs to remember whether snow collects underfoot,
+  // even though the walker cannot get stuck there.
+  const footingSample = soft?.ground ?? {}
   let give = firm, feltX, feltZ, feltSeason, feltWeather, feltShoes, feltCleats, feltSnow, feltRaised, fallX = 0, fallZ = 0
   // The share of the usual pace, how deep standing feet have settled, the extra depth of a
   // landing, and the time since a sole shot away with the side it went to.
@@ -851,8 +854,16 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
   // After a hard landing: how deep the view dips and since when, how long the knees stay bent, and
   // whether the air already rushes past.
   let dip = 0, dipped = 1, buckled = 0, rushing = false
+  function sameSnow() {
+    if (s.season !== 3 || s.freshSnow === feltSnow || footingSample.collectsSnow === false) return true
+    // A cleared patch can still be grass or gravel. Check its actual
+    // depth before treating the new dusting as a change of support.
+    if (!footingSample.collectsSnow || snowDepth?.(s.x, s.z) !== (give.snowDepth ?? 0)) return false
+    feltSnow = s.freshSnow
+    return true
+  }
   const felt = () => s.x === feltX && s.z === feltZ && s.season === feltSeason && s.weather === feltWeather && s.shoes === feltShoes &&
-    s.cleatsGrade === feltCleats && (s.season !== 3 || s.freshSnow === feltSnow)
+    s.cleatsGrade === feltCleats && sameSnow()
   const raised = () => Number.isFinite(roofY) || laid.x === s.x && laid.z === s.z && Number.isFinite(laid.y)
   // The slope of the land itself. Benches and steps are no slope.
   const land = (x, z) => Math.max(floor?.(x, z) ?? 0, waterAt(x, z)?.level ?? -Infinity)
@@ -870,7 +881,8 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       soft.ground.kind = icy ? 'ice' : Number.isFinite(roofY) ? 'metal' : 'firm'
       soft.ground.sink = 0
     }
-    give = off ? firm : tread(soft?.ground, ground)
+    if (off) footingSample.collectsSnow = false
+    give = off ? firm : tread(footingSample, ground)
     // Just enough purchase to prevent a slip. Keep the drag of a brook,
     // the cushioning of snow and the better grip of studded boots.
     if (feltCleats === 2 && give.hold < slick) give = { ...give, hold: slick }

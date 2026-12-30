@@ -111,6 +111,9 @@ export const wetnessOf = ({ s, shore = () => null, brook = () => null }) => (x, 
 
 // What the walker of `s` stands on right now. `stand` comes from the walker itself.
 export const treadOf = ({ s, underfoot, stand, shore = () => null, brook = () => null, snowDepth }) => (ground, support) => {
+  // Only a surface that samples the drift can change under stationary
+  // boots as the loose layer grows or thaws.
+  if (ground) ground.collectsSnow = false
   const floor = flooring(s)
   if (floor) {
     if (ground) { ground.kind = floor; ground.sink = 0 }
@@ -125,6 +128,7 @@ export const treadOf = ({ s, underfoot, stand, shore = () => null, brook = () =>
     if (ground) { ground.kind = kind; ground.sink = 0 }
     // Logs, bridges, slabs and movable things can all cover snowy land.
     const above = here.on || here.ice || here.block || support > here.level + .01
+    if (ground) ground.collectsSnow = !above
     const depth = above ? 0 : snowDepth(s.x, s.z)
     const boot = snowTread(depth, s.shoes, ground)
     if (kind !== 'stone' && kind !== 'earth' && kind !== 'gravel') return boot

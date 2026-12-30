@@ -5,12 +5,12 @@ import { eyeHeight, walker } from '../src/walk.js'
 
 const floor = () => 5
 const near = (a, b) => assert.ok(Math.abs(a - b) < .001, `${a} vs ${b}`)
-function drift(depth, { reduced = false, shoes = 'street', movable, frozen } = {}) {
+function drift(depth, { reduced = false, shoes = 'street', movable, frozen, underfoot = () => 'grass' } = {}) {
   const s = { mode: 'walk', x: 0, z: 0, yaw: 0, pitch: 0, season: 3, weather: 'clear', shoes, freshSnow: depth }
   const snowDepth = () => s.freshSnow
   snowDepth.surface = () => 5 + s.freshSnow
   const hits = []
-  const feel = treadOf({ s, stand: () => p.stand(), underfoot: () => 'grass', snowDepth })
+  const feel = treadOf({ s, stand: () => p.stand(), underfoot, snowDepth })
   const p = walker({ buildings: [], lakes: [] }, s, reduced, floor, floor, [], undefined,
     { tread: feel, frozen, movable, snowDepth, impact: (...hit) => hits.push(hit) })
   const step = (t, move = false, run = false, low = false) => p.step(t, 0, move ? -1 : 0, run, undefined, low)
@@ -104,6 +104,58 @@ test('a jump leaves from the compressed surface and a hard fall stops at the soi
     step(2, false, false, true)
     assert.ok(!s.stuck)
   }
+})
+
+test('snowfall and thaw leave boots on the pavement still until the walker reaches loose snow', () => {
+  // Explore has no wardrobe and no sinking simulation.
+  for (const shoes of [null, 'street']) {
+    let samples = 0
+    const { s, step } = drift(0, { shoes, underfoot({ x }) { samples++; return x > 0 ? 'grass' : 'asphalt' } })
+    step(1)
+    assert.ok(!step(.05))
+    const before = samples
+    for (const depth of [.001, .3, .28, 0]) {
+      s.freshSnow = depth
+      assert.ok(!step(.05))
+    }
+    assert.equal(samples, before)
+    s.shoes = 'felt'
+    assert.ok(step(.05))
+    assert.ok(samples > before)
+    s.x = 3
+    assert.ok(step(1))
+    assert.ok(!step(.05))
+    s.freshSnow = .3
+    assert.ok(step(1))
+    near(s.snowLift, .3)
+    s.freshSnow = 0
+    assert.ok(step(1))
+    near(s.snowLift, 0)
+  }
+})
+
+test('falling snow changes the footing on grass only when it reaches that ground', () => {
+  let calls = 0, checks = 0
+  const s = { mode: 'walk', x: 0, z: 0, yaw: 0, pitch: 0, season: 3, weather: 'snow', freshSnow: .15 }
+  const snowDepth = () => { checks++; return Math.max(0, s.freshSnow - .4) }
+  const feel = treadOf({ s, stand: () => p.stand(), underfoot: () => { calls++; return 'grass' }, snowDepth })
+  const p = walker({ buildings: [], lakes: [] }, s, false, floor, floor, [], undefined, { tread: feel, snowDepth })
+  const step = () => p.step(1, 0, 0, false)
+  step()
+  const sampled = calls
+  s.freshSnow = .3
+  assert.ok(!step())
+  assert.equal(calls, sampled)
+  const measured = checks
+  assert.ok(!step())
+  assert.equal(checks, measured)
+  s.freshSnow = .6
+  assert.ok(step())
+  assert.ok(calls > sampled)
+  near(s.snowDepth, .2)
+  s.freshSnow = .2
+  assert.ok(step())
+  near(s.snowDepth, 0)
 })
 
 test('bridges, paved roads, raised props, ice and dry ground ignore buried snow', () => {
