@@ -8,6 +8,8 @@ import { powerPoint } from '../src/substationPlan.js'
 import { express, railPoint } from '../src/stationPlan.js'
 import { axis, doorPlanes, shopPosition } from '../src/marketPlan.js'
 import { shopFloor } from '../src/novostroyekPlan.js'
+import { shopPoint } from '../src/shopPlan.js'
+import { counter, doorX, rise as shopRise, sill, sunBlocked } from '../src/sunPlan.js'
 
 const dt = .05
 function frame(s, options) {
@@ -38,6 +40,58 @@ test('doors, windows and lights all settle before a stationary walker checks for
   })
   assert.equal(walk(dt, 0, 0, false, false), true)
   assert.equal(walk(dt, 0, 0, false, false), false)
+})
+
+test('both Solnishko leaves stop even if the handle would finish clear of the walker', () => {
+  for (const reduced of [false, true]) for (const sunOut of [false, true]) for (const local of [false, true]) {
+    const [x, z] = shopPoint(doorX, sunOut ? .46 : -.46)
+    const person = { x, z, y: sill }
+    assert.ok(!sunBlocked(x, z, { sunOut, sunSwing: 1 }, false))
+    const s = { x: 0, z: 0, sunOpen: true, sunSwing: 0, sunOut }
+    if (local) Object.assign(s, person)
+    const friend = { x: 0, z: 0, told: person }
+    const walk = frame(s, { reduced, friends: { others: local ? [] : [friend] } })
+    const settle = () => { for (let i = 0; i < 15; i++) walk(dt, 0, 0, false, false) }
+    settle()
+    assert.ok(s.sunSwing < 1 && !sunBlocked(x, z, s, false))
+    s.x = 0
+    person.y += shopRise
+    settle()
+    assert.equal(s.sunSwing, 1)
+  }
+})
+
+test('a friend under the counter hatch holds it up even between updates', () => {
+  const [x, z] = shopPoint((counter.left + counter.right) / 2, -(counter.front + counter.back) / 2)
+  for (const reduced of [false, true]) {
+    const s = { x: 0, z: 0, sunLift: 1, sunHatch: false }
+    const friend = { x, z, y: sill }
+    const walk = frame(s, { reduced, friends: { others: [friend] } })
+    const lower = () => { s.sunHatch = false; walk(dt, 0, 0, false, false) }
+    lower()
+    assert.equal(s.sunLift, 1)
+    friend.told = { ...friend }
+    friend.x = 0
+    lower()
+    assert.equal(s.sunLift, 1)
+    friend.told.y += shopRise
+    lower()
+    assert.ok(s.sunLift < 1)
+  }
+})
+
+test('walking through a door held by a shopper leaves no permanent open command', () => {
+  const s = { x: 0, z: 0, sunPassing: true }
+  const walk = frame(s, { reduced: true })
+  walk(dt, 0, 0, false, false)
+  ;[s.x, s.z] = shopPoint(doorX, 0)
+  walk(dt, 0, 0, false, false)
+  s.sunPassing = false
+  walk(dt, 0, 0, false, false)
+  assert.equal(s.sunSwing, 1)
+  s.x = 0
+  walk(dt, 0, 0, false, false)
+  assert.ok(!s.sunOpen && !s.sunSwing)
 })
 
 test('both sliding screens protect a walker in the tracks or between them', () => {

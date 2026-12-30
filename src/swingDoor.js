@@ -4,6 +4,21 @@ export function friendInWay(others, near) {
   return others.some(p => near(p) || p.told && near(p.told))
 }
 
+// Measure from the hinge along the closed leaf and out from the wall.
+// Between two clear positions the closest approach can be halfway through
+// the swing, when the leaf points straight at the walker.
+export function leafTouches(x, z, width, radius, angle, from) {
+  if (Math.abs(x) > width + radius || Math.abs(z) > width + radius) return false
+  if (from != null) {
+    const aim = Math.atan2(z, x)
+    if (aim > Math.min(from, angle) && aim < Math.max(from, angle))
+      return Math.hypot(x, z) < width + radius
+  }
+  const c = Math.cos(angle), sn = Math.sin(angle)
+  const along = Math.max(0, Math.min(width, x * c + z * sn))
+  return Math.hypot(x - along * c, z - along * sn) < radius
+}
+
 // A right-hinged door viewed from outside. The local w axis points out.
 // Use the animated segment for collision and keep the swing clear when closing.
 export function swingDoor(entry, coords, facing, name, active = () => true, nearSwing = active) {
@@ -15,20 +30,7 @@ export function swingDoor(entry, coords, facing, name, active = () => true, near
     return angle * t * t * (3 - 2 * t)
   }
   function touches(u, w, angle, from) {
-    const dx = u - entry.x,
-      dz = w - entry.w
-    if (Math.abs(dx) > entry.width * 1.5 + 0.31 || Math.abs(dz) > entry.width + 0.31) return false
-    const hinge = entry.width / 2 - dx
-    // Between two clear positions the leaf can still sweep through a
-    // walker. Its closest approach is when it points straight at them.
-    if (from != null) {
-      const aim = Math.atan2(dz, hinge)
-      if (aim > Math.min(from, angle) && aim < Math.max(from, angle))
-        return Math.hypot(hinge, dz) < entry.width + 0.31
-    }
-    const c = Math.cos(angle), sn = Math.sin(angle)
-    const along = Math.max(0, Math.min(entry.width, hinge * c + dz * sn))
-    return Math.hypot(hinge - along * c, dz - along * sn) < 0.31
+    return leafTouches(entry.width / 2 - (u - entry.x), w - entry.w, entry.width, 0.31, angle, from)
   }
   function blocked(u, w, s) {
     return touches(u, w, rotation(s))

@@ -1,5 +1,6 @@
 import { shopAngle, shopLocal, landingSteps } from './shopPlan.js'
 import { nearDisplay } from './shopClearance.js'
+import { friendInWay, leafTouches } from './swingDoor.js'
 
 // The sketch is viewed from the front step. x goes right, d goes into
 // the building. Both rooms use the same counter and stairwell footprint.
@@ -114,35 +115,34 @@ export function useSunDoor(s) {
   }
   return true
 }
-export function swingSunDoors(s, dt, reduced) {
-  if (!s.sunPassing && !s.sunOpen && !s.sunHatch && !s.sunSwing && !s.sunLift) return false
-  const p = sunCoords(s.x, s.z)
-  if (p) {
-    const [u, d] = p
-    if (!s.sunUpper && s.sunSwing && Math.abs(u - doorX) < 1 && Math.abs(d) < 1.1) s.sunOpen = true
-    if (
-      !s.sunUpper &&
-      s.sunLift &&
-      u > counter.left - 0.2 &&
-      u < counter.right + 0.2 &&
-      d > counter.front - 0.32 &&
-      d < counter.back + 0.32
-    )
-      s.sunHatch = true
+const atDoor = (u, d) => Math.abs(u - doorX) < 1 && Math.abs(d) < 1.1
+const atHatch = (u, d) => u > counter.left - 0.2 && u < counter.right + 0.2 &&
+  d > counter.front - 0.32 && d < counter.back + 0.32
+export function swingSunDoors(s, dt, reduced, others = []) {
+  const swing = s.sunSwing || 0, lift = s.sunLift || 0
+  let open = s.sunOpen || s.sunPassing
+  if (swing === (open ? 1 : 0) && lift === (s.sunHatch ? 1 : 0)) return false
+  const p = !s.sunUpper && sunCoords(s.x, s.z)
+  const occupied = near => p && near(...p) || friendInWay(others, ({ x, z, y }) => {
+    if (y != null && Math.abs(y - sill) > 1.2) return false
+    const q = sunCoords(x, z)
+    return q && near(...q)
+  })
+  // Hold a passing shopper's door without saving it as the walker's choice.
+  if (swing && !open && occupied(atDoor)) open = true
+  if (lift && !s.sunHatch && occupied(atHatch)) s.sunHatch = true
+  const advance = (v, target) => reduced ? target : v + Math.sign(target - v) * Math.min(1.94 * dt, Math.abs(target - v))
+  const next = advance(swing, open ? 1 : 0)
+  s.sunSwing = swing
+  if (swing !== next) {
+    const from = opening(swing), to = opening(next)
+    const crosses = (u, d) => {
+      const x = leaf - Math.abs(u - doorX), z = s.sunOut ? -d : d
+      return !leafTouches(x, z, leaf, 0.33, from) && leafTouches(x, z, leaf, 0.33, to, from)
+    }
+    if (!occupied(crosses)) s.sunSwing = next
   }
-  const advance = (v, open) => {
-    const target = open ? 1 : 0
-    return reduced ? target : v + Math.sign(target - v) * Math.min(1.94 * dt, Math.abs(target - v))
-  }
-  const swing = s.sunSwing || 0,
-    lift = s.sunLift || 0,
-    clear = !sunBlocked(s.x, s.z, s, s.sunUpper)
-  // Passing shoppers hold the door just long enough to get through.
-  // Only a walker's own choice to leave it open goes into the town save.
-  s.sunSwing = advance(swing, s.sunOpen || s.sunPassing)
-  // The leaves stop at whoever stands in their way.
-  if (clear && sunBlocked(s.x, s.z, s, s.sunUpper)) s.sunSwing = swing
-  s.sunLift = advance(lift, s.sunHatch)
+  s.sunLift = advance(lift, s.sunHatch ? 1 : 0)
   return swing !== s.sunSwing || lift !== s.sunLift
 }
 export const opening = (t = 0) => (Math.PI / 2) * t * t * (3 - 2 * t)
@@ -164,14 +164,7 @@ export function sunBlocked(x, z, state, upper, height = -Infinity) {
   const offset = Math.abs(u - doorX), door = !upper && height < sill + lintel
   if (d > -r && (u < edge || u > width - edge || d > depth - edge)) return true
   if (d < edge && d > -r && (!door || offset > leaf - r)) return true
-  if (door && offset < leaf + 0.33 && Math.abs(d) < 1.18) {
-    // Point-to-segment distance to the nearer moving leaf, including its handle.
-    const a = opening(state.sunSwing),
-      c = Math.cos(a),
-      s = Math.sin(a) * (state.sunOut ? -1 : 1)
-    const along = Math.min(leaf, Math.max(0, (leaf - offset) * c + d * s))
-    if ((leaf - offset - along * c) ** 2 + (d - along * s) ** 2 < 0.33 ** 2) return true
-  }
+  if (door && offset < leaf + 0.33 && leafTouches(leaf - offset, state.sunOut ? -d : d, leaf, 0.33, opening(state.sunSwing))) return true
   if (d < 0) return false
   if (d > stair.start - 0.31 && u > stair.wall - 0.34) {
     if (u < stair.wall + 0.34) return true
