@@ -222,6 +222,30 @@ test('leaving the window cancels a trigger without firing it or replaying a butt
   assert.deepEqual(poll().pressed, ['y'])
 })
 
+test('a trigger down on arrival cannot release a throw or cast started with the mouse', () => {
+  const p = pad()
+  const poll = gamepad(() => p.connected ? [p] : [])
+  for (const entry of ['start', 'focus', 'connect']) {
+    if (entry === 'focus') poll(false)
+    if (entry === 'connect') {
+      p.connected = false
+      poll()
+      p.connected = true
+    }
+    p.buttons[6].pressed = true
+    p.buttons[7].value = .8
+    assert.deepEqual(poll().pressed, [])
+    poll()
+    p.buttons[6].pressed = false
+    p.buttons[7].value = 0
+    assert.deepEqual(poll().released, [], entry)
+    p.buttons[6].pressed = p.buttons[7].pressed = true
+    assert.deepEqual(poll().pressed, ['lt', 'rt'])
+    p.buttons[6].pressed = p.buttons[7].pressed = false
+    assert.deepEqual(poll().released, ['lt', 'rt'])
+  }
+})
+
 test('an unknown layout is left alone, and the pad in use counts', () => {
   const odd = pad({ mapping: '' }), a = pad(), b = pad({ index: 1 })
   let list = [odd]

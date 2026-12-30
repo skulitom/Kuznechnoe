@@ -72,7 +72,9 @@ export function gamepad(read) {
     // in the same frame. A held button on an inactive pad stays inactive.
     const pressed = now.filter(b => !before.includes(b))
     const released = switched ? held : held.filter(b => !now.includes(b))
-    if (index == null) held = now
+    // A trigger already down on arrival never started an action here.
+    // Its release must not throw or cast for the mouse or a finger.
+    if (index == null) held = now.filter(b => b !== 'lt' && b !== 'rt')
     else if (switched) held = pressed
     else held = now.filter(b => held.includes(b) || pressed.includes(b))
     previous = down
