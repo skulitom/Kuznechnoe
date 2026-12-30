@@ -35,12 +35,7 @@ export function ridgeDetails(scene, H, season, assets, plants, roads, reduced, o
   const ship = rockShip(H, rise, reduced)
   const rand = ridgeDice()
   function material() {
-    const tex = 'lichen_rock'
-    const mat = new T.MeshLambertMaterial({
-      map: assets[tex],
-      normalMap: assets[tex + '_n'],
-      normalScale: new T.Vector2().setScalar(0.56),
-    })
+    const mat = new T.MeshLambertMaterial({ map: assets.lichen_rock })
     mat.onBeforeCompile = (shader) => {
       shader.uniforms.season = season
       shader.uniforms.moss = { value: assets.concrete_moss }

@@ -37,6 +37,7 @@ import { drawn, measureStreet } from '../src/warmUp.js'
 import { outcropStones } from '../src/outcropStones.js'
 import { oldGroves } from '../src/oldTrees.js'
 import { ridgeDetails } from '../src/ridges.js'
+import { landscapeTextures } from '../src/sceneAssets.js'
 import { ridgeDice, wallBlocks } from '../src/ridgeShapes.js'
 import { graniteBust } from '../src/graniteBust.js'
 import { lateShapes } from '../src/lateShapes.js'
@@ -996,6 +997,8 @@ test('some meshes stand in the scene from the start and take their shapes from t
   t.after(() => { globalThis.document = before })
   const scene = new T.Scene(), season = { value: new T.Vector3() }, assets = new Proxy({}, { get: (all, name) => all[name] ??= new T.Texture() }), plants = { meadow: [], shrubs: [], trees: [], grass: [], posts: [] }
   ridgeDetails(scene, H, season, assets, plants, roadIndex(town.roads), false, { value: 0 }, bankShapes(H))
+  // The texture stand-in supplies any name, even a map the game never loads.
+  for (const name of Object.keys(assets)) if (name.endsWith('_n')) assert.ok(landscapeTextures.includes(name), name)
   graniteBust({ scene, H, season, assets })
   const empty = scene.children.filter(({ geometry }) => !geometry.attributes.position.count)
   // The programs are chosen before the shapes arrive, by the names and the widths of the lists.
