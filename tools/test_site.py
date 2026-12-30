@@ -1393,7 +1393,7 @@ with sync_playwright() as pw:
         if p.locator('#app.software').count():
             assert p.locator('#murk').evaluate('e => getComputedStyle(e).backdropFilter') == 'none'
             assert p.locator('#brand img').evaluate('e => getComputedStyle(e).filter') == 'none'
-            for control in ('#season', '#menu', '#settings', '#settingsMenu', '#belt'):
+            for control in ('#season', '#menu', '#settings', '#settingsMenu', '#belt', '#status'):
                 assert p.locator(control).evaluate('e => getComputedStyle(e).boxShadow') == 'none', control
         assert state()["mode"] == "aerial"
         held_key('h')

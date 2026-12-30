@@ -2838,7 +2838,10 @@ dialog.preferences {
 .software #brand img {
   filter: none;
 }
-.software .dropdown .glass {
+/* A status message can incur the same cost in the middle of an
+   action. Keep the tinted background and border for contrast. */
+.software .dropdown .glass,
+.software #status {
   box-shadow: none;
 }
 /* A moving full-screen backdrop blur stalls software compositing on the
