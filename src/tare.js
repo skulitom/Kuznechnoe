@@ -25,7 +25,7 @@ export function unloadAt(player, others, slot) {
   return crewLanding(unloading, player, others, slot, datum, .22)
 }
 
-export function tarePlay({ s, bag, eye, offBy, sound, travel, blocked }) {
+export function tarePlay({ s, bag, eye, offBy, sound, travel, blocked, visit = slot => slot }) {
   const target = () => tareTarget(s, eye, offBy)
   const feet = new Map()
   function clear() {
@@ -60,8 +60,10 @@ export function tarePlay({ s, bag, eye, offBy, sound, travel, blocked }) {
     }
     if (player.climbing || player.reeling || player.onRoof || s.stuck || s.wading || s.swimming) feet.delete(s)
     else weigh(s, s, true)
-    for (const id of feet.keys()) if (id !== s && !others.some(p => p.slot === id)) feet.delete(id)
-    for (const p of others) weigh(p.slot, p.told ?? p, false)
+    // A player can leave and be replaced in the same slot between frames.
+    // Only the walker who pressed the plate can release that step.
+    for (const id of feet.keys()) if (id !== s && !others.some(p => visit(p.slot) === id)) feet.delete(id)
+    for (const p of others) weigh(visit(p.slot), p.told ?? p, false)
 
     const changed = load !== gauge.load || released && !gauge.free
     if (released && !gauge.free) {

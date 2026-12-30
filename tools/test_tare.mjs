@@ -21,7 +21,7 @@ const walker = {
 }
 const visitor = { x: latch.x, z: latch.z + 1.2 }
 const peer = data => ({ ...plate, slot: 1, ...data })
-function setup(data = {}, reduced = false) {
+function setup(data = {}, reduced = false, visit) {
   let stored = JSON.stringify({ neural: true, weighbill: 1 })
   const load = () => pocket(undefined, () => ({
     getItem: () => stored, setItem: (_, value) => { stored = value },
@@ -30,7 +30,7 @@ function setup(data = {}, reduced = false) {
   const s = { mode: 'walk', x: plate.x, z: plate.z, neural: bag.neural, weighbill: bag.weighbill,
     watch: { day: 5 }, arms: 1, flashlight: true, fov: 77, ...data }
   const scale = tarePlay({
-    s, bag, eye: () => plate.y + 1.77, offBy: () => s.off ?? 0,
+    s, bag, visit, eye: () => plate.y + 1.77, offBy: () => s.off ?? 0,
     sound: (id, at) => sounds.push([id, at]),
     blocked: () => returnObstacle(s, walker, s.health ?? 100, false, 'freight'),
     travel(at) { rides.push(at); Object.assign(s, at) },
@@ -173,6 +173,22 @@ test('a partner may operate the treadle, never the passenger’s ring', () => {
   guest.s.z += 8
   guest.tick()
   assert.ok(!guest.s.tare)
+})
+
+test('a new partner cannot release the scales with the previous visitor’s step', () => {
+  for (const arrival of [peer({ y: plate.y + .2, jumping: true }), peer({ crouch: .8, x: plate.x + .61 })]) {
+    let visit = {}
+    const { s, tick, sounds } = setup(visitor, false, () => visit)
+    tick(.1, [peer({ crouch: .8 })])
+    // Both the departure and the replacement can arrive before the next frame.
+    visit = {}
+    tick(.1, [peer({ told: arrival })])
+    assert.ok(!s.tare.free)
+    assert.ok(!sounds.some(([sound]) => sound === 'clink'))
+    tick(.1, [peer({ crouch: .8 })])
+    tick(.1, [arrival])
+    assert.ok(s.tare.free)
+  }
 })
 
 test('the unloading places serve four simultaneous arrivals including two obstructed first choices', () => {

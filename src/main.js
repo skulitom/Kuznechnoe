@@ -2129,7 +2129,7 @@ function tapeFailed(at) {
 const walkEye = () => player.surface(s.x, s.z) + eyeHeight(s)
 const samovar = samovarPlay({ s, bag, eye: walkEye, offBy, sound: (...args) => ambience.forage(...args) })
 const direct = directLine({ s, bag, eye: walkEye, offBy, sound: (...args) => ambience.forage(...args) })
-const tare = tarePlay({ s, bag, eye: walkEye, offBy, travel,
+const tare = tarePlay({ s, bag, eye: walkEye, offBy, travel, visit: slot => friends.visit(slot),
   blocked: () => returnBlocked('freight'), sound: (...args) => ambience.forage(...args) })
 const teaLift = teaLiftPlay({ s, bag, eye: walkEye, offBy, travel, sound: (...args) => ambience.forage(...args) })
 const coach = coachPlay({ s, bag, eye: walkEye, offBy, travel,
