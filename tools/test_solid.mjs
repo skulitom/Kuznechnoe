@@ -1,12 +1,28 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { kinds, measure } from './measure_things.mjs'
-import { movables, sizeOf, solidThings } from '../src/solid.js'
+import { boxOverlap, movables, pathsOverlap, sizeOf, solidThings } from '../src/solid.js'
 import { tossPlay } from '../src/toss.js'
 import { readThing, writeThing } from '../src/tossPlan.js'
 import { pocket } from '../src/pocket.js'
 import { food, isFood } from '../src/foodPlan.js'
 import { walker } from '../src/walk.js'
+
+test('sliding boxes check the whole path and leave parallel diagonal lanes clear', () => {
+  const box = (x, z, r = .05) => ({ x, z, s: 1, c: 0, u: r, v: r })
+  const a = box(0, 0), end = box(1, 1), b = box(0, .22), other = box(1, 1.22)
+  assert.equal(pathsOverlap(a, end, b, other), false)
+  assert.equal(pathsOverlap(b, other, a, end), false)
+  assert.ok(pathsOverlap(a, end, box(1, 0), box(0, 1)))
+  assert.ok(pathsOverlap(a, end, box(.5, .5)))
+  assert.equal(pathsOverlap(a, a, b), false)
+  assert.ok(pathsOverlap(a, a, a))
+  // The contact is between consecutive five centimetre samples.
+  const thin = box(.525, 0, .006)
+  assert.equal(boxOverlap(box(.5, 0, .006), thin), undefined)
+  assert.equal(boxOverlap(box(.55, 0, .006), thin), undefined)
+  assert.ok(pathsOverlap(box(0, 0, .006), box(1, 0, .006), thin))
+})
 
 // The ground as it is drawn: a plane at zero.
 const drawn = (hit, x, y, z, dx, dy, dz, far) => dy < 0 && y / -dy <= far ? Object.assign(hit, { distance: y / -dy, y: 0, nx: 0, ny: 1, nz: 0 }) : null

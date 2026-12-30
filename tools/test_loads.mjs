@@ -5,7 +5,7 @@ import { heavyPlay } from '../src/heavy.js'
 import { logHome } from '../src/heavyPlan.js'
 import { loadHomes } from '../src/loadPlan.js'
 import { loadView } from '../src/loadView.js'
-import { boxGap, movables } from '../src/solid.js'
+import { boxGap, boxOverlap, movables } from '../src/solid.js'
 import { tossPlay } from '../src/toss.js'
 import { readHeights, readTown } from './townData.mjs'
 import { gradeTsentralnaya } from '../src/tsentralnayaPlan.js'
@@ -205,6 +205,50 @@ test('a push stops at a thin fence and cannot go through a person, bike, loose i
   player.snowGround = (x, z) => along({ x, z }) < -.82 ? -2 : 0
   assert.equal(heavy.use(), false)
   assert.equal(loads.row(), '[]')
+})
+
+test('simultaneous garden pushes leave room for the barrow corner to pass the chair', () => {
+  const friend = { x: -1.652, z: -210.081, yaw: -.956, pitch: .65, y: 0, slot: 1 }
+  const { s, loads, step } = game({ reduced: false, friends: () => [friend] })
+  assert.ok(loads.match('[[2,-92,-21064],[4,-48,-21192]]'))
+  step(1)
+  Object.assign(s, { x: -.066, z: -212.6, yaw: -4.628, pitch: .65 })
+  const cart = s.heavy.loads.find(b => b.id === 'gardenBarrow')
+  const chair = s.heavy.loads.find(b => b.id === 'gardenChair')
+  assert.ok(loads.use({ id: cart.id }))
+  assert.ok(loads.use({ id: chair.id }, friend))
+  for (let i = 0; i < 30; i++) {
+    step(1 / 60)
+    assert.equal(boxOverlap(cart, chair), undefined)
+  }
+  assert.equal(cart.x, -1.16)
+  assert.ok(chair.x > -.92)
+})
+
+test('a guest plays back crossing shoves without passing one prop through the other', () => {
+  // The host with reduced motion has already finished both pushes.
+  const before = '[[4,110750,-12400],[5,110875,-12345]]'
+  const first = '[[4,110759,-12301],[5,110875,-12345]]'
+  const after = '[[4,110759,-12301],[5,110852,-12302]]'
+  for (const combined of [false, true]) {
+    const { s, loads, step } = game({ reduced: false, guest: true })
+    assert.ok(loads.match(before))
+    step(1)
+    if (!combined) {
+      assert.ok(loads.match(first))
+      step(.03)
+    }
+    assert.ok(loads.match(after))
+    assert.equal(loads.row(), after)
+    const cart = s.heavy.loads.find(b => b.id === 'gardenBarrow')
+    const drum = s.heavy.loads.find(b => b.id === 'drum')
+    for (let i = 0; i < 60; i++) {
+      assert.equal(boxOverlap(cart, drum), undefined)
+      step(1 / 60)
+    }
+    assert.equal(loads.row(), after)
+    assert.equal(loads.status().some(b => b.moving), false)
+  }
 })
 
 test('the host validates the player and the old spot, late arrivals share the same destination', () => {

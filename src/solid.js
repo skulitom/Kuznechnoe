@@ -29,13 +29,14 @@ function edge(b, x, z) {
   const dx = x - b.x, dz = z - b.z, u = max(-b.u, min(b.u, dx * b.s + dz * b.c)), v = max(-b.v, min(b.v, dx * b.c - dz * b.s))
   return { x: b.x + u * b.s + v * b.c, z: b.z + u * b.c - v * b.s }
 }
+const minOverlap = .004
+const half = (o, x, z) => o.u * abs(x * o.s + z * o.c) + o.v * abs(x * o.c - z * o.s)
 // The shortest way out of `b` for the box `a`, if they overlap by more than a hair.
 function out(a, b) {
   let best = Infinity, nx = 0, nz = 0
   for (const [x, z] of [[a.s, a.c], [a.c, -a.s], [b.s, b.c], [b.c, -b.s]]) {
-    const half = o => o.u * abs(x * o.s + z * o.c) + o.v * abs(x * o.c - z * o.s)
-    const off = (a.x - b.x) * x + (a.z - b.z) * z, far = half(a) + half(b) - abs(off)
-    if (far < .004) return
+    const off = (a.x - b.x) * x + (a.z - b.z) * z, far = half(a, x, z) + half(b, x, z) - abs(off)
+    if (far < minOverlap) return
     if (far >= best) continue
     best = far
     nx = off < 0 ? -x : x
@@ -44,6 +45,25 @@ function out(a, b) {
   return { nx, nz, far: best }
 }
 export { away as boxGap, edge as boxEdge, out as boxOverlap }
+
+// A sliding box sweeps a convex footprint. Its projection grows by the
+// projected travel, and the two new edges run parallel to that travel.
+// Check both paths independently of how fast each player sees them move.
+export function pathsOverlap(a, toA, b, toB = b) {
+  const ax = (toA.x - a.x) / 2, az = (toA.z - a.z) / 2
+  const bx = (toB.x - b.x) / 2, bz = (toB.z - b.z) / 2
+  const dx = a.x - b.x + ax - bx, dz = a.z - b.z + az - bz
+  function crosses(x, z) {
+    const travel = abs(ax * x + az * z) + abs(bx * x + bz * z)
+    return half(a, x, z) + half(b, x, z) + travel - abs(dx * x + dz * z) >= minOverlap
+  }
+  function across(x, z) {
+    const length = hypot(x, z)
+    return !length || crosses(z / length, -x / length)
+  }
+  return crosses(a.s, a.c) && crosses(a.c, -a.s) && crosses(b.s, b.c) && crosses(b.c, -b.s) &&
+    across(ax, az) && across(bx, bz)
+}
 
 // Heights come in whole millimetres and places in centimetres. What lies on a car or a cushion can
 // be a little lower than its highest place.

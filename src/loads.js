@@ -3,7 +3,7 @@ import { cycleStands } from './cyclePlan.js'
 import { logLength } from './heavyPlan.js'
 import { loadHomes } from './loadPlan.js'
 import { openGround } from './outskirts.js'
-import { boxEdge, boxGap, boxOverlap } from './solid.js'
+import { boxEdge, boxGap, boxOverlap, pathsOverlap } from './solid.js'
 
 const { sin, cos, abs, hypot, min, PI } = Math
 const cm = n => Math.round(n * 100) / 100
@@ -97,15 +97,16 @@ export function pushLoads({ s, player, friends, guest, sound, reduced, send = ()
     }
     return false
   }
+  function finish(m) {
+    put(m.b, m.x, m.z)
+    moving.delete(m.b.id)
+  }
   function step(dt) {
     if (!moving.size) return false
     for (const m of moving.values()) {
       const t = min(1, (m.age += dt) / m.duration), ease = t * t * (3 - 2 * t)
       if (t < 1) put(m.b, m.fromX + (m.x - m.fromX) * ease, m.fromZ + (m.z - m.fromZ) * ease)
-      else {
-        put(m.b, m.x, m.z)
-        moving.delete(m.b.id)
-      }
+      else finish(m)
       // Someone still rising can clear the load. On the way down, check
       // the corner as it arrives under their feet, not its future position.
       if (s.mode === 'walk' && s.jump && boxGap(m.b, s.x, s.z) < .2 && player.velocity?.().up < 0)
@@ -161,7 +162,6 @@ export function pushLoads({ s, player, friends, guest, sound, reduced, send = ()
     }
     const nearby = loads.filter(q => q !== b && close(b, q))
     if (b.id !== 'log' && close(b, s.heavy.log)) nearby.push(log())
-    for (const m of moving.values()) if (close(b, m.b)) nearby.push(m)
     const solid = loose()
     const spot = { ...b }
     const clear = ([u, v]) => {
@@ -174,7 +174,7 @@ export function pushLoads({ s, player, friends, guest, sound, reduced, send = ()
       const x = cm(b.x + dx * travel * i / n), z = cm(b.z + dz * travel * i / n), y = spot.y
       put(spot, x, z)
       if (abs(spot.y - y) > .17 || player.waterAt?.(x, z) || !edges.every(clear) ||
-          nearby.some(q => boxOverlap(spot, q)) || solid?.obstructs(spot) ||
+          nearby.some(q => pathsOverlap(b, spot, q, moving.get(q.id))) || solid?.obstructs(spot) ||
           people.some(q => boxGap(spot, q.x, q.z) < .27) || cycles.some(q => boxOverlap(spot, q))) break
       last = { x, z }
     }
@@ -224,16 +224,25 @@ export function pushLoads({ s, player, friends, guest, sound, reduced, send = ()
       if (!id || changes.has(id) || !openGround(x, z) || indoors(x, z) || player.waterAt?.(x, z)) return false
       changes.set(id, { x, z })
     }
-    let nearby = false, instant = false
+    let nearby = false, instant = false, changed = false
     for (const b of loads) {
       const to = changes.get(b.id) ?? homes.get(b.id), was = moving.get(b.id) ?? b
       if (was.x === to.x && was.z === to.z) continue
+      changed = true
       const near = close(b, s) || close(to, s)
       slide(b, to.x, to.z)
       if (near) {
         nearby = true
         if (!moving.has(b.id)) instant = true
       }
+    }
+    // A guest may receive consecutive shoves together, or see motion
+    // where the host plays without it. Finish a conflicting slide at
+    // the shared destination before drawing the next one.
+    if (changed) for (const m of moving.values()) {
+      if (!loads.some(q => q !== m.b && close(m.b, q) && pathsOverlap(m.b, m, q, moving.get(q.id)))) continue
+      if (close(m.b, s) || close(m, s)) nearby = instant = true
+      finish(m)
     }
     // The guest can have entered the path after the host checked it.
     // Instant arrivals can support a landing before the next simulation tick.
