@@ -1,5 +1,25 @@
 import * as T from 'three'
 
+// An offer keeps its slots even when the batch is sorted for drawing.
+// Raycast those instances alone using the same matrices as the display.
+const cast = new T.Raycaster(), hits = [], probes = new WeakMap()
+export function hitInstances(meshes, slots, eye, look, only) {
+  cast.set(eye, look)
+  for (const [key, index] of slots) {
+    if (only !== undefined && key !== only) continue
+    const mesh = meshes.get(key)
+    if (!mesh) continue
+    let probe = probes.get(mesh)
+    if (!probe) probes.set(mesh, probe = new T.Mesh(mesh.geometry, mesh.material))
+    mesh.getMatrixAt(index, probe.matrixWorld)
+    probe.raycast(cast, hits)
+  }
+  let near = Infinity
+  for (const hit of hits) near = Math.min(near, hit.distance)
+  hits.length = 0
+  return near
+}
+
 const ray = new T.Ray(), a = new T.Vector3(), b = new T.Vector3(), c = new T.Vector3(), point = new T.Vector3()
 // Test one sale's triangles, using the live index so a bought pack
 // leaves a gap on the same sheet as its neighbours.

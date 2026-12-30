@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { meshGrid } from './marketProducts.js'
 import { putAway } from './putAway.js'
+import { hitInstances } from './shelfShapes.js'
 
 // Package shapes one unit high, wide and deep, standing on y=0 with the front
 // towards +z. The shops scale them to the real sizes.
@@ -130,11 +131,22 @@ export function packages(parent, name, map, side = new T.Vector4()) {
     list.push({ item, part, slot })
     return slot
   }
+  // A lid may come from the shop while the carton is printed here.
+  // Give both the same bounds as their final display geometry.
+  function target(slots, lid) {
+    const bounds = lid?.bounds ?? new T.Box3()
+    for (const [shape, i] of slots) batches.get(shape)[i].bounds = bounds
+    function pick(eye, look) {
+      const pack = hitInstances(meshes, slots, eye, look)
+      return lid ? Math.min(pack, lid.pick(eye, look)) : pack
+    }
+    return { bounds, pick }
+  }
   // Several thousand packs can share a shape. Write the attributes with
   // the matrices, and only attach the mesh once all its packs are ready.
   function* steps(shapes, bare, fromLeft = false) {
     const material = finishMaterial(map, side), full = [0, 1]
-    const obj = new T.Object3D(), tint = new T.Color()
+    const obj = new T.Object3D(), tint = new T.Color(), area = new T.Box3()
     obj.rotation.order = 'YXZ'
     for (const [shape, list] of batches) {
       // A view from the left entrance usually needs just the first aisles.
@@ -151,7 +163,7 @@ export function packages(parent, name, map, side = new T.Vector4()) {
       mesh.name = name + ' · ' + shape
       for (let i = 0; i < list.length; i++) {
         if (i && i % 256 === 0) yield
-        const { item: v, part, slot } = list[i]
+        const { item: v, part, slot, bounds } = list[i]
         // The hand keeps this same slot for picking up and returning the item.
         slot[1] = i
         gloss[i] = part.gloss * v.gain
@@ -161,6 +173,10 @@ export function packages(parent, name, map, side = new T.Vector4()) {
         obj.rotation.set(v.tilt ?? 0, v.angle, 0)
         obj.scale.set(...part.scale)
         obj.updateMatrix()
+        if (bounds) {
+          if (!geo.boundingBox) geo.computeBoundingBox()
+          bounds.union(area.copy(geo.boundingBox).applyMatrix4(obj.matrix))
+        }
         mesh.setMatrixAt(i, obj.matrix)
         mesh.setColorAt(i, tint.set(part.tint ?? 0xffffff).multiplyScalar(v.gain))
       }
@@ -172,5 +188,5 @@ export function packages(parent, name, map, side = new T.Vector4()) {
   function finish(...shapes) {
     for (const _ of steps(...shapes));
   }
-  return { add, steps, finish, hide: putAway(meshes) }
+  return { add, target, steps, finish, hide: putAway(meshes) }
 }

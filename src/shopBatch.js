@@ -1,10 +1,10 @@
 import * as T from 'three'
-import { hitSheet, shelfShapes } from './shelfShapes.js'
+import { hitInstances, hitSheet, shelfShapes } from './shelfShapes.js'
 import { putAway, putPrintAway } from './putAway.js'
 import { floorShade } from './shopFloorShade.js'
 import { atOnce } from './frameBudget.js'
 
-const ray = new T.Raycaster(), hits = []
+const ray = new T.Ray()
 
 // Local y is measured from the floor and d increases towards the back wall.
 // Batch fixtures, merchandise and printed faces without individual draw calls.
@@ -83,24 +83,15 @@ export function batch(group, { sides = 10, ball = [9, 7] } = {}) {
   }
   // Check one sale without casting through the whole batch. For balloons
   // only the round body counts. Its string can hang over other goods.
-  const probes = []
-  const hitFruit = (pieces, eye, look) => hitPieces(pieces, eye, look, fruit)
-  function hitPieces(pieces, eye, look, only) {
-    ray.set(eye, look)
-    for (const [k, i] of pieces) {
-      if (only && lists[k] !== only) continue
-      const mesh = meshes.get(k)
-      if (!mesh) continue
-      const probe = probes[k] ??= new T.Mesh(mesh.geometry, mesh.material)
-      mesh.getMatrixAt(i, probe.matrixWorld)
-      probe.raycast(ray, hits)
+  const hitFruit = (pieces, eye, look) => hitInstances(meshes, pieces, eye, look, lists.indexOf(fruit))
+  function hitPieces(pieces, eye, look) {
+    let near = hitInstances(meshes, pieces, eye, look)
+    const prints = printed.get(pieces)
+    if (prints) {
+      ray.set(eye, look)
+      for (const { page, start, end } of prints)
+        near = Math.min(near, hitSheet(ray, page, start, end))
     }
-    let near = Infinity
-    for (const hit of hits) near = Math.min(near, hit.distance)
-    hits.length = 0
-    const prints = !only && printed.get(pieces)
-    if (prints) for (const { page, start, end } of prints)
-      near = Math.min(near, hitSheet(ray.ray, page, start, end))
     return near
   }
   function panel(map, pts, uv = [0, 0, 1, 1], color = 0xffffff) {

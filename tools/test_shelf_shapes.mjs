@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
 import { bakedDisplay } from '../src/loaves.js'
+import { packages, wrappedBox } from '../src/packShapes.js'
 import { batch } from '../src/shopBatch.js'
 import { drawnRooms } from '../src/rooms.js'
 import { surfaces } from '../src/surfaces.js'
@@ -46,6 +47,26 @@ test('picking up a shelf model takes its print and shaped parts, leaving tickets
   assert.deepEqual(solid.index.array, original[0].slice().fill(0, n))
   sales[1](false)
   assert.deepEqual([solid, labels, sheets].map(g => g.index.array), original)
+})
+
+test('a carton keeps its target through sorting, purchase and restocking', () => {
+  const store = packages(new T.Group(), 'cartons', new T.Texture())
+  const carton = x => store.add('box', {
+    x, y: 1, d: 3, scale: [.1, .2, .1], angle: .3, gain: 1, gloss: .1, tint: 0xffffff, uv: [0, 0, 1, 1],
+  })
+  const right = [carton(2)], target = store.target(right)
+  carton(1)
+  store.finish({ box: wrappedBox() }, null, true)
+  assert.equal(right[0][1], 1)
+  const hit = x => target.pick(new T.Vector3(x, 1.1, 0), new T.Vector3(0, 0, -1))
+  assert.ok(target.bounds.containsPoint(new T.Vector3(2, 1.1, -3)))
+  assert.equal(hit(1), Infinity)
+  const first = hit(2)
+  assert.ok(first > 2.9 && first < 3)
+  store.hide(right, true)
+  assert.equal(hit(2), Infinity)
+  store.hide(right, false)
+  assert.equal(hit(2), first)
 })
 
 test('a printed body and a solid handle are one target, separate from the next print on the sheet', () => {

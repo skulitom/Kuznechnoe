@@ -142,7 +142,10 @@ export function groceryShelves(parent, surface, parts) {
               }
             }
             const lids = parts.since(before)
+            // The shelf faces the aisle even when a carton is turned sideways.
+            const target = type === 'juice' || type === 'sweet' ? packs.target(pieces, parts.pickShape?.(lids, true)) : null
             shop.offer(slots.get(key).family + '-' + key, X, bottom, D, sizes[shape], {
+              ...target,
               angle: rotation, behind: j > 0, take: gone => { packs.hide(pieces, gone); parts.hide(lids, gone) },
             })
           }

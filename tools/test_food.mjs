@@ -193,6 +193,18 @@ test('the slanted rails at Solnyshko clear the tilted heels of both kinds of bre
   }
 })
 
+test('a glancing view of a supermarket carton picks its own flavor, row and cap', () => {
+  const [shop] = shops.market.stalls
+  const carton = aimAt(shop, [15.230276, 1.77, -6.134003], [14.619434, .842988, -6.320654])
+  assert.equal(carton?.id, 'juice-village')
+  const cookies = aimAt(shop, [8.442913, 1.1, -7.798573], [8.86518, .637555, -6.357122])
+  assert.equal(cookies?.id, 'sweets-vanilla')
+  assert.ok(Math.abs(cookies.z + 6.45678) < .001)
+  const down = new T.Vector3(0, -1, 0)
+  const cap = carton.pick(new T.Vector3(carton.x + .008, carton.y + .2, carton.z), down)
+  assert.ok(Math.abs(cap - (.2 - carton.h - .0175)) < .0001)
+})
+
 test('the supermarket bread rack shows every loaf and ring in front of the wood', () => {
   const { scene, stalls: [shop] } = shops.market
   const rack = fixtures.find(f => f.kind === 'bakery'), index = surfaces(scene)
