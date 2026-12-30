@@ -9,6 +9,7 @@ import { footing } from '../src/footing.js'
 import { footpaths } from '../src/footpaths.js'
 import { doorWatch } from '../src/doorAudio.js'
 import { swingDoor } from '../src/swingDoor.js'
+import { wallPoint, walls } from '../src/shopFloor.js'
 import { openShops, shopAt, shopDoors, standingOpen } from '../src/openShops.js'
 import { shopFronts } from '../src/shopFronts.js'
 import { sceneOutput } from '../src/sceneOutput.js'
@@ -16,6 +17,7 @@ import { roomLamps } from '../src/roomLamps.js'
 import * as pharmacyPlan from '../src/pharmacyPlan.js'
 import * as umkaPlan from '../src/umkaPlan.js'
 import * as milkaPlan from '../src/milkaPlan.js'
+import { powerHouse } from '../src/powerHousePlan.js'
 import * as everestPlan from '../src/everestPlan.js'
 import * as gastronomPlan from '../src/gastronomPlan.js'
 import * as volcanoPlan from '../src/volcanoPlan.js'
@@ -361,6 +363,15 @@ test('both shops in house 7 stand on its own level, clear of the soil', () => {
   assert.ok(kerb > 0.05 && kerb < 0.45, kerb)
 })
 
+test('a point outside any wall comes back to the same place on the shop floor', () => {
+  const shell = { left: -7, right: 9, front: 2, back: 12 }
+  for (const [wall, x, d] of [['front', 4, 1], ['right', 10, 4], ['back', 4, 13], ['left', -8, 4]]) {
+    const p = walls[wall].to(shell, x, d)
+    assert.equal(p[1], 1)
+    assert.deepEqual(wallPoint(shell, wall, ...p), [x, d], wall)
+  }
+})
+
 test('nothing grows on a doorstep, and the grass beside it stays', () => {
   const walks = footpaths()
   for (const shop of openShops) for (const [line, width] of shop.doorsteps) walks.keepClear(line, width)
@@ -369,7 +380,16 @@ test('nothing grows on a doorstep, and the grass beside it stays', () => {
     walks.trim(rows)
     return rows.length > 0
   }
-  for (const { shop, stop } of visits) for (const d of [0.1, 0.5, 1]) if (shop !== milka) assert.ok(!grows(...shop.point(stop[0], -d)), `${shop.title[1]} ${d}`)
+  for (const d of [0.1, 0.5, 1]) {
+    for (const { shop, stop: [x, z] } of visits) {
+      const spot = shop === milka ? shop.point(x + d, z) : shop.point(x, z - d)
+      assert.ok(!grows(...spot), `${shop.title[1]} ${d}`)
+    }
+    assert.ok(!grows(...milka.point(4.95, milka.shell.back + d)), 'veranda')
+    assert.ok(!grows(...powerHouse.point(powerHouse.shell.right + d, 2.75)), 'main porch')
+  }
+  assert.ok(grows(...milka.point(4.95, 0.55 - milka.shell.back)), 'in front of the farm')
+  assert.ok(grows(...powerHouse.point(0.55, 2.75 - powerHouse.shell.right)), 'across the yard')
   for (const u of [krasnoePlan.step.left, 3.1, 4.4, krasnoePlan.step.right]) assert.ok(!grows(...krasnoe.point(u, -0.6)), String(u))
   assert.ok(grows(...krasnoe.point(1, -0.6)) && grows(...krasnoe.point(3.7, -2.5)) && grows(...apteka.point(5, -0.6)))
 })

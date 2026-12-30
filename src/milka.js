@@ -11,6 +11,8 @@ import { boardTile, crops, milkaFloor, milkaPrint, sand, sandMap, size, stones, 
 import { fitOut } from './milkaStock.js'
 import { stall } from './wares.js'
 import { onTrim } from './spatialBatches.js'
+import { wallPoint } from './shopFloor.js'
+export { wallPoint }
 
 const { PI, sin, cos, hypot, max, min, round, abs } = Math
 const red = 0x7a3f35, bare = 0xa2714a, fresh = 0xd99a55, honey = 0xc78544, white = 0xf3f3ef, granite = 0xf6efe4
@@ -19,10 +21,6 @@ const V = (x, y, z) => new T.Vector3(x, y, z)
 const storey = 3.62, ridge = [0, 7.3], knee = [1.85, 6.35], foot = [3.2, 4.15], eave = [3.95, 3.72]
 const slope = [ridge, knee, foot, eave]
 
-// Points on a wall, u to the right as seen from outside and w out from it.
-export const wallPoint = (shell, name, u, w = 0) => ({
-  front: [u, shell.front - w], right: [shell.right + w, u], back: [-u, shell.back + w], left: [shell.left - w, -u],
-})[name]
 const turns = { front: 0, right: PI / 2, back: PI, left: -PI / 2 }
 const corners = ([l, r, lo, hi]) => [l, lo, r, lo, r, hi, l, hi]
 const crop = id => { const [x, y, w, h] = crops[id]; return corners([(x + 1) / size, (x + w - 1) / size, 1 - (y + h - 1) / size, 1 - (y + 1) / size]) }

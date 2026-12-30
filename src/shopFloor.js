@@ -11,6 +11,10 @@ export const walls = {
   back: { turn: Math.PI, to: (shell, x, d) => [-x, d - shell.back] },
   left: { turn: Math.PI / 2, to: (shell, x, d) => [-d, shell.left - x] },
 }
+// Inverse of walls[wall].to for drawing the wall and clearing its approach.
+export const wallPoint = (shell, name, u, w = 0) => ({
+  front: [u, shell.front - w], right: [shell.right + w, u], back: [-u, shell.back + w], left: [shell.left - w, -u],
+})[name]
 const skin = 0.3
 const within = (r, x, d, space) => x > r.left - space && x < r.right + space && d > r.front - space && d < r.back + space
 function near({ from: [a, b], to: [p, q] }, u, w, space) {
@@ -123,7 +127,7 @@ export function shopFloor({
   const strip = (wall, left, right, near, far) => {
     const u = (left + right) / 2, w = (near + far) / 2, along = right - left > far - near
     const width = Math.min(right - left, far - near), reach = Math.max(0.02, Math.abs(right - left - far + near) / 2)
-    return [[-reach, reach].map(t => point(...walls[wall].to(shell, u + (along ? t : 0), w + (along ? 0 : t)))), width]
+    return [[-reach, reach].map(t => point(...wallPoint(shell, wall, u + (along ? t : 0), w + (along ? 0 : t)))), width]
   }
   const doorsteps = [
     ...porch.map(step => strip(step.wall ?? 'front', step.left, step.right, step.near, step.far)),
