@@ -277,6 +277,29 @@ test('a whole packed item leaves other held things alone, including a worn hat',
   assert.deepEqual(b.gestures.at(-1), [0, 1, { k: 'buratino', r: 3 }])
 })
 
+test('a partly full bottle handed over during a sip joins the open drink in hand', () => {
+  const { a, b, finish } = pair()
+  const { s, player, bag } = b
+  const meals = foodPlay({ s, player, bag, inside: () => false, hold(id) { s.food = id; meals.held() } })
+  a.bag.buyFood('buratino', 2)
+  bag.buyFood('buratino', 1)
+  s.food = 'buratino'
+  meals.held()
+  assert.ok(meals.use())
+  meals.step(.25)
+  assert.ok(a.exchange.give(1, 'buratino'))
+  finish()
+  assert.equal(s.mealAge, .25)
+  assert.equal(s.foodLeft, 3)
+  meals.step(2)
+  assert.equal(b.load().portions('rest-buratino'), 0)
+  assert.equal(s.foodLeft, 2)
+  assert.ok(b.exchange.give(0, 'buratino'))
+  finish()
+  assert.equal(a.load().portions('buratino'), 2)
+  assert.equal(b.load().portions('buratino'), 0)
+})
+
 test('no payment before acceptance, even on simultaneous offers and a duplicate prompt', () => {
   const { a, b, finish } = pair()
   assert.ok(a.exchange.give(1, 'roubles', 100))

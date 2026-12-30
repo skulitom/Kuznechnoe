@@ -1061,6 +1061,9 @@ export function tossPlay({ s, player, bag, rooms, basketball, hold, recycled = (
       }
     } else if (isFood(k)) {
       added = k === dialId ? bag.takeDial(dial, required) : bag.buyFood(k, r, required, t)
+      // A catch or handoff can top up the pack in hand mid-bite.
+      // Leave an outgoing throw or an empty being lowered alone.
+      if (added !== false && k === s.food && s.foodLeft && s.fling === Infinity) s.foodLeft = left(k, bag.portions(k))
     } else if (k === 'snowball') {
       if (s.season !== 3) return { item: null, gained: {} }
       s.hasSnowball = true
