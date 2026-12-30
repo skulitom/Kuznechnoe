@@ -1,5 +1,6 @@
 // Cloth, notices and small pictures for «Одежда +». The garments are drawn
 // here from scratch, and the badges on them belong to no real maker.
+import { garments as styles } from './garments.js'
 import { away, printer, slatPanel, tools } from './sheet.js'
 
 const size = 2048, cellW = 256, cellH = 320
@@ -26,6 +27,8 @@ Object.assign(crops, {
 function cut(g, kind) {
   const half = {
     sweater: [[25, 26], [50, 32], [82, 48], [106, 150], [112, 262], [84, 272], [70, 150], [61, 120], [62, 240], [59, 302], [0, 306]],
+    hoodie: [[21, 13], [36, 20], [45, 34], [86, 50], [108, 154], [113, 265], [84, 272], [70, 150], [61, 120], [64, 265], [58, 302], [0, 306]],
+    puffer: [[34, 17], [37, 34], [84, 44], [96, 74], [115, 243], [111, 268], [82, 270], [69, 140], [66, 122], [69, 270], [63, 301], [0, 306]],
     shirt: [[25, 26], [50, 32], [90, 60], [108, 124], [78, 136], [62, 104], [62, 240], [61, 304], [0, 308]],
     vest: [[30, 28], [58, 36], [64, 84], [62, 240], [62, 302], [0, 306]],
     dress: [[24, 18], [45, 24], [72, 42], [84, 96], [60, 104], [52, 84], [44, 128], [70, 306], [0, 312]],
@@ -102,9 +105,58 @@ const pocket = (t, color, y = 220) => {
   t.line(color, 2.4, [90, y + 52], [102, y], [154, y], [166, y + 52])
 }
 
+// Use the same dyes as the walker. Keep distinguishing marks above or
+// below the ticket that hangs in front of the middle of each garment.
+const dye = id => '#' + styles[id].color.toString(16).padStart(6, '0')
+function ribbing(t) {
+  t.rect(64, 283, 128, 26, '#00000040')
+  for (let x = 70; x < 188; x += 4) t.rect(x, 285, 1.5, 22, '#ffffff32')
+  for (const s of [-1, 1]) {
+    t.line('#00000048', 24, [128 + s * 91, 262], [128 + s * 108, 257])
+    for (let x = 84; x < 114; x += 4) t.line('#ffffff32', 1.5, [128 + s * x, 249], [128 + s * (x + 3), 270])
+  }
+}
+function jumper(t) {
+  knit(t.g, '#202a3630', 6)
+  ribbing(t)
+  t.line('#00000040', 13, [102, 28], [128, 41], [154, 28])
+  t.line('#ffffff35', 2, [99, 34], [128, 48], [157, 34])
+}
+function jacket(t, hoodie) {
+  const pull = hoodie ? '#ef7d23' : '#ffdf9e'
+  for (const s of [-1, 1]) {
+    t.line('#ffffff44', 7, [128 + s * 35, 218], [128 + s * 53, 259])
+    t.line('#15171d', 6, [128 + s * 33, 218], [128 + s * 51, 259])
+  }
+  t.rect(125, 43, 6, 261, '#1b242d')
+  zip(t, hoodie ? '#82878e' : '#503335')
+  t.rect(125, 65, 6, 17, pull)
+  t.disc(128, 67, 2, '#4a3a30')
+}
+function waist(t, id) {
+  const denim = id === 'jeans', thread = denim ? '#d4a972' : '#868895'
+  t.rect(60, 12, 136, 18, '#00000055')
+  t.line(thread, 1.5, [66, 30], [190, 30])
+  t.line(thread, 1.5, [136, 30], [136, 68], [128, 76])
+  t.rect(126, 14, 3, 80, '#00000050')
+  t.disc(128, 21, 4.5, '#e9bf82')
+  for (const s of [-1, 1]) {
+    const x = 128 + s * 27
+    t.rect(x - 5, 11, 10, 23, '#00000060')
+    t.rect(x - 4, 11, 7, 21, dye(id))
+    t.line(thread, 2, [x + 5 * s, 31], [x + 13 * s, 47], [x + 32 * s, 55])
+    t.line(thread, 1, [128 + s * 54, 52], [128 + s * 62, 306])
+    if (denim) t.disc(x + 7 * s, 34, 2.5, '#e9bf82')
+  }
+}
+
 // Each garment: its outline, base colour and what is printed or sewn on it.
 const wear = {
-  teal: ['sweater', '#4a7a86', t => { for (let i = 0; i < 46; i++) t.disc((i * 71) % 256, (i * 113) % 320, 15 + i % 13, i % 2 ? '#ffffff12' : '#12303a1c'); t.text('СЕВЕР', 128, 118, 'bold 27px Arial', '#32616e', 90) }],
+  teal: ['sweater', dye('teal'), t => {
+    t.line('#c2d6cf', 6, [95, 130], [128, 97], [161, 130])
+    t.line('#254d59', 4, [107, 136], [128, 115], [149, 136])
+    jumper(t)
+  }],
   ombre: ['sweater', '#efe5cf', t => {
     const fade = t.g.createLinearGradient(0, 90, 0, 300)
     fade.addColorStop(0, '#efe5cf00')
@@ -112,14 +164,40 @@ const wear = {
     t.rect(0, 0, 256, 320, fade)
     knit(t.g, '#6b553f33')
   }],
-  hoodieOrange: ['sweater', '#25262b', t => { hood(t, '#2c2d33', '#141519'); zip(t, '#8d9195'); pocket(t, '#0c0d10'); t.rect(146, 92, 13, 34, '#ef7d23') }],
+  hoodieOrange: ['hoodie', dye('hoodieOrange'), t => {
+    ribbing(t)
+    t.disc(128, 34, 42, '#383940', 28)
+    t.disc(128, 35, 31, '#141519', 16)
+    jacket(t, true)
+    for (const s of [-1, 1]) {
+      const x = 128 + s * 16
+      t.disc(x, 54, 3.5, '#82878e')
+      t.line('#d3c8ae', 3, [x, 54], [x + s * 5, 117])
+      t.rect(x + s * 5 - 2, 115, 4, 10, '#ef7d23')
+    }
+    t.rect(157, 94, 11, 25, '#ef7d23')
+  }],
   hoodieRed: ['sweater', '#1e1f24', t => { hood(t, '#26272d', '#101114'); pocket(t, '#0b0c0f'); t.text('КАРЕЛИЯ', 128, 122, 'bold 22px Arial', '#cf4133', 100); t.text('61° с. ш.', 128, 146, 'bold 15px Arial', '#e8e4da', 90) }],
   quilt: ['sweater', '#26334d', t => { quilted(t.g, '#111a2d', '#40527a'); zip(t); t.rect(98, 24, 60, 17, '#6f6a64') }],
   whiteKnit: ['sweater', '#f4f2ea', t => { knit(t.g, '#b9b4a466', 9); for (const x of [98, 128, 158]) for (let y = 60; y < 296; y += 14) t.line('#c9c3b2', 2.6, [x - 5, y], [x + 5, y + 6], [x - 5, y + 12]) }],
   navyZip: ['sweater', '#212a42', t => { zip(t, '#e6e8ea'); for (const s of [-1, 1]) for (const k of [0, 7]) t.line('#e6e8ea', 2.4, [128 + s * (76 + k), 48], [128 + s * (96 + k * 1.4), 262]); t.disc(158, 92, 8, '#e6e8ea') }],
-  puffer: ['sweater', '#c32026', t => { for (let y = 52; y < 312; y += 27) { t.line('#6f0b12', 4, [0, y], [256, y + 3]); t.line('#ee5a55', 4, [0, y + 7], [256, y + 9]) } zip(t, '#2a1215'); t.disc(128, 36, 38, '#a9171e', 20) }],
+  puffer: ['puffer', dye('puffer'), t => {
+    for (let y = 39; y < 300; y += 44) {
+      const band = t.g.createLinearGradient(0, y, 0, y + 44)
+      for (const [at, tone] of [[0, '#8b1722'], [.12, '#f26e6644'], [.36, '#ffffff20'], [.6, '#fff0'], [1, '#72091499']])
+        band.addColorStop(at, tone)
+      t.rect(0, y, 256, 44, band)
+      t.line('#680d18', 1.5, [0, y], [256, y])
+    }
+    t.rect(91, 16, 74, 29, '#aa1b23')
+    t.disc(128, 18, 33, '#3e1216', 9)
+    jacket(t, false)
+  }],
   greyTee: ['shirt', '#9ba0a5', t => { t.line('#7a7f84', 5, [98, 27], [128, 47], [158, 27]) }],
-  stripeKnit: ['sweater', '#c9c7c0', t => { for (let y = 40; y < 320; y += 18) t.rect(0, y, 256, 8, y % 36 ? '#6d7078' : '#8f949c'); knit(t.g, '#33333322', 6) }],
+  stripeKnit: ['sweater', dye('stripeKnit'), t => {
+    for (let i = 0; i < 6; i++) t.rect(0, 42 + i * 42, 256, 21, i % 2 ? '#8f949c' : '#6d7078')
+    jumper(t)
+  }],
   navySweat: ['sweater', '#2b3a5c', t => { t.line('#1c2740', 6, [98, 28], [128, 42], [158, 28]); t.text('SPORT', 128, 112, '900 25px Arial', '#dfe4ee', 90) }],
   burgundy: ['sweater', '#6d2334', t => { knit(t.g, '#33070f55'); for (let i = 0; i < 9; i++) t.shape('#e8dccb', [i * 32 - 8, 100], [i * 32 + 8, 84], [i * 32 + 24, 100], [i * 32 + 8, 116]) }],
   plaidHoodie: ['sweater', '#a83434', t => { plaid(t.g, ['#2b2d4a88', '#f0e3d099', '#1b1b2299'], 46); hood(t, '#8d2b2d', '#3f1518'); buttons(t, '#efe6d6', 74) }],
@@ -147,8 +225,22 @@ const wear = {
   navyShorts: ['shorts', '#232b3e', t => { t.rect(0, 18, 256, 19, '#dfe1e2'); t.text('КОМФОРТ', 128, 29, 'bold 15px Arial', '#232b3e', 130) }],
   greyShorts: ['shorts', '#858b96', t => { dots(t, '#4f5664', 21, 3.4); t.rect(0, 18, 256, 17, '#31353f') }],
   sailor: ['shirt', '#f0efe9', t => { for (let y = 26; y < 320; y += 17) t.rect(0, y, 256, 8, '#24345c') }],
-  jeans: ['trousers', '#55708f', t => { for (let i = 0; i < 260; i++) t.rect((i * 53) % 256, (i * 97) % 320, 2, 9, i % 2 ? '#ffffff16' : '#0f1c3018'); for (const s of [-1, 1]) t.disc(128 + s * 32, 150, 20, '#a9bccb55', 68); t.rect(60, 12, 136, 16, '#47617f'); t.line('#d2a65c', 2, [128, 28], [128, 98]); t.disc(128, 20, 5, '#c5a35c') }],
-  trousers: ['trousers', '#2d2f36', t => { flowers(t, ['#d8d6cf', '#7d8290'], 80, 5, 41) }],
+  jeans: ['trousers', dye('jeans'), t => {
+    for (let i = 0; i < 260; i++) t.rect((i * 53) % 256, (i * 97) % 320, 2, 9, i % 2 ? '#ffffff16' : '#0f1c3018')
+    for (const s of [-1, 1]) t.disc(128 + s * 32, 150, 20, '#a9bccb55', 68)
+    waist(t, 'jeans')
+    t.rect(60, 282, 136, 28, '#87a1bd')
+    for (const y of [282, 302]) t.line('#3e536f', 2, [60, y], [196, y])
+  }],
+  trousers: ['trousers', dye('trousers'), t => {
+    for (let j = 0; j < 9; j++) for (let i = 0; i < 4; i++) {
+      const x = 80 + 29 * i + (j % 2) * 10, y = 54 + 30 * j
+      const petal = (i + j) % 2 ? '#d8d6cf' : '#8f919d'
+      for (const s of [-1, 1]) t.disc(x, y, 8, petal, 3, s * .78)
+      t.disc(x, y, 1.5, '#2d2f36')
+    }
+    waist(t, 'trousers')
+  }],
   skirt: ['skirt', '#7d4757', t => { for (let i = -6; i <= 6; i++) t.line(i % 2 ? '#532c39' : '#a56a7b', 3.4, [128 + i * 6, 16], [128 + i * 15, 304]); t.rect(76, 12, 104, 13, '#45222d') }],
 }
 
@@ -285,12 +377,15 @@ export function clothesPrint(surface, parts) {
       // Everything after this falls on the cloth alone.
       g.globalCompositeOperation = 'source-atop'
       trim(t)
-      // Soft vertical folds, darker towards the sides and the hem.
+      // Creases widen towards the hem. Let them taper to a point before
+      // the shoulders, with less contrast over the detail on the sale rail.
+      if (styles[id]) g.globalAlpha = .58
       for (let k = 0; k < 13; k++) {
         const x = 14 + k * 19 + 6 * Math.sin(k * 2.4), fold = g.createLinearGradient(x - 9, 0, x + 9, 0)
         for (const [stop, tone] of [[0, '#0000'], [0.42, '#00000024'], [0.62, '#ffffff1e'], [1, '#0000']]) fold.addColorStop(stop, tone)
-        t.rect(x - 9, 90 + k * 37 % 60, 18, 250, fold)
+        t.disc(x, 308, 9, fold, 218 - k * 37 % 60)
       }
+      g.globalAlpha = 1
       const side = g.createLinearGradient(14, 0, 242, 0)
       for (const [stop, tone] of [[0, '#00000066'], [0.24, '#00000008'], [0.72, '#0000'], [1, '#00000055']]) side.addColorStop(stop, tone)
       t.rect(0, 0, cellW, cellH, side)
@@ -303,7 +398,7 @@ export function clothesPrint(surface, parts) {
         t.disc(128, 27, 22, '#2a2622', 8)
         t.rect(121, 22, 14, 10, '#f1ede2')
       }
-      if (garments.indexOf(id) % 3 === 0) {
+      if (!styles[id] && garments.indexOf(id) % 3 === 0) {
         t.line('#e8e4da', 1.6, [128, 58], [140, 84])
         t.rect(130, 82, 20, 29, '#fbfaf5')
         t.rect(133, 88, 14, 3, '#7c7f84')

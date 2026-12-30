@@ -9,7 +9,11 @@ import { garmentTickets, shoeTickets } from './clothesPrint.js'
 import { garmentRack, upperRail } from './garmentRack.js'
 import { garments } from './garments.js'
 import { fittingRack, layerNames, shoeNames } from './shoes.js'
-import { hatColor, hatNames } from './hats.js'
+import { fittingHat, fittingShoes } from './fittingDisplay.js'
+import { gaiter, leather as gloveLeather } from './fittingMaterials.js'
+import { woolColor, trimColor } from './handWool.js'
+import { canvasColor } from './partyPlayers.js'
+import { hatNames } from './hats.js'
 import { story } from './gameMode.js'
 
 const chrome = 0xb9bdbf, wire = 0xe9eae8, black = 0x23242a, white = 0xf6f5f0, wood = 0xe0bd88, wine = 0x5e2a25
@@ -345,23 +349,22 @@ function workwear(w, t, y, gloves) {
   for (const s of [-1, 1]) {
     const a = t + s * .063
     if (gloves) {
-      const leather = 0xdb8840, trim = 0x85482f
-      w.rod(a, y + .035, .26, .046, .07, leather)
-      w.rod(a, y + .025, .26, .047, .018, trim)
-      w.ball(a, y + .107, .26, .048, .062, .029, leather)
-      w.ball(a + s * .043, y + .123, .27, .014, .042, .016, leather, 0, s * .49)
+      w.rod(a, y + .035, .26, .049, .07, woolColor)
+      for (const h of [.024, .045]) w.rod(a, y + h, .26, .05, .007, trimColor)
+      w.ball(a, y + .107, .26, .048, .062, .029, gloveLeather)
+      w.ball(a + s * .043, y + .123, .27, .014, .042, .016, gloveLeather, 0, s * .49)
       for (const [i, length] of [.067, .082, .09, .08].entries())
-        w.ball(a + s * (i - 1.5) * .021, y + .138 + length / 2, .26, .011, length / 2 + .01, .012, leather)
+        w.ball(a + s * (i - 1.5) * .021, y + .138 + length / 2, .26, .011, length / 2 + .01, .012, gloveLeather)
       w.box(a, y + .081, .285, .069, .015, .01, 0xe6bc72)
-      w.ball(a + s * .022, y + .081, .291, .005, .005, .003, trim)
+      w.ball(a + s * .022, y + .081, .291, .005, .005, .003, 0x85482f)
     } else {
-      w.rod(a, y + .125, .25, .054, .247, 0x738665)
+      w.rod(a, y + .125, .25, .054, .247, gaiter.cloth)
       w.rod(a, y + .249, .25, .048, .002, 0x283830)
-      w.box(a - .009, y + .125, .304, .018, .206, .006, 0x3b5147)
+      w.box(a - .009, y + .125, .304, .018, .206, .006, gaiter.seam)
       for (const h of [.029, .223]) {
-        w.rod(a, y + h, .25, .056, .026, 0xd1b071)
-        w.box(a + .016, y + h, .306, .027, .024, .008, chrome)
-        w.box(a + .016, y + h, .311, .016, .014, .004, 0x685631)
+        w.rod(a, y + h, .25, .056, .026, gaiter.strap)
+        w.box(a + .016, y + h, .306, .027, .024, .008, gaiter.buckle)
+        w.box(a + .016, y + h, .311, .016, .014, .004, gaiter.tongue)
       }
     }
   }
@@ -369,17 +372,30 @@ function workwear(w, t, y, gloves) {
 
 // Reinforced elbows and a pair of buttoned pockets on the aisle side.
 function canvasJacket(w, t, y, card) {
-  w.hang('whiteKnit', t, y, .43, .58, .84, { color: 0xb5975a, behind: 4 })
-  const brown = 0x924e30
+  // Heavy plain canvas falls in broad folds. Reuse the dim silhouettes
+  // behind it on the rail, but keep the front free of the cable knit.
+  const brown = 0x924e30, fold = new T.Color(canvasColor).multiplyScalar(.62)
+  for (let k = 1; k <= 4; k++) w.art('whiteKnit', t, y - .42 - .006 * k, .43 - k * .035, .58, .84, fold)
+  w.rod(t, y - .03, .418, .0055, .18, chrome)
+  const panel = rows => w.cloth(w.plain, rows.map(([below, offset, width, depth]) =>
+    Array.from({ length: 9 }, (_, i) => {
+      const f = i / 4 - 1
+      return [t + offset + width * f, y - below, .43 + depth * (1 - f * f) + .003 * Math.sin(i * 3.6 + below)]
+    })), canvasColor)
+  panel([[.07, 0, .064, .023], [.13, 0, .174, .035], [.23, 0, .143, .044],
+    [.64, 0, .142, .044], [.775, 0, .146, .04], [.79, 0, .14, .034]])
   for (const s of [-1, 1]) {
+    panel([[.13, s * .16, .014, .014], [.174, s * .173, .043, .023],
+      [.45, s * .205, .041, .031], [.68, s * .22, .032, .022], [.703, s * .221, .03, .015]])
     w.box(t + s * .205, y - .445, .465, .063, .106, .016, brown, 0, s * .12)
-    w.box(t + s * .076, y - .394, .479, .103, .134, .016, 0xa6864a)
-    w.box(t + s * .076, y - .347, .49, .11, .044, .01, 0xc7a568)
+    w.box(t + s * .076, y - .394, .479, .103, .134, .016, 0xa98649)
+    w.box(t + s * .076, y - .347, .49, .11, .044, .01, 0xc5a971)
     w.ball(t + s * .076, y - .352, .497, .008, .008, .003, brown)
-    w.box(t + s * .043, y - .119, .467, .048, .104, .01, 0x87603a, 0, s * .65)
+    w.box(t + s * .043, y - .119, .467, .048, .104, .01, fold, 0, s * .65)
   }
-  w.box(t, y - .44, .479, .022, .619, .009, 0x836640)
-  for (let i = 0; i < 6; i++) w.ball(t, y - .178 - .073 * i, .486, .007, .007, .004, 0xdcc286)
+  w.box(t, y - .44, .479, .018, .619, .012, 0x1b242d)
+  w.box(t, y - .44, .486, .004, .619, .003, 0x826d50)
+  w.box(t, y - .173, .491, .013, .041, .006, 0xe9bf82)
   ticket(w, t, card, .492)
 }
 
@@ -389,41 +405,8 @@ function fittingPair(w, t, y, card) {
   const [x, , d] = w.at(t, y, .4)
   if (Math.hypot(x - card.x, d - card.d) > .06) return false
   ticket(w, t, card)
-  if (card.layer) {
-    workwear(w, t, y, card.id === 'hands')
-    return true
-  }
-  if (card.id === 'studs') {
-    pair(w, t, y + .011, .2, 0x35536b, 0xf1f1ec)
-    for (const s of [-1, 1]) {
-      const a = t + s * .014, d = .2 + s * .055
-      w.box(a, y + .021, d, .269, .023, .096, wine)
-      for (let i = -2; i <= 2; i++) {
-        w.rod(a + i * .055, y + .006, d, .009, .013, chrome)
-        w.ball(a + i * .055, y + .022, d + .048, .009, .009, .004, chrome)
-      }
-      for (const q of [-1, 1]) {
-        w.box(a + q * .079, y + .042, d, .022, .049, .104, wine)
-        w.box(a + q * .079, y + .064, d, .022, .01, .093, wine)
-      }
-      for (let i = 0; i < 3; i++) w.box(a - .024 * i, y + .096 - i * .009, d, .007, .008, .063, white)
-    }
-  } else if (card.id === 'rubber') {
-    pair(w, t, y, .2, 0xcf8424, 0x3a3025, { boot: .27, out: true })
-    for (const s of [-1, 1]) {
-      w.rod(t + s * .05, y + .285, .135, .048, .022, wine)
-      w.rod(t + s * .05, y + .12, .135, .0475, .012, 0x98501f)
-      w.box(t + s * .05, y + .315, .183, .029, .055, .007, 0xffbc4c)
-    }
-  } else {
-    for (const s of [-1, 1]) {
-      const a = t + s * .051
-      w.box(a, y + .013, .2, .098, .026, .268, 0xb59062)
-      w.ball(a, y + .053, .257, .05, .039, .086, wine)
-      w.ball(a, y + .077, .205, .05, .03, .024, 0xf3dfba)
-      for (let j = 0; j < 4; j++) w.ball(a, y + .068, .33, .003, .018, .005, 0xf3dfba, 0, j * Math.PI / 4)
-    }
-  }
+  if (card.layer) workwear(w, t, y, card.id === 'hands')
+  else fittingShoes(w, t, y, card.id)
   return true
 }
 
@@ -547,18 +530,18 @@ function headwear(kit, cards) {
   // Sun hats above, knitted hats below.
   const labelled = (card, t) => card && Math.abs(caps.right - t - card.x) < .01
   spread(0.04, long - 0.04, 5, (t, i) => {
-    const brim = labelled(cards.brim, t)
-    const color = brim ? hatColor('brim') : [0xf0ece0, 0xe5ddc7, 0xf4f1e8, 0x2a2d35, 0x55614a][i]
+    if (labelled(cards.brim, t)) return fittingHat(w, t, 'brim')
+    const color = [0xf0ece0, 0xe5ddc7, 0xf4f1e8, 0x2a2d35, 0x55614a][i]
     w.ball(t, 2.29, 0.12, 0.13, 0.017, 0.115, color, -0.35)
     w.ball(t, 2.32, 0.105, 0.08, 0.065, 0.08, color)
-    w.box(t, 2.302, 0.165, 0.12, 0.018, 0.05, brim ? white : [0x7b8596, 0xb4544a, 0x3a5a8a, 0x8f9298, 0x2c3325][i], -0.35)
+    w.box(t, 2.302, 0.165, 0.12, 0.018, 0.05, [0x7b8596, 0xb4544a, 0x3a5a8a, 0x8f9298, 0x2c3325][i], -0.35)
   })
   spread(0.04, long - 0.04, 6, (t, i) => {
-    const knit = labelled(cards.pompom, t)
-    const color = knit ? hatColor('pompom') : [0x4d5a40, 0x2288c8, 0xf0dd63, 0xf4f3ee, 0x26282e, 0x8a2f49][i]
     hook(t, 1.3)
+    if (labelled(cards.pompom, t)) return fittingHat(w, t, 'pompom')
+    const color = [0x4d5a40, 0x2288c8, 0xf0dd63, 0xf4f3ee, 0x26282e, 0x8a2f49][i]
     w.ball(t, 1.22, 0.1, 0.078, 0.1, 0.075, color)
-    w.ball(t, 1.155, 0.1, 0.084, 0.032, 0.08, knit ? white : color)
+    w.ball(t, 1.155, 0.1, 0.084, 0.032, 0.08, color)
     if (i % 2) w.ball(t, 1.325, 0.1, 0.028, 0.028, 0.028, 0xf7f3ea)
   })
   for (const card of [cards.brim, cards.pompom]) if (card) {
