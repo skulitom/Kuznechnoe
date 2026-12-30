@@ -200,6 +200,40 @@ test('catching another open pack changes the next throw but never refills an emp
   assert.equal(bag.portions('pepsi'), 2)
 })
 
+test('only the button that drew back the arm can release or cancel the throw', () => {
+  for (const chewing of [false, true]) {
+    const { bag, hold, meals, toss, run, lying } = thrower()
+    bag.buyFood('pirozhok')
+    hold('pirozhok')
+    if (chewing) meals.press()
+    run(.1)
+    toss.press('right')
+    toss.press('lt')
+    toss.release('lt')
+    toss.cancel('touch')
+    run(3)
+    assert.equal(lying.size, 0)
+    assert.ok(toss.charging)
+    assert.equal(toss.release('right'), 'pirozhok')
+    assert.equal(lying.size, 1)
+  }
+})
+
+test('releasing an old button after changing hands cannot spend the new item', () => {
+  const { bag, hold, toss, lying } = thrower()
+  bag.buyFood('myach')
+  hold('myach')
+  toss.press('left')
+  hold('lens')
+  toss.press('lt')
+  toss.release('left')
+  assert.equal(lying.size, 0)
+  assert.ok(toss.charging)
+  toss.cancel('lt')
+  assert.ok(!toss.charging)
+  assert.equal(toss.release('lt'), undefined)
+})
+
 test('a bite is swallowed before the rest is thrown', () => {
   const { bag, hold, meals, toss, run, lying } = thrower()
   bag.buyFood('pirozhok')

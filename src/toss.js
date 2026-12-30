@@ -362,7 +362,7 @@ export function flight({ x, y, z, vx, vy, vz }, { surface, soil = surface, wallA
 export function tossPlay({ s, player, bag, rooms, basketball, hold, recycled = () => {}, stop = () => {}, drops, send, crack = () => {}, prick = () => {}, lob = () => {}, impact = () => {}, sound = () => {}, friends = () => [], drawn, hosting = () => true, remove = () => {}, bases = () => [], bins = [], fits = () => true, self = () => 0, take = () => {}, slingBusy = () => false, strength = () => 7.3, random = Math.random }) {
   s.pull = s.flung = 0
   s.fling = Infinity
-  let held, pressed = false, late = false, after, thrown = 0, waiting = false, swept = 0, trod
+  let held, pressed, late = false, after, thrown = 0, waiting = false, swept = 0, trod
   const solid = solidThings()
   const throwSurface = (x, z) => player.throwSurface ? player.throwSurface(x, z) : player.surface(x, z)
   const time = () => held ?? 0
@@ -428,8 +428,11 @@ export function tossPlay({ s, player, bag, rooms, basketball, hold, recycled = (
     return required && !removed ? false : next
   }
 
-  function press() {
-    pressed = true
+  // Keep the first button through a mouthful too. Another button may
+  // come up or lose capture while this one is still aiming.
+  function press(button = 'throw') {
+    if (pressed) return
+    pressed = button
     late = false
     // Finish the mouthful first.
     if (eating()) return stop()
@@ -441,13 +444,15 @@ export function tossPlay({ s, player, bag, rooms, basketball, hold, recycled = (
     held = 0
     return true
   }
-  function cancel() {
-    pressed = late = false
+  function cancel(button) {
+    if (button !== undefined && pressed !== button) return
+    pressed = undefined
+    late = false
     held = undefined
   }
-  function release() {
-    if (!pressed) return
-    pressed = false
+  function release(button = 'throw') {
+    if (pressed !== button) return
+    pressed = undefined
     if (held === undefined) {
       late = eating()
       return
@@ -1076,6 +1081,7 @@ export function tossPlay({ s, player, bag, rooms, basketball, hold, recycled = (
   }
   return {
     press, release, cancel, step, changed, basket, shoot, reserve, refuses, give, gift, handOver, put, collect, inHand, bin, opening, looseEmpty, binOne, tidy, empties, top, aimed, solid, solidify,
+    get button() { return pressed },
     get charging() { return held !== undefined },
     get usingItem() { return eating() },
     // Whatever is drawn is measured a little at a time, ahead of a throw and

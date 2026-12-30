@@ -2206,16 +2206,13 @@ function letGo() {
   fishing?.rest()
 }
 // The button or finger is up. A ball flies then, and everything else stops.
-let lobbing = false
-function endPress() {
-  if (lobbing) throwIt()
-  lobbing = false
+function endPress(button) {
+  throwIt(button)
   if (fishing?.release()) dirty = true
   letGo()
 }
-function cancelPress() {
-  if (lobbing) tosses.cancel()
-  lobbing = false
+function cancelPress(button) {
+  tosses?.cancel(button)
   letGo()
 }
 // Only an exact item ever reaches the hand. A shortcut, the wheel and
@@ -2322,7 +2319,7 @@ function putDown(id, packed = false) {
 function consume(id) {
   if (id === 'whistle' && s.gear.neck === id) return useNeck()
   if ((s.finds ?? s.food) !== id) take(id)
-  primaryAction()
+  primaryAction('bag')
   letGo()
 }
 function shop(stock, origin) {
@@ -2502,15 +2499,15 @@ function deckTip(done, back) {
   } else if (done === 'given') belt.show(3600, { [deckId]: 1 })
 }
 // Draw the arm back. A painted line or a stroke of light ends first.
-function windUp() {
+function windUp(button) {
   if (canThrow() && (s.tapes || s.food === deckId)) return putDeck()
   if (!canThrow() || underMe()) return
   letGo()
-  tosses.press()
+  tosses.press(button)
   dirty = true
 }
-function throwIt() {
-  const result = tosses.release()
+function throwIt(button) {
+  const result = tosses?.release(button)
   if (!result) return
   dirty = true
   if (result === 'full') refuse()
@@ -4690,7 +4687,7 @@ function point(aim) {
 
 // `aim` is the spot under a finger. It is null while the click may turn into
 // a drag, and nothing at all in the middle of the view.
-function primaryAction(aim) {
+function primaryAction(button, aim) {
   if (!canThrow() || s.fling < Infinity) return
   if (s.paper || s.apparel) return examine()
   if (s.seat?.play) return playground.press()
@@ -4726,10 +4723,8 @@ function primaryAction(aim) {
   }
   if (s.food) {
     const { way } = food(s.food)
-    if (way === 'play') {
-      windUp()
-      lobbing = true
-    } else if (way === 'fish') useRod()
+    if (way === 'play') windUp(button)
+    else if (way === 'fish') useRod()
     else if (way === 'tie') useRope(ropes.tie())
     else if (way === 'sled') {
       if (!sledding.press()) return
@@ -4832,7 +4827,7 @@ function navigate(groundStep, preview) {
     sketch?.cancel(e)
   })
   const touch = touchWalk({ el, modal, keys, s, paddling, grasp, interact, jumpOrStand,
-    windUp, throwIt, cancelThrow: () => tosses?.cancel() })
+    windUp: () => windUp('touch'), throwIt: () => throwIt('touch'), cancelThrow: () => tosses?.cancel('touch') })
   window.addEventListener('resize', () => touch.release(true))
   let sparkPointer
   // A held thumb or drag belongs to the view where it started.
@@ -4840,7 +4835,6 @@ function navigate(groundStep, preview) {
     shortcut.cancel()
     phone?.cancelDrag()
     sparkPointer = undefined
-    lobbing = false
     letGo()
     tosses?.cancel()
     look.reset()
@@ -5142,13 +5136,13 @@ function navigate(groundStep, preview) {
   function cancelSpark() {
     if (sparkPointer == null) return
     sparkPointer = undefined
-    cancelPress()
+    cancelPress('finger')
   }
   window.addEventListener('pointerup', e => {
     gestures.checkCapture()
     if (sparkPointer !== e.pointerId) return
     sparkPointer = undefined
-    endPress()
+    endPress('finger')
   }, true)
   // On a walk the wheel goes along the bar with your things.
   const count = notches()
@@ -5180,12 +5174,12 @@ function navigate(groundStep, preview) {
     if (route || s.mode !== 'walk' || !finePointer()) return
     if (e.button === 2) {
       if (paused()) return lockMouse()
-      windUp()
-    } else if (e.button === 0 && tosses.charging && !lobbing) tosses.cancel()
+      windUp('right')
+    } else if (e.button === 0 && tosses.charging && tosses.button !== 'left') tosses.cancel()
   }
   window.addEventListener('mouseup', (e) => {
-    if (e.button === 2) throwIt()
-    else if (e.button === 0 && finePointer()) endPress()
+    if (e.button === 2) throwIt('right')
+    else if (e.button === 0 && finePointer()) endPress('left')
   }, true)
   // The right button draws or moves the view, and may be let go over a label or a button.
   window.addEventListener('contextmenu', e => {
@@ -5220,12 +5214,12 @@ function navigate(groundStep, preview) {
       const spark = walking && !gestures.active && (fishing.urgent || mouse && draw) && e.button === 0
       if (spark) {
         sparkPointer = e.pointerId
-        primaryAction()
+        primaryAction('finger')
       }
       let points = false
       if (s.mode === 'walk' && mouse && e.button === 0) {
         const empty = !heldItem(s), locked = document.pointerLockElement === canvas
-        if (!spark) primaryAction(locked ? undefined : null)
+        if (!spark) primaryAction('left', locked ? undefined : null)
         if (modal.open) return
         points = empty && !heldItem(s) && !s.seat?.cycle && !s.seat?.play
         if (document.pointerLockElement === canvas) return
@@ -5239,7 +5233,7 @@ function navigate(groundStep, preview) {
         focus: viewTouch && !spark && !gestures.active && touchFocus(e),
         hold: chews && (id => {
           sparkPointer = id
-          primaryAction()
+          primaryAction('finger')
         }),
       })
       if (many && viewTouch) cancelSpark()
@@ -5287,8 +5281,8 @@ function navigate(groundStep, preview) {
           if (sameOffer(f.focus, touchFocus(e))) interact(f.focus)
           return
         }
-        primaryAction({ x: e.clientX, y: e.clientY })
-        endPress()
+        primaryAction('finger', { x: e.clientX, y: e.clientY })
+        endPress('finger')
       } else if (layer === canvas && f.points) {
         // The first click only takes the mouse. Where the browser won't give
         // it, the click points instead.
@@ -5672,8 +5666,8 @@ function navigate(groundStep, preview) {
         nextItem(by, list)
       }
     }
-    else if (b === 'lt') windUp()
-    else if (b === 'rt') primaryAction()
+    else if (b === 'lt') windUp(b)
+    else if (b === 'rt') primaryAction(b)
     else if (b === 'up') toggleFlashlight()
     else if (b === 'down') friends.wave()
   }
@@ -5685,10 +5679,10 @@ function navigate(groundStep, preview) {
     // A disconnected or replaced pad releases its buttons for cleanup.
     // Only a release on the same controller can throw or cast.
     else if (!pad.on || pad.switched) {
-      if (b === 'lt') tosses.cancel()
-      if (b === 'rt') cancelPress()
-    } else if (b === 'lt') throwIt()
-    else if (b === 'rt') endPress()
+      if (b === 'lt') tosses.cancel(b)
+      if (b === 'rt') cancelPress(b)
+    } else if (b === 'lt') throwIt(b)
+    else if (b === 'rt') endPress(b)
   }
   // Every frame, in menus too.
   function readPad(dt) {
