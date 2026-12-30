@@ -153,6 +153,32 @@ test('a walk prepares the nearest ground first and follows only the latest choic
   assert.equal(started.size, 0)
 })
 
+test('spare loading time protects the opening woods, then covers the nearest entrances and map stops once', () => {
+  const fields = [], trees = [], ready = []
+  const plan = { further(i, j) { return fields.push(plotKey(i, j)) % 2 === 0 } }
+  const wood = {
+    further(key) { return trees.push(key) % 2 === 0 },
+    get(key) { ready.push(key) },
+  }
+  const home = { x: -8, z: 8 }, door = { x: 328, z: -8 }, next = { x: 344, z: -8 }, stop = { x: 520, z: 8 }
+  const ground = walkGround(plan, 3)
+  const work = ground.streets(home, wood, [door, next, door], [next, stop], 81)
+  work.next()
+  assert.deepEqual(fields, [plotKey(-1, 0)])
+  assert.deepEqual(trees, [])
+  work.next()
+  assert.deepEqual(trees, [plotKey(-1, 0)])
+  assert.deepEqual(ready, [])
+  for (const _ of work);
+  assert.equal(ready.length, 81)
+  assert.equal(new Set(ready).size, 81)
+  assert.deepEqual(fields, ready.flatMap(key => [key, key]))
+  assert.deepEqual(trees, fields)
+  assert.ok(ready.slice(0, 49).every(key => Math.abs(Math.round(key / 1000) + 1) <= 3))
+  assert.deepEqual(ready.slice(49, 51), [plotKey(20, -1), plotKey(21, -1)])
+  assert.equal(ready[79], plotKey(32, 0))
+})
+
 test('a diagonal run prepares all thirteen incoming patches in each direction', () => {
   for (const dx of [-1, 1]) for (const dz of [-1, 1]) {
     let time = 0

@@ -1,5 +1,5 @@
 import { BufferAttribute, BufferGeometry, ColorManagement, MeshBasicMaterial, NoToneMapping, Object3D, PerspectiveCamera, Scene, Sphere, StaticDrawUsage, Vector3, Vector4, WebGLRenderTarget } from 'three'
-import { inSlices } from './frameBudget.js'
+import { breathe, inSlices, inTurns } from './frameBudget.js'
 import { pendingPaint, strokesFor, strokesOf, unpainted } from './latePaint.js'
 import { alreadyDrawn } from './sameAgain.js'
 import { sendSheet } from './sheetUpload.js'
@@ -7,6 +7,27 @@ import { sendSheet } from './sheetUpload.js'
 const plain = Object3D.prototype
 
 export const pause = () => new Promise(resolve => setTimeout(resolve, 10))
+
+// Give room builders first use of a wait for the graphics card. Any
+// remaining time can go to the ground, a few milliseconds at a time.
+// Keep the iterator between waits, without draining it at the end.
+export async function meanwhile(wait, later, rest, ground, pause = breathe) {
+  let waiting = true
+  const over = () => { waiting = false }
+  wait.then(over, over)
+  for (const make of later) for (const _ of make.ahead()) {
+    await rest()
+    if (!waiting) return wait
+  }
+  if (ground) {
+    await Promise.resolve()
+    function* spare() {
+      while (waiting && !ground.next().done) yield
+    }
+    await inTurns(spare(), pause, 4)
+  }
+  return wait
+}
 
 // Programs are compiled side by side in the background. Asking for a result
 // too early holds up the page, so do it only when they are finished.

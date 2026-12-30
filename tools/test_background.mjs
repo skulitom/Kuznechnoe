@@ -33,7 +33,7 @@ import { roadIndex } from '../src/roads.js'
 import { discard, quickSheets, sendSheet, upend } from '../src/sheetUpload.js'
 import { gridFaces, roomsAlong } from '../src/stretches.js'
 import { channels } from '../src/streams.js'
-import { drawn, measureStreet } from '../src/warmUp.js'
+import { drawn, meanwhile, measureStreet } from '../src/warmUp.js'
 import { outcropStones } from '../src/outcropStones.js'
 import { oldGroves } from '../src/oldTrees.js'
 import { ridgeDetails } from '../src/ridges.js'
@@ -509,6 +509,32 @@ test('a frame started during a context loss still yields without creating an inv
   assert.deepEqual(calls, ['yield'])
   await drawn(gl, 1000, () => calls.push('fresh'))
   assert.deepEqual(calls, ['yield', 'mark', 'fresh', 'wait', 'delete'])
+})
+
+test('the ground gets spare loading time after the rooms, and resumes at the next wait', async t => {
+  let time = 0
+  t.mock.method(performance, 'now', () => time)
+  const events = []
+  const room = { *ahead() { events.push('room'); yield } }
+  function* plots() {
+    for (let i = 0; i < 10; i++) {
+      events.push(i)
+      time += 2
+      yield
+    }
+  }
+  const ground = plots(), rest = async () => { events.push('rest') }
+  for (const result of [true, false]) {
+    const wait = Promise.withResolvers()
+    const ready = await meanwhile(wait.promise, result ? [room] : [], rest, ground, async () => wait.resolve(result))
+    assert.equal(ready, result)
+    assert.deepEqual(events.splice(0), result ? ['room', 'rest', 0, 1] : [2, 3])
+  }
+  await meanwhile(Promise.resolve(), [], rest, ground)
+  await assert.rejects(meanwhile(Promise.reject(new Error('lost')), [], rest, ground), /lost/)
+  assert.deepEqual(events, [])
+  assert.equal(ground.next().done, false)
+  assert.deepEqual(events, [4])
 })
 
 test('the opening walk measures nearby ground only while waiting for the graphics card', async () => {

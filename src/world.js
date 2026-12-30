@@ -48,6 +48,7 @@ import { sandPrintView } from './sandPrints.js'
 import { sandcastleView } from './sandcastleView.js'
 import { angelView } from './angelView.js'
 import { stepAhead, walkGround } from './stepAhead.js'
+import { places as landmarks } from './places.js'
 import { snowmanView } from './snowmanView.js'
 import { treeShade } from './treeShade.js'
 import { pondBlocks } from './pondPlan.js'
@@ -156,7 +157,7 @@ import { roadIndex } from './roads.js'
 import { approaches, routePlants } from './okunovka.js'
 import { landFiles, worldPictures } from './worldAssets.js'
 import { roomLamps } from './roomLamps.js'
-import { changePrograms, drawBehind, drawFirstRoom, drawLater, drawn, firstDraws, flatAtStart, largeFacades, lightsOf, measureStreet, nearestFirst, paintRoom, prepareFacades, queueRoomAtStart, roomAtStart, roomUploads, roomsAhead, sendBuffers, sized, stockAtStart, surfacesOf } from './warmUp.js'
+import { changePrograms, drawBehind, drawFirstRoom, drawLater, drawn, firstDraws, flatAtStart, largeFacades, lightsOf, meanwhile, measureStreet, nearestFirst, paintRoom, prepareFacades, queueRoomAtStart, roomAtStart, roomUploads, roomsAhead, sendBuffers, sized, stockAtStart, surfacesOf } from './warmUp.js'
 import { firstView, programQueue, visiblePrograms } from './programQueue.js'
 import { unpainted } from './latePaint.js'
 import { sightline } from './sightline.js'
@@ -1062,15 +1063,10 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     // Do not delay access or collisions for a speculative upload.
     if (preview) preview(room.surfaces)
   }) : null
-  async function meanwhile(wait) {
-    let waiting = true
-    const over = () => { waiting = false }
-    wait.then(over, over)
-    for (const make of later) for (const _ of make.ahead()) {
-      await rest()
-      if (!waiting) return wait
-    }
-    return wait
+  function* otherStreets(start) {
+    const doors = rooms.filter(make => make.at && make.sent).map(make => make.at.getWorldPosition(new T.Vector3()))
+    const stops = landmarks.map(({ walk: [x, z] }) => ({ x, z }))
+    yield* arrival.streets(start, forestPlants, doors, stops)
   }
   shelter(await ground.groves(), ...stand, landKind.cover, fromAbove)
   await progress.stage('lights')
@@ -1207,7 +1203,8 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     if (renderer.shadowMap.enabled) compileShadows(renderer, scene, sun, shadowed)
     // The desktop's hidden hand draws need the finished programs too.
     progress.prepare?.('surfaces')
-    await meanwhile(Promise.all([queue.begin(software || !coarse || firstRoom), painting?.dry()]))
+    const plots = start.mode === 'walk' && !coarse && (navigator.deviceMemory ?? 8) >= 8 && otherStreets(start)
+    await meanwhile(Promise.all([queue.begin(software || !coarse || firstRoom), painting?.dry()]), later, rest, plots)
     // Stopping a canvas worker can make the page wait for every queued
     // draw. All the ordered sheets are here, including the desktop rooms.
     // Retire the painters before submitting the opening views. Their
@@ -1240,7 +1237,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
       progress.prepare?.('bedroom')
       await inTurns(drawFirstRoom(renderer, scene, camera, samples), rest, 8)
       const measure = firstTurn && s.mode === 'walk' ? measureStreet(seen, s) : undefined
-      await drawn(gl, 20000, measure)
+      await meanwhile(drawn(gl, 20000, measure), later, rest, plots)
       if (warmDesktop) for (const room of indoors) room.warmed = true
     }
     performance.mark('loading-opening')
@@ -1384,7 +1381,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
       // directions before closing the program queue. The caller redraws
       // the bed at full size before removing the loading screen.
       if (firstRoom) drawBehind(renderer, scene, camera, lake.mirrors, true)
-      const missed = await meanwhile(queue.complete())
+      const missed = await meanwhile(queue.complete(), later, rest)
       // The first software draw uploads the scene. Finish it before
       // submitting the settled view, with any late textures and poses.
       if (frames) await frames.shown()
@@ -1395,7 +1392,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     // Wait for the opening view too. Keep later automatic paints out of its queue.
     async shown() {
       if (frames) await openingView(frames, renderer.info.memory)
-      else await meanwhile(drawn(gl, firstRoom || !coarse ? 60000 : 3000))
+      else await meanwhile(drawn(gl, firstRoom || !coarse ? 60000 : 3000), later, rest)
       firstRoom = false
     },
     frames,

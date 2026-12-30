@@ -96,16 +96,25 @@ export function stepAhead(find, square, budget = .6, clock = () => performance.n
   }
 }
 
+// The same plot can surround several doors. Measure it from the closest one.
+function nearby(centres, radius) {
+  const plots = new Map()
+  for (const { x, z } of centres) {
+    const [a, b] = plotOf(x, z)
+    for (let i = a - radius; i <= a + radius; i++) for (let j = b - radius; j <= b + radius; j++) {
+      const key = plotKey(i, j), gap = plotGap(i, j, x, z)
+      if (!plots.has(key) || gap < plots.get(key)[2]) plots.set(key, [i, j, gap])
+    }
+  }
+  return [...plots.values()].sort((a, b) => a[2] - b[2])
+}
+
 // The first walking frame asks for every patch of ground around the camera.
 // Do the nearest ones first while the player looks at a place or picks a start.
 export function walkGround(plan, radius, schedule, plants = () => []) {
   let destination, busy = false
-  function* grow({ x, z }, wanted = () => true) {
-    const [a, b] = plotOf(x, z), plots = []
-    for (let i = a - radius; i <= a + radius; i++) for (let j = b - radius; j <= b + radius; j++)
-      plots.push([i, j, plotGap(i, j, x, z)])
-    plots.sort((a, b) => a[2] - b[2])
-    for (const [i, j] of plots) {
+  function* grow(start, wanted = () => true) {
+    for (const [i, j] of nearby([start], radius)) {
       // Finish a started plot so that the plan can discard its generator.
       if (!wanted()) return
       while (!plan.further(i, j)) yield
@@ -114,6 +123,26 @@ export function walkGround(plan, radius, schedule, plants = () => []) {
       for (const _ of prepare(plants, plotKey(i, j))) {
         yield
         if (!wanted()) return
+      }
+    }
+  }
+  // A direct jump leaves no time for the usual approach on foot. During
+  // loading, use spare time for the entrances, then the map destinations.
+  // Finish the opening view first. The wood holds only one view of
+  // tentative plots. Leave the herbs separate until a visit as usual,
+  // and keep well within the field plan's 900 cached squares.
+  function* streets(start, wood, doors, stops, limit = 512) {
+    const seen = new Set()
+    for (const [places, reach] of [[[start], radius], [doors, 2], [stops, 1]]) {
+      for (const [i, j] of nearby(places, reach)) {
+        if (seen.size >= limit) return
+        const key = plotKey(i, j)
+        if (seen.has(key)) continue
+        seen.add(key)
+        while (!plan.further(i, j)) yield
+        while (!wood.further(key)) yield
+        wood.get(key)
+        yield
       }
     }
   }
@@ -133,5 +162,5 @@ export function walkGround(plan, radius, schedule, plants = () => []) {
     busy = true
     schedule(work())
   }
-  return { grow, expect, get destination() { return destination } }
+  return { grow, streets, expect, get destination() { return destination } }
 }
