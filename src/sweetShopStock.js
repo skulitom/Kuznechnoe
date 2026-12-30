@@ -119,7 +119,7 @@ function heap(kit, w, key, t, y, v, wide, long, slope = 0, rows = 3) {
             yaw, tilt + .22 * other, .16 * wobble)
         }
       }
-    }, { open: true })
+    }, { open: true, loose: true })
   }
 }
 

@@ -293,11 +293,11 @@ export function fitCounter(parts, sign, glass, upper, shop) {
         for (let l = 0; l < (upper ? 2 : 3); l++) {
           if (upper) toy(parts, shop, lorries[(k + i + j) % 5], x + (i - .5) * .46, y + .059, 5.15 + l * .35)
           else {
-            const kind = pastries[(j + k) % 4], u = x + (i - 2) * 0.18, d = 5.115 + l * 0.229, before = parts.mark()
-            bakedDisplay(parts, kind, u, y + .054, d, { angle: .055 * Math.sin(13 * i + 7 * l), baked: .91 + .045 * ((i + 2 * l) % 5) })
-            const pieces = parts.since(before)
+            const kind = pastries[(j + k) % 4], u = x + (i - 2) * 0.18, d = 5.115 + l * 0.229
             // The seller passes them over the counter.
-            shop.offer(kind, u, y + 0.05, d, [0.165, 0.095, 0.15], { open: true, arm: 2.6, take: gone => parts.hide(pieces, gone) })
+            offered({ ...parts, shop }, kind, [u, y + 0.05, d], [0.165, 0.095, 0.15],
+              () => bakedDisplay(parts, kind, u, y + .054, d, { angle: .055 * Math.sin(13 * i + 7 * l), baked: .91 + .045 * ((i + 2 * l) % 5) }),
+              { open: true, arm: 2.6 })
           }
         }
       if (!upper) sign(['cake', 'bun', 'pie', 'puff'][(j + k) % 4], x, y + 0.013, front - 0.033, 0.419, 0.094)
@@ -536,11 +536,10 @@ export function stockRoom(parts, sign, glass, upper, classics, shop) {
         continue
       } else {
         for (let k = 0; k < 8; k++) {
-          const u = x - 1.006 + k * .288, before = parts.mark()
+          const u = x - 1.006 + k * .288
           const kind = section ? 'darnitsky' : 'nareznoy'
-          standingLoaf(parts, kind, u, y + .024, j * 8 + k)
-          const pieces = parts.since(before)
-          shop.offer(kind, u, y + 0.03, 8.08, [0.24, 0.37, 0.3], { take: gone => parts.hide(pieces, gone) })
+          offered({ ...parts, shop }, kind, [u, y + 0.03, 8.08], [0.24, 0.37, 0.3],
+            () => standingLoaf(parts, kind, u, y + .024, j * 8 + k))
         }
         // Slatted bins with brass corner straps.
         box(x, y + .289, 8.235, 2.38, .095, .122, wood, 0, -.45)

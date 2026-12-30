@@ -1,10 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
+import { bakedDisplay } from '../src/loaves.js'
 import { batch } from '../src/shopBatch.js'
 import { drawnRooms } from '../src/rooms.js'
 import { surfaces } from '../src/surfaces.js'
-import { offered } from '../src/wares.js'
+import { aimedWare, offered, stall, takeWare } from '../src/wares.js'
 
 test('picking up a shelf model takes its print and shaped parts, leaving tickets and neighbours', () => {
   const room = new T.Group(), parts = batch(room), paper = new T.Texture(), cloth = new T.Texture()
@@ -45,6 +46,43 @@ test('picking up a shelf model takes its print and shaped parts, leaving tickets
   assert.deepEqual(solid.index.array, original[0].slice().fill(0, n))
   sales[1](false)
   assert.deepEqual([solid, labels, sheets].map(g => g.index.array), original)
+})
+
+test('at the Everest counter a visible pastry wins over the empty corner of the next bun', () => {
+  const room = new T.Group(), kit = { ...batch(room), shop: stall(room, 3.3) }
+  const pie = (kind, x, d) => offered(kit, kind, [x, 1.01, d], [.165, .095, .15],
+    () => bakedDisplay(kit, kind, x, 1, d), { open: true })
+  pie('vatrushka', 2.86, 8.8165)
+  pie('vatrushka', 3.16, 8.8165)
+  pie('bulochka', 3.16, 9.1455)
+  kit.finish()
+  const [back, front, bun] = kit.shop.goods
+  const aim = (x, y, d, target = back) => {
+    const dx = x - target.x, dz = -d - target.z
+    return aimedWare({ x, y, z: -d }, Math.atan2(dx, dz), Math.atan2(y - 1.022, Math.hypot(dx, dz)), 0)
+  }
+  assert.equal(aim(3.7164, 1.1, 9.3887)?.ware.id, back.id)
+  assert.equal(aim(5.16, 1.77, 8.8165)?.ware, back)
+  assert.equal(aim(5.16, 1.77, 8.8165, front)?.ware, front)
+  takeWare(aim(3.7164, 1.1, 9.3887))
+  assert.ok(back.gone && !front.gone && !bun.gone)
+})
+
+test('a biscuit hanging over a tilted tray is still the one under the pointer', () => {
+  const room = new T.Group()
+  room.position.x = 100
+  const kit = { ...batch(room), shop: stall(room) }, cube = new T.BoxGeometry()
+  offered(kit, 'kurabye', [0, 1, 1], [.18, .06, .14],
+    () => kit.shape(cube, 0, 1.01, 1, .16, .04, .14, 0xffffff, 0, -.3))
+  offered(kit, 'korovka', [0, .95, 1.2], [.18, .09, .14],
+    () => kit.shape(cube, 0, .995, 1.2, .16, .09, .14))
+  kit.finish()
+  room.updateMatrixWorld()
+  const eye = { x: 100, y: .99, z: 0 }
+  assert.equal(aimedWare(eye, 0, 0, 0)?.ware.id, 'kurabye')
+  const beside = { ...eye, x: 100.12, y: 1.02 }
+  assert.equal(aimedWare(beside, 0, 0, 0), undefined)
+  assert.equal(aimedWare(beside, 0, 0)?.ware.id, 'kurabye')
 })
 
 for (const when of ['while building', 'before measuring', 'before the first throw', 'after a throw']) {

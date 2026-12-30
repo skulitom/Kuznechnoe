@@ -8,12 +8,13 @@ const { abs, max, min, hypot, sin, cos } = Math
 const batch = 16, parallel = 1e-9
 
 // Whatever `lay` builds becomes one thing to buy.
-export function offered({ mark, since, hide, shop }, id, at, size, lay, more) {
+export function offered({ mark, since, hide, pickShape, shop }, id, at, size, lay, more) {
   const before = mark()
   lay()
   const pieces = since(before)
   const options = { ...more, take: gone => hide(pieces, gone) }
   if (options.pick) options.pick = options.pick.bind(null, pieces)
+  else if (pickShape) Object.assign(options, pickShape(pieces, options.loose))
   shop.offer(id, ...at, size, options)
 }
 
@@ -27,22 +28,22 @@ export function stall(parent, arm = 2.3) {
     // The middle of the base, the size and the turn. Whatever isn't for sale
     // still hides what is behind it. `take` puts the pack away or back, and
     // `refill` is how many seconds a machine needs to serve another. A
-    // round item can refine the box hit with its own surface distance.
-    offer(id, x, y, d, [w, h, l], { angle = 0, open = false, behind = false, price, take, refill, pick, arm: reach = shop.arm } = {}) {
+    // shaped item can refine the box hit with its own surface distance.
+    offer(id, x, y, d, [w, h, l], { angle = 0, open = false, behind = false, price, take, refill, pick, bounds, arm: reach = shop.arm } = {}) {
       const sold = isFood(id)
       if (!sold && behind) return
       // Packs tend to be added a shelf at a time. Bound consecutive groups
       // in that same order so exact ties and unsold packs still hide the next one.
       if (goods.length % batch === 0) shelves.push({ left: Infinity, right: -Infinity, back: Infinity, front: -Infinity })
       const shelf = shelves[shelves.length - 1], radius = (w + l) / 2
-      shelf.left = min(shelf.left, x - radius)
-      shelf.right = max(shelf.right, x + radius)
-      shelf.back = min(shelf.back, -d - radius)
-      shelf.front = max(shelf.front, -d + radius)
+      shelf.left = min(shelf.left, x - radius, bounds?.min.x ?? Infinity)
+      shelf.right = max(shelf.right, x + radius, bounds?.max.x ?? -Infinity)
+      shelf.back = min(shelf.back, -d - radius, bounds?.min.z ?? Infinity)
+      shelf.front = max(shelf.front, -d + radius, bounds?.max.z ?? -Infinity)
       shop.reach = max(shop.reach, reach)
       goods.push({
         id: sold ? id : null, price: sold ? price ?? food(id).price : 0, x, y: y + h / 2, z: -d,
-        w: w / 2, h: h / 2, l: l / 2, sin: sin(angle), cos: cos(angle), open, take, refill, reach, gone: false, pick,
+        w: w / 2, h: h / 2, l: l / 2, sin: sin(angle), cos: cos(angle), open, take, refill, reach, gone: false, pick, bounds,
       })
     },
     // Counters and backs of shelves that nobody can see through.
@@ -90,6 +91,7 @@ function meet(g, e, v) {
 }
 
 const eye = new T.Vector3(), look = new T.Vector3(), inverse = new T.Matrix4()
+const sight = new T.Ray(eye, look)
 // The pack in the line of sight, or the closest one beside it.
 export function aimedWare(from, yaw, pitch, slack = .035) {
   let best
@@ -121,15 +123,17 @@ export function aimedWare(from, yaw, pitch, slack = .035) {
         // Only from the side it faces.
         if (!g.open && x * g.sin + z * g.cos < 0) continue
         let { near, gap } = meet(g, eye, look)
-        if (near > g.reach) continue
-        if (g.pick && !gap && near < end) {
-          const at = g.pick(eye, look)
+        if (g.pick && (g.bounds || !gap && near < end)) {
+          const at = !g.bounds || sight.intersectsBox(g.bounds) ? g.pick(eye, look) : Infinity
           // An empty corner can still be a near miss, but cannot hide
           // a direct hit on another colour behind it.
-          if (at === Infinity) gap = Number.EPSILON
-          else if (at > g.reach) continue
-          else near = at
+          if (at === Infinity) gap ||= Number.EPSILON
+          else {
+            near = at
+            gap = 0
+          }
         }
+        if (near > g.reach) continue
         if (!gap && near < end) {
           end = near
           hit = g

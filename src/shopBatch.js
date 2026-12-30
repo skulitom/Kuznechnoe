@@ -37,6 +37,22 @@ export function batch(group, { sides = 10, ball = [9, 7] } = {}) {
     if (prints) printed.set(pieces, prints)
     return pieces
   }
+  function pickShape(pieces, loose) {
+    const part = printed.get(pieces)?.[0]
+    if (!pieces.length && part?.page === shapes.page) return shapes.target(part)
+    // Some handfuls are made of separate pieces. Enclose each piece in
+    // any rotation before testing the real surfaces of these few copies.
+    if (loose && pieces.length) {
+      const bounds = new T.Box3(), point = new T.Vector3()
+      for (const [k, i] of pieces) {
+        const [x, y, z, w, h, l] = lists[k][i]
+        const r = Math.hypot(w, h, l) * (lists[k] === cubes ? .5 : 1)
+        bounds.expandByPoint(point.set(x - r, y - r, z - r))
+        bounds.expandByPoint(point.set(x + r, y + r, z + r))
+      }
+      return { bounds, pick: hitPieces.bind(null, pieces) }
+    }
+  }
   function hide(pieces, gone) {
     if (pending) {
       if (gone) pending.add(pieces)
@@ -56,15 +72,17 @@ export function batch(group, { sides = 10, ball = [9, 7] } = {}) {
   function produce(x, y, d, w, h, l, color, tilt = 0, roll = 0) {
     fruit.push([x, y, -d, w, h, l, color, 0, tilt, roll])
   }
-  // After a shelf box passes the aim test, check just the round pieces
-  // of this item in shop coordinates, without casting through the whole batch.
-  let probe
-  function hitFruit(pieces, eye, look) {
-    const kind = lists.indexOf(fruit), mesh = meshes.get(kind)
-    if (!mesh) return Infinity
-    probe ??= new T.Mesh(mesh.geometry, mesh.material)
+  // Check one sale without casting through the whole batch. For balloons
+  // only the round body counts. Its string can hang over other goods.
+  const probes = []
+  const hitFruit = (pieces, eye, look) => hitPieces(pieces, eye, look, fruit)
+  function hitPieces(pieces, eye, look, only) {
     ray.set(eye, look)
-    for (const [k, i] of pieces) if (k === kind) {
+    for (const [k, i] of pieces) {
+      if (only && lists[k] !== only) continue
+      const mesh = meshes.get(k)
+      if (!mesh) continue
+      const probe = probes[k] ??= new T.Mesh(mesh.geometry, mesh.material)
       mesh.getMatrixAt(i, probe.matrixWorld)
       probe.raycast(ray, hits)
     }
@@ -215,7 +233,7 @@ export function batch(group, { sides = 10, ball = [9, 7] } = {}) {
     }
   }
   return {
-    box, cylinder, produce, shape: shapes.shape, hitFruit, panel, floorPanel, sheet, label, steps, finish: () => atOnce(steps()), mark, since, hide,
+    box, cylinder, produce, shape: shapes.shape, hitFruit, panel, floorPanel, sheet, label, steps, finish: () => atOnce(steps()), mark, since, hide, pickShape,
     get boxMesh() { return meshes.get(lists.indexOf(cubes)) },
   }
 }

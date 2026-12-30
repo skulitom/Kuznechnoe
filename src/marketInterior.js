@@ -26,7 +26,7 @@ import { marketSight } from './marketSight.js'
 import { groceryShelves } from './marketShelves.js'
 import { prepareClassics } from './classicPrint.js'
 import { bakedDisplay, loafSize } from './loaves.js'
-import { stall } from './wares.js'
+import { offered as offer, stall } from './wares.js'
 
 const white = 0xf4f4ed,
   charcoal = 0x37383a,
@@ -141,13 +141,7 @@ function* salesFloor(parent, surface, assets) {
   const { print, price, sign } = atlas
   const products = brandedStock(parent, atlas, assets)
   const shelves = groceryShelves(parent, surface, parts), shop = stall(parent)
-  // Whatever `lay` builds becomes one thing to buy.
-  function offered(id, at, size, lay, more) {
-    const before = parts.mark()
-    lay()
-    const pieces = parts.since(before)
-    shop.offer(id, ...at, size, { ...more, take: gone => parts.hide(pieces, gone) })
-  }
+  const offered = offer.bind(null, { ...parts, shop })
   const { chair, till, scan } = tillFurniture(parts, surface, atlas, hang, shelves.classics)
   yield
   // Draw the floor once including a soft skirt of occlusion around the

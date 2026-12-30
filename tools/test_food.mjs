@@ -111,6 +111,22 @@ const shops = {
 }
 const world = (shop, g) => new T.Vector3(g.x, g.y, g.z).applyMatrix4(shop.parent.matrixWorld)
 
+test('a crouching shopper buys the visible handful across the sloping sweet trays', () => {
+  const [shop] = shops.sweetShop.stalls
+  const aim = (x, z, u, y, v) => {
+    const eye = world(shop, { x, y: 1.1, z }), at = world(shop, { x: u, y, z: v })
+    const dx = eye.x - at.x, dz = eye.z - at.z
+    return aimedWare(eye, Math.atan2(dx, dz), Math.atan2(eye.y - at.y, Math.hypot(dx, dz)))?.ware
+  }
+  // Below the front lip, through a gap in the next pile, then across two
+  // handfuls of the same gingerbread. Only the back one is under the pointer.
+  assert.equal(aim(3.15527, -4.12493, 3.61813, .89665, -3.63201)?.id, 'pastila')
+  assert.equal(aim(3.07805, -3.9576, 3.94492, 1.00221, -3.39596)?.id, 'sushki')
+  const gingerbread = aim(9.2043, -4.9566, 10.00753, .87917, -5.90743)
+  assert.equal(gingerbread?.id, 'pryanik')
+  assert.ok(gingerbread.x > 10)
+})
+
 test('at Umka a player can retrieve a rocket from the toy shelf, but not through the shelf or the keeper', () => {
   const index = surfaces(shops.umka.scene)
   index.prepare(Infinity)
