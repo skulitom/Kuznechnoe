@@ -1,12 +1,14 @@
 import { between, carAt, carBlocks, carOutline, handsOn, ladder, lid, logHome, logLength, places, reach, readHeavy, sameGrip, writeHeavy } from './heavyPlan.js'
+import { pushLoads } from './loads.js'
 
 const { sin, cos, hypot, abs, max, min, PI } = Math
 const near = (p, x, z, r) => hypot(p.x - x, p.z - z) < r
 
 // Who has hold of what is part of everybody's pose. The host works out from it
 // where the car and the log end up, and tells the others.
-export function heavyPlay({ s, player, friends = () => [], slot = () => 0, guest = () => false, empty = () => {}, sound = () => {}, fires = () => [], feed = () => {}, reduced = false }) {
+export function heavyPlay({ s, player, friends = () => [], slot = () => 0, guest = () => false, empty = () => {}, sound = () => {}, fires = () => [], feed = () => {}, reduced = false, loads: street }) {
   const state = s.heavy = { log: { ...logHome, fire: 0 }, lift: [0, 0], car: 0, sway: 0, stone: 0, crew: 0 }
+  const loads = pushLoads({ s, player, friends, guest, sound, reduced, ...street })
   let beat = 0, carried = false, was = 0, told = 0, outline, landing
   s.hold = null
 
@@ -44,6 +46,7 @@ export function heavyPlay({ s, player, friends = () => [], slot = () => 0, guest
       const spot = place('log', 1.35)
       if (spot && ahead(state.log, .1)) return { act: 'log', at: { x: (spot.x + state.log.x) / 2, z: (spot.z + state.log.z) / 2 }, y: .15 }
     }
+    return loads.target()
   }
   // Any part of the log will do, so it can also come head first.
   function fireBy() {
@@ -63,6 +66,7 @@ export function heavyPlay({ s, player, friends = () => [], slot = () => 0, guest
   function use(job = target()) {
     if (!job) return
     const { act } = job
+    if (act === 'push') return !busy() && loads.use(job)
     if (act === 'release' || act === 'feed') release()
     else if (act === 'lower' || act === 'raise') s.ladderDown = act === 'lower'
     else if (act === 'climb') player.scale({ ...ladder.foot, dx: ladder.top.x - ladder.foot.x, dz: ladder.top.z - ladder.foot.z, yaw: ladder.yaw })
@@ -201,11 +205,11 @@ export function heavyPlay({ s, player, friends = () => [], slot = () => 0, guest
     if (log.fire && s.hold === 'log') s.hold = null
     // Burnt down. There is always another one where that came from.
     if (log.fire && !guest() && !fires().some(f => f.id === log.fire && f.wood > 1.5)) Object.assign(log, logHome, { fire: 0 })
-    return before !== JSON.stringify([state.lift, state.car, state.sway, state.stone, state.log, s.ladder])
+    return loads.step(dt) || before !== JSON.stringify([state.lift, state.car, state.sway, state.stone, state.log, s.ladder])
   }
 
   return {
-    target, use, steer, step, release, state,
+    target, use, steer, step, release, state, loads,
     blocks: (x, z) => carBlocks(state.car, x, z),
     outline(x, z) {
       if (outline?.go !== state.car) outline = { go: state.car, ...carOutline(state.car) }
@@ -217,7 +221,7 @@ export function heavyPlay({ s, player, friends = () => [], slot = () => 0, guest
         const low = player.snowGround(x, z)
         return [id, { x, y: low + from, z, a: PI / 2 - a, top: low + to, u, v, low }]
       }
-      return [at('car', carAt(state.car), .5, 1.5, 2.1, .85), at('log', state.log, .1, .34, logLength / 2, .15)]
+      return [at('car', carAt(state.car), .5, 1.5, 2.1, .85), at('log', state.log, .1, .34, logLength / 2, .15), ...loads.boxes]
     },
     hands: p => p.hold ? handsOn(p.hold, state, p).map(({ x, z, up }) => ({ x, y: player.snowGround(x, z) + up, z })) : null,
     row: () => writeHeavy(state),
@@ -237,6 +241,7 @@ export function heavyPlay({ s, player, friends = () => [], slot = () => 0, guest
     },
     // As on the first morning. The ladder is each player's own.
     fresh() {
+      loads.fresh()
       Object.assign(state.log, logHome, { fire: 0 })
       state.car = told = 0
       landing = null

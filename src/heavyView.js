@@ -2,6 +2,7 @@ import * as T from 'three'
 import { english } from './language.js'
 import { carAt, hinge, hutTop, ladder, lid, logHome, logLength, plank, tilt, vent } from './heavyPlan.js'
 import { trunk } from './hearthView.js'
+import { loadView } from './loadView.js'
 
 const { sin, cos, max, min, PI, hypot } = Math
 const chance = n => { const v = sin(n * 91.7 + 1.3) * 43758.5453; return v - Math.floor(v) }
@@ -113,6 +114,7 @@ function spread(length, width, ground, at, lift) {
 }
 
 export function heavyView(scene, ground, car) {
+  const showLoads = loadView(scene, ground)
   const plain = color => new T.MeshLambertMaterial({ color })
   const put = (parent, geometry, material, x = 0, y = 0, z = 0) => {
     const mesh = new T.Mesh(geometry, material)
@@ -179,8 +181,8 @@ export function heavyView(scene, ground, car) {
   scene.add(car)
   const right = new T.Vector3(), ahead = new T.Vector3(), up = new T.Vector3(), basis = new T.Matrix4()
   const log = put(scene, trunk(logLength, .15), new T.MeshLambertMaterial({ vertexColors: true }), logHome.x, base, logHome.z)
-  const from = new T.Vector3(), to = new T.Vector3(), middle = new T.Vector3(), across = new T.Vector3(1, 0, 0), spin = new T.Quaternion()
-  let language = english, go = 0, time, placed = false
+  const from = new T.Vector3(), to = new T.Vector3(), middle = new T.Vector3(), across = new T.Vector3(1, 0, 0), spin = new T.Quaternion(), axis = new T.Quaternion()
+  let language = english, go = 0, time, placed = false, roll = 0
   return (state, now, eye, unrolled = 0) => {
     const dt = min(.1, max(0, now - (time ?? now))), soft = k => placed ? 1 - Math.exp(-dt * k) : 1
     time = now
@@ -190,6 +192,7 @@ export function heavyView(scene, ground, car) {
       sign.redo()
     }
     const seen = (p, far) => !eye || hypot(p.x - eye.x, p.z - eye.z) < far
+    if (state.loads) showLoads(state.loads, seen)
     bench.visible = flue.visible = rolled.visible = seen(ladder, 170)
     for (let i = 0; i < rungs; i++) {
       const y = top - .1 - unrolled * (top - .1 - low) * i / (rungs - 1)
@@ -221,8 +224,12 @@ export function heavyView(scene, ground, car) {
       p.set(X, ground(X, Z) + .13 + lift[i], Z)
     }
     ahead.subVectors(to, from).normalize()
+    const oldX = log.position.x, oldZ = log.position.z
     log.position.lerp(middle.addVectors(from, to).multiplyScalar(.5), log.position.distanceTo(middle) > 3 ? 1 : soft(16))
-    log.quaternion.slerp(spin.setFromUnitVectors(across, ahead), soft(16))
+    // Bark rolls around the long axis only when both ends are on the ground.
+    if (lift[0] + lift[1] < .02) roll += ((log.position.z - oldZ) * cos(a) - (log.position.x - oldX) * sin(a)) / .15
+    log.quaternion.copy(axis.slerp(spin.setFromUnitVectors(across, ahead), soft(16)))
+    log.rotateX(roll)
     log.material.color.setScalar(fire ? .5 : 1)
     placed = true
   }

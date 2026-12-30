@@ -92,6 +92,15 @@ test('a new offer must still refer to the same object, even in a pile', () => {
   assert.ok(!sameOffer(drop, { ...drop, what: 'can' }))
 })
 
+test('a shove cannot transfer to another load or a two-person lift when the prompt changes', () => {
+  const push = id => ({ kind: 'heavy', at: spot, intent: 'push', subject: id, what: { act: 'push', id } })
+  const crate = push('crate0')
+  assert.equal(tappedOffer(crate, mark, tap), crate)
+  assert.ok(sameOffer(crate, push('crate0')))
+  assert.ok(!sameOffer(crate, push('crate1')))
+  assert.ok(!sameOffer(push('log'), { kind: 'heavy', at: spot, what: { act: 'log' } }))
+})
+
 test('a tap on a bicycle follows that frame, even when a different bike is left beside it', () => {
   const cycle = id => ({ kind: 'cycle', at: spot, what: { ...spot, id } })
   const blue = cycle(0)

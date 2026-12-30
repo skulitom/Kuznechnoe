@@ -1,0 +1,198 @@
+import { clearLine } from './clearLine.js'
+import { racks } from './cyclePlan.js'
+import { logLength } from './heavyPlan.js'
+import { loadHomes } from './loadPlan.js'
+import { openGround } from './outskirts.js'
+import { boxEdge, boxGap, boxOverlap } from './solid.js'
+
+const { sin, cos, abs, hypot, min, PI } = Math
+const cm = n => Math.round(n * 100) / 100
+const codes = new Map(loadHomes.map(home => [home.code, home.id]))
+const labels = {
+  crate: ['Подвинуть ящик', 'Push crate'], barrow: ['Толкнуть тачку', 'Push wheelbarrow'],
+  chair: ['Подвинуть стул', 'Push chair'], table: ['Подвинуть стол', 'Push table'],
+  tyre: ['Подвинуть шину', 'Push tyre'], barrel: ['Подвинуть бочку', 'Push barrel'],
+  drum: ['Катнуть бочку', 'Roll barrel'], log: ['Катнуть бревно', 'Roll log'],
+}
+
+export function pushLoads({ s, player, friends, guest, sound, reduced, send = () => {}, ask = () => false,
+  indoors = () => false, loose = () => {}, bikes = () => {} }) {
+  const level = (x, z) => player.stand?.(x, z).level ?? player.snowGround(x, z)
+  // Use the same axes and half-widths as the solid boxes for dropped items.
+  const box = ({ id, kind, x, z, width, depth, h, turn }) => {
+    const y = level(x, z)
+    return { id, kind, x, y, z, a: PI / 2 - turn, s: cos(turn), c: sin(turn), u: width / 2, v: depth / 2, low: y, top: y + h, h, solid: true }
+  }
+  const loads = s.heavy.loads = loadHomes.map(box), boxes = loads.map(b => [b.id, b])
+  const moving = new Map(), homes = new Map(loadHomes.map(p => [p.id, p]))
+  const log = () => box({ ...s.heavy.log, id: 'log', kind: 'log', width: logLength, depth: .3, h: .3, turn: s.heavy.log.a })
+  const freeLog = () => !s.heavy.log.fire && s.hold !== 'log' && !friends().some(p => p.hold === 'log')
+  const close = (b, p) => abs(b.x - p.x) < 3.6 && abs(b.z - p.z) < 3.6
+  function target(p = s) {
+    if (p.hold || p.tied || p.offer || p.target || p.fling < Infinity || p.seat || p.ride || p.cycle || p.seatYaw != null || p.climbing || p.swimming || p.wading || p.onShoulders ||
+        p.jump || p.jumping || p.hang || p.up || p.roof || p.busy === 'away' || p.pitch < -.38) return
+    let best, score = Infinity
+    function check(b) {
+      if (moving.has(b.id)) return
+      // Ends still offer the two-person lift. A shove rolls the middle.
+      if (b.id === 'log' && abs((b.x - p.x) * b.s + (b.z - p.z) * b.c) > .7) return
+      const gap = boxGap(b, p.x, p.z)
+      if (gap < .02 || gap > 1.35) return
+      const y = p === s ? player.surface(p.x, p.z) : p.y
+      if (abs(b.y - y) > .68) return
+      const at = boxEdge(b, p.x, p.z), dx = at.x - p.x, dz = at.z - p.z
+      const toward = (-dx * sin(p.yaw) - dz * cos(p.yaw)) / gap, distance = gap + 1 - toward
+      if (toward < .48 || distance >= score || !clearLine(player.wallAt, p, at, y + .94, b.y + b.h * .72)) return
+      score = distance
+      best = { act: 'push', id: b.id, kind: b.kind, label: labels[b.kind], at, y: b.h * .72 }
+    }
+    for (const b of loads) if (close(b, p)) check(b)
+    if (close(s.heavy.log, p) && freeLog()) check(log())
+    return best
+  }
+
+  function put(b, x, z) {
+    b.x = x
+    b.z = z
+    b.low = b.y = level(x, z)
+    b.top = b.y + b.h
+  }
+  function slide(b, x, z) {
+    const far = hypot(x - b.x, z - b.z)
+    moving.delete(b.id)
+    if (far < .001 || far > 1.05) return put(b, x, z)
+    sound(b.kind === 'barrel' || b.kind === 'barrow' ? 'clunk' : 'stoneSlide', b, .6)
+    if (reduced) return put(b, x, z)
+    moving.set(b.id, { b, x, z, fromX: b.x, fromZ: b.z, age: 0, duration: .2 + far * .23 })
+  }
+  function step(dt) {
+    if (!moving.size) return false
+    for (const m of moving.values()) {
+      const t = min(1, (m.age += dt) / m.duration), ease = t * t * (3 - 2 * t)
+      if (t < 1) put(m.b, m.fromX + (m.x - m.fromX) * ease, m.fromZ + (m.z - m.fromZ) * ease)
+      else {
+        put(m.b, m.x, m.z)
+        moving.delete(m.b.id)
+      }
+    }
+    return true
+  }
+
+  // Sweep the leading edges in short steps. Corners alone would pass
+  // through a gatepost, and the centre alone would miss a narrow ditch.
+  function landing(b, p) {
+    let dx = -sin(p.yaw), dz = -cos(p.yaw)
+    const along = dx * b.s + dz * b.c, across = dx * b.c - dz * b.s
+    let travel = .58
+    if (b.kind === 'log' || b.kind === 'drum' && abs(across) > .38) {
+      dx = Math.sign(across) * b.c
+      dz = -Math.sign(across) * b.s
+      travel = .88 * abs(across)
+    } else if (b.kind === 'barrow') travel = .48 + .55 * abs(along)
+    else if (b.kind === 'crate') travel = b.u > 1 ? .36 : .52
+    const edges = []
+    const line = (u, v, endU, endV) => {
+      const n = Math.ceil(hypot(endU - u, endV - v) / .17)
+      for (let i = 0; i <= n; i++) {
+        const U = u + (endU - u) * i / n, V = v + (endV - v) * i / n
+        edges.push([b.s * U + b.c * V, b.c * U - b.s * V])
+      }
+    }
+    if (abs(dx * b.s + dz * b.c) > .001) line(Math.sign(along) * b.u, -b.v, Math.sign(along) * b.u, b.v)
+    if (abs(across) > .001) line(-b.u, Math.sign(across) * b.v, b.u, Math.sign(across) * b.v)
+    const people = [s, ...friends().map(q => q.told ?? q)].filter(q => q !== p && close(b, q))
+    const fleet = bikes(), status = fleet?.status(), cycles = []
+    function bicycle(q) {
+      if (!q || !close(b, q)) return
+      const yaw = q.seatYaw ?? q.yaw
+      cycles.push({ x: q.x, z: q.z, s: sin(yaw), c: cos(yaw), u: .93, v: .31 })
+    }
+    if (fleet) {
+      for (const [id, [x, z, turn]] of racks.entries()) {
+        if (!fleet.occupied?.(id) && !fleet.left?.(id)) bicycle({ x, z, yaw: PI / 2 - turn })
+      }
+      for (const q of status.parked) bicycle(q)
+      bicycle(status.riding)
+      for (const q of people) if (q.cycle) bicycle(q)
+    }
+    const nearby = loads.filter(q => q !== b && close(b, q))
+    if (b.id !== 'log' && close(b, s.heavy.log)) nearby.push(log())
+    for (const m of moving.values()) if (close(b, m.b)) nearby.push({ ...m.b, x: m.x, z: m.z })
+    const solid = loose()
+    const spot = { ...b }
+    const clear = ([u, v]) => {
+      const x = spot.x + u, z = spot.z + v
+      return openGround(x, z) && !indoors(x, z) && !player.waterAt?.(x, z) && abs(player.snowGround(x, z) - spot.y) < .21 &&
+        !player.wallAt(x, spot.y + .14, z) && !player.wallAt(x, spot.top - .06, z)
+    }
+    let last
+    for (let i = 1, n = Math.ceil(travel / .05); i <= n; i++) {
+      const x = cm(b.x + dx * travel * i / n), z = cm(b.z + dz * travel * i / n), y = spot.y
+      put(spot, x, z)
+      if (abs(spot.y - y) > .17 || player.waterAt?.(x, z) || !edges.every(clear) ||
+          nearby.some(q => boxOverlap(spot, q)) || solid?.obstructs(spot) ||
+          people.some(q => boxGap(spot, q.x, q.z) < .27) || cycles.some(q => boxOverlap(spot, q))) break
+      last = { x, z }
+    }
+    return last && hypot(last.x - b.x, last.z - b.z) >= .08 ? last : undefined
+  }
+  // A snapshot contains destinations, so even a join halfway through a
+  // push converges without sending a stream of intermediate positions.
+  // Numeric codes and integer centimetres keep the entire town within
+  // walkParty's 440 character packet, including the "home loads " prefix.
+  const row = () => JSON.stringify(loads.flatMap(b => {
+    const { x, z } = moving.get(b.id) ?? b, home = homes.get(b.id)
+    return x === home.x && z === home.z ? [] : [[home.code, Math.round(x * 100), Math.round(z * 100)]]
+  }))
+  // Include the old centre to reject a second request for the same push.
+  // Only the host calculates and commits a destination.
+  const request = b => [b.id, cm(b.x), cm(b.z)].join(' ')
+  function use(job, p = s, expected) {
+    if (typeof job?.id !== 'string' || target(p)?.id !== job.id) return false
+    const b = job.id === 'log' ? log() : loads.find(q => q.id === job.id)
+    if (expected !== undefined && expected !== request(b)) return false
+    const at = landing(b, p)
+    if (!at) return false
+    if (guest()) return ask(request(b))
+    if (b.id === 'log') {
+      // Already part of the shared car/log state. Never create a second log.
+      Object.assign(s.heavy.log, at)
+      sound('logDrop', b, .5)
+    } else {
+      slide(b, at.x, at.z)
+      send(row())
+    }
+    return true
+  }
+  function requested(text, pose) {
+    if (guest() || typeof text !== 'string' || text.length > 48 || !pose || ![pose.x, pose.y, pose.z, pose.yaw].every(Number.isFinite)) return false
+    return use({ id: text.split(' ', 1)[0] }, pose, text)
+  }
+  function match(text) {
+    if (typeof text !== 'string' || text.length > 429) return false
+    let rows
+    try { rows = JSON.parse(text) } catch { return false }
+    if (!Array.isArray(rows) || rows.length > loads.length) return false
+    const changes = new Map()
+    for (const entry of rows) {
+      if (!Array.isArray(entry) || entry.length !== 3 || !entry.every(Number.isInteger)) return false
+      const id = codes.get(entry[0]), x = entry[1] / 100, z = entry[2] / 100
+      if (!id || changes.has(id) || !openGround(x, z) || indoors(x, z) || player.waterAt?.(x, z)) return false
+      changes.set(id, { x, z })
+    }
+    for (const b of loads) {
+      const to = changes.get(b.id) ?? homes.get(b.id), was = moving.get(b.id) ?? b
+      if (was.x !== to.x || was.z !== to.z) slide(b, to.x, to.z)
+    }
+    return true
+  }
+  function fresh() {
+    moving.clear()
+    for (const b of loads) put(b, homes.get(b.id).x, homes.get(b.id).z)
+  }
+  return {
+    target, use, step, row, requested, match, fresh, boxes,
+    blocks: (x, z) => loads.some(b => abs(x - b.x) < 2 && abs(z - b.z) < 2 && boxGap(b, x, z) < .25),
+    status: () => loads.map(({ id, kind, x, y, z }) => ({ id, kind, x, y, z, moving: moving.has(id) })),
+  }
+}

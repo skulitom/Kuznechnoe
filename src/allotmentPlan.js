@@ -1,5 +1,9 @@
 import roofs from './allotments.json' with { type: 'json' }
 
+// The timber stores have a different doorway from the pale masonry lock-ups.
+const paints = [0xad4133, 0x188e90, 0x7c6a66, null, 0x147f82]
+export const garagePaint = ({ w, d, i }) => w >= 3.28 && d >= 2.42 && i % 3 !== 0 ? paints[i % 5] : null
+
 // Microsoft Global ML Building Footprints, registered to local OSM
 // controls by tools/allotments.py. Estimate glazed roofs from aspect
 // ratio and the rows of pale tunnel roofs on the allotments.

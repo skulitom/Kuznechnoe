@@ -10,7 +10,7 @@ import { entry as groceryEntry } from './gastronomPlan.js'
 import { roofSnow } from './roofSnow.js'
 import {
   hotel, hotelPath, hotelStep, hotelTrees, serviceHouse, serviceTrees, vergePost,
-  annex, attic, beds, cornerShops, cornerTrees, crates, drive, everest, everestDoor, everestRoof, everestWindows, fieldWall, fruitTrees,
+  annex, attic, beds, cornerShops, cornerTrees, drive, everest, everestDoor, everestRoof, everestWindows, fieldWall, fruitTrees,
   greenhouses, grocery, groceryDoor, groceryWindows, kerbBlocks, manholes, onCorner, outside, pavingLift, poles,
   porches, slabs, veranda, woodpile, workshop, workshopCanopy, workshopDoor, workshopRoof, workshopWindows, yard,
 } from './tsentralnayaPlan.js'
@@ -884,7 +884,6 @@ function grounds({ frame, H, rod, cable, solid, plants, petals, asphalt, art, ra
     }
     rod(spot(-32.8, -197, 0).local(0, 0.7, 0), spot(-29.2, -195.5, 0).local(0, 0.72, 0), 0.03, 0x8d8a80)
   }
-  for (const [x, z, w, d, h, a] of crates) crate(spot(x, z, a), 0, 0, w, h, d, 0, tiles.ply)
   for (const [x, z, w, d, h, a] of kerbBlocks) spot(x, z, a).box(0, h / 2 - 0.1, 0, w, h + 0.2, d, 0xa9a398)
   for (const [x, z, w, d, a] of slabs) spot(x, z, a).box(0, 0.06, 0, w, 0.28, d, 0xa6a094)
   {
@@ -910,28 +909,7 @@ function grounds({ frame, H, rod, cable, solid, plants, petals, asphalt, art, ra
     const t = k / 4, x = -37.7 - 1.5 * t, z = -185.9 - 1.1 * t
     spot(x, z, 0.72).box(0, 0.02 + 0.03 * k, 0, 1.25, 0.24, 0.4, pick([0x9b958a, 0x8b857a, 0xa59f93]))
   }
-  // Garden clutter seen over the fence: chair, table, barrow, barrel, tyres.
-  {
-    const chair = spot(-3.4, -209.9, 0.7), white = 0xe8eaea
-    chair.box(0, 0.42, 0, 0.44, 0.04, 0.44, white)
-    chair.box(0, 0.68, -0.2, 0.44, 0.5, 0.04, white)
-    for (const u of [-0.19, 0.19]) for (const w of [-0.19, 0.19]) rod(chair.local(u, 0, w), chair.local(u, 0.42, w), 0.02, white)
-    const table = spot(-2.4, -211.2, 0.6)
-    table.box(0, 0.66, 0, 1, 0.05, 0.7, 0xe3e6e8)
-    table.box(0, 0.5, 0.35, 1, 0.3, 0.02, 0xd8dcdf)
-    table.box(0, 0.33, 0, 0.7, 0.62, 0.4, 0x6f6a62)
-    const barrow = spot(0.4, -210.4, 1.1)
-    barrow.box(0, 0.44, 0, 0.72, 0.26, 0.55, 0x7c4b35)
-    for (const w of [-0.24, 0.24]) rod(barrow.local(-0.2, 0.32, w), barrow.local(1, 0.62, w), 0.02, 0x54595b)
-    for (const w of [-0.2, 0.2]) rod(barrow.on(0.25, -0.02, w), barrow.local(0.25, 0.32, w), 0.018, 0x54595b)
-    rod(barrow.on(-0.42, 0.17, -0.04), barrow.on(-0.42, 0.17, 0.04), 0.18, 0x2a2b2c)
-    const barrel = spot(0.3, -207.6, 0.5)
-    rod(barrel.on(-0.5, 0.26, 0), barrel.on(0.5, 0.26, 0), 0.29, 0x7d4630)
-    for (const [x, z] of [[-6.2, -205.6], [-5.5, -205.1], [-8.9, -207.1]]) {
-      const f = spot(x, z)
-      for (let i = 0; i < 10; i++) rod(f.local(0.28 * cos(i * PI / 5), 0.09, 0.28 * sin(i * PI / 5)), f.local(0.28 * cos((i + 1) * PI / 5), 0.09, 0.28 * sin((i + 1) * PI / 5)), 0.09, 0x2a2b2c)
-    }
-  }
+  // The garden furniture and the two crates are drawn separately in loadView.
   // Utility poles. One by 3А carries yellow notices.
   for (const [i, [x, z, h]] of poles.entries()) {
     const f = spot(x, z, workshop.a), top = f.local(0.05, h, 0)

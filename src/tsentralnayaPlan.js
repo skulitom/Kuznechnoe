@@ -300,13 +300,13 @@ export function vergeObstacles(id) {
   return rings
 }
 
-export function cornerObstacles() {
+export function cornerObstacles(movingCrates = false) {
   return [
     // Both shops can be walked into and answer for their own walls.
     ...footprints.slice(0, -2).map(ring => ({ ring })),
     ...greenhouses.map(([x, z, length, width, , a]) => ({ ring: block(x, z, length, width, a) })),
     { ring: block(woodpile[0], woodpile[1], woodpile[2], woodpile[3], woodpile[4]), height: 1.2 },
-    ...crates.map(([x, z, w, d, h, a]) => ({ ring: block(x, z, w, d, a), height: h })),
+    ...(movingCrates ? [] : crates).map(([x, z, w, d, h, a]) => ({ ring: block(x, z, w, d, a), height: h })),
     ...kerbBlocks.map(([x, z, w, d, h, a]) => ({ ring: block(x, z, w, d, a), height: h })),
   ]
 }

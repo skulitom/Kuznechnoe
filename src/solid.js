@@ -43,6 +43,8 @@ function out(a, b) {
   }
   return { nx, nz, far: best }
 }
+export { away as boxGap, edge as boxEdge, out as boxOverlap }
+
 // Heights come in whole millimetres and places in centimetres. What lies on a car or a cushion can
 // be a little lower than its highest place.
 const hair = .006, brim = .012
@@ -150,6 +152,14 @@ export function solidThings() {
       for (const b of near(x, z)) if (!b.base && !b.round && b.top <= below && b.top > y && away(b, x, z) <= 0) y = b.top
       return y
     },
+    // A large object being pushed must clear even a small item between its corners.
+    obstructs(b) {
+      for (const o of boxes.values()) {
+        if (o.id === b.id || abs(o.x - b.x) > b.u + b.v + o.u + o.v || abs(o.z - b.z) > b.u + b.v + o.u + o.v) continue
+        if ((o.base || lies(o)) && o.y + lift(o) < b.top - .01 && o.top + lift(o) > b.y + .01 && out(b, o)) return true
+      }
+      return false
+    },
     // Whether a point is inside something.
     inside: (x, y, z) => near(x, z).some(b => !b.base && y > b.y && y < b.top - .02 && away(b, x, z) < .03),
     // The one that a thing lies on.
@@ -244,6 +254,8 @@ function through(b, x, y, z, dx, dy, dz) {
 export function movables({ s, lying, heavy, fort, snowmen }) {
   let ticks = 0, was = false, last
   return {
+    loads: !!heavy,
+    loadAt: (x, z) => heavy?.()?.loads?.blocks(x, z),
     // Changes when the feet have to look again at what carries them.
     get changes() {
       const ball = snowmen()?.footing(s.x, s.z, Infinity) > none

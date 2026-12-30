@@ -1,7 +1,7 @@
 import { novBuildings, novSheds, byYard } from './novYards.js'
 import { onBackyard } from './backyardPlan.js'
 import { pondHuts, pondFences, pondTrails, pondBeds } from './forestPondPlan.js'
-import { gardens, gardenEdges, panelHeight, inGarden, site, pathBounds, plotPaths } from './allotmentPlan.js'
+import { garagePaint, gardens, gardenEdges, panelHeight, inGarden, site, pathBounds, plotPaths } from './allotmentPlan.js'
 import { paving } from './paving.js'
 import { Color } from 'three'
 import { hut, pondGardens } from './pondGardens.js'
@@ -216,8 +216,8 @@ export function allotments({
     }
     if (g.lean) {
       // Retain timber stores between low, pale masonry lock-ups.
-      const paint = [0xad4133, 0x188e90, 0x7c6a66, null, 0x147f82][i % 5]
-      const masonry = w >= 3.28 && d >= 2.42 && i % 3 !== 0 && paint !== null
+      const paint = garagePaint(g)
+      const masonry = paint !== null
       const walls = masonry ? stone : wood
       const tile = masonry ? 4.68 : 2.38
       const tint = masonry ? (i % 2 ? 0xe2dfd5 : 0xe9e6d9) : colour
@@ -277,15 +277,8 @@ export function allotments({
               rod(on(s * end, t, v), on(s * (end + 0.009), t, v), 0.069, 0xb1885b)
           }
         laid(0, 0.845, -r - 0.193, length - 0.596, 0.055, 0.48, 0x53483e)
-      } else if (i % 3 === 1) {
-        const x = l - 0.33,
-          v = r + 0.31
-        const y0 = H(...point(x, v)) - y
-        const barrel = (t) => p(x, y0 + t, v)
-        rod(barrel(-0.05), barrel(0.82), 0.261, i % 2 ? 0x476464 : 0x724337)
-        for (const h of [0.05, 0.29, 0.57, 0.82]) rod(barrel(h - 0.02), barrel(h + 0.02), 0.275, 0x4b443c)
-        rod(barrel(0.816), barrel(0.847), 0.239, 0x2d3431)
       }
+      // The water barrels at these timber sheds can be pushed (loads.js).
       const u = -l * 0.414
       shedDoor(doorFrame(u, r), garageBatches, 1.082, 1.95, paints[(i + 3) % paints.length], i, true)
       if (w > 3.35) {

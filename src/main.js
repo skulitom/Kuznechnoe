@@ -2644,7 +2644,10 @@ const providers = [
   () => s.food === rodId && fishing?.line.stage === 'caught' && fishing.fishOffer(0, meals.hasRoom),
   () => {
     const what = heavy?.target()
-    return what && { kind: 'heavy', what, off: what.at ? offBy({ ...what.at, y: player.snowGround(what.at.x, what.at.z) + what.y }) * .5 : 0 }
+    if (!what) return
+    const at = what.at && { ...what.at, y: player.snowGround(what.at.x, what.at.z) + what.y }
+    return { kind: 'heavy', what, off: at ? offBy(at) * .5 : 0,
+      ...(what.act === 'push' && { at, intent: 'push', subject: what.id }) }
   },
   () => {
     const id = pickupTarget(), item = id && friends.drops.get(id)
@@ -3576,7 +3579,14 @@ function interact(expected, picked) {
     syncJump()
   }
   else if (kind === 'rope') useRope(what)
-  else if (kind === 'heavy') heavy.use(what)
+  else if (kind === 'heavy') {
+    const moved = heavy.use(what)
+    if (what.act === 'push') {
+      if (moved) reachOut()
+      else tell(tr('Путь загорожен', 'The way is blocked'), 1400)
+      prompt.clear()
+    }
+  }
   else if (kind === 'railway') stationDesk(what)
   else if (kind === 'slip' || kind === 'claim' || kind === 'tune') {
     if (!claimInReach(kind, what)) return
@@ -4146,7 +4156,7 @@ function syncDoor() {
     const name = tr('Насыпать семечек', 'Scatter seeds')
     showOffer(name, Bird, { pose: 'seeds' })
   } else if (load) {
-    const name = {
+    const name = load.act === 'push' ? tr(...load.label) : {
       release: tr('Отпустить', 'Let go'), feed: tr('Положить в костёр', 'Lay it on the fire'), log: tr('Поднять за конец', 'Lift one end'),
       car: tr('Толкать', 'Push'), stone: tr('Приподнять камень', 'Lift the stone'), climb: tr('Подняться', 'Climb up'),
       lower: tr('Спустить лестницу', 'Let the ladder down'), raise: tr('Убрать лестницу', 'Pull the ladder up'),
@@ -6102,6 +6112,7 @@ async function start(resumeView, intent, lobby) {
       if (what === 'flush') tip('hands', [Hand, Droplets], tr('А руки помыть?', 'Now wash your hands'))
     } })
   heavy = heavyPlay({ s, player, reduced, friends: company, slot: mySlot, guest,
+    loads: { ...homeMessages('loads'), indoors, bikes: () => cycling, loose: () => tosses?.solid },
     empty: () => putInHand(null), sound: ambience.forage, fires: campfire.around, feed: campfire.feed })
   const groundAt = (x, z, stand = player.stand(x, z)) => underfoot({ x, z, season: s.season }, false, stand)
   player.groundAt = groundAt
@@ -6372,7 +6383,7 @@ async function start(resumeView, intent, lobby) {
     summits: () => summits,
     walked: () => mapper,
     tea: () => tea,
-    home: () => ({ tape: music, sofa: fort, water: plumbing, household: fixtures, furniture, snow: snowmen, bikes: cycling, castles, baskets, ...(grandma && { grandma }) }),
+    home: () => ({ tape: music, sofa: fort, water: plumbing, household: fixtures, furniture, snow: snowmen, bikes: cycling, loads: heavy.loads, castles, baskets, ...(grandma && { grandma }) }),
     onThing(thing) {
       if (thing.k === 'burs' && !thing.legs) wild.settled(thing.s)
       if (thing.legs && thing.by !== friends.slot && !document.hidden) ambience.forage('toss', along(thing, 0, {}))
@@ -6897,6 +6908,7 @@ async function start(resumeView, intent, lobby) {
         following: finder.current(),
         sledding: sledding.status(),
         cycling: cycling.status(),
+        loads: heavy.loads.status(),
         playground: playground.status(),
         sandcastles: castles.status(),
         baskets: baskets.rings.map(r => baskets.score(r.id)),

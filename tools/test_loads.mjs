@@ -1,0 +1,176 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { Scene } from 'three'
+import { heavyPlay } from '../src/heavy.js'
+import { logHome } from '../src/heavyPlan.js'
+import { loadHomes } from '../src/loadPlan.js'
+import { loadView } from '../src/loadView.js'
+import { movables } from '../src/solid.js'
+import { tossPlay } from '../src/toss.js'
+import { readHeights, readTown } from './townData.mjs'
+import { gradeTsentralnaya } from '../src/tsentralnayaPlan.js'
+import { sampler } from '../src/paving.js'
+import { walker } from '../src/walk.js'
+import { indoors } from '../src/ambience.js'
+
+const { cos, sin, hypot, PI } = Math
+const barrow = loadHomes.find(b => b.id === 'shopBarrow')
+const along = (p, b = barrow) => (p.x - b.x) * cos(b.turn) + (p.z - b.z) * sin(b.turn)
+function beside(b, side = 0) {
+  const a = b.turn + side * PI / 2, d = .76 + (side % 2 ? b.depth : b.width) / 2
+  return { x: b.x + d * cos(a), z: b.z + d * sin(a), yaw: PI / 2 - a, pitch: .65 }
+}
+function game({ town = false, reduced = true, friends = () => [], guest = false, ...messages } = {}) {
+  const s = { mode: 'walk', ...beside(barrow), season: 1, jump: 0, crouch: 0 }
+  let heavy, toss, player
+  if (town) {
+    const raw = readHeights()
+    gradeTsentralnaya(raw)
+    const H = sampler(raw), movable = movables({ s, heavy: () => heavy, lying: () => toss?.solid, snowmen: () => {}, fort: () => {} })
+    player = walker(readTown(), s, true, H, H, [], undefined, { movable, blocked: (x, z, drawn) => !drawn && heavy?.blocks(x, z) })
+  } else player = { wallAt: () => false, surface: () => 0, snowGround: () => 0 }
+  heavy = heavyPlay({ s, player, reduced, guest: () => guest, friends, loads: { indoors, loose: () => toss?.solid, ...messages } })
+  toss = tossPlay({ s, player, drops: () => new Map(), bases: () => heavy.boxes() })
+  toss.step(0)
+  const step = dt => { heavy.step(dt); toss.step(dt) }
+  const here = (id = barrow.id) => heavy.loads.status().find(q => q.id === id)
+  return { s, player, heavy, loads: heavy.loads, here, step, solid: toss.solid }
+}
+
+test('the wheel follows the smooth push and its solid support leaves the old footprint', () => {
+  const { s, heavy, loads, step, here, solid } = game({ reduced: false })
+  const scene = new Scene(), show = loadView(scene, () => 0)
+  show(s.heavy.loads, () => true)
+  assert.equal(scene.children.length, loadHomes.length)
+  const root = scene.children[loadHomes.indexOf(barrow)], wheel = root.children[1]
+  const job = heavy.target()
+  assert.equal(job.id, barrow.id)
+  assert.equal(job.kind, 'barrow')
+  assert.equal(job.label[1], 'Push wheelbarrow')
+  assert.equal(solid.footing(barrow.x, barrow.z, 1), barrow.h)
+  assert.equal(heavy.use(job), true)
+  const sent = loads.row()
+  step(.2)
+  assert.ok(here().moving && along(here()) < -.2 && along(here()) > -.8)
+  assert.equal(heavy.use(job), false, 'no second shove in flight')
+  show(s.heavy.loads, () => true)
+  assert.ok(wheel.rotation.z > 1)
+  assert.equal(root.position.x, solid.get(job.id).x)
+  step(.4)
+  assert.ok(!here().moving && along(here()) < -1)
+  assert.equal(loads.row(), sent)
+  assert.equal(solid.footing(barrow.x, barrow.z, 1), -Infinity)
+  assert.equal(solid.footing(here().x, here().z, 1), barrow.h)
+  Object.assign(s, beside({ ...barrow, ...here() }))
+  assert.ok(heavy.use())
+  step(1)
+  assert.ok(along(here()) < -2)
+  heavy.fresh()
+  step(0)
+  assert.equal(loads.row(), '[]')
+  assert.equal(solid.get(job.id).x, barrow.x)
+})
+
+test('a push stops at a thin fence and cannot go through a person, bike, loose item, water, wall or drop', () => {
+  const people = [], parked = []
+  const { player, heavy, here, solid, loads } = game({ friends: () => people, bikes: () => ({ status: () => ({ parked }) }) })
+  player.wallAt = (x, y, z) => Math.abs(along({ x, z }) + 1.23) < .03
+  assert.ok(heavy.use())
+  assert.ok(along(here()) < -.33 && along(here()) > -.43)
+  heavy.fresh()
+  player.wallAt = (x, y, z) => Math.abs(along({ x, z }) - 1) < .03
+  assert.equal(heavy.target(), undefined, 'no reaching through the fence')
+  player.wallAt = () => false
+  const inFront = d => ({ x: barrow.x - cos(barrow.turn) * d, z: barrow.z - sin(barrow.turn) * d, y: 0, yaw: PI / 2 - barrow.turn })
+  people.push(inFront(1.1))
+  assert.equal(heavy.use(), false)
+  people.pop()
+  parked.push(inFront(1.63))
+  assert.equal(heavy.use(), false)
+  parked.pop()
+  solid.add(35, { ...inFront(.89), s: 1, c: 0, u: .06, v: .06, top: .12 })
+  assert.equal(heavy.use(), false)
+  solid.remove(35)
+  player.waterAt = (x, z) => along({ x, z }) < -.82 ? { depth: 1 } : null
+  assert.equal(heavy.use(), false)
+  player.waterAt = () => null
+  player.snowGround = (x, z) => along({ x, z }) < -.82 ? -2 : 0
+  assert.equal(heavy.use(), false)
+  assert.equal(loads.row(), '[]')
+})
+
+test('the host validates the player and the old spot, late arrivals share the same destination', () => {
+  let ask, sent
+  const a = game({ send: row => { sent = row } })
+  const b = game({ guest: true, ask: text => { ask = text; return true } })
+  const pose = { ...beside(barrow), y: 0 }
+  assert.ok(b.heavy.use())
+  assert.equal(b.loads.row(), '[]')
+  assert.equal(b.loads.requested(ask, pose), false)
+  for (const extra of [{ x: 0 }, { y: 30 }, { yaw: pose.yaw + PI }, { jumping: true }, { seatYaw: 0 }, { hold: 'log' }, { busy: 'away' }])
+    assert.equal(a.loads.requested(ask, { ...pose, ...extra }), false)
+  assert.equal(a.loads.requested(ask + ' 5', pose), false)
+  assert.ok(a.loads.requested(ask, pose))
+  assert.equal(a.loads.requested(ask, pose), false)
+  assert.ok(b.loads.match(sent))
+  const late = game({ guest: true })
+  assert.ok(late.loads.match(sent))
+  assert.deepEqual(b.here(), a.here())
+  assert.deepEqual(late.here(), a.here())
+  for (const bad of ['oops', 'null', '[[999,1,2]]', '[[9,0,999999]]', '[[6,1,1],[6,2,2]]']) {
+    assert.equal(late.loads.match(bad), false)
+    assert.equal(late.loads.row(), sent)
+  }
+})
+
+test('a snapshot of every moved prop fits a single co-op message', () => {
+  const { loads } = game()
+  const longest = loadHomes.map(({ code }) => [code, -277700, -278600])
+  assert.ok(('home loads ' + JSON.stringify(longest)).length <= 440)
+  const text = JSON.stringify(loadHomes.map(({ code, x, z }) => [code, Math.round(x * 100) + 1, Math.round(z * 100)]))
+  assert.ok(loads.match(text))
+  assert.equal(loads.row(), text)
+})
+
+test('only the free middle of the log rolls, using the original shared log', () => {
+  const people = [], { s, heavy, loads } = game({ friends: () => people })
+  const log = { ...logHome, turn: logHome.a, width: 2.34, depth: .3 }
+  Object.assign(s, beside(log))
+  assert.equal(heavy.target().act, 'log')
+  Object.assign(s, beside(log, 1))
+  assert.equal(heavy.target().kind, 'log')
+  people.push({ ...beside(log), hold: 'log' })
+  assert.equal(heavy.target(), undefined)
+  people.pop()
+  assert.ok(heavy.use())
+  assert.ok(hypot(log.x - s.heavy.log.x, log.z - s.heavy.log.z) > .8)
+  const late = game()
+  assert.ok(late.heavy.match(heavy.row()))
+  assert.equal(late.s.heavy.log.x, s.heavy.log.x)
+  assert.equal(loads.row(), '[]')
+  heavy.fresh()
+  s.heavy.log.fire = 1
+  assert.equal(heavy.target(), undefined)
+})
+
+test('each outdoor prop has a reachable pushing side in town and the original crate site clears', () => {
+  const { heavy, player, s, step, here } = game({ town: true, bikes: () => ({ status: () => ({ parked: [] }) }) })
+  for (const b of loadHomes) {
+    const reachable = [0, 1, 2, 3].some(side => {
+      Object.assign(s, beside(b, side))
+      if (player.start(s.x, s.z, 0).error || heavy.target()?.id !== b.id || !heavy.use()) return false
+      return hypot(b.x - here(b.id).x, b.z - here(b.id).z) > .08
+    })
+    assert.ok(reachable, b.id)
+    heavy.fresh()
+  }
+  const b = loadHomes[0]
+  assert.ok(player.start(b.x, b.z, 0).error)
+  for (let i = 0; i < 3; i++) {
+    Object.assign(s, beside({ ...b, ...here(b.id) }, 1))
+    assert.equal(heavy.target()?.id, b.id)
+    assert.ok(heavy.use())
+    step(.5)
+  }
+  assert.equal(player.start(b.x, b.z, 0).error, undefined)
+})
