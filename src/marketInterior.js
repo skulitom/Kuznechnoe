@@ -25,7 +25,7 @@ import { brandedStock } from './marketProducts.js'
 import { marketSight } from './marketSight.js'
 import { groceryShelves } from './marketShelves.js'
 import { prepareClassics } from './classicPrint.js'
-import { loaf, loafSize } from './loaves.js'
+import { bakedDisplay, loafSize } from './loaves.js'
 import { stall } from './wares.js'
 
 const white = 0xf4f4ed,
@@ -480,7 +480,6 @@ function* salesFloor(parent, surface, assets) {
 
   function bread({ x, d, width, depth: l }) {
     const box = (u, ...rest) => parts.box(2 * x - u, ...rest)
-    const produce = (u, ...rest) => parts.produce(2 * x - u, ...rest)
     const loaves = ['nareznoy', 'borodinsky', 'kirpich', 'darnitsky', 'bublik']
     box(x, 1.19, d, 0.785, 2.18, l, 0x805535)
     shop.wall(x + 0.1, 1.19, d, 0.5, 2.18, l)
@@ -492,7 +491,7 @@ function* salesFloor(parent, surface, assets) {
       for (let k = 0; k < 35; k++) {
         const z = d + l * ((k + 0.5) / 35 - 0.5)
         const kind = loaves[(Math.floor(k / 5) + j * 2) % 5]
-        offered(kind, [x - 0.3, y + 0.076, z], loafSize[kind], () => loaf({ box, produce }, kind, x + 0.3, y + 0.076, z, 0.88 + roll() * 0.22), { open: true })
+        offered(kind, [x - 0.3, y + 0.076, z], loafSize[kind], () => bakedDisplay(parts, kind, x - 0.3, y + 0.076, z, { baked: 0.88 + roll() * 0.22, angle: kind === 'bublik' ? -Math.PI / 2 : 0 }), { open: true })
         if (k % 5 === 2) shelves.classics.ticket(kind, x - 0.524, y + 0.06, z, 0.197, 0.067, -1, 0)
       }
       for (let i = 0; i <= 7; i++)

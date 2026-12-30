@@ -8,7 +8,7 @@ import { late } from './liquid.js'
 const { PI, sin, cos, abs, max, min, hypot, atan2 } = Math
 const tint = new T.Color(), next = new T.Color()
 const mix = (a, b, t) => tint.set(a).lerp(next.set(b), max(0, min(1, t)))
-function grow(profile, sides, shape) {
+function growFull(profile, sides, shape) {
   const points = [], paint = [], faces = [], uv = []
   let prev, distance = 0
   for (const [i, [height, radius]] of profile.entries()) {
@@ -120,7 +120,7 @@ function blade(rows, angle, color, rib) {
   return leaf.rotateY(angle)
 }
 
-function apple(green) {
+function apple(green, grow = growFull) {
   const body = grow([
     [-29, 0], [-29.4, 2], [-31.5, 5], [-33, 9], [-33.5, 14], [-32, 19], [-29, 24], [-25, 28],
     [-20, 31.7], [-15, 35.1], [-11, 37], [-8, 37.95], [-4, 38.4], [1, 38.5], [6, 38.2], [11, 37.2],
@@ -143,12 +143,12 @@ function apple(green) {
 const appleFlesh = (x, z) => hypot(x, z) < .008 + .003 * sin(5 * atan2(x, z)) ? 0xe8d39d : 0xfff3d2
 
 // The tab of stem and its scalloped collar sit down in the navel.
-function calyx(height, size, green) {
+function calyx(height, size, green, grow = growFull) {
   return grow([[-5, 0], [-3, .6], [0, 1], [.75, .62], [1, .36], [2.4, .29], [2.6, .25], [2.6, 0]], 20,
     (y, r, a) => [height + y, size * r * (1 + .21 * r * cos(5 * a)), y >= 2.6 ? 0xb99353 : mix(0x4f4620, green, .57 + .32 * cos(5 * a))])
 }
 
-function mandarin() {
+function mandarin(grow = growFull) {
   const body = grow([
     [-26, 0], [-27, 2], [-28.2, 6], [-28.4, 10], [-27.2, 15], [-25, 20], [-21, 25], [-16, 29],
     [-12, 31.2], [-8, 33.1], [-4, 33.5], [0, 34.15], [5, 33.4], [10, 32], [15, 29.9],
@@ -159,10 +159,10 @@ function mandarin() {
     if (y > 0) peel.lerp(next.set(0x95a72d), max(0, .9 - r / 13))
     return [y + fold * .4, r * (1 + .007 * rib + .017 * fold), r < 3 ? 0xb65913 : peel]
   })
-  return [body, calyx(27.5, 5, 0x758633)]
+  return [body, calyx(27.5, 5, 0x758633, grow)]
 }
 
-function lemon() {
+function lemon(grow = growFull) {
   return [grow([
     [-47, 0], [-46.7, 3], [-45.5, 5], [-42.3, 6.3], [-40, 8], [-37, 14], [-33, 19],
     [-28, 23], [-22, 26], [-16, 28.05], [-12, 28.8], [-7, 29.2], [0, 29.5], [8, 29], [15, 27.8],
@@ -171,7 +171,7 @@ function lemon() {
     const rind = mix(0xe5a610, 0xffe354, .64 + .17 * sin(a + y * .039) + .11 * cos(4 * a))
     rind.lerp(next.set(0x9ca62b), max(0, (y - 22) / 30))
     return [y, r * (1 + .008 * cos(5 * a + .25 * sin(a))), y < -46.9 ? 0x995329 : rind, 1.6 * (y / 47) ** 3]
-  }), calyx(44.4, 3.5, 0x927b29)]
+  }), calyx(44.4, 3.5, 0x927b29, grow)]
 }
 
 const citrus = (n, radius, pulp) => (x, z) => {
@@ -179,7 +179,7 @@ const citrus = (n, radius, pulp) => (x, z) => {
   return r < .003 || r > radius || cos(n * atan2(x, z) - .15) > .91 ? 0xffebbd : pulp
 }
 
-function tomato() {
+function tomato(grow = growFull) {
   const body = grow([
     [-30.5, 0], [-31, 2], [-31.6, 5], [-31.2, 11], [-29.8, 16], [-27.5, 21], [-24, 26],
     [-20, 30], [-15, 33.4], [-11, 35], [-7, 36], [-3, 36.5], [2, 36.8], [7, 36.1],
@@ -204,7 +204,7 @@ const tomatoFlesh = (x, z) => {
   return 0xee5840
 }
 
-function cucumber() {
+function cucumber(grow = growFull) {
   const g = grow([
     [-80, 0], [-79, 4], [-77, 8], [-74, 11.2], [-70, 13.4], [-66, 14.7], [-61, 15.9],
     ...Array.from({ length: 24 }, (_, i) => [-56 + i * 5, 16.9 + .82 * sin(i * PI / 23)]),
@@ -220,7 +220,7 @@ function cucumber() {
   return [g.rotateZ(-PI / 2)]
 }
 
-function carrot() {
+function carrot(grow = growFull) {
   // Small lateral root scars break up the longer furrows.
   const body = grow([
     [-85, 0], [-84, 1.6], [-80, 3.3], [-72, 5], [-62, 6.1], [-51, 7.6], [-41, 8.2],
@@ -238,7 +238,7 @@ function carrot() {
   return [body, ...tops].map(g => g.rotateZ(-PI / 2))
 }
 
-function onion() {
+function onion(grow = growFull) {
   const bulb = grow([
     [-29, 0], [-28.7, 5], [-28.1, 9], [-27.2, 15], [-25.7, 21], [-23, 26], [-19, 31.5],
     [-15, 34.9], [-11, 36.25], [-7, 37.8], [-3, 38.7], [1, 38.9], [6, 37.2], [11, 34],
@@ -253,7 +253,7 @@ function onion() {
   return [bulb]
 }
 
-function pepper() {
+function pepper(grow = growFull) {
   // A continuous skin around the four hollow chambers. The ribs run from
   // between the feet into the well under the stem.
   const body = grow([
@@ -340,7 +340,7 @@ function rootPaint(c, roast, beet) {
   }
 }
 
-function tuber(roast = false) {
+function tuber(roast = false, grow = growFull) {
   const body = grow([
     [-29, 0], [-28.3, 6], [-27, 11], [-25, 15], [-22, 19], [-18, 23], [-14, 26], [-10, 28.6],
     [-6, 30], [-3, 30.5], [0, 30.7], [4, 30.6], [8, 29.8], [12, 28.3], [16, 26.3], [20, 23],
@@ -362,7 +362,7 @@ const roastFlesh = (y, z) => {
   return r > .028 ? 0xba7b36 : mix(0xf6d777, 0xffedb2, .55 + .27 * sin(y * 509) * cos(z * 728))
 }
 
-function beetroot() {
+function beetroot(grow = growFull) {
   const bulb = grow([
     [-42, 0], [-41, 1.4], [-36, 2], [-30, 3.4], [-27, 5.5], [-24, 10], [-21, 15], [-17, 21],
     [-13, 26], [-8, 31], [-3, 34.5], [2, 36.5], [6, 37.4], [10, 37.2], [14, 36.1], [18, 34],
@@ -416,7 +416,7 @@ function leafPaint(c) {
   c.fill()
 }
 
-function cabbage() {
+function cabbage(grow = growFull) {
   const heart = grow([[-72, 0], [-71, 17], [-67, 29], [-57, 44], [-32, 63], [0, 70], [33, 63], [53, 46], [69, 27], [73, 13], [74.6, 0]], 28,
     (y, r, a) => [y, r, mix(0xb2c872, 0xf8f7c3, .51 + .28 * sin(3 * a + y * .18))])
   const { uv: heartUV, position } = heart.attributes
@@ -428,7 +428,7 @@ function cabbage() {
   // away from the head, with each petiole tucked into the cut stem.
   const leaves = Array.from({ length: 7 }, (_, i) => {
     const outer = i >= 4, offset = outer ? (i - 4) * 2 * PI / 3 + .19 : i * PI / 2 + .75
-    const g = new T.PlaneGeometry(2, 2, 22, 21), { position: p, uv } = g.attributes
+    const g = new T.PlaneGeometry(2, 2, grow === growFull ? 22 : 6, grow === growFull ? 21 : 5), { position: p, uv } = g.attributes
     for (let j = 0; j < p.count; j++) {
       const t = uv.getY(j), s = 2 * uv.getX(j) - 1, edge = abs(s) ** 5 + t ** 9
       const fold = .45 * sin(13 * s + 11 * t + i) + .55 * cos(8 * s - t * 21 + 3 * i)
@@ -450,24 +450,43 @@ function cabbage() {
   return [heart, ...leaves]
 }
 
+// Crates use the same profiles, skin colours and trimmings. Sample fewer
+// rings around the body and fewer sides on the little stalks.
+function growSmall(profile, sides, shape) {
+  const steps = sides <= 20 ? 4 : 9
+  const rings = profile.length <= steps + 1 ? profile :
+    Array.from({ length: steps + 1 }, (_, i) => profile[Math.round(i * (profile.length - 1) / steps)])
+  return growFull(rings, sides <= 20 ? 6 : 12, shape)
+}
+
+const varieties = {
+  aport: grow => apple(false, grow), semerenko: grow => apple(true, grow),
+  potato: grow => tuber(false, grow), beet: beetroot, cabbage, onion, carrot,
+  cucumber, tomato, mandarin, lemon, pepper,
+}
+
+export function shelfCrop(id) {
+  return merge(varieties[id](growSmall))
+}
+
 export const produce = {
-  potato: crop([.074, .058, .062], tuber, null, 'earth'),
-  beet: crop([.075, .08, .075], beetroot, null, 'beet'),
-  cabbage: crop([.158, .148, .158], cabbage, null, 'leaf'),
+  potato: crop([.074, .058, .062], varieties.potato, null, 'earth'),
+  beet: crop([.075, .08, .075], varieties.beet, null, 'beet'),
+  cabbage: crop([.158, .148, .158], varieties.cabbage, null, 'leaf'),
   'fire-potato': crop([.074, .058, .062], () => tuber(true), roastFlesh, 'coal'),
   // The first bite reaches below the recessed stem, including its full length.
-  semerenko: crop([.077, .072, .077], () => apple(true), appleFlesh, 'fruit', .37),
-  aport: crop([.077, .072, .077], () => apple(false), appleFlesh, 'fruit', .37),
-  mandarin: crop([.068, .05712, .068], mandarin, citrus(10, .028, 0xffac3e), 'rind'),
-  tomato: crop([.074, .06364, .074], tomato, tomatoFlesh, 'wax'),
-  lemon: crop([.06, .094, .06], lemon, citrus(9, .024, 0xf7df72), 'rind'),
-  cucumber: crop([.16, .036, .036], cucumber, (y, z) => {
+  semerenko: crop([.077, .072, .077], varieties.semerenko, appleFlesh, 'fruit', .37),
+  aport: crop([.077, .072, .077], varieties.aport, appleFlesh, 'fruit', .37),
+  mandarin: crop([.068, .05712, .068], varieties.mandarin, citrus(10, .028, 0xffac3e), 'rind'),
+  tomato: crop([.074, .06364, .074], varieties.tomato, tomatoFlesh, 'wax'),
+  lemon: crop([.06, .094, .06], varieties.lemon, citrus(9, .024, 0xf7df72), 'rind'),
+  cucumber: crop([.16, .036, .036], varieties.cucumber, (y, z) => {
     const r = hypot(y, z)
     return r > .014 ? 0x8aba57 : r < .008 + .003 * sin(3 * atan2(y, z)) ? 0xbfce7b : 0xe4efbc
   }, 'fruit'),
-  carrot: crop([.17, .036, .036], carrot, (y, z) => hypot(y, z) < .0062 ? 0xffaa4d : 0xee7623),
-  onion: crop([.074, .066, .074], onion, (x, z) => cos(hypot(x, z) * 1270) > .59 ? 0xd5c598 : 0xfff7df),
-  pepper: crop([.08, .102, .08], pepper, (y, z) => {
+  carrot: crop([.17, .036, .036], varieties.carrot, (y, z) => hypot(y, z) < .0062 ? 0xffaa4d : 0xee7623),
+  onion: crop([.074, .066, .074], varieties.onion, (x, z) => cos(hypot(x, z) * 1270) > .59 ? 0xd5c598 : 0xfff7df),
+  pepper: crop([.08, .102, .08], varieties.pepper, (y, z) => {
     if (abs(z) < .005 && y > .007) return 0xffdda4
     return hypot(y * .66, z) < .025 ? 0x9d2415 : 0xe94826
   }, 'wax'),

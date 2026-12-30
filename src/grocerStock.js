@@ -1,6 +1,7 @@
+import { fillCrate } from './shelfProduce.js'
 import * as T from 'three'
 import { bags, bonnet, chest, cooler, counter, counterTop, crates, deli as glassCase, entry, greens, rack, radiators, roadWindow, sacks, scales, shell, store, till } from './grocerPlan.js'
-import { loaf as shape, loafSize } from './loaves.js'
+import { bakedDisplay, loafSize } from './loaves.js'
 import { iceBaskets, shopkeeper } from './sunStock.js'
 import { offered } from './wares.js'
 export { offered }
@@ -177,7 +178,7 @@ export function backShelves({ box, print, classics }) {
 export function bread(kit) {
   const { box, classics } = kit
   const loaf = (kind, u, y, d, baked) =>
-    offered(kit, kind, [u, y, d], loafSize[kind], () => shape(kit, kind, u, y, d, baked))
+    offered(kit, kind, [u, y, d], loafSize[kind], () => bakedDisplay(kit, kind, u, y, d, { baked, scale: kind === 'nareznoy' ? 1 : 1.04 }))
   const x = bay.left + bay.wide * 1.5, front = back - 0.42, pitch = (bay.wide - 0.1) / 6
   for (const [j, kinds] of [['borodinsky', 'kirpich'], ['darnitsky', 'nareznoy']].entries()) {
     const y = levels.back[j]
@@ -270,7 +271,7 @@ export function deli(kit) {
 
 // Pies, chebureki and buns in enamel trays along the glass.
 function baking(kit, x, y) {
-  const { box, produce, print } = kit
+  const { box, print } = kit
   const { front, back: rear } = glassCase, long = (rear - front - 0.1) / 3
   const trays = [
     ['pies', 'pirozhok', [0.13, 0.07, 0.075]],
@@ -284,19 +285,10 @@ function baking(kit, x, y) {
     const n = id === 'chebureki' ? 5 : 7
     for (let j = 0; j < n; j++) for (const k of [0, 1]) {
       if ((j * 3 + k * 5 + i) % 13 === 6) continue
-      const z = d + (j - (n - 1) / 2) * (long - 0.09) / n, u = x + (k - 0.5) * 0.14, tan = [0xc98238, 0xd69a4c, 0xbf7330][(j + k * 2 + i) % 3]
-      offered(kit, sold, [u, y + 0.01, z], size, () => {
-        if (id === 'pies') {
-          produce(u, y + 0.04, z, 0.066, 0.03, 0.036, tan)
-          for (const s of [-1, 0, 1]) box(u + s * 0.027, y + 0.069 - 0.004 * s * s, z, 0.006, 0.006, 0.02, 0xe6b877)
-        } else if (id === 'chebureki') {
-          produce(u, y + 0.03, z, 0.065, 0.017, 0.062, 0xd49a3d, 0.1 * k)
-          for (const [a, b] of [[0.02, 0.02], [-0.02, -0.015], [0.005, -0.03]]) produce(u + a, y + 0.044, z + b, 0.013, 0.006, 0.012, 0xb0701f)
-        } else {
-          produce(u, y + 0.036, z, 0.046, 0.032, 0.042, tan)
-          produce(u, y + 0.054, z, 0.03, 0.018, 0.028, j % 2 ? 0x3a3532 : 0xf7ead0)
-        }
-      }, { open: true })
+      const z = d + (j - (n - 1) / 2) * (long - 0.09) / n, u = x + (k - 0.5) * 0.14
+      const scale = sold === 'cheburek' ? .79 : sold === 'bulochka' ? .7 : .98
+      const baked = .9 + .09 * ((j + k * 2 + i) % 3)
+      offered(kit, sold, [u, y + 0.01, z], size, () => bakedDisplay(kit, sold, u, y + .012, z, { scale, baked }), { open: true })
     }
     print(id, x + 0.162, y + 0.045, d, 0.15, 0.075, 1, 0)
   }
@@ -516,22 +508,15 @@ export const loose = [['potato', 0xb48a55], ['onion', 0xc98a3c], ['cucumber', 0x
 export function farEnd(kit) {
   const { box, cylinder, produce, print, classics } = kit
   const pitch = (greens.right - greens.left) / 3
-  for (const [i, [kind, color]] of loose.entries()) {
+  for (const [i, [kind]] of loose.entries()) {
     const x = greens.left + (i % 3 + 0.5) * pitch, upper = i > 2
     const y = upper ? 0.8 : 0.36, d = greens.front + (upper ? 0.56 : 0.24)
-    box(x, y - 0.1, d, pitch - 0.03, 0.02, 0.42, honey, 0, -0.22)
+    box(x, y - 0.1, d, pitch - 0.03, 0.02, 0.42, honey, 0, 0.22)
     for (const k of [-1, 1]) {
-      box(x + k * (pitch / 2 - 0.022), y - 0.02, d, 0.02, 0.17, 0.44, oak, 0, -0.22)
-      box(x, y - 0.02 + k * 0.047, d + k * 0.215, pitch - 0.03, 0.17, 0.02, oak, 0, -0.22)
+      box(x + k * (pitch / 2 - 0.022), y - 0.02, d, 0.02, 0.17, 0.44, oak, 0, 0.22)
+      box(x, y - 0.02 + k * 0.047, d + k * 0.215, pitch - 0.03, 0.17, 0.02, oak, 0, 0.22)
     }
-    for (let n = 0; n < 34; n++) {
-      const row = n % 5, col = Math.floor(n / 5) % 5, layer = n > 24 ? 1 : 0
-      const u = x + (col - 2 + layer * 0.5) * 0.112 + 0.013 * Math.sin(n * 7), v = (row - 2 + layer * 0.5) * 0.08
-      const tone = kind === 'cucumber' ? [0.036, 0.034, 0.075] : kind === 'potato' ? [0.056, 0.042, 0.046] : [0.047, 0.045, 0.047]
-      const top = y - 0.055 + v * 0.22 + layer * 0.055
-      offered(kit, kind, [u, top - tone[1], d + v], tone.map(r => 2 * r), () =>
-        produce(u, top, d + v, ...tone, n % 4 === 1 ? color - 0x0c0a06 : color, 0.3 * Math.sin(n * 3), kind === 'cucumber' ? 0.3 * Math.sin(n) : 0), { open: true })
-    }
+    fillCrate(kit, kind, x, y - .09, d, pitch - .08, .4, 0.22)
     classics.ticket(kind, x, y - 0.055, d - 0.238, 0.25, 0.085, 0, -1)
   }
   for (const u of [greens.left + 0.03, greens.left + pitch, greens.left + 2 * pitch, greens.right - 0.03]) {

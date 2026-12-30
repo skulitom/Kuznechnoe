@@ -1,3 +1,4 @@
+import { fillCrate } from './shelfProduce.js'
 import * as T from 'three'
 import { abacus, board, register, saucer, scales, showcase } from './everestStock.js'
 import {
@@ -5,9 +6,9 @@ import {
 } from './gastronomPlan.js'
 import { crops, niche } from './gastronomPrint.js'
 import { geranium, offered } from './grocerStock.js'
-import { loaf, loafSize } from './loaves.js'
+import { bakedDisplay, loafSize } from './loaves.js'
 import { blade, bright, facing, pierced, side as against, spread } from './shopKit.js'
-import { pastry, shopkeeper } from './sunStock.js'
+import { shopkeeper } from './sunStock.js'
 
 const { PI, sin, cos, floor } = Math
 // Upright faces lose a quarter of their light, so paint starts brighter than
@@ -109,7 +110,8 @@ function shelving(kit, w, pitch, list, { deep, levels, top }) {
 // Loaves on slanted slats, with a fork on a string to test how fresh they are.
 function bakery(kit) {
   const { classics, shop } = kit, pitch = (bread.back - bread.front) / 3, deep = bread.right - bread.left, top = 2.05
-  const w = against(kit, room.left, bread.front, 1, 0), turned = facing(kit, room.left, bread.front, 1, 0), levels = [0.5, 0.86, 1.22, 1.58]
+  const w = against(kit, room.left, bread.front, 1, 0)
+  const slope = { angle: PI / 2, tilt: Math.atan(.22) }, levels = [0.5, 0.86, 1.22, 1.58]
   for (const i of [0, 1]) {
     const t = (i + 0.5) * pitch
     w.box(t, 0.21, deep / 2, pitch - 0.02, 0.42, deep - 0.03, honey)
@@ -126,7 +128,8 @@ function bakery(kit) {
         for (let n = 0; n < 12; n++) {
           if (n === 5) continue
           const u = t + (n % 6 - 2.5) * 0.215, v = 0.18 + floor(n / 6) * 0.17, at = w.at(u, y - (v - 0.26) * 0.22, v)
-          offered(kit, pies[floor(n % 6 / 1.5)], at, [0.15, 0.095, 0.165], () => pastry(turned, u, at[1] + 0.05, -v, floor(n % 6 / 1.5)), { open: true })
+          const kind = pies[floor(n % 6 / 1.5)]
+          offered(kit, kind, at, [0.15, 0.095, 0.165], () => bakedDisplay(kit, kind, ...at, slope), { open: true })
         }
         continue
       }
@@ -134,7 +137,7 @@ function bakery(kit) {
       for (let n = 0; n < 5; n++) for (let k = 0; k < 2; k++) {
         if ((n * 3 + j * 5 + k + i) % 9 === 4) continue
         const kind = kinds[n < 3 ? 0 : 1], u = t + (n - 2) * (pitch - 0.1) / 5, v = deep - 0.13 - k * 0.17, at = w.at(u, y - (v - 0.26) * 0.22, v), [p, q, r] = loafSize[kind]
-        offered(kit, kind, at, [r, q, p], () => loaf(turned, kind, u, at[1], -v, 0.9 + ((n * 7 + k * 3 + j) % 5) * 0.045), { open: true })
+        offered(kit, kind, at, [r, q, p], () => bakedDisplay(kit, kind, ...at, { ...slope, baked: 0.9 + ((n * 7 + k * 3 + j) % 5) * 0.045 }), { open: true })
       }
       for (const [n, kind] of kinds.entries()) {
         const [x, , d] = w.at(t + (n ? 0.3 : -0.2) * pitch, y, deep + 0.002)
@@ -197,31 +200,15 @@ function milk(kit) {
 
 // Loose vegetables in wooden bins. The sill of the window is just above.
 function vegetables(kit) {
-  const { box, produce, print, classics } = kit, pitch = (greens.right - greens.left) / 6, wide = greens.right - greens.left, mid = (greens.left + greens.right) / 2
-  const shape = { potato: [0.056, 0.042, 0.046], carrot: [0.026, 0.025, 0.09], beet: [0.052, 0.048, 0.052], cabbage: [0.098, 0.086, 0.098], cucumber: [0.036, 0.034, 0.075], pepper: [0.04, 0.038, 0.05] }
-  for (const [i, [kind, color]] of bins.entries()) {
+  const { box, print, classics } = kit, pitch = (greens.right - greens.left) / 6, wide = greens.right - greens.left, mid = (greens.left + greens.right) / 2
+  for (const [i, [kind]] of bins.entries()) {
     const back = i > 5, x = greens.left + (i % 6 + 0.5) * pitch, y = back ? 0.68 : 0.46, d = greens.back - (back ? 0.67 : 0.23)
-    box(x, y - 0.1, d, pitch - 0.03, 0.02, 0.42, honey, 0, 0.22)
+    box(x, y - 0.1, d, pitch - 0.03, 0.02, 0.42, honey, 0, -0.22)
     for (const k of [-1, 1]) {
-      box(x + k * (pitch / 2 - 0.02), y - 0.02, d, 0.02, 0.17, 0.44, oak, 0, 0.22)
-      box(x, y - 0.02 + k * 0.047, d - k * 0.215, pitch - 0.03, 0.17, 0.02, oak, 0, 0.22)
+      box(x + k * (pitch / 2 - 0.02), y - 0.02, d, 0.02, 0.17, 0.44, oak, 0, -0.22)
+      box(x, y - 0.02 + k * 0.047, d - k * 0.215, pitch - 0.03, 0.17, 0.02, oak, 0, -0.22)
     }
-    const tone = shape[kind] ?? [0.047, 0.045, 0.047], head = kind === 'cabbage', [columns, rows] = head ? [3, 2] : kind === 'carrot' ? [8, 2] : [5, 5]
-    const count = columns * rows, over = head ? 2 : kind === 'carrot' ? 7 : 9
-    for (let n = 0; n < count + over; n++) {
-      const layer = n < count ? 0 : 1, col = n % columns, row = floor(n / columns) % rows, m = layer ? n - count : n
-      const u = x + ((layer ? m % (columns - 1) + 0.5 : col) - (columns - 1) / 2) * (pitch - 0.1) / columns + 0.009 * sin(n * 7)
-      const v = ((layer ? floor(m / (columns - 1)) % rows * 0.8 + 0.4 : row) - (rows - 1) / 2) * 0.4 / rows
-      const h = y - 0.09 + tone[1] - v * 0.22 + layer * tone[1] * 1.25
-      const lay = () => {
-        produce(u, h, d + v, ...tone, n % 4 === 1 ? color - 0x0c0a06 : color, 0.2 * sin(n * 3), kind === 'cucumber' ? 0.3 * sin(n) : 0)
-        // A cabbage keeps an outer leaf, a carrot a stub of green.
-        if (head) produce(u + 0.02, h + 0.02, d + v - 0.012, tone[0] * 0.98, tone[1] * 0.98, tone[2] * 0.96, 0xd3e0a6)
-        if (kind === 'carrot') produce(u, h + 0.012, d + v + 0.088, 0.01, 0.01, 0.016, 0x5f8a3a)
-        if (kind === 'pepper') produce(u, h + 0.02, d + v + 0.045, 0.009, 0.012, 0.014, 0x5f8a3a)
-      }
-      offered(kit, kind, [u, h - tone[1], d + v], tone.map(r => 2 * r), lay, { open: true })
-    }
+    fillCrate(kit, kind, x, y - .09, d, pitch - .08, .4, -0.22)
     // The cards stand along the front edge of each bin.
     if (local.has(kind)) print('tag_' + kind, x, y - 0.07, d + 0.236, 0.24, 0.088, 0, 1)
     else classics.ticket(kind, x, y - 0.07, d + 0.236, 0.25, 0.085, 0, 1)

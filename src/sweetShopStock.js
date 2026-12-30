@@ -1,8 +1,9 @@
+import { displayCrop } from './shelfProduce.js'
 import * as T from 'three'
 import { abacus, board, iceChests, register, saucer, scales, showcase } from './everestStock.js'
 import { balloons, presents } from './presents.js'
 import { geranium, offered } from './grocerStock.js'
-import { loaf, loafSize } from './loaves.js'
+import { bakedDisplay, loafSize } from './loaves.js'
 import { blade, bright, coatedWalls, facing, side as against, spread } from './shopKit.js'
 import { shopkeeper } from './sunStock.js'
 import { boards, breadRack, drinkWall, flowers, freezers, glass as panesAt, height, meatCase, opening, packing, panes, plant, room, sellers, staffDoor, stand, stone, sweetCounter, sweetWall, windowShelf } from './sweetShopPlan.js'
@@ -302,7 +303,7 @@ function breadCorner(kit) {
     for (let k = 0; k < n; k++) {
       if ((k * 3 + j * 5 + i) % 8 === 5) continue
       const [x, , d] = w.at(from + (k + 0.5) * run / n, y, 0.25)
-      offered(kit, kind, [x, y + 0.002, d], [long, tall, wide], () => loaf(kit, kind, x, y, d))
+      offered(kit, kind, [x, y + 0.002, d], [long, tall, wide], () => bakedDisplay(kit, kind, x, y, d, { angle: kind === 'bublik' ? PI / 2 : 0 }))
     }
     const [x, , d] = w.at(from + run / 2, y, deep - 0.012)
     kit.classics.ticket(kind, x, y + 0.026, d, 0.17, 0.0575, 1, 0)
@@ -357,7 +358,7 @@ function windowWall(kit) {
 
 // Groceries on the right wall, over a counter faced with broken stone.
 function stoneCounter(kit) {
-  const { box, cylinder, produce, print, classics, shop } = kit, w = against(kit, stone.right, stone.back, -1, 0), all = stone.back - stone.front, deep = stone.right - stone.left, top = 0.98
+  const { box, cylinder, print, classics, shop } = kit, w = against(kit, stone.right, stone.back, -1, 0), all = stone.back - stone.front, deep = stone.right - stone.left, top = 0.98
   w.box(all / 2, 0.05, deep / 2 - 0.02, all, 0.1, deep - 0.08, ink)
   w.box(all / 2, 0.52, deep / 2 - 0.01, all, 0.84, deep - 0.04, dark)
   shop.wall((stone.left + stone.right) / 2, 0.48, (stone.front + stone.back) / 2, deep, 0.96, all)
@@ -369,16 +370,17 @@ function stoneCounter(kit) {
   const surface = 0.965 + 0.035 / 2
   w.box(all / 2, 0.965, deep / 2, all + 0.06, 0.035, deep + 0.07, mahogany)
   // Fruit in plastic baskets, green, yellow, red and white.
-  const fruit = [['semerenko', 0x9dbb4a, 0x3f9a4a], ['mandarin', 0xee8a22, 0xf2c21c], ['aport', 0xc23a30, 0xf4f3ec], ['lemon', 0xf2ce39, 0xc8322a]]
+  const fruit = [['semerenko', 0x3f9a4a], ['mandarin', 0xf2c21c], ['aport', 0xf4f3ec], ['lemon', 0xc8322a]]
   const basket = i => all - 0.24 - i * 0.37
-  fruit.forEach(([kind, color, tub], i) => {
+  fruit.forEach(([kind, tub], i) => {
     const t = basket(i), v = 0.42, y = top + 0.004
     w.box(t, y + 0.01, v, 0.31, 0.02, 0.31, tub)
     for (const s of [-1, 1]) { w.box(t + s * 0.155, y + 0.05, v, 0.012, 0.1, 0.32, tub); w.box(t, y + 0.05, v + s * 0.155, 0.32, 0.1, 0.012, tub) }
     for (let n = 0; n < 13; n++) {
       const up = n > 8, m = up ? n - 9 : n, a = up ? m % 2 - 0.5 : m % 3 - 1, b = up ? floor(m / 2) - 0.5 : floor(m / 3) - 1, r = kind === 'lemon' || kind === 'mandarin' ? 0.04 : 0.046
       const [x, h, d] = w.at(t + a * 0.094, y + 0.022 + r + (up ? 0.062 : 0), v + b * 0.094)
-      offered(kit, kind, [x, h - r, d], [2 * r, 2 * r, 2 * r], () => { produce(x, h, d, r, r * 0.92, kind === 'lemon' ? r * 1.2 : r, n % 4 === 1 ? lit(color, 0.92) : color); if (kind !== 'lemon') cylinder(x, h + r * 0.9, d, 0.003, 0.014, 0x5a4a2a) }, { open: true })
+      offered(kit, kind, [x, h - r, d], [2 * r, 2 * r, 2 * r], () =>
+        displayCrop(kit, kind, x, h, d, [r, r, kind === 'lemon' ? r * 1.2 : r], n), { open: true })
     }
     const [x, , d] = w.at(t, 0, v + 0.166)
     classics.ticket(kind, x, y + 0.05, d, 0.2, 0.0676, -1, 0)

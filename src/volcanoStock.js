@@ -1,9 +1,10 @@
+import { displayCrop, fillCrate } from './shelfProduce.js'
 import * as T from 'three'
 import { abacus, board, register, saucer, scales, showcase } from './everestStock.js'
 import { geranium, offered } from './grocerStock.js'
-import { loaf, loafSize } from './loaves.js'
-import { bright, facing, pierced, side as against, spread } from './shopKit.js'
-import { iceBaskets, pastry, shopkeeper } from './sunStock.js'
+import { bakedDisplay, loafSize } from './loaves.js'
+import { bright, pierced, side as against, spread } from './shopKit.js'
+import { iceBaskets, shopkeeper } from './sunStock.js'
 import { household } from './volcanoGoods.js'
 import { arch, bench, blocks, chest, counter, covered, crates, forest, fridges, greens, height, opening, room, sellers, wall } from './volcanoPlan.js'
 
@@ -130,10 +131,16 @@ function backShelves(kit) {
   for (const [j, kinds] of loaves.entries()) {
     const y = five[j + 1], n = 5
     w.box(t, y + 0.035, deep - 0.02, pitch - 0.06, 0.07, 0.016, dark)
+    // Full batons use the depth of the bay. A second slat keeps each
+    // batch in reach without pushing the rear loaves through the wall.
+    w.box(t, y + .152, deep / 2, pitch - .035, .012, deep - .04, honey)
     for (let k = 0; k < n; k++) for (let m = 0; m < 2; m++) {
       if ((k * 3 + j * 5 + m) % 9 === 4) continue
-      const kind = kinds[k < 3 ? 0 : 1], [p, q, r] = loafSize[kind], [x, , d] = w.at(t + (k - 2) * (pitch - 0.08) / n, y, deep - 0.1 - m * 0.16)
-      offered(kit, kind, [x, y + 0.012, d], [r, q, p], () => loaf({ ...kit, box: (u, h, z, a, b, c, ...more) => kit.box(x + z - d, h, d + u - x, c, b, a, ...more), produce: (u, h, z, a, b, c, ...more) => kit.produce(x + z - d, h, d + u - x, c, b, a, ...more) }, kind, x, y + 0.012, d, 0.9 + ((k * 7 + m * 3 + j) % 5) * 0.045), { open: true })
+      const kind = kinds[k < 3 ? 0 : 1], [p, , r] = loafSize[kind], base = y + m * .158
+      const [x, , d] = w.at(t + (k - 2) * (pitch - .08) / n, base, deep - .03 - p / 2)
+      const angle = kind === 'bublik' ? 0 : PI / 2
+      offered(kit, kind, [x, base, d], [r, .144, p], () =>
+        bakedDisplay(kit, kind, x, base, d, { angle, baked: .9 + ((k * 7 + m * 3 + j) % 5) * .045 }), { open: true })
     }
     for (const [k, kind] of kinds.entries()) { const [x, , d] = w.at(t + (k ? 0.3 : -0.22) * pitch, y, deep - 0.01); classics.ticket(kind, x, y + 0.035, d, 0.17, 0.056, 0, -1) }
   }
@@ -159,7 +166,8 @@ function serving(kit) {
   box(x0, top + 0.012, d0, 0.42, 0.018, 0.4, honey)
   for (let i = 0; i < 4; i++) {
     const u = x0 + (i % 2 - 0.5) * 0.2, d = d0 + (floor(i / 2) - 0.5) * 0.19
-    offered(kit, ['pirozhok', 'vatrushka', 'bulochka', 'sloyka'][i], [u, top + 0.022, d], [0.165, 0.095, 0.15], () => pastry(kit, u, top + 0.065, d, [2, 0, 1, 3][i]), { open: true })
+    const kind = ['pirozhok', 'vatrushka', 'bulochka', 'sloyka'][i]
+    offered(kit, kind, [u, top + 0.022, d], [0.165, 0.095, 0.15], () => bakedDisplay(kit, kind, u, top + 0.022, d), { open: true })
   }
   tapsOf(kit, top)
   shopkeeper(kit, print, { position: sellers[0], hair: 0xc99a52, apron: 0xf4efe2, shirt: 0xc4633a, skin: 0xf6c8a4 })
@@ -227,26 +235,15 @@ export function glassFridges({ classics, glass }, w, wide, deep, list) {
 // Loose vegetables in wooden bins by the counter.
 function vegetables(kit) {
   const { classics } = kit, w = against(kit, room.right, greens.back, -1, 0), run = greens.back - greens.front, pitch = run / 4, deep = greens.right - greens.left
-  const shape = { potato: [0.056, 0.042, 0.046], carrot: [0.026, 0.025, 0.09], beet: [0.052, 0.048, 0.052], cabbage: [0.092, 0.082, 0.092], cucumber: [0.036, 0.034, 0.075] }
-  for (const [i, [kind, color]] of bins.entries()) {
-    const back = i > 3, t = (i % 4 + 0.5) * pitch, y = back ? 0.74 : 0.48, v0 = back ? 0.2 : deep - 0.21, long = 0.36, slope = 0.24, head = kind === 'cabbage'
+  for (const [i, [kind]] of bins.entries()) {
+    const back = i > 3, t = (i % 4 + 0.5) * pitch, y = back ? 0.74 : 0.48, v0 = back ? 0.2 : deep - 0.21, long = 0.36, slope = 0.24
     w.box(t, y - 0.1, v0, pitch - 0.03, 0.02, long, honey, slope)
     for (const s of [-1, 1]) {
       w.box(t + s * (pitch / 2 - 0.02), y - 0.02, v0, 0.02, 0.17, long + 0.02, wood, slope)
       w.box(t, y - 0.02 - s * 0.044, v0 + s * long / 2, pitch - 0.03, 0.17, 0.02, wood, slope)
     }
-    const tone = shape[kind] ?? [0.047, 0.045, 0.047], [columns, rows] = head ? [2, 2] : kind === 'carrot' ? [6, 2] : [4, 4], count = columns * rows, over = head ? 1 : kind === 'carrot' ? 5 : 6
-    for (let n = 0; n < count + over; n++) {
-      const layer = n < count ? 0 : 1, m = layer ? n - count : n, col = n % columns, row = floor(n / columns) % rows
-      const u = t + ((layer ? m % (columns - 1) + 0.5 : col) - (columns - 1) / 2) * (pitch - 0.09) / columns + 0.008 * sin(n * 7)
-      const v = v0 + ((layer ? floor(m / (columns - 1)) % rows * 0.8 + 0.4 : row) - (rows - 1) / 2) * (long - 0.04) / rows, h = y - 0.09 + tone[1] - (v - v0) * slope + layer * tone[1] * 1.25
-      const [x, , d] = w.at(u, 0, v)
-      offered(kit, kind, [x, h - tone[1], d], [2 * tone[2], 2 * tone[1], 2 * tone[0]], () => {
-        w.ball(u, h, v, ...tone, n % 4 === 1 ? color - 0x0c0a06 : color, 0.2 * sin(n * 3))
-        if (head) w.ball(u + 0.02, h + 0.02, v - 0.012, tone[0] * 0.98, tone[1] * 0.98, tone[2] * 0.96, 0xd3e0a6)
-        if (kind === 'carrot') w.ball(u, h + 0.012, v + 0.088, 0.01, 0.01, 0.016, 0x5f8a3a)
-      }, { open: true })
-    }
+    const [cx, , cd] = w.at(t, y, v0)
+    fillCrate(kit, kind, cx, y - .09, cd, pitch - .08, long - .04, -slope, true)
     if (local.has(kind)) w.art('tag_' + kind, t, y - 0.08, v0 + long / 2 + 0.03, 0.22, 0.077)
     else { const [x, , d] = w.at(t, 0, v0 + long / 2 + 0.03); classics.ticket(kind, x, y - 0.08, d, 0.22, 0.075, -1, 0) }
   }
@@ -309,7 +306,7 @@ function forestTable(kit) {
   for (const [n, u] of [right - 0.5, right - 0.17].entries()) {
     const v = d + (n ? 0.12 : -0.1)
     for (let k = 0; k < 5; k++) cylinder(u, top + 0.014 + k * 0.026, v, 0.118 + k * 0.009, 0.027, k % 2 ? 0xb98a4e : 0xa6763c)
-    if (n) for (let k = 0; k < 8; k++) { const a = k * 0.9, r = k > 5 ? 0.03 : 0.095, p = [u + r * sin(a), top + (k > 5 ? 0.17 : 0.125), v + r * Math.cos(a)]; offered(kit, 'aport', p, [0.09, 0.09, 0.09], () => produce(p[0], p[1] + 0.045, p[2], 0.045, 0.043, 0.045, k % 3 ? 0xb8322a : 0xcf6a35), { open: true }) }
+    if (n) for (let k = 0; k < 8; k++) { const a = k * 0.9, r = k > 5 ? 0.03 : 0.095, p = [u + r * sin(a), top + (k > 5 ? 0.17 : 0.125), v + r * Math.cos(a)]; offered(kit, 'aport', p, [0.09, 0.09, 0.09], () => displayCrop(kit, 'aport', p[0], p[1] + 0.045, p[2], [.045, .045, .045], k), { open: true }) }
     else for (let k = 0; k < 7; k++) { const a = k * 0.95, r = k ? 0.085 : 0, h = top + (k ? 0.16 : 0.19); cylinder(u + r * sin(a), h, v + r * Math.cos(a), 0.017, 0.07, 0xeee2c8); produce(u + r * sin(a), h + 0.045, v + r * Math.cos(a), 0.046, 0.026, 0.046, k % 2 ? 0x7a4a24 : 0x8f5a2c) }
   }
   // Dried ceps on strings between two posts, under the sign.
@@ -350,7 +347,7 @@ function odds(kit) {
   // A string bag somebody left on the bench, with a loaf in it.
   const u = bench.right - 0.28
   box(u, 0.56, bench.front + 0.24, 0.24, 0.17, 0.13, 0xb98f5c)
-  loaf(facing(kit, u, bench.front, 0, 1), 'nareznoy', 0, 0.64, -0.24, 0.96)
+  bakedDisplay(kit, 'nareznoy', u, 0.64, bench.front + .24, { baked: .96, angle: PI })
 }
 
 export function* fitOut(kit, ground) {

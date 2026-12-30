@@ -1,4 +1,7 @@
+import { bakedDisplay, standingLoaf } from './loaves.js'
 import { offered } from './wares.js'
+import { side } from './shopKit.js'
+import { shelfToy } from './toyShelf.js'
 import { presents } from './presents.js'
 import { clerk, counter, crackerStand, freezer, popperStand, rocketStand } from './sunPlan.js'
 import { popperBands, popperRadius, popperTall, tissue, tissueEdge } from './popperPlan.js'
@@ -15,11 +18,11 @@ const red = 0xd04332,
   steel = 0xb6b9b8
 const lorries = ['truck-red', 'truck-blue', 'truck-yellow', 'truck-green', 'truck-purple']
 const toyColors = lorries.map(id => presents[id].color)
-const toySizes = { bear: [.374, .48, .306], rings: [.224, .353, .224], truck: [.378, .224, .208] }
+const toySizes = { bear: [2.02, .374, .48, .306], rings: [1.53, .224, .353, .224], truck: [1.35, .378, .224, .208] }
 function toy(parts, shop, id, x, y, d) {
-  const { kind, color } = presents[id]
-  const draw = kind === 'bear' ? teddy : kind === 'rings' ? rings : truck
-  offered({ ...parts, shop }, id, [x, y, d], toySizes[kind], () => draw(parts, x, y, d, color),
+  const gift = presents[id], [scale, ...size] = toySizes[gift.kind]
+  const wall = side({ ...parts, print: {} }, x, d, 0, -1)
+  offered({ ...parts, shop }, id, [x, y, d], size, () => shelfToy(wall, gift, 0, y, 0, scale),
     { open: true, arm: d < 4 ? 2.3 : shop.arm })
 }
 // What the ground floor sells, a list of products from the shared range for
@@ -77,59 +80,6 @@ export function shopkeeper({ produce: oval, box, cylinder }, sign, {
     curve(k * 0.014, 1.51, -0.116, 0.019, 0.006, 0.007, 0xc46353, 0, k * 0.21)
   }
   curve(0, 1.564, -0.129, 0.017, 0.025, 0.022, 0xefac7e)
-}
-
-export function pastry({ box, produce: oval }, x, y, z, type) {
-  if (type === 0) {
-    oval(x, y, z, 0.079, 0.034, 0.074, 0xd48936)
-    oval(x, y + 0.023, z, 0.055, 0.016, 0.048, 0xffe6a0)
-    oval(x, y + 0.036, z, 0.019, 0.01, 0.02, 0xa93626)
-  } else if (type === 1) {
-    for (let i = -1; i <= 1; i++)
-      oval(x + i * 0.043, y, z, 0.04, 0.046 - Math.abs(i) * 0.01, 0.069, i ? 0xdf932f : 0xf9b440)
-    for (let j = -2; j <= 2; j++) oval(x, y + 0.045, z + j * 0.014, 0.014, 0.003, 0.004, 0x5e3724)
-  } else if (type === 2) {
-    oval(x, y, z, 0.082, 0.046, 0.058, 0xc76d24)
-    for (let i = -1; i <= 1; i++)
-      box(x + i * 0.029, y + 0.043 - Math.abs(i) * 0.005, z, 0.007, 0.006, 0.055, 0xf9c677, -0.31)
-  } else {
-    for (let i = 0; i < 3; i++) box(x, y + i * 0.016, z, 0.143, 0.016, 0.113, i === 1 ? 0x804726 : 0xe5a149)
-    box(x, y + 0.044, z, 0.126, 0.011, 0.096, 0xffefc5)
-    oval(x, y + 0.058, z, 0.023, 0.015, 0.024, 0x98282d)
-  }
-}
-function teddy({ produce: o }, x, y, d, fur) {
-  o(x, y + 0.17, d, 0.125, 0.147, 0.1, fur)
-  o(x, y + 0.168, d - 0.073, 0.083, 0.093, 0.036, cream)
-  o(x, y + 0.34, d, 0.139, 0.124, 0.121, fur)
-  for (const k of [-1, 1]) {
-    o(x + k * 0.096, y + 0.431, d, 0.051, 0.049, 0.042, fur)
-    o(x + k * 0.096, y + 0.431, d - 0.034, 0.03, 0.03, 0.01, cream)
-    o(x + k * 0.049, y + 0.351, d - 0.112, 0.013, 0.015, 0.009, ink)
-    o(x + k * 0.105, y + 0.051, d - 0.069, 0.061, 0.061, 0.093, fur)
-    o(x + k * 0.139, y + 0.18, d - 0.008, 0.047, 0.092, 0.047, fur, 0.35, k * 0.58)
-    o(x + k * 0.026, y + 0.247, d - 0.098, 0.029, 0.021, 0.021, red)
-  }
-  o(x, y + 0.303, d - 0.097, 0.065, 0.046, 0.051, cream)
-  o(x, y + 0.317, d - 0.147, 0.021, 0.013, 0.013, ink)
-}
-function truck({ box, produce: o }, x, y, d, color) {
-  box(x, y + 0.077, d, 0.378, 0.063, 0.147, color)
-  box(x - 0.118, y + 0.155, d, 0.122, 0.131, 0.14, color)
-  box(x - 0.118, y + 0.163, d, 0.095, 0.062, 0.145, 0x87c8e7)
-  box(x + 0.072, y + 0.147, d, 0.222, 0.087, 0.154, gold)
-  for (const side of [-1, 1])
-    for (const k of [-1, 1]) {
-      o(x + k * 0.126, y + 0.044, d + side * 0.075, 0.052, 0.048, 0.025, ink)
-      o(x + k * 0.126, y + 0.044, d + side * 0.096, 0.025, 0.024, 0.008, white)
-    }
-}
-function rings({ cylinder, produce: oval }, x, y, d) {
-  for (let i = 0; i < 5; i++) {
-    const r = 0.112 - i * 0.014
-    cylinder(x, y + 0.027 + 0.052 * i, d, r, 0.051, toyColors[i])
-  }
-  oval(x, y + 0.301, d, 0.052, 0.052, 0.052, red)
 }
 
 // Two open trays to the left of the rockets: boxes of little woodpeckers
@@ -343,11 +293,11 @@ export function fitCounter(parts, sign, glass, upper, shop) {
         for (let l = 0; l < (upper ? 2 : 3); l++) {
           if (upper) toy(parts, shop, lorries[(k + i + j) % 5], x + (i - .5) * .46, y + .059, 5.15 + l * .35)
           else {
-            const kind = (j + k) % 4, u = x + (i - 2) * 0.18, d = 5.115 + l * 0.229, before = parts.mark()
-            pastry(parts, u, y + 0.088, d, kind)
+            const kind = pastries[(j + k) % 4], u = x + (i - 2) * 0.18, d = 5.115 + l * 0.229, before = parts.mark()
+            bakedDisplay(parts, kind, u, y + .054, d, { angle: .055 * Math.sin(13 * i + 7 * l), baked: .91 + .045 * ((i + 2 * l) % 5) })
             const pieces = parts.since(before)
             // The seller passes them over the counter.
-            shop.offer(pastries[kind], u, y + 0.05, d, [0.165, 0.095, 0.15], { open: true, arm: 2.6, take: gone => parts.hide(pieces, gone) })
+            shop.offer(kind, u, y + 0.05, d, [0.165, 0.095, 0.15], { open: true, arm: 2.6, take: gone => parts.hide(pieces, gone) })
           }
         }
       if (!upper) sign(['cake', 'bun', 'pie', 'puff'][(j + k) % 4], x, y + 0.013, front - 0.033, 0.419, 0.094)
@@ -491,27 +441,6 @@ function chest(parts, sign, glass, upper, classics, shop) {
   }
 }
 
-// Rye loaves turned out of rectangular tins, scored white batons leaning
-// against the back of their bins. Keep the cuts on the curve of the crust.
-function loaf({ box, produce }, x, shelf, rye, seed) {
-  const a = .45 + .11 * Math.sin(seed * 7), c = Math.cos(a), s = Math.sin(a)
-  const d = 8.081 + .016 * Math.cos(seed * 5)
-  if (rye) {
-    const h = .145 + .012 * Math.sin(seed), y = shelf + .024 + h * c + .079 * s
-    const crust = [0x965128, 0x78401d, 0x89451c][seed % 3]
-    box(x, y, d, .206, h * 2, .158, 0xba7b42, 0, -a)
-    produce(x, y + .063 * s, d - .063 * c, .108, h + .009, .055, crust, -a)
-    box(x, y + h * c, d + h * s, .201, .004, .147, 0xab6535, 0, -a)
-  } else {
-    const h = .206 + .012 * Math.cos(seed), y = shelf + .022 + Math.hypot(h * c, .092 * s)
-    produce(x, y, d, .098, h, .092, [0xe89539, 0xd78131, 0xf5ac47][seed % 3], -a)
-    for (const f of [-.53, -.18, .17, .52]) {
-      const t = f * h, r = Math.sqrt(1 - f * f)
-      produce(x, y + t * c + .089 * r * s, d + t * s - .089 * r * c, .071 * r, .012, .014, 0xffda8f, -a, .35)
-    }
-  }
-}
-
 export function stockRoom(parts, sign, glass, upper, classics, shop) {
   const { box, cylinder, label } = parts
   chest(parts, sign, glass, upper, classics, shop)
@@ -608,9 +537,10 @@ export function stockRoom(parts, sign, glass, upper, classics, shop) {
       } else {
         for (let k = 0; k < 8; k++) {
           const u = x - 1.006 + k * .288, before = parts.mark()
-          loaf(parts, u, y, section === 2, j * 8 + k)
+          const kind = section ? 'darnitsky' : 'nareznoy'
+          standingLoaf(parts, kind, u, y + .024, j * 8 + k)
           const pieces = parts.since(before)
-          shop.offer(section ? 'darnitsky' : 'nareznoy', u, y + 0.03, 8.08, [0.24, 0.37, 0.3], { take: gone => parts.hide(pieces, gone) })
+          shop.offer(kind, u, y + 0.03, 8.08, [0.24, 0.37, 0.3], { take: gone => parts.hide(pieces, gone) })
         }
         // Slatted bins with brass corner straps.
         box(x, y + .289, 8.235, 2.38, .095, .122, wood, 0, -.45)

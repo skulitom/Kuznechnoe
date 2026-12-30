@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
 import { block, merge, oval } from './foodParts.js'
 import { late } from './liquid.js'
 
@@ -79,8 +80,8 @@ function sweep(rows, sides, point) {
 
 // The lower sides press against the tin. Above the rim the dough spreads
 // out and darkens, with a split just under the shoulder.
-function tinLoaf(side, top, flesh, seeds) {
-  const body = block(.238, .13, .125, side, { soft: .012, fine: .006 })
+function tinLoaf(side, top, flesh, seeds, shelf) {
+  const body = block(.238, .13, .125, side, { soft: .012, fine: shelf ? .032 : .006 })
   const { position: p, color } = body.attributes
   function dome(x, z) {
     return .0698 - .026 * (z / .063) ** 2 - .011 * (x / .12) ** 6 + .003 * (bake(x, 0, z) - .5)
@@ -104,17 +105,17 @@ function tinLoaf(side, top, flesh, seeds) {
   }
   body.normalizeNormals()
   const parts = [body]
-  if (seeds) for (let i = 0; i < 52; i++) {
+  if (seeds) for (let i = 0; i < 52; i += shelf ? 4 : 1) {
     const x = .192 * (scatter(i) - .5), z = .087 * (scatter(74 + i) - .5)
-    parts.push(oval(x, dome(x, z), z, .0023, .00145, .0017, i % 3 ? 0xc69451 : 0xe2b573, [-13 * z, i, 0], .18))
+    parts.push(oval(x, dome(x, z), z, .0023, .00145, .0017, i % 3 ? 0xc69451 : 0xe2b573, [-13 * z, i, 0], shelf ? .11 : .18))
   }
   return { skin: merge(parts), flesh, size: [.24, .13, .13] }
 }
 
 // Five slanted scores open in the oven, exposing pale crumb below a
 // raised, toasted lip. The bread is almost flat where it sat on the tray.
-function baton() {
-  const skin = sweep(98, 36, (t, a) => {
+function baton(shelf) {
+  const skin = sweep(shelf ? 30 : 98, shelf ? 12 : 36, (t, a) => {
     const x = .165 * (2 * t - 1), r = sqrt(max(.00001, 1 - (x / .165) ** 2))
     const z = .054 * sin(a) * r, height = .052 * cos(a) * r
     const patch = bake(x, height, z)
@@ -130,20 +131,20 @@ function baton() {
 }
 
 // Tear away an arc at a time. Seeds on the unbitten side never move.
-function ring(share) {
+function ring(share, shelf) {
   const arc = PI * (1 - share), R = .05, r = .0195
-  const tube = sweep(Math.ceil(72 * arc / PI), 22, (t, a) => {
+  const tube = sweep(shelf ? 20 : Math.ceil(72 * arc / PI), shelf ? 8 : 22, (t, a) => {
     const angle = arc * (2 * t - 1), radius = R + r * cos(a), z = -r * sin(a)
     const x = radius * cos(angle), y = radius * sin(angle)
     return [x, y, z, shade(0xffca74, 0x8c360c, .52 * bake(x, y, z) + .48 * ease(z, -.01, r))]
   })
   const pieces = [tube]
-  for (let i = 0; i < 140; i++) {
+  for (let i = 0; i < 140; i += shelf ? 5 : 1) {
     const a = 2 * PI * (i * .618034 % 1 - .5)
     if (abs(a) > arc - .017) continue
     const b = PI / 2 + 1.9 * (scatter(i) - .5), radius = R + r * cos(b)
     pieces.push(oval(radius * cos(a), radius * sin(a), r * sin(b) + .00005,
-      .00135, .0009, .00053, i % 4 ? 0x35242a : 0x563e38, [0, PI / 2 - b, i * 4], .15))
+      .00135, .0009, .00053, i % 4 ? 0x35242a : 0x563e38, [0, PI / 2 - b, i * 4], shelf ? .11 : .15))
   }
   if (share) for (const s of [-1, 1]) {
     // A torn end has a soft centre and a crisp brown rim.
@@ -172,7 +173,7 @@ function pastry(rx, rz, profile, shape, sides = 72) {
 
 // The high, pleated rye edge folds over the potato. The tip of each
 // pinch catches more heat than the crease underneath.
-function kalitka() {
+function kalitka(shelf) {
   const skin = pastry(70, 47, [
     [0, -12, 0x965c31], [.86, -12, 0x975933], [.96, -10, 0x844421], [.99, -6, 0xb27b42],
     [1, 1, 0x9e5728], [.98, 7, 0xad6d35], [.94, 10, 0x81411d], [.89, 10, 0xa36431],
@@ -184,29 +185,29 @@ function kalitka() {
     if (r > .81) return [r + .052 * pinch, h - 2.5 * pinch, shade(c, 0x6e3315, .38 * pinch)]
     const ripple = sin(31 * r + sin(4 * a)) * r * .95
     return [r + .025 * r * pinch, h + ripple + r * 3 * (g - .5), h > 0 ? shade(c, 0xb46113, ease(g, .59, .9)) : c]
-  }, 132)
+  }, shelf ? 48 : 132)
   return { size: [.142, .026, .096], skin, flesh: (y, z) => y > -.006 && abs(z) < .034 ? 0xfaebbd : 0x9a6a3c }
 }
 
-function blueberry(i) {
+function blueberry(i, shelf) {
   const r = 5.1 + scatter(i) * 1.9, tint = shade(0x261934, 0x53487a, scatter(i + 30))
   // Bloom on the shoulder and a dark, sunken five-point calyx.
   const berry = pastry(r, r, [
     [0, -4, 0x41142f], [.82, -2.5, 0x311222], [1, .4, tint], [.87, 3, tint],
     [.55, 4.3, shade(tint, 0x909ace, .25)], [.29, 4.4, 0x21162e], [.17, 3.6, 0x170e29], [0, 3.8, 0x3a2645],
-  ], (r, h, a) => [r + (r === .29 ? .09 * cos(5 * a) : 0), h], 10)
+  ], (r, h, a) => [r + (r === .29 ? .09 * cos(5 * a) : 0), h], shelf ? 6 : 10)
   const angle = i * 2.4, distance = .028 * sqrt(i / 21)
   return berry.rotateX(sin(i) * .74).rotateZ(cos(i * 5) * .75)
     .translate(distance * sin(angle), .014 - distance * .13 + .002 * scatter(i + 70), distance * cos(angle))
 }
 
-function chernichnik() {
+function chernichnik(shelf) {
   const shell = pastry(40, 40, [
     [0, -13, 0xd7903e], [.73, -13, 0xb35c24], [.83, -11, 0xd78027], [.95, 3, 0xe99943],
     [1, 9, 0xc9762b], [.99, 12, 0xe29643], [.94, 13, 0xffc568], [.86, 12, 0xbd5d1e],
     [.83, 9, 0x6b1834], [.75, 10, 0x52132f], [.63, 11, 0x771e44], [.39, 12, 0x441430], [0, 13, 0x481034],
-  ], (r, h, a) => [r + (r >= .81 ? .029 * cos(20 * a) : 0), h], 100)
-  return { size: [.082, .036, .082], skin: merge([shell, ...Array.from({ length: 21 }, (_, i) => blueberry(i))]).translate(0, 0, -.006),
+  ], (r, h, a) => [r + (r >= .81 ? .029 * cos(20 * a) : 0), h], shelf ? 40 : 100)
+  return { size: [.082, .036, .082], skin: merge([shell, ...Array.from({ length: 21 }, (_, i) => blueberry(i, shelf))]).translate(0, 0, -.006),
     flesh: (y, z) => y > -.006 && abs(z + .006) < .031 ? 0x551933 : 0xecc684 }
 }
 
@@ -233,7 +234,7 @@ function blueberryPie() {
   return { size: [.06, .029, .06], skin: merge(pieces), flesh: y => y < -.001 ? 0xeec377 : 0x6a1a4e }
 }
 
-function creamBun() {
+function creamBun(shelf) {
   // A piping nozzle leaves curling ridges below the powdered lid.
   const skin = pastry(44, 44, [
     [0, -27, 0xbc6828], [.63, -27, 0x9e4a20], [.8, -24, 0xc2712e], [.96, -15, 0xe89d44],
@@ -249,28 +250,28 @@ function creamBun() {
     }
     const flour = ease(h, 25, 38) * ease(g, .23, .68)
     return [r, h, shade(c, 0xfff8ed, .92 * flour)]
-  }, 120)
+  }, shelf ? 24 : 120)
   return { size: [.092, .064, .092], skin, flesh: y => y > .003 && y < .018 ? 0xfffdf5 : 0xf3dcab }
 }
 
-function vatrushka() {
+function vatrushka(shelf) {
   const profile = [
     [0, -21, 0xa85520], [.58, -21, 0xb2591c], [.84, -17, 0xe69740], [.96, -9, 0xf7bc6b],
     [1, 0, 0xe89b42], [.98, 10, 0xce6418], [.93, 17, 0xb34910], [.84, 21, 0xa33a0c],
     [.77, 21, 0xc5530d], [.71, 18, 0xd46c1b], [.68, 14, 0x983811],
   ]
-  for (let i = 11; i >= 0; i--) profile.push([i * .06, 19 - i * .37, 0xffe8a1])
+  for (let i = shelf ? 10 : 11; i >= 0; i -= shelf ? 2 : 1) profile.push([i * .06, 19 - i * .37, 0xffe8a1])
   const skin = pastry(70, 70, profile, (r, h, a, g, c) => {
     if (r > .66 || h < 0) return [r, h + r * sin(3 * a + .7), shade(c, 0x94320b, g * ease(h, 4, 25))]
     const curd = 1.8 * (scatter(47 * a + r) - .5) * r + 2.7 * (g - .5)
     const spot = ease(.54 * g + .12 * curd + .17 * r + .61 * scatter(17 * a - r) * ease(r, 0, .1), .78, 1.31)
     return [r, h + curd, shade(c, 0xbf5a17, spot)]
-  }, 96)
+  }, shelf ? 16 : 96)
   return { size: [.142, .046, .142], skin, flesh: (y, z) => y > -.003 && abs(z) < .04 ? 0xfbedbd : 0xf0d295 }
 }
 
 // Three rolls proofed side by side have pale seams between their dark tops.
-function sweetBun() {
+function sweetBun(shelf) {
   const pieces = []
   for (const side of [-1, 0, 1]) {
     const roll = pastry(31, 50, [
@@ -280,12 +281,12 @@ function sweetBun() {
     ], (r, h, a, g, c) => {
       const seam = side ? -side * sin(a) : abs(sin(a))
       return [r, h - (side ? 3.2 * ease(h, -23, 24) : 0), shade(c, 0xffdd99, ease(seam * r, .43, .8))]
-    }, 48)
+    }, shelf ? 12 : 48)
     pieces.push(roll.translate(side * .036, 0, 0))
-    for (let i = 0; i < 7; i++) {
+    for (let i = 0; i < 7; i += shelf ? 3 : 1) {
       const a = (i + .9 * side) * 2.4, r = .48 * sqrt(scatter(i + 7 * side))
       pieces.push(oval(side * .036 + .03 * sin(a) * r, .032 - .014 * r * r - .0032 * abs(side),
-        .049 * cos(a) * r, .0026, .0016, .0035, i % 3 ? 0x482017 : 0x71381b, [.2, i, .15], .25))
+        .049 * cos(a) * r, .0026, .0016, .0035, i % 3 ? 0x482017 : 0x71381b, [.2, i, .15], shelf ? .11 : .25))
     }
   }
   return { size: [.134, .062, .1], skin: merge(pieces).translate(0, 0, .004), flesh: 0xf6e4b8 }
@@ -293,8 +294,8 @@ function sweetBun() {
 
 
 // A folded seam is pinched alternately from either side of the pie.
-function pirozhok() {
-  const skin = sweep(72, 40, (t, a) => {
+function pirozhok(shelf) {
+  const skin = sweep(shelf ? 20 : 72, shelf ? 10 : 40, (t, a) => {
     const x = .066 * (2 * t - 1), ring = max(.0001, 4 * t * (1 - t)) ** .63
     const z = .035 * sin(a) * ring, h = .025 * cos(a) * ring
     const g = bake(x, h, z), fold = cos(x * 513 + z * 380)
@@ -309,9 +310,9 @@ function pirozhok() {
 
 // A rectangular sheet puffs up in thin laminated layers. The four
 // folded corners frame the jam, which stays low in the middle.
-function sloyka() {
+function sloyka(shelf) {
   const profile = [[0, -20, 0xb26121], [.86, -20, 0xba6427]]
-  for (let i = 0; i < 7; i++) {
+  for (let i = 0; i < 7; i += shelf ? 2 : 1) {
     const r = .99 - .011 * i, h = i * 4 - 18
     profile.push([r, h, 0xf7b554], [r + .008, h + 1, 0xffd792], [r - .048, h + 2, 0xa14513])
   }
@@ -319,7 +320,7 @@ function sloyka() {
     [.8, 20, 0xc85b0f], [.73, 18, 0xee9530], [.69, 14, 0xffc66b], [.65, 11, 0xa84710],
     [.62, 12, 0x87112a], [.56, 13, 0xc52936], [.47, 13, 0x7c0a18], [.38, 14, 0xb8182b],
     [.28, 13, 0x921125], [.18, 14, 0xb91930], [0, 14, 0x8c0b1f])
-  const skin = sweep(profile.length - 1, 80, (t, a, i) => {
+  const skin = sweep(profile.length - 1, shelf ? 16 : 80, (t, a, i) => {
     const [r, h, base] = profile[i], u = sin(a), v = cos(a)
     const corner = (2 * u * v) ** 4, puff = ease(h, 5, 18)
     const g = bake(u * .063 * r, h / 1000, v * .048 * r)
@@ -338,10 +339,10 @@ function sloyka() {
 
 // A cheburek is folded along one side. Prongs crimp the curved edge
 // shut, and pockets of air blister and darken in the hot oil.
-function cheburek() {
+function cheburek(shelf) {
   const profile = [[0, -15], [.47, -14], [.69, -11], [.85, -6], [.96, -4], [1, -2], [1, 1], [.98, 3], [.94, 4], [.89, 4], [.85, 5]]
   for (let j = 13; j >= 0; j--) profile.push([j * .062, 19 - 17 * (j * .062) ** 3])
-  const skin = sweep(profile.length - 1, 144, (t, a, i) => {
+  const skin = sweep(profile.length - 1, shelf ? 24 : 144, (t, a, i) => {
     const [r, h] = profile[i], u = sin(a) * r, v = cos(a) * r
     const x = .082 * u, z = .056 * v - .038 * u * u
     const g = bake(x, h / 1000, z), crisp = ease(v, -.32, 0) * ease(r, .83, .9)
@@ -357,11 +358,21 @@ function cheburek() {
 const recipes = {
   pirozhok, sloyka, cheburek,
   kalitka, chernichnik, 'home-pie': blueberryPie, slivochnaya: creamBun, vatrushka, bulochka: sweetBun,
-  borodinsky: () => tinLoaf(0x884421, 0x481e10, 0x81593e, true),
-  darnitsky: () => tinLoaf(0xb06530, 0x6e2f11, 0xb08e63, false),
-  kirpich: () => tinLoaf(0xeaa254, 0xaf5319, 0xf4dda2, false),
+  borodinsky: shelf => tinLoaf(0x884421, 0x481e10, 0x81593e, true, shelf),
+  darnitsky: shelf => tinLoaf(0xb06530, 0x6e2f11, 0xb08e63, false, shelf),
+  kirpich: shelf => tinLoaf(0xeaa254, 0xaf5319, 0xf4dda2, false, shelf),
   nareznoy: baton,
   bublik: () => ({ size: [.139, .139, .039], arc: ring }),
+}
+
+// The counter uses the same crust, markings and fillings as the held item,
+// sampled at shelf distance. No cut surfaces, bite stages or texture needed.
+export function shelfBake(id) {
+  const { skin, arc } = recipes[id](true)
+  const body = skin ?? arc(0, true)
+  // Cuttable crusts have independent triangles. Keep one copy of each
+  // shared vertex on a crowded tray, including its paint and normal.
+  return mergeVertices(body.deleteAttribute('uv')).center()
 }
 
 // The hands and all the dropped pieces share the same crust and cut faces.

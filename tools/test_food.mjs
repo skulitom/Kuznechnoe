@@ -240,9 +240,20 @@ test('a bought pack leaves the shelf and is back after the shopper has gone', ()
     const ware = shop.goods.find(g => g.id && g.take && !g.refill)
     if (!ware) { assert.equal(name, 'milka'); continue }
     const drawn = () => {
-      const sizes = []
-      shop.parent.traverse(o => { if (o.isInstancedMesh) sizes.push(...o.instanceMatrix.array.filter((v, i) => i % 16 < 12)) })
-      return sizes.reduce((n, v) => n + (v !== 0), 0)
+      // Sales collapse individual instances or the triangles of a shaped
+      // item and its print in a shared mesh.
+      let visible = 0
+      shop.parent.traverse(o => {
+        if (o.isInstancedMesh) {
+          const a = o.instanceMatrix.array
+          for (let i = 0; i < a.length; i++) if (i % 16 < 12 && a[i] !== 0) visible++
+        } else if (o.isMesh && o.geometry.index) {
+          const a = o.geometry.index.array
+          for (let i = 0; i < a.length; i += 3)
+            if (a[i] !== a[i + 1] && a[i + 1] !== a[i + 2] && a[i] !== a[i + 2]) visible++
+        }
+      })
+      return visible
     }
     const full = drawn()
     takeWare({ ware, shop })

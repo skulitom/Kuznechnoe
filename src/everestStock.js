@@ -2,9 +2,9 @@ import * as T from 'three'
 import { aisle, counter, entry, freezer, height, opening, radiator, reach, rodBin, room, seller, shelf, staffDoor, table, windowBoard, windows, wings } from './everestPlan.js'
 import { cards } from './everestPrint.js'
 import { geranium, foldedRod, offered } from './grocerStock.js'
-import { loaf, loafSize } from './loaves.js'
+import { bakedDisplay, loafSize } from './loaves.js'
 import { bright, cycle, faces, pierced, side as against, spread } from './shopKit.js'
-import { pastry, shopkeeper } from './sunStock.js'
+import { shopkeeper } from './sunStock.js'
 import { rubberBall } from './umkaStock.js'
 
 const { PI, sin, cos, max, floor } = Math
@@ -112,9 +112,8 @@ function breadShelves(kit, w, t, pitch) {
         if ((i * 3 + j * 5 + k) % 9 === 4) continue
         const v = shelf - 0.12 - k * 0.17, [x, , d] = w.at(a, y, v), baked = 0.9 + ((i * 7 + k * 3 + j) % 5) * 0.045
         // The loaves lie along the wall, end to end.
-        const turned = { ...kit, box: (u, h, z, p, q, r, c, ...more) => kit.box(x + (z - d), h, d + (u - x), r, q, p, c, ...more), produce: (u, h, z, p, q, r, c) => kit.produce(x + (z - d), h, d + (u - x), r, q, p, c) }
         const [p, q, r] = loafSize[kind]
-        offered(kit, kind, [x, y + 0.012, d], [r, q, p], () => loaf(turned, kind, x, y + 0.012, d, baked), { open: true })
+        offered(kit, kind, [x, y + 0.012, d], [r, q, p], () => bakedDisplay(kit, kind, x, y + 0.012, d, { baked, angle: PI / 2 }), { open: true })
       }
     }
     for (const [i, kind] of kinds.entries()) {
@@ -349,7 +348,7 @@ function pieCase(kit, w, l, r) {
     for (let m = 0; m < 3; m++) {
       if ((i + m * 2) % 7 === 2) continue
       const [x, , d] = w.at(c, y, 0.14 + m * 0.15)
-      offered(kit, pies[i], [x, y + 0.01, d], [0.165, 0.095, 0.15], () => pastry(kit, x, y + 0.048, d, i), { open: true })
+      offered(kit, pies[i], [x, y + 0.01, d], [0.165, 0.095, 0.15], () => bakedDisplay(kit, pies[i], x, y, d), { open: true })
     }
   }
   for (const u of [l, r]) { w.pane(glass, [[u, y, 0.06], [u, y, 0.55], [u, top, 0.4], [u, top, 0.06]]); w.box(u, (y + top) / 2, 0.06, 0.014, top - y, 0.014, steel) }

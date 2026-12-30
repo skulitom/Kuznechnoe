@@ -1,7 +1,9 @@
 import * as T from 'three'
 import { pair } from './clothesStock.js'
 import { offered } from './wares.js'
+import { bakedDisplay } from './loaves.js'
 import { blocks, boxes, presents } from './presents.js'
+import { hoopProfile, shelfToy, turnedToy } from './toyShelf.js'
 import { discId } from './sledPlan.js'
 import { blade, bright, cycle, faces, plainWalls, side as against, spread } from './shopKit.js'
 import { shopkeeper } from './sunStock.js'
@@ -18,95 +20,105 @@ export const rails = {
 }
 
 // Toys. Each stands on y with its middle at t, facing into the room.
-function rolyPoly(w, t, y, v, k, color = 0xd6322c) {
-  w.ball(t, y + 0.075 * k, v, 0.078 * k, 0.076 * k, 0.078 * k, color)
-  w.ball(t, y + 0.185 * k, v, 0.054 * k, 0.054 * k, 0.054 * k, color)
-  // Round cheeks in the opening of the hood, and a fringe.
-  w.ball(t, y + 0.184 * k, v + 0.019 * k, 0.041 * k, 0.041 * k, 0.04 * k, 0xffd9b8)
-  w.ball(t, y + 0.212 * k, v + 0.042 * k, 0.022 * k, 0.01 * k, 0.013 * k, 0x6b3a1c, 0.5)
-  for (const s of [-1, 1]) {
-    w.ball(t + s * 0.014 * k, y + 0.19 * k, v + 0.056 * k, 0.006 * k, 0.0075 * k, 0.003 * k, 0x1a1512)
-    w.ball(t + s * 0.024 * k, y + 0.175 * k, v + 0.05 * k, 0.0075 * k, 0.005 * k, 0.003 * k, 0xf08a80)
-    w.ball(t + s * 0.075 * k, y + 0.115 * k, v + 0.01, 0.021 * k, 0.021 * k, 0.021 * k, color)
+function rolyPoly(w, t, y, v, scale) {
+  const k = 1.34 * scale, red = 0xce3026, collar = 0xffeed2
+  const ball = (x, h, z, r, color) => w.ball(t + x * k, y + h * k, v + z * k, r * k, r * k, r * k, color)
+  ball(0, .055, 0, .055, red)
+  ball(0, .139, 0, .037, red)
+  // The printed cheeks bulge a little out of the opening in the hood.
+  const grid = Array.from({ length: 9 }, (_, i) => i / 4 - 1)
+  w.cloth(w.crop('face'), grid.map(b => grid.map(a => {
+    const z = .0256 + .016 * Math.sqrt(Math.max(0, 1 - a * a - b * b))
+    return [t + .0265 * a * k, y + (.1385 - .0265 * b) * k, v + z * k]
+  })), bright(1.12))
+  for (let i = 0; i < 16; i++) {
+    const angle = Math.PI * i / 8
+    ball(.0305 * Math.cos(angle), .104, .0305 * Math.sin(angle), .006, collar)
   }
-  w.ball(t, y + 0.169 * k, v + 0.056 * k, 0.009 * k, 0.0022 * k, 0.003 * k, 0xb3261f)
-  for (const h of [0.055, 0.09]) w.ball(t, y + h * k, v + 0.074 * k, 0.008 * k, 0.008 * k, 0.006 * k, 0xf6f1e2)
-}
-function pyramid(w, t, y, v, k) {
-  w.rod(t, y + 0.01 * k, v, 0.062 * k, 0.02 * k, 0x8a5a34)
-  for (const [i, c] of [0xd8443c, 0xe58b3a, 0xf0c23a, 0x4f9a63, 0x5c9fd0, 0x7a4f86].entries()) w.ball(t, y + (0.037 + i * 0.031) * k, v, (0.06 - i * 0.0065) * k, 0.018 * k, (0.06 - i * 0.0065) * k, c)
-  w.ball(t, y + 0.236 * k, v, 0.019 * k, 0.022 * k, 0.019 * k, 0xd8443c)
-}
-function humTop(w, t, y, v, k) {
-  for (const [h, r, c] of [[0.03, 0.045, 0x2f75b8], [0.052, 0.08, 0xf0c23a], [0.07, 0.095, 0xd8443c], [0.088, 0.08, 0xf7f1e0], [0.106, 0.052, 0x4f9a63]]) w.rod(t, y + h * k, v, r * k, 0.02 * k, c)
-  w.rod(t, y + 0.012 * k, v, 0.008 * k, 0.03 * k, chrome)
-  w.rod(t, y + 0.15 * k, v, 0.007 * k, 0.09 * k, chrome)
-  w.ball(t, y + 0.2 * k, v, 0.016 * k, 0.014 * k, 0.016 * k, 0xd8443c)
-}
-function bear(w, t, y, v, k, fur = 0x9a6238, pale = 0xe3c092) {
-  w.ball(t, y + 0.085 * k, v, 0.075 * k, 0.09 * k, 0.065 * k, fur)
-  w.ball(t, y + 0.085 * k, v + 0.02 * k, 0.05 * k, 0.065 * k, 0.052 * k, pale)
-  w.ball(t, y + 0.215 * k, v + 0.005, 0.062 * k, 0.057 * k, 0.055 * k, fur)
-  w.ball(t, y + 0.2 * k, v + 0.05 * k, 0.027 * k, 0.021 * k, 0.022 * k, pale)
-  w.ball(t, y + 0.21 * k, v + 0.072 * k, 0.009 * k, 0.007 * k, 0.006 * k, 0x1b120d)
   for (const s of [-1, 1]) {
-    w.ball(t + s * 0.045 * k, y + 0.262 * k, v, 0.022 * k, 0.022 * k, 0.013 * k, fur)
-    w.ball(t + s * 0.023 * k, y + 0.228 * k, v + 0.055 * k, 0.007 * k, 0.007 * k, 0.005 * k, 0x1b120d)
-    w.ball(t + s * 0.082 * k, y + 0.115 * k, v + 0.02 * k, 0.024 * k, 0.052 * k, 0.026 * k, fur, -0.5, -s * 0.5)
-    w.ball(t + s * 0.052 * k, y + 0.028 * k, v + 0.062 * k, 0.029 * k, 0.028 * k, 0.056 * k, fur)
-    w.ball(t + s * 0.052 * k, y + 0.03 * k, v + 0.115 * k, 0.018 * k, 0.018 * k, 0.005 * k, pale)
+    ball(s * .054, .076, .004, .0155, red)
+    w.ball(t + s * .005 * k, y + .093 * k, v + .042 * k, .006 * k, .0038 * k, .002 * k, 0xf2ac34, -.66, -s * .3)
+  }
+  for (const h of [.022, -.009]) {
+    const z = Math.sqrt(.055 ** 2 - h * h), tilt = -Math.asin(h / .055)
+    w.ball(t, y + (.055 + h) * k, v + (z - .0005) * k, .0066 * k, .0066 * k, .003 * k, collar, tilt)
+    for (const s of [-1, 1]) ball(s * .0017, .055 + h, z + .0023, .0007, 0x8f4c38)
   }
 }
-function matryoshka(w, t, y, v, k) {
-  const ring = [[0, 0.028], [0.02, 0.042], [0.06, 0.047], [0.092, 0.036], [0.105, 0.029], [0.13, 0.033], [0.152, 0.022], [0.16, 0.002]].reverse()
-  w.cloth(w.crop('matryoshka'), ring.map(([h, r]) => Array.from({ length: 9 }, (_, i) => {
-    const a = -1.75 + i * 3.5 / 8
-    return [t + r * k * Math.sin(a), y + h * k, v + r * k * Math.cos(a)]
-  })), bright(1.08))
+function humTop(w, t, y, v, scale) {
+  const k = scale * 1.38, steel = 0xb1bdc1
+  const ring = (h, r, depth, paint) => w.rod(t, y + h * k, v, r * k, depth * k, paint)
+  turnedToy(w, t, y, v, k, [[.014, .009], [.017, .02], [.024, .038], [.034, .0555],
+    [.0415, .0665], [.046, .0685], [.049, .0685], [.054, .0655], [.064, .052],
+    [.076, .03], [.082, .014], [.083, .009]], bright(1.06), { print: w.crop('yula') })
+  ring(.007, .004, .014, steel)
+  ring(.014, .01, .005, steel)
+  ring(.047, .069, .003, steel)
+  ring(.083, .012, .007, steel)
+  ring(.108, .0035, .044, 0x586973)
+  w.ball(t, y + .134 * k, v, .014 * k, .01 * k, .014 * k, 0xb62824)
+  ring(.144, .0035, .001, steel)
+  for (let i = 0; i < 6; i++) {
+    const a = Math.PI * i / 3
+    w.ball(t + .0315 * k * Math.cos(a), y + .0755 * k, v + .0315 * k * Math.sin(a),
+      .003 * k, .0014 * k, .003 * k, 0x243136)
+  }
 }
-// A red rubber ball with a cream band round it.
-export function rubberBall(w, t, y, v, r = 0.079) {
-  w.ball(t, y + r, v, r, r, r, 0xc8403a)
-  w.rod(t, y + r, v, r * 1.008, r * 0.25, 0xf4e3a2, 0, 0.35)
+// A red rubber ball with a cream band and a recessed valve.
+export function rubberBall(w, t, y, v, r = .079) {
+  const half = [[-1, 0], [-.966, .259], [-.866, .5], [-.707, .707], [-.5, .866], [-.259, .966], [-.135, .99]]
+  const shell = (profile, color) => turnedToy(w, t, y + r, v, r, profile, color, { twist: .35 })
+  shell(half, 0xc73932)
+  shell([[-.135, .99], [0, 1], [.135, .99]], 0xf3dea0)
+  shell(half.map(([h, a]) => [-h, a]).reverse(), 0xc73932)
+  w.ball(t + .50 * r, y + 1.57 * r, v + .65 * r, .077 * r, .077 * r, .018 * r, 0x922321, -.67, .3)
+  w.ball(t + .51 * r, y + 1.58 * r, v + .66 * r, .019 * r, .019 * r, .019 * r, 0x342021)
+}
+
+function lid(w, image, t, y, v, width, depth) {
+  const row = z => [[t - width / 2, y, z], [t + width / 2, y, z]]
+  w.cloth(image, [row(v - depth / 2), row(v + depth / 2)], bright(1.02))
+}
+
+// The same cover art reads along the edge of a lying box. Only the
+// uppermost lid of a pile is visible until the customer takes it away.
+function boxedGift(w, { kind, title, color }, t, y, v, width, height, depth, flat) {
+  const image = w.crop(title), book = kind === 'book'
+  const thick = flat ? height : depth, long = flat ? depth : height
+  function board(start, end, paint, inset = 0) {
+    const center = (start + end) * thick / 2, h = (end - start) * thick
+    if (flat) w.box(t, y + center, v, width - inset, h, long - inset, paint)
+    else w.box(t, y + height / 2, v - depth / 2 + center, width - inset, long - inset, h, paint)
+  }
+  if (book) {
+    board(0, .16, color)
+    board(.16, .84, 0xfceac6, .005)
+    for (const a of [.25, .45, .65]) board(a, a + .025, 0xc7a982, .004)
+    board(.84, 1, color)
+    w.box(t - width / 2 + .002, y + height / 2, v, .008, height - .001, depth - .001, color)
+  } else {
+    board(0, .09, color, .003)
+    board(.09, .46, 0xe4c99c, .004)
+    board(.46, 1, color)
+  }
+  if (flat) {
+    lid(w, image, t, y + height + .0004, v, width - .006, depth - .006)
+    const [u, b, a, h] = image.uv
+    const edge = { map: image.map, uv: [u, b + h * 10 / 120, a, h * 31 / 120] }
+    w.art(edge, t, y + height * (book ? .5 : .73), v + depth / 2 + .0005, width * .86, height * (book ? .55 : .42), bright(1.04))
+  } else {
+    w.art(image, t, y + height / 2, v + depth / 2 + .0005, width - .006, height - .006, bright(1.02))
+  }
 }
 // Everything laid by `lay` can be taken off its shelf, from the side it faces.
 // The size is given along the shelf, up, and out into the room.
 const sell = (kit, w, id, t, y, v, size, lay) => offered(kit, id, w.at(t, y, v), size, lay, { angle: faces(w) })
-function truck(w, t, y, v, k, cab = 0x3f7f5c, body = 0xd9a93a) {
-  w.box(t, y + 0.045 * k, v, 0.27 * k, 0.018 * k, 0.09 * k, 0x2b2e34)
-  w.box(t + 0.045 * k, y + 0.088 * k, v, 0.165 * k, 0.066 * k, 0.105 * k, body)
-  w.box(t + 0.045 * k, y + 0.123 * k, v, 0.14 * k, 0.006 * k, 0.082 * k, 0x8a6a2a)
-  w.box(t - 0.09 * k, y + 0.092 * k, v, 0.072 * k, 0.082 * k, 0.096 * k, cab)
-  w.box(t - 0.093 * k, y + 0.108 * k, v, 0.07 * k, 0.034 * k, 0.1 * k, 0xbcdce8)
-  w.box(t - 0.142 * k, y + 0.07 * k, v, 0.036 * k, 0.038 * k, 0.088 * k, cab)
-  for (const a of [-0.105, 0.03, 0.095]) for (const s of [-1, 1]) {
-    w.rod(t + a * k, y + 0.029 * k, v + s * 0.048 * k, 0.029 * k, 0.018 * k, 0x1d1f23, Math.PI / 2)
-    w.rod(t + a * k, y + 0.029 * k, v + s * 0.053 * k, 0.012 * k, 0.018 * k, 0xd9dcdc, Math.PI / 2)
-  }
-}
-function doll(w, t, y, v, k, dress = 0xe07fae, hair = 0xd9a63f) {
-  for (const [h, r] of [[0.02, 0.07], [0.05, 0.06], [0.08, 0.048], [0.11, 0.034]]) w.rod(t, y + (h + 0.05) * k, v, r * k, 0.032 * k, dress)
-  for (const s of [-1, 1]) {
-    w.rod(t + s * 0.022 * k, y + 0.03 * k, v, 0.012 * k, 0.06 * k, 0xffdcc0)
-    w.ball(t + s * 0.05 * k, y + 0.14 * k, v + 0.01, 0.012 * k, 0.04 * k, 0.012 * k, 0xffdcc0, 0, s * 0.6)
-    w.ball(t + s * 0.052 * k, y + 0.235 * k, v, 0.021 * k, 0.035 * k, 0.02 * k, hair)
-  }
-  w.ball(t, y + 0.225 * k, v - 0.006, 0.05 * k, 0.05 * k, 0.046 * k, hair)
-  w.ball(t, y + 0.217 * k, v + 0.006, 0.043 * k, 0.046 * k, 0.045 * k, 0xffdcc0)
-  w.art('face', t, y + 0.215 * k, v + 0.053 * k, 0.062 * k, 0.062 * k, bright(1.02))
-}
-function bucket(w, t, y, v, _, color) {
-  w.rod(t, y + 0.07, v, 0.062, 0.14, color)
-  w.rod(t, y + 0.142, v, 0.068, 0.012, color)
-  w.rod(t, y + 0.146, v, 0.056, 0.008, 0xd9b36a)
-  w.box(t + 0.03, y + 0.2, v, 0.012, 0.14, 0.008, 0xf0c23a, 0, 0.2)
-  w.ball(t + 0.045, y + 0.28, v, 0.024, 0.036, 0.008, 0xf0c23a, 0, 0.2)
-}
 
+// Display scale and the space allotted to each toy on this set of shelves.
 const toysOnWall = {
-  bear: [bear, .214, .287, .207], doll: [doll, .14, .276, .11],
-  truck: [truck, .3, .135, .125], rings: [pyramid, .126, .26, .126],
-  nest: [matryoshka, .094, .16, .094], pail: [bucket, .139, .31, .14],
+  bear: [1.21, .214, .287, .207], doll: [1.12, .14, .276, .11],
+  truck: [1.075, .3, .135, .125], rings: [1, .126, .26, .126],
+  nest: [.81, .094, .16, .094], pail: [1.04, .139, .31, .14],
 }
 function toyWall(kit) {
   const w = against(kit, toys.left, toys.front, 1, 0), long = toys.back - toys.front, deep = toys.right - toys.left
@@ -116,9 +128,9 @@ function toyWall(kit) {
   for (const y of [...levels, 1.97]) w.box(long / 2, y - 0.012, deep / 2, long, 0.024, deep, birchTop)
   const third = i => [i * long / 3 + 0.05, (i + 1) * long / 3 - 0.05]
   function toy(id, t, y, v, k = 1) {
-    const { kind, color, accent } = presents[id]
-    const [draw, width, height, depth] = toysOnWall[kind]
-    sell(kit, w, id, t, y, v, [width * k, height * k, depth * k], () => draw(w, t, y, v, k, color, accent))
+    const gift = presents[id]
+    const [scale, width, height, depth] = toysOnWall[gift.kind]
+    sell(kit, w, id, t, y, v, [width * k, height * k, depth * k], () => shelfToy(w, gift, t, y, v, scale * k))
   }
   // Bottom shelf: buckets, balls and lorries.
   spread(...third(0), 4, (t, i) => toy(['pail-red', 'pail-blue', 'pail-green', 'pail-orange'][i], t, .09, .22))
@@ -135,7 +147,14 @@ function toyWall(kit) {
     const id = letters[i]
     sell(kit, w, id, t, .92, .24, [.072, .072, .072], () => {
       w.box(t, .956, .24, .072, .072, .072, blocks[id].color)
-      w.art('letter' + i, t, .956, .277, .071, .071, bright(1.05))
+      const image = w.crop('letter' + i)
+      w.art(image, t, .956, .277, .071, .071, bright(1.05))
+      lid(w, image, t, .993, .24, .071, .071)
+      for (const s of [-1, 1]) {
+        const x = t + s * .037
+        const edge = y => [[x, y, .24 + .035 * s], [x, y, .24 - .035 * s]]
+        w.cloth(image, [edge(.991), edge(.921)], bright(1.05))
+      }
     })
   })
   spread(...third(1), 3, (t, i) => i === 1 ? toy('truck-green', t, .92, .22, .95) : top(t, 0.92, 0.88))
@@ -148,15 +167,12 @@ function toyWall(kit) {
     spread(l, r, 4, (t, i) => {
       const id = names[(n + i) % names.length], flat = (i + j) % 2
       const [a, h, depth] = flat ? [.21, .066, .2] : [.2, .14, .055]
-      const { title, color } = boxes[id]
       // Pull identical boxes from the top. Each target goes down to the
       // shelf, so aiming at a lower copy still takes the upper one first.
       for (let k = flat ? 2 : 0; k >= 0; k--) {
         const top = y + h * k
-        sell(kit, w, id, t, y, .21, [a, h * (k + 1), depth], () => {
-          w.box(t, top + h / 2, .21, a, h, depth, color)
-          w.art(title, t, top + h / 2, .211 + depth / 2, a, h, bright(1.02))
-        })
+        sell(kit, w, id, t, y, .21, [a, h * (k + 1), depth],
+          () => boxedGift(w, boxes[id], t, top, .21, a, h, depth, flat))
       }
     })
   }
@@ -384,11 +400,12 @@ function counterTop(kit) {
   for (let i = 0; i < 6; i++) {
     const x = 2.947 + 0.053 * (i % 3), v = 0.415 - 0.062 * (i / 3 | 0)
     sell(kit, w, 'puzyri', x, 0.941, v, [0.05, 0.13, 0.05], () => {
-      const paint = [0x4fb3e0, 0xe07fae, 0x7fc06a][i % 3]
-      w.rod(x, 0.98, v, 0.022, 0.078, paint)
-      w.rod(x, 0.978, v, 0.0226, 0.04, 0xf6f3e6)
-      w.rod(x, 1.03, v, 0.0165, 0.022, 0xf0c23a)
-      w.rod(x, 1.047, v, 0.006, 0.014, 0xe8453a)
+      const k = .8, y = .941 + .052 * k, red = 0xe04a32
+      turnedToy(w, x, y, v, k, [[-.052, .02], [-.048, .023], [.022, .023], [.026, .022], [.033, .0165]], 0x208ab1)
+      turnedToy(w, x, y, v, k, [[-.038, .02335], [.015, .02335]], bright(1.12), { print: w.crop('soap') })
+      w.rod(x, y + .0385 * k, v, .019 * k, .013 * k, 0xf5bd29)
+      w.rod(x, y + .06 * k, v, .0022 * k, .033 * k, red)
+      turnedToy(w, x, y + .092 * k, v, k, hoopProfile(.0165, .00225), red, { upright: true })
     })
   }
   for (let k = 0; k < 3; k++) w.art('pattern' + k % 2, 0.12 + 0.12 * k, 0.6, deep - 0.01 + 0.001 * k, 0.17, 0.24)
@@ -414,7 +431,7 @@ function corner(kit) {
     w.box(0.76, 0.882, 0.24, 0.42, 0.018, 0.32, 0xb98f62)
     for (let i = 0; i < 9; i++) {
       const t = 0.62 + (i % 3) * 0.13, v = 0.14 + (i / 3 | 0) * 0.095
-      sell(kit, w, 'bulochka', t, 0.89, v, [0.11, 0.06, 0.085], () => w.ball(t, 0.915, v, 0.052, 0.032, 0.04, [0xc77a30, 0xdc9a4a, 0xb8662a][i % 3]))
+      sell(kit, w, 'bulochka', t, 0.89, v, [0.11, 0.06, 0.085], () => bakedDisplay(kit, 'bulochka', ...w.at(t, .89, v), { angle: faces(w), scale: .8, baked: .9 + .1 * (i % 3) }))
     }
     // The picture on the front is what is inside, and there is always another.
     kit.shop.offer('stakan', ...w.at(long / 2, 0.37, deep), [0.84, 0.3, 0.06], { refill: 1.5, angle: faces(w) })

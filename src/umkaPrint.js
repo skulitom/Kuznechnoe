@@ -1,4 +1,5 @@
 import { blocks, boxes } from './presents.js'
+import { dollFace, soapLabel, topPrint } from './toyPrint.js'
 import { coverPrint, letterPrint } from './presentPrint.js'
 import { away, pack, paint, printer, slatPanel } from './sheet.js'
 
@@ -34,7 +35,7 @@ export const outCrops = pack({ sign: [560, 480], address: [250, 90], scrap: [60,
 export const umkaSigns = surface => paint(surface, outSize, outCrops, (t, id, w, h) => drawings[id](t, w, h))
 
 const sizes = { hours: [150, 210], frieze: [640, 110], ball: [128, 96], hoop0: [128, 128], hoop1: [128, 128], hoop2: [128, 128], ice: [300, 110], sew: [330, 64], kids: [330, 64], badge: [150, 47], price: [44, 24],
-  buttons0: [100, 130], buttons1: [100, 130], buttons2: [100, 130], pattern0: [130, 180], pattern1: [130, 180], growth: [100, 640], rug: [256, 256], face: [64, 64], matryoshka: [96, 150] }
+  buttons0: [100, 130], buttons1: [100, 130], buttons2: [100, 130], pattern0: [130, 180], pattern1: [130, 180], growth: [100, 640], rug: [256, 256], face: [128, 128], yula: [224, 56], soap: [160, 60] }
 for (const id of Object.keys(garments)) sizes[id] = [200, 250]
 for (const id of Object.keys(games)) sizes[id] = [180, 120]
 cloths.forEach((_, i) => { sizes['cloth' + i] = [128, 128] })
@@ -192,17 +193,20 @@ const drawings = {
   },
   rug(t, w) { for (const [r, c] of [[128, '#2f7fae'], [112, '#f5e6b8'], [96, '#d85a4a'], [76, '#f2c14a'], [54, '#5fa56b'], [30, '#f8f3e2']]) t.disc(w / 2, w / 2, r, c); bear(t, w / 2, w / 2, 21) },
   scrap(t, w, h) { t.rect(0, 0, w, h, '#ecebe4'); for (let y = 10; y < h - 16; y += 9) t.rect(6, y, w - 12 - (y * 7) % 20, 3, '#6d7480'); for (let x = 3; x < w; x += 9) t.rect(x, h - 13, 1.5, 13, '#8d8d88') },
-  face(t, w) { t.disc(32, 32, 31, '#ffe0c4'); for (const s of [-1, 1]) { t.disc(32 + s * 11, 27, 5, '#3a6ea5', 6); t.disc(32 + s * 11, 28, 2.6, '#16161c'); t.line('#5a3a22', 2, [32 + s * 6, 18], [32 + s * 16, 18]); t.disc(32 + s * 18, 38, 5, '#f3a59b', 4) } t.line('#c2322e', 3, [25, 44], [32, 48], [39, 44]) },
-  matryoshka(t, w, h) {
-    t.rect(0, 0, w, h, '#d2342d')
-    t.disc(48, 36, 25, '#f2c530', 31)
-    t.disc(48, 36, 19, '#ffe0c4', 21)
-    t.shape('#4a2c1a', [30, 30], [48, 14], [66, 30], [48, 22])
-    for (const s of [-1, 1]) { t.disc(48 + s * 8, 34, 2.6, '#25304a'); t.disc(48 + s * 12, 42, 4, '#f29a92') }
-    t.line('#c2322e', 2.4, [43, 47], [48, 50], [53, 47])
-    t.disc(48, 104, 34, '#fbf3df', 38)
-    for (const [x, y, r] of [[48, 98, 13], [34, 118, 8], [62, 120, 8]]) { for (let k = 0; k < 6; k++) t.disc(x + r * 0.7 * cos(k * PI / 3), y + r * 0.7 * sin(k * PI / 3), r * 0.42, '#d83a5e'); t.disc(x, y, r * 0.32, '#f2c530') }
-    for (const s of [-1, 1]) t.disc(48 + s * 22, 94, 9, '#3f8f52', 4, s)
+  face({ g }, w, h) {
+    g.scale(w / 512, h / 512)
+    g.beginPath()
+    g.arc(256, 256, 255, 0, 2 * PI)
+    g.clip()
+    dollFace(g)
+  },
+  soap({ g }, w, h) {
+    g.scale(w / 512, h / 192)
+    soapLabel(g)
+  },
+  yula({ g }, w, h) {
+    g.scale(w / 512, h / 128)
+    topPrint(g)
   },
 }
 for (const k of [0, 1, 2]) {
