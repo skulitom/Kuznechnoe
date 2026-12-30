@@ -793,7 +793,13 @@ def inventory(mobile=False):
     step(3500)
     [thing] = state()['toss']['lying']
     assert thing['k'] == 'rockets' and not thing['flying'] and state()['fireworks']['rockets'] == 5, thing
-    p.evaluate("([x, z]) => location.hash = `walk=${61.123 - z / 111430},${29.86 + x / 53890},201,40,60,2`", [thing['x'], thing['z']])
+    # Face the rocket from the aisle. Standing on it and looking ahead can
+    # put a toy on the shelf under the crosshair and offer to buy it.
+    view = state()
+    back, turn = .85, math.radians(201)
+    x, z = thing['x'] - back * math.sin(turn), thing['z'] + back * math.cos(turn)
+    tilt = math.degrees(math.atan2(view['elevation'] + view['eyeHeight'] - thing['y'] - .06, back))
+    p.evaluate("([x, z, tilt]) => location.hash = `walk=${61.123 - z / 111430},${29.86 + x / 53890},201,${tilt},60,2`", [x, z, tilt])
     p.wait_for_selector('#shopDoor.rocket')
     assert ('Поднять ракету' if mobile else 'Pick up rocket') in p.inner_text('#shopDoor')
     use('#shopDoor') if mobile else key('e')
@@ -1228,10 +1234,20 @@ def pet_cat(mobile=False):
     step(1050)
     assert state()['cat']['petting'] and not prompt.is_visible()
     shot('mobile-pet' if mobile else 'pet')
-    step(3100)
+    step(2050)  # Finish the three-second stroke with 100 ms to spare.
     after = state()
-    assert after['cat']['canPet'] and prompt.is_visible()
     assert all(start[k] == after[k] for k in ('x', 'z', 'heading', 'pitchDown', 'verticalFov'))
+    cat = after['cat']
+    assert cat['name'] == 'Ryzhik' and not cat['petting'], cat
+    # Ryzhik may have walked to our side while the screenshot was taken.
+    # If he left the field of view, turn in place to offer a second stroke.
+    if not cat['canPet']:
+        heading = math.degrees(math.atan2(cat['x'] - after['x'], after['z'] - cat['z'])) % 360
+        assert cat['distance'] <= 2 and math.cos(math.radians(heading - after['heading'])) < .46, cat
+        p.evaluate("turn => location.hash = `walk=61.12223066,29.88235983,${turn},43,55`", heading)
+        p.wait_for_function("JSON.parse(render_game_to_text()).cat?.canPet")
+    prompt.wait_for()
+    assert state()['cat']['canPet'] and prompt.is_visible()
     if not mobile:
         p.keyboard.press('KeyE')
         step(500)
@@ -1807,11 +1823,22 @@ with sync_playwright() as pw:
         p.wait_for_function("Object.keys(JSON.parse(render_game_to_text()).insects.kinds).length")
         stand()
         before = game()
+        # An errand can end while the settings menu opens. Compare activities
+        # on the same click, either side of the language handler, between ticks.
+        p.locator('#language').evaluate("""button => {
+            window.languageResidents = []
+            const sample = () => window.languageResidents.push(JSON.parse(render_game_to_text()).residents)
+            button.addEventListener('click', sample, { capture: true, once: true })
+            button.addEventListener('click', sample, { once: true })
+        }""")
         setting('language')
         p.wait_for_function("document.querySelector('#address').textContent.includes('Гагарина')")
         # Sound buffers can finish decoding between these two frames.
         # Check the saved mute preference along with the full Walk pose.
         after = game()
+        earlier, later = p.evaluate('window.languageResidents')
+        assert earlier and earlier == later, (earlier, later)
+        assert before.pop("residents").keys() == after.pop("residents").keys() == earlier.keys()
         assert after.pop("nature")["muted"] == before.pop("nature")["muted"]
         # The cats keep strolling between the frames, but none may jump back home.
         # "cat" only repeats whichever of them is within sight.
