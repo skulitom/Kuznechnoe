@@ -142,6 +142,24 @@ test('a finger released after a repaint still belongs to the button that was pre
   }
 })
 
+test('returning to a still view refreshes the prompt once and protects the last displayed choice', () => {
+  const s = walker()
+  let current = { kind: 'plant', what: 'berry' }
+  const prompt = actionPrompt(s, () => current)
+  const shown = prompt.update(0)
+  assert.ok(!prompt.due(1))
+  current = { kind: 'seat', what: 'bench' }
+  prompt.refresh()
+  assert.ok(prompt.due(1))
+  assert.equal(prompt.shown, shown)
+  assert.equal(prompt.action(shown), undefined)
+  assert.equal(prompt.update(2), current)
+  assert.ok(!prompt.due(200))
+  prompt.refresh()
+  prompt.clear()
+  assert.ok(!prompt.due(200))
+})
+
 test('the first turn finds a target immediately, a long sweep bounds searches and the last frame catches up', () => {
   const s = walker()
   let searches = 0

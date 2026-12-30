@@ -57,6 +57,11 @@ export function actionPrompt(s, find, shelf, missing) {
     checked = turnAt = -Infinity
     next = Infinity
   }
+  // Ask again on the next frame. Keep the displayed offer for a press
+  // that arrives before the button has caught up.
+  function refresh() {
+    next = -Infinity
+  }
   function update(now) {
     if (s.mode !== 'walk') return clear()
     const y = s.jump - s.crouch + s.bob
@@ -118,7 +123,7 @@ export function actionPrompt(s, find, shelf, missing) {
     }
     return current
   }
-  return { clear, update, action, due: now => now >= next, get shown() { return shown } }
+  return { clear, refresh, update, action, due: now => now >= next, get shown() { return shown } }
 }
 
 // A seat can still be offered directly below the player, or behind them.

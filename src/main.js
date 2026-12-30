@@ -1643,11 +1643,13 @@ function paused() {
 }
 // Whoever plays with a captured mouse or a gamepad has the whole window for the walk.
 function syncBare() {
-  const app = el('app'), bare = s.mode === 'walk' &&
-    (document.pointerLockElement === canvas || padded && !route && !modal.open && !menuOpen())
+  const app = el('app'), captured = document.pointerLockElement === canvas
+  const bare = s.mode === 'walk' && (captured || padded && !route && !modal.open && !menuOpen())
   if (app.classList.contains('locked') === bare) return
   app.classList.toggle('locked', bare)
-  dirty = true
+  // Taking the mouse back only changes the controls. The lock handler
+  // refreshes the aiming mark even if a gamepad already hid the menus.
+  if (!captured || !bare) dirty = true
 }
 // Keys and mouse, or a gamepad: whatever has been touched last.
 function playWith(pad) {
@@ -5052,8 +5054,11 @@ function navigate(groundStep, preview) {
   modal.addEventListener('cancel', e => {
     if (phone.isOpen() && phone.page === 'craft' && phone.back()) e.preventDefault()
   })
-  function resumeWalk() {
+  function resumeWalk(fromSettings = false) {
     if (cursor.resume(s.mode === 'walk' && !pauseMenu && !menuOpen())) lockMouse()
+    // Lens and resolution changes request their own pictures. Avoid
+    // queuing a stationary street just before the first step back.
+    else if (fromSettings && s.mode === 'walk') prompt.refresh()
     else dirty = true
   }
   modal.addEventListener('close', () => {
@@ -5065,7 +5070,7 @@ function navigate(groundStep, preview) {
     phone.close()
     // A queued close can belong to the previous use of the same dialog.
     if (modal.open) return
-    resumeWalk()
+    resumeWalk(modal.classList.contains('preferences'))
     if (pauseMenu || s.mode !== 'walk') return
     // Focus goes back to the button that opened the panel, where Space would
     // open it again instead of jumping.
@@ -5079,9 +5084,10 @@ function navigate(groundStep, preview) {
     if (locked) {
       gestures.reset()
       document.activeElement?.blur()
-      lockWorks = dirty = true
+      lockWorks = true
       if (s.mode !== 'walk' || pauseMenu) cursor.release()
       else if (modal.open) cursor.suspend()
+      else prompt.refresh()
     } else {
       releaseControls(views.overWalk)
       lockAsked = 0
@@ -6822,8 +6828,8 @@ async function start(resumeView, intent, lobby) {
       redraw.drawn(time, dirty)
       dirty = crowded = false
     } else if (asking) {
-      // Only the button and the aiming mark can change when a delayed
-      // reach check finishes on a still view.
+      // A delayed reach check or returning to a still view only needs
+      // the action button and the aiming mark.
       syncAim(syncDoor())
     }
     const dt = redraw.sketchDelta(time)
