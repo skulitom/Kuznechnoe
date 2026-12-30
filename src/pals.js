@@ -119,7 +119,7 @@ export function palPlay({ s, player, bag, friends, slot = () => 0, visit = slot 
     if (friend.ride != null) return
     if (!mine) {
       const thing = tosses().inHand()
-      return thing && !thing.lit && !s.sparkTime && !s.seat?.lying && !(single(thing.k) && friend.food === thing.k) ? { friend, act: 'give', k: thing.k } : undefined
+      return thing && !thing.lit && !s.sparkTime && !s.seat?.lying && !(single(thing.k) && friend.food === thing.k) ? { friend, act: 'give', k: s.apparel || thing.k } : undefined
     }
     // Not through the shower curtain.
     if (ready && emptyHanded(friend) && !s.seat && !inTub(friend)) return { friend, act: 'five' }

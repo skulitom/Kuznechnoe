@@ -39,12 +39,13 @@ function walker(data, { game = 'explore', slot = 0, rims = [] } = {}) {
     snow.takeInHand(item)
     toss.changed()
   }
-  let next = 0
+  let next = 0, pending
   const toss = tossPlay({ s, bag, hold, player: flat, bins: rims, random: () => .37, drops: () => lying, fits: id => fits(s, bag, id),
     send(item) {
       if (full) return false
       const thing = readThing(writeThing(item))
       assert.ok(thing, writeThing(item))
+      pending = item
       lying.set(++next, thing)
       return true
     } })
@@ -58,6 +59,8 @@ function walker(data, { game = 'explore', slot = 0, rims = [] } = {}) {
     return got
   }
   return { s, bag, load, toss, lying, hold, run, lift,
+    get pending() { return pending },
+    changeSlot(next) { slot = next },
     throwIt(held = .4) {
       toss.press()
       run(held)
@@ -247,6 +250,46 @@ test('a jacket keeps the colour of its owner and only your own colour becomes yo
     assert.ok(changeWear(t.s, t.bag, 'coat', 'starterJacket'))
     assert.deepEqual(outfit(t.load()), original)
     assert.equal(t.saved().clothes, undefined)
+  }
+})
+
+test('after leaving a party the matching jacket stays in its own pocket when the other is dropped or thrown', () => {
+  for (const action of ['drop', 'throw']) for (const id of ['starterJacket', 'jacketBlue']) {
+    const guest = walker(undefined, { slot: 1 })
+    guest.toss.collect({ k: 'jacketBlue' })
+    assert.ok(changeWear(guest.s, guest.bag, 'coat', null))
+    guest.bag.moveCells(['starterJacket', 4], ['jacketBlue', 7])
+    // Home alone, the original jacket is blue too.
+    const t = walker(guest.saved()), other = id === 'jacketBlue' ? 'starterJacket' : 'jacketBlue'
+    t.hold(action === 'drop' ? other : id)
+    assert.equal(action === 'drop' ? t.toss.put(id, true) : t.throwIt(), 'jacketBlue')
+    assert.equal(t.toss.inHand()?.k, action === 'drop' ? 'jacketBlue' : undefined)
+    t.run(flingTime + .1)
+    assert.equal(t.s.apparel, action === 'drop' ? other : null)
+    const again = walker(t.saved(), { slot: 1 }).bag
+    assert.equal(again.packed(id), 0)
+    assert.equal(again.packed(other), 1)
+    assert.equal(again.slotFor(other), other === 'starterJacket' ? '5' : '8')
+  }
+})
+
+test('a refused jacket remembers its owner across a change of slot, without sharing pocket details', () => {
+  for (const packed of [true, false]) {
+    const t = walker(undefined, { slot: 1 }), id = 'starterJacket'
+    if (packed) {
+      assert.ok(changeWear(t.s, t.bag, 'coat', null))
+      t.bag.moveCells([id, 6])
+    }
+    assert.equal(t.toss.put(id, packed), 'jacketAmber')
+    assert.equal(t.lying.get(1).cell, undefined)
+    const release = t.toss.reserve(t.pending)
+    t.changeSlot(0)
+    release()
+    assert.equal(t.toss.collect(t.pending, true).equipped, !packed)
+    const again = t.load()
+    assert.equal(again.packed('jacketAmber'), 0)
+    assert.equal(again.wears(id), !packed)
+    if (packed) assert.equal(again.slotFor(id), '7')
   }
 })
 

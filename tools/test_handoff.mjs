@@ -17,11 +17,11 @@ import { ownTime } from './ownTime.mjs'
 
 const { test } = ownTime()
 
-function walker(i) {
+function walker(i, saved) {
   const s = { mode: 'walk', season: 3, x: 20 + i, z: 0, yaw: 0, pitch: 0, jump: 0, crouch: 0,
     immersion: 0, fling: Infinity, mealAge: Infinity, eating: Infinity, blowing: Infinity, burs: 0 }
   const player = { climbing: false, onRoof: false, surface: () => 10, snowBlocked: () => false }
-  let record = JSON.stringify({ currency: 2, roubles: 1250 })
+  let record = JSON.stringify({ currency: 2, roubles: 1250, ...saved })
   const store = { getItem: () => record, setItem(k, v) { record = v } }
   const load = () => pocket(undefined, () => store, null)
   const bag = load()
@@ -53,9 +53,9 @@ function walker(i) {
   return p
 }
 
-function pair() {
+function pair(saved) {
   play('tuesday')
-  const a = walker(0), b = walker(1), messages = []
+  const a = walker(0, saved), b = walker(1), messages = []
   for (const [p, other, slot] of [[a, b, 0], [b, a, 1]]) {
     p.hear(other.pose(), true, 1 - slot)
     p.party = { slot, showHandoff() {}, handoff(to, text) {
@@ -486,6 +486,28 @@ test('a paid hat or money transfer still settles once across dawn, without repla
     const [from, to] = [a.load(), b.load()]
     if (id === 'cap') assert.deepEqual([from.hats(id), to.hats(id)], collected ? [0, 1] : [1, 0])
     else assert.deepEqual([from.roubles, to.roubles], collected ? [1000, 1500] : [1250, 1250])
+  }
+})
+
+test('matching jackets use the selected pocket through a handoff, a refusal and a reload', () => {
+  for (const id of ['starterJacket', 'jacketBlue']) for (const refused of [false, true]) {
+    const { a, b, deliver, finish } = pair({ outfit: { top: 'baseTop' }, clothes: { jacketBlue: 1 } })
+    a.bag.moveCells(['starterJacket', 4], ['jacketBlue', 7])
+    Object.assign(a.s, { apparel: id, yaw: -Math.PI / 2 })
+    assert.ok(a.exchange.give(1, a.pals.target().k))
+    assert.match(deliver(), / \{"k":"jacketBlue"\}$/)
+    deliver()
+    const other = id === 'starterJacket' ? 'jacketBlue' : 'starterJacket'
+    assert.equal(a.bag.packed(id), 0)
+    assert.equal(a.bag.packed(other), 1)
+    assert.equal(a.bag.incoming.get(id), 1)
+    b.busy = refused
+    finish()
+    const loaded = a.load()
+    assert.equal(loaded.packed(id), Number(refused))
+    assert.equal(loaded.packed(other), 1)
+    if (refused) assert.deepEqual([loaded.slotFor('starterJacket'), loaded.slotFor('jacketBlue')], ['5', '8'])
+    assert.equal(a.bag.incoming.size, 0)
   }
 })
 

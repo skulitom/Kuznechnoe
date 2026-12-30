@@ -384,7 +384,7 @@ export function tossPlay({ s, player, bag, rooms, basketball, hold, recycled = (
   function one(k) {
     if (bag.lastForDeck?.(k)) return
     if (k === 'thermos' && bag.thermosReserved) return
-    if (isStarterWear(k)) return bag.packedAs(k) ? { k: bag.looseWear(k) } : undefined
+    if (isStarterWear(k)) return bag.packed(k) > 0 ? { k: bag.looseWear(k) } : undefined
     if (isFind(k)) return s[k] ? { k, ...(mouthful[k] > 1 && { n: min(mouthful[k], s[k]) }), ...(k === 'clocks' ? { r: s.fluff } : k === 'burs' && { r: s.burDry ? 1 : 0 }) } : undefined
     if (isFood(k)) {
       const r = k === s.food ? s.foodLeft : left(k, bag.portions(k))
@@ -395,12 +395,11 @@ export function tossPlay({ s, player, bag, rooms, basketball, hold, recycled = (
   }
   // One leaves the bag. A handoff can fail to save (false), whereas a
   // successful transfer can leave the hand empty (null).
-  function part({ k, n = 1, r }, required = false) {
+  function part({ k, n = 1, r }, required = false, source = s.apparel) {
     let removed = true, next = null
     if (isLooseWear(k)) {
-      const id = bag.packedAs(k)
-      removed = bag.dropWear(id, true, required)
-      if (bag.packed(id)) next = id
+      removed = bag.dropWear(source, true, required)
+      if (bag.packed(source)) next = source
     } else if (k === 'lens') removed = bag.useLens(required)
     else if (k === 'rockets') {
       removed = bag.useRocket(required)
@@ -547,10 +546,12 @@ export function tossPlay({ s, player, bag, rooms, basketball, hold, recycled = (
   }
   // Where clothes were in the pockets, in case the throw comes back. This
   // never travels to friends.
-  function fromCell(k) {
-    const id = isLooseWear(k) && bag.packedAs(k)
-    return id && { cell: { key: bag.slotFor(id), pos: bag.position(id) } }
+  function fromCell(k, source = s.apparel) {
+    return isLooseWear(k) && source && { cell: bag.wearCell(source) }
   }
+  // The jacket on the ground has a colour. In the bag an original jacket
+  // and a jacket of that colour are still two separate choices.
+  const heldKey = thing => isLooseWear(thing?.k) ? s.apparel : thing?.k
   // Laid down and not thrown: on whatever flat thing is looked at, on top of a pile, or else on the
   // ground ahead, and into a bin if that is what one looks into. `k` comes straight from the bag. Without it, it is
   // what the hand holds.
@@ -614,7 +615,7 @@ export function tossPlay({ s, player, bag, rooms, basketball, hold, recycled = (
     // Straight off the body, or out of the hand or a pocket.
     const worn = !packed && isStarterWear(k), wear = isStarterWear(k) ? bag.looseWear(k) : k
     if (worn && (!bag.wears(k) || (isHat(k) ? s.helmet : !canChangeShoes(s)))) return
-    const own = inHand(), mine = !worn && (k === undefined || wear === own?.k)
+    const own = inHand(), mine = !worn && (k === undefined || k === heldKey(own))
     const thing = mine ? own : worn ? { k: wear } : one(k)
     if (!thing || thing.lit || thing.k === deckId || !quiet() || held !== undefined || s.fling < Infinity) return
     if (mine && eating()) return stop()
@@ -623,10 +624,11 @@ export function tossPlay({ s, player, bag, rooms, basketball, hold, recycled = (
     const a = blocks[thing.k] || boxes[thing.k] ? atan2(sin(s.yaw), cos(s.yaw)) : anyWay()
     const at = spotAhead(thing.k, a)
     if (!at || at.y > player.surface(s.x, s.z) + s.jump + 1.9 || story() && !openGround(at.x, at.z)) return 'nowhere'
-    if (!send({ ...thing, ...at, s: floor(random() * 1e6), legs: null, ...(!worn && fromCell(thing.k)) })) return 'full'
+    const origin = worn ? { cell: { id: k, worn: true } } : fromCell(thing.k, k)
+    if (!send({ ...thing, ...at, s: floor(random() * 1e6), legs: null, ...origin })) return 'full'
     if (worn) bag.dropWear(k, false)
     else {
-      const next = part(thing)
+      const next = part(thing, false, k)
       if (mine) hold(next ?? null)
     }
     sound(landing(thing.k), at, .35)
@@ -636,7 +638,7 @@ export function tossPlay({ s, player, bag, rooms, basketball, hold, recycled = (
   // player may have eaten, dropped or equipped it while waiting for a reply.
   function gift(k) {
     if (!isThing(k) && !isStarterWear(k) || !quiet() || held !== undefined || s.fling < Infinity || k === deckId || bag.lent?.has(k)) return
-    const own = inHand(), mine = k === own?.k
+    const own = inHand(), mine = k === heldKey(own)
     if (mine && eating()) return
     const thing = mine ? own : one(k)
     if (!thing || thing.lit || k === 'sparklers' && thing.r > 0) return
@@ -644,10 +646,10 @@ export function tossPlay({ s, player, bag, rooms, basketball, hold, recycled = (
     if (isCan(k) && !bag.cans.has(k) || k === 'lens' && !bag.lenses || k === 'snowball' && !s.hasSnowball) return
     return thing
   }
-  function handOver(thing) {
-    const { k } = thing, fresh = gift(k)
-    if (!fresh || !['n', 'r', 'dial', 't'].every(key => fresh[key] === thing[key])) return false
-    const mine = inHand()?.k === k, next = part(thing, true)
+  function handOver(thing, source = thing.k) {
+    const fresh = gift(source)
+    if (!fresh || !['k', 'n', 'r', 'dial', 't'].every(key => fresh[key] === thing[key])) return false
+    const mine = heldKey(inHand()) === source, next = part(thing, true, source)
     if (next === false) return false
     if (mine) hold(next ?? null)
     return true
@@ -991,9 +993,9 @@ export function tossPlay({ s, player, bag, rooms, basketball, hold, recycled = (
   // Why it cannot be picked up, if so.
   // A throw can still come back. The same amount has to fit when two
   // different things are picked up before the host answers either request.
-  function reserve({ k = 'rockets', n = 1, r }) {
+  function reserve({ k = 'rockets', n = 1, r, cell }) {
     if (k === 'sparklers' && r) return
-    return bag.reserve(isLooseWear(k) ? bag.ownWear(k) : k, isFood(k) ? r : n)
+    return bag.reserve(isLooseWear(k) ? cell?.id ?? bag.ownWear(k) : k, isFood(k) ? r : n)
   }
   function refuses({ k = 'rockets', n = 1, r }) {
     if (isLooseWear(k)) {
@@ -1022,8 +1024,8 @@ export function tossPlay({ s, player, bag, rooms, basketball, hold, recycled = (
     if (isLooseWear(k)) {
       // A bare head is a spare place when the last pocket is full, and so
       // are bare hands or feet.
-      const id = bag.ownWear(k), cell = returned && thing.cell
-      const equipped = bareFor(s, bag, id) && (returned && !cell || !fits(id))
+      const cell = returned && thing.cell, id = cell?.id ?? bag.ownWear(k)
+      const equipped = bareFor(s, bag, id) && (returned && (!cell || cell.worn) || !fits(id))
       if (bag.takeWear(id, equipped, required, cell) === false) return false
       if (!returned) sound('grasp', s)
       return { item: equipped ? null : id, equipped, gained: { [id]: 1 } }

@@ -1170,7 +1170,9 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   // colour is yours. An odd one from another walk stays as it was.
   const looseWear = id => id === originals.top.id ? jacketFor(slot()) : id
   const ownWear = id => id === jacketFor(slot()) ? originals.top.id : id
-  const packedAs = id => packed(id) > 0 ? id : packed(ownWear(id)) > 0 ? ownWear(id) : undefined
+  // After changing player slots, the original jacket and a friend's jacket
+  // can have the same colour. Keep the selected pocket until confirmation.
+  const wearCell = id => ({ id, key: slots[id], pos: layout.get(id) })
   const dress = id => {
     const place = wearPlace(id)
     if (place === 'hands') bareHands = false
@@ -1195,7 +1197,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     }
   }
   function takeClothes(k, equip, required = false, cell) {
-    const id = ownWear(k)
+    const id = cell?.id ?? ownWear(k)
     if (!clothes.has(id)) return false
     const count = clothes.get(id), fresh = !packed(id), undo = wearNow()
     clothes.set(id, count + 1)
@@ -1909,7 +1911,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     },
     // Any piece of the starting outfit, hats included. `packed` counts what is
     // in the pockets, `wears` is what is on the body.
-    packed, wears, looseWear, ownWear, packedAs,
+    packed, wears, looseWear, ownWear, wearCell,
     takeWear(id, equip, required = false, cell) {
       return isHat(id) ? this.takeHat(id, equip, required, cell) : takeClothes(id, equip, required, cell)
     },

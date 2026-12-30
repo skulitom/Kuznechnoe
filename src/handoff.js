@@ -73,7 +73,7 @@ export function handoffPlay({ s, player, bag, friends, tosses, pickedUp, changed
     })).sort((a, b) => a.distance - b.distance)
   }
   function give(slot, k, amount, expected = visit(slot)) {
-    return offer(slot, k === cash ? { k, amount } : tosses.gift(k), expected)
+    return offer(slot, k === cash ? { k, amount } : tosses.gift(k), expected, false, k)
   }
   function canPour(pocket = false) {
     const left = bag.portions('thermos')
@@ -85,14 +85,14 @@ export function handoffPlay({ s, player, bag, friends, tosses, pickedUp, changed
     const cup = { k: 'flask-tea', r: food('flask-tea').portions }
     return offer(slot, canPour(pocket) && cup, visit(slot), pocket ? 'pocket' : 'held')
   }
-  function offer(slot, item, expected, tea = false) {
+  function offer(slot, item, expected, tea = false, source) {
     if (outgoing?.waiting) return fail('waiting', slot)
     if (outgoing || incoming || s.handoff) return fail('busy', slot)
     if (!expected || expected !== visit(slot) || !near(slot)) return fail('far', slot)
     // A new debit would replace the wallet's record of the one still owed.
     if (refund && item?.k === cash && !retryRefund()) return fail('refunding', slot)
     if (!item || !readGift(JSON.stringify(item)) || isCash(item) && item.amount > bag.roubles) return fail('missing', slot)
-    outgoing = { slot, id: ticket(), item, tea, visit: expected, until: now() + lifetime }
+    outgoing = { slot, id: ticket(), item, tea, source, visit: expected, until: now() + lifetime }
     if (send('ask', outgoing, JSON.stringify(item))) return true
     outgoing = null
     return fail('offline', slot)
@@ -111,13 +111,12 @@ export function handoffPlay({ s, player, bag, friends, tosses, pickedUp, changed
     if (isCash(item)) return bag.giveRoubles(item.amount)
     // Only packed clothes can be given away. Keep the sender's cell local
     // in case the friend moves away before the delivery arrives.
-    const wear = isLooseWear(item.k) && bag.packedAs(item.k)
-    if (wear) offer.cell = { key: bag.slotFor(wear), pos: bag.position(wear) }
+    if (isLooseWear(item.k)) offer.cell = bag.wearCell(offer.source)
     if (!tea) {
-      if (!tosses.handOver(item)) return false
+      if (!tosses.handOver(item, offer.source)) return false
       // A refused gift comes back. Keep the space it just freed until
       // the receipt, including the limit of one rod, rope or slider.
-      offer.release = tosses.reserve(item)
+      offer.release = tosses.reserve(offer.cell ? { ...item, cell: offer.cell } : item)
       return true
     }
     if (!canPour(tea === 'pocket') || !bag.pourTea()) return false
