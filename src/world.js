@@ -165,7 +165,7 @@ import { splashView } from './splashView.js'
 import * as T from 'three'
 import { cameraWave, waveView } from './wave.js'
 import { wristView } from './wristView.js'
-import { gestureView } from './gestureView.js'
+import { gestureView, roomForBite } from './gestureView.js'
 import { climbView } from './climbView.js'
 import { soreView } from './soreView.js'
 import { stripHand } from './stripHand.js'
@@ -974,7 +974,10 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
         const quiet = frames.slow && mode === 'walk' && !at && !indoors && !others.length &&
           !state.ride && !state.swimming && !state.binoculars && !state.wave?.five && !cats.petting &&
           (state.weather === 'clear' || state.weather === 'overcast')
-        gesture.draw(state, time, !!(wave || wrist || state.restGrip), quiet, frames.overloaded && !cats.closeMotion)
+        const hands = quiet && showSnow.biteHands()
+        const bite = hands && !cats.closeMotion && !cats.action(state, walkSurface) &&
+          roomForBite(state, player, camera.position.y) ? hands : 0
+        gesture.draw(state, time, !!(wave || wrist || state.restGrip), quiet, frames.overloaded && !cats.closeMotion, bite)
       } else renderer.render(scene, camera)
     } finally {
       stop?.()

@@ -912,8 +912,9 @@ export function carryView(camera, ball) {
     }
   }
   const pass = handoffHands(group, meals)
-  let pointing, lowering, tucked
+  let pointing, lowering, tucked, snack
   function draw(s, play, visible, slot, reduced, sleeveFromPoint) {
+    snack = false
     hands.dress(slot, s)
     if (upper.scale.y !== 1) extendSleeve(upperLength)
     const rocket = !!s.rocket, sparkler = !!s.sparkler, can = !!s.can, cracker = s.cracker, finds = s.finds, meal = s.food, paper = s.paper
@@ -1163,6 +1164,7 @@ export function carryView(camera, ball) {
     } else if (meal) {
       const { kind, way, lips, closure, show, piece, pick, crumb, portions } = meals[meal].userData, age = s.mealAge ?? Infinity
       const eating = age < mealTime[way], now = reduced || !eating ? Infinity : age, jaw = eating ? .008 * Math.sin(15 * age) : 0
+      snack = way === 'bite' && !reduced
       const { raise, tug, chew, dip, carry, away, piece: held, reach, twist, open, froth } = mealPose(way, now, s.mealRound)
       const long = way === 'rocket', size = h * Math.min(long ? 2.15 : 2.45, camera.aspect * (long ? 2.6 : 3.1)), flat = kind === 'plate', side = kind !== 'wrap', wide = Math.min(1, camera.aspect), level = plated(meal) && flat, even = Math.max(.12, Math.min(.85, .14 + .8 * (s.pitch || 0)))
       meals[meal].userData.animate?.(now)
@@ -1699,5 +1701,8 @@ export function carryView(camera, ball) {
   }
   // Sample the exact instant of release, even between two rendered frames.
   const releasePose = (grip, at) => snowArm(grip, null, camera, back, at, at)
-  return Object.assign(draw, { furnish, occupied: () => group.visible, tackle, prepareBall: make.palm, prepareBites, releasePose })
+  // Peeling the wrapper can bring up a second hand. Falling crumbs
+  // and other things attached to the camera still need the full view.
+  const biteHands = () => snack && group.visible ? 1 + Number(other.visible) : 0
+  return Object.assign(draw, { furnish, occupied: () => group.visible, biteHands, tackle, prepareBall: make.palm, prepareBites, releasePose })
 }

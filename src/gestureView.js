@@ -1,6 +1,17 @@
 import { FramebufferTexture, Matrix4, Scene } from 'three'
 import { drawFirstRoom } from './warmUp.js'
 
+// A hand drawn on top of a saved picture loses the street's depth.
+// Check the middle of the reach and both wrists against the same walls
+// as a walking player. Close to an obstruction draw them together.
+export function roomForBite(state, player, eye) {
+  if (!player?.blockedAt || state.seat || state.climb || state.bob || state.jump || state.skyShift) return false
+  const c = Math.cos(state.yaw), s = Math.sin(state.yaw)
+  const x = state.x - s * .55, z = state.z - c * .55
+  const blocked = side => player.blockedAt(x + c * side, z - s * side, eye - .35)
+  return !blocked(0) && !blocked(.33) && !blocked(-.33)
+}
+
 // On a slow software renderer the view across a whole town can take
 // longer than raising a hand. Keep a recent picture entirely on the GPU.
 // Only an arm fixed to the lens can move independently of that view.
@@ -50,10 +61,11 @@ export function gestureView(renderer, scene, camera, ambient, sun) {
     taken = time
   }
 
-  function draw(state, time, active, allowed, overloaded = false) {
+  function draw(state, time, active, allowed, overloaded = false, bite = 0) {
     const { width, height } = renderer.domElement
-    if (!allowed || !width || !height || state.nightVision || state.shocked || state.handoff ||
-        active && camera.children.filter(o => o.visible).length !== 1) {
+    const expected = active ? 1 : bite
+    if (!allowed || !width || !height || state.nightVision || state.shocked || state.handoff || active && bite ||
+        expected && camera.children.filter(o => o.visible).length !== expected) {
       reset()
       return renderer.render(scene, camera)
     }
@@ -62,7 +74,8 @@ export function gestureView(renderer, scene, camera, ambient, sun) {
     // scene updates draw normally. Never cover a newly equipped prop.
     const lowering = overloaded && raised && !active && !camera.children.some(o => o.visible)
     raised = active
-    if ((!active && !lowering) || !heavy) {
+    // Even a smaller street view can slow down a long bite animation.
+    if (!bite && ((!active && !lowering) || !heavy)) {
       renderer.render(scene, camera)
       heavy = dense()
       taken = -Infinity
@@ -75,9 +88,10 @@ export function gestureView(renderer, scene, camera, ambient, sun) {
     const same = pose.equals(camera.matrixWorld) && lens.equals(camera.projectionMatrix) &&
       weather === state.weather && season === state.season && hour === state.timeOfDay &&
       flash === state.flashlight && picture?.image.width === width && picture.image.height === height
-    // A step or a turn always gets a new full picture. Even while
-    // standing still, refresh the distant landscape during a long wave.
-    const refresh = !same || time < taken || time - taken > (overloaded ? 1.5 : .55)
+    // Every step or turn gets a new picture. Between bites keep a fresh
+    // view behind the hands so opening the wrapper can use it immediately.
+    const holding = bite && !Number.isFinite(state.mealAge)
+    const refresh = !same || time < taken || holding || time - taken > (bite ? .28 : overloaded ? 1.5 : .55)
     if (refresh && lowering) {
       renderer.render(scene, camera)
       heavy = dense()

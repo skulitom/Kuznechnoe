@@ -206,3 +206,23 @@ test('the pinch releases the lump above the glass and the cube passes inside the
     assert.ok(!held(lumpTime).other && !held(.25, true).other)
   }
 })
+
+test('a held snack has one moving hand until the other reaches for the wrapper', () => {
+  const camera = new T.PerspectiveCamera(60, 1.8, .02, 50)
+  const draw = carryView(camera, new T.Mesh(new T.BufferGeometry()))
+  function show(id, age, visible = true, reduced = false) {
+    const state = { mode: 'walk', food: id, foodLeft: food(id).portions, mealAge: age, mealRound: 0, fling: Infinity, pitch: 0 }
+    draw(state, { lift: 1, release: 9 }, visible, 1, reduced)
+    return draw.biteHands()
+  }
+  assert.equal(draw.biteHands(), 0)
+  for (const id of ['stakan', 'lakomka']) {
+    assert.equal(show(id, -.3), 2)
+    assert.equal(show(id, .85), 1)
+    assert.equal(show(id, Infinity), 1)
+    assert.equal(show(id, -.2, false), 0)
+    assert.equal(show(id, -.2, true, true), 0)
+    assert.equal(show(id, .9), 1)
+    assert.equal(show('buratino', .2), 0)
+  }
+})

@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
-import { gestureView } from '../src/gestureView.js'
+import { gestureView, roomForBite } from '../src/gestureView.js'
 
 function fixture() {
   const scene = new T.Scene(), camera = new T.PerspectiveCamera(72, 1.6, .12, 6000)
@@ -40,9 +40,9 @@ function fixture() {
     },
   }
   const { draw } = gestureView(renderer, scene, camera, ambient, sun), passes = []
-  const render = (time, active = true, allowed = true, overloaded = false) => {
-    arm.visible = active
-    draw(state, time, active, allowed, overloaded)
+  const render = (time, active = true, allowed = true, overloaded = false, bite = 0) => {
+    arm.visible = active || !!bite
+    draw(state, time, active, allowed, overloaded, bite)
     assert.ok(renderer.info.autoReset)
     return passes.splice(0)
   }
@@ -162,4 +162,53 @@ test('an overloaded stationary view can finish a gesture without hiding movement
   assert.deepEqual(gesture(1.4, false), ['street', 'save'])
   assert.deepEqual(gesture(1.8), ['arm'])
   assert.deepEqual(gesture(3), ['street', 'save', 'arm'])
+})
+
+test('holding a snack refreshes the street and opening it can use that picture immediately', () => {
+  const { render, state, camera, renderer } = fixture()
+  renderer.cost = 550000
+  assert.deepEqual(render(0, false), ['street'])
+  const show = (time, hands = 1, allowed = true) => render(time, false, allowed, false, hands)
+  state.mealAge = Infinity
+  assert.deepEqual(show(.1), ['street', 'save', 'arm'])
+  assert.deepEqual(show(.12), ['street', 'save', 'arm'])
+  const other = new T.Group()
+  camera.add(other)
+  state.mealAge = -.3
+  assert.deepEqual(show(.14, 2), ['arm'])
+  other.visible = false
+  state.mealAge = .4
+  assert.deepEqual(show(.16), ['arm'])
+  camera.rotation.x -= .006
+  assert.deepEqual(show(.18), ['street', 'save', 'arm'])
+  assert.deepEqual(show(.23), ['arm'])
+  assert.deepEqual(show(.45), ['arm'])
+  assert.deepEqual(render(.47, false, true, true, 1), ['street', 'save', 'arm'], 'refresh after 280 ms even on an overloaded street')
+  assert.deepEqual(show(.53), ['arm'])
+  assert.deepEqual(show(.55, 1, false), ['together'])
+  assert.deepEqual(show(.6), ['street', 'save', 'arm'])
+  other.visible = true
+  assert.deepEqual(show(.63), ['together'], 'an unexpected extra object keeps scene depth')
+  other.visible = false
+  assert.deepEqual(show(.65), ['street', 'save', 'arm'])
+  assert.deepEqual(render(.67, true, true, false, 1), ['together'], 'a competing gesture keeps the full view')
+  assert.deepEqual(render(.68, false), ['street'])
+})
+
+test('a wall in front of either hand keeps the hands and town in the same depth buffer', () => {
+  const s = { x: 2, z: 3, yaw: 0 }
+  const points = []
+  const player = { blockedAt: (...p) => { points.push(p); return false } }
+  assert.ok(!roomForBite(s, undefined, 8))
+  assert.ok(roomForBite(s, player, 8))
+  assert.deepEqual(points, [[2, 2.45, 7.65], [2.33, 2.45, 7.65], [1.67, 2.45, 7.65]])
+  s.yaw = Math.PI / 2
+  for (const z of [3, 2.67, 3.33]) {
+    player.blockedAt = (a, b) => Math.abs(a - 1.45) < .01 && Math.abs(b - z) < .01
+    assert.ok(!roomForBite(s, player, 8))
+  }
+  player.blockedAt = () => false
+  assert.ok(roomForBite(s, player, 8))
+  for (const change of [{ seat: {} }, { climb: {} }, { bob: -.01 }, { jump: .1 }, { skyShift: true }])
+    assert.ok(!roomForBite({ ...s, ...change }, player, 8))
 })
