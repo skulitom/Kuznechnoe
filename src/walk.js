@@ -2662,9 +2662,14 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
   // Whether the way to a free place nearby leads through no wall of a room.
   const roomAt = (x, z) => room(x, surface(x, z) + .1, z)?.name, sameRoom = (x, z) => roomAt(x, z) === roomAt(s.x, s.z)
   // Step out of the way of a door that a friend swings into you, or of a wall you fell against.
-  function giveWay(clearance, people = []) {
-    if (s.seat || s.hang || !obstacle(s.x, s.z, true, clearance)) return false
+  function giveWay(clearance, people = [], loadAt) {
+    if (s.seat || s.hang) return false
     const base = surface(s.x, s.z)
+    if (loadAt) {
+      if (grip || s.climb || s.jump || s.onShoulders || s.ride) return false
+      clearance = base + stepHeight
+      if (!loadAt(s.x, s.z, clearance, base + standingHeight, wide)) return false
+    } else if (!obstacle(s.x, s.z, true, clearance)) return false
     let positions = floorPositions(people, base)
     // The sofa can push us across its own footprint, but never through
     // the chair by the desk. Check the way as it was before it opened.
@@ -2673,6 +2678,16 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     const displaced = p => p.seatYaw == null && stairBlocked(p.x, p.z, s) && !stairBlocked(p.x, p.z, folded)
     const pullout = folded && displaced(s)
     const reachable = (from, x, z, r) => {
+      // A load can arrive at the far side of a thin gate or railing.
+      // The sidestep has to stay on this side of it.
+      if (loadAt) {
+        if (obstacle(x, z, false, clearance)) return false
+        for (let t = .04; t < r; t += .04) {
+          const a = from.x + (x - from.x) * t / r, b = from.z + (z - from.z) * t / r
+          if (obstacle(a, b, true, clearance, s.sunUpper, s.stairStep, small) ||
+              waterAt(a, b) || Math.abs(surface(a, b) - base) > .4) return false
+        }
+      }
       if (!pullout) return true
       if (flatRoom(x, z) !== 'computer') return false
       for (let a = .02; a < r; a += .02) {
@@ -2690,7 +2705,8 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
           const angle = i * 2 * Math.PI / directions
           const x = from.x + r * Math.sin(angle), z = from.z - r * Math.cos(angle)
           const space = gap(positions, x, z)
-          if (space <= best || obstacle(x, z, true, clearance) || waterAt(x, z) ||
+          if (space <= best || loadAt?.(x, z, clearance, base + standingHeight) ||
+              obstacle(x, z, true, clearance) || waterAt(x, z) ||
               Math.abs(surface(x, z) - base) > .4 || !sameRoom(x, z) || !reachable(from, x, z, r)) continue
           best = space
           spot = { x, z }

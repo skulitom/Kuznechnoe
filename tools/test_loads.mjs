@@ -96,6 +96,45 @@ test('a runner cannot enter the path of a wheelbarrow after a friend starts push
   run({ x: 1.541, z: -209.91, yaw: .994, pitch: .35 }, -.66, 1 / 30)
 })
 
+test('a late shove leaves the guest beside the load, including with reduced motion', () => {
+  const home = loadHomes.find(b => b.id === 'gardenBarrow')
+  const forward = d => ({ x: home.x - d * cos(home.turn), z: home.z - d * sin(home.turn) })
+  const end = forward(1.03), row = JSON.stringify([[home.code, Math.round(end.x * 100), Math.round(end.z * 100)]])
+  for (const reduced of [false, true]) {
+    const { s, player, loads, step } = game({ town: true, guest: true, reduced })
+    const start = forward(1.18)
+    Object.assign(s, start)
+    player.reset()
+    assert.equal(loads.blocks(s.x, s.z), false)
+    assert.ok(loads.match(row))
+    assert.ok(!loads.blocks(s.x, s.z), 'the guest is already clear when the network update returns')
+    assert.ok(hypot(s.x - start.x, s.z - start.z) < .65, 'a short step, not a new spawn')
+    const safe = { x: s.x, z: s.z }
+    assert.ok(loads.match(row))
+    assert.deepEqual({ x: s.x, z: s.z }, safe)
+    for (let i = 0; i < 12; i++) {
+      player.step(.05, 0, 0, false, () => {})
+      step(.05)
+      assert.ok(!loads.blocks(s.x, s.z))
+    }
+    assert.equal(loads.row(), row)
+  }
+})
+
+test('stepping out of a shared load clears a thin rail and both positions of a moving friend', () => {
+  const s = { mode: 'walk', season: 1, x: 530, z: -134, yaw: 0, pitch: 0, jump: 0, crouch: 0 }
+  const rail = { ring: [[525, -134.79], [535, -134.79], [535, -134.77], [525, -134.77]], height: 1.25 }
+  const player = walker({ buildings: [], lakes: [] }, s, true, () => 20, undefined, [rail])
+  const friend = { x: s.x, z: s.z + .65, y: 20, told: { x: s.x, z: s.z - .7, y: 20 } }
+  const { loads } = heavyPlay({ s, player, reduced: true, friends: () => [friend], guest: () => true })
+  const chair = loadHomes.find(b => b.id === 'gardenChair')
+  assert.ok(loads.match(JSON.stringify([[chair.code, 53000, -13390]])))
+  assert.equal(loads.blocks(s.x, s.z), false)
+  assert.ok(s.z > -134.77)
+  assert.equal(player.start(s.x, s.z, 0).error, undefined)
+  for (const p of [friend, friend.told]) assert.ok(hypot(s.x - p.x, s.z - p.z) >= .6)
+})
+
 test('a push stops at a thin fence and cannot go through a person, bike, loose item, water, wall or drop', () => {
   const people = [], parked = []
   const { player, heavy, here, solid, loads } = game({ friends: () => people, bikes: () => ({ status: () => ({ parked }) }) })

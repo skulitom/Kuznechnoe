@@ -88,6 +88,15 @@ export function pushLoads({ s, player, friends, guest, sound, reduced, send = ()
     }
     return false
   }
+  function blocks(x, z, low = -Infinity, high = Infinity, wide = .25) {
+    for (const b of loads) {
+      if (abs(b.x - x) > 3.6 || abs(b.z - z) > 3.6) continue
+      const m = moving.get(b.id)
+      if (b.top > low && b.y < high && boxGap(b, x, z) < wide ||
+          m && m.top > low && m.y < high && pathGap(m, x, z) < wide) return true
+    }
+    return false
+  }
   function step(dt) {
     if (!moving.size) return false
     for (const m of moving.values()) {
@@ -211,10 +220,16 @@ export function pushLoads({ s, player, friends, guest, sound, reduced, send = ()
       if (!id || changes.has(id) || !openGround(x, z) || indoors(x, z) || player.waterAt?.(x, z)) return false
       changes.set(id, { x, z })
     }
+    let nearby = false
     for (const b of loads) {
       const to = changes.get(b.id) ?? homes.get(b.id), was = moving.get(b.id) ?? b
-      if (was.x !== to.x || was.z !== to.z) slide(b, to.x, to.z)
+      if (was.x === to.x && was.z === to.z) continue
+      slide(b, to.x, to.z)
+      if (close(to, s)) nearby = true
     }
+    // The guest can have entered the path after the host checked it.
+    // Use the new loads directly, before the loose items refresh their bases.
+    if (nearby && s.mode === 'walk') player.giveWay?.(undefined, friends(), blocks)
     return true
   }
   function fresh() {
@@ -222,9 +237,7 @@ export function pushLoads({ s, player, friends, guest, sound, reduced, send = ()
     for (const b of loads) put(b, homes.get(b.id).x, homes.get(b.id).z)
   }
   return {
-    target, use, step, row, requested, match, fresh, boxes, incoming,
-    blocks: (x, z) => loads.some(b => abs(x - b.x) < 2 && abs(z - b.z) < 2 && boxGap(b, x, z) < .25) ||
-      !!moving.size && [...moving.values()].some(m => pathGap(m, x, z) < .25),
+    target, use, step, row, requested, match, fresh, boxes, incoming, blocks,
     status: () => loads.map(({ id, kind, x, y, z }) => ({ id, kind, x, y, z, moving: moving.has(id) })),
   }
 }
