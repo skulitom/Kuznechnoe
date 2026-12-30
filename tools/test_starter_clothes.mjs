@@ -327,6 +327,24 @@ test('with full pockets a found piece goes straight on a bare body and nothing e
   }
 })
 
+test('a pickup or return confirmed mid-jump can still use the empty place reserved for it', () => {
+  for (const id of original) for (const returned of [false, true]) {
+    const t = walker(), { s, bag, toss } = t
+    for (const k of foodIds.slice(0, 40)) if (kinds(s, bag).length < space(bag)) bag.buyFood(k)
+    const item = { k: toss.put(id) }
+    assert.ok(!toss.refuses(item))
+    const incoming = returned ? t.pending : item
+    const release = toss.reserve(incoming)
+    s.jump = .3
+    release()
+    assert.equal(toss.refuses(item), 'bag', 'a new pickup has to wait for landing')
+    assert.ok(toss.collect(incoming, returned).equipped, id)
+    const again = t.load()
+    assert.ok(again.wears(id), id)
+    assert.equal(kinds(s, again).length, space(again))
+  }
+})
+
 test('a refused throw shares its stack, and wearing the other copy still needs room for the old outfit', () => {
   const cases = [
     ['head', 'cap', { hat: 'ushanka', hats: { cap: 2 } }],

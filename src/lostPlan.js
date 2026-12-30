@@ -97,12 +97,13 @@ export const kinds = (s, bag, items = carried(s, bag), gear = bag.wornTools()) =
 export const inPockets = (s, bag, items, gear) => kinds(s, bag, items, gear).filter(item => item.slot !== 'rests')
 
 // A piece of the starting outfit can go straight on where nothing is worn,
-// unless a canvas jacket or gaiters would hide it.
+// unless a canvas jacket or gaiters would hide it. A jump while the host
+// answers doesn't take away that space.
 const covers = { top: 'coat', bottom: 'legs' }
 export function bareFor(s, bag, id) {
   const place = wearPlace(id)
   if (place === 'head') return !s.helmet && !bag.hat
-  if (!place || !canChangeShoes(s)) return false
+  if (!place) return false
   return covers[place] ? !bag.layer?.(covers[place]) && !wornGarment(bag, place) : !bag.wornPair(place)
 }
 // Only one piece can use that spare place, even if two identical hats are

@@ -1000,7 +1000,10 @@ export function tossPlay({ s, player, bag, rooms, basketball, hold, recycled = (
   function refuses({ k = 'rockets', n = 1, r }) {
     if (isLooseWear(k)) {
       const id = bag.ownWear(k)
-      return !(bareFor(s, bag, id) ? bag.packed(id) || !placeReserved(s, bag, id) : fits(id)) && 'bag'
+      // Require steady footing to start a change, even if the actual
+      // pickup or the return of a refused throw happens a little later.
+      const canWear = (isHat(id) || canChangeShoes(s)) && bareFor(s, bag, id)
+      return !(canWear ? bag.packed(id) || !placeReserved(s, bag, id) : fits(id)) && 'bag'
     }
     // One of each on a stick at a time.
     if ((isSkewer(k) || single(k)) && (bag.portions(k) || bag.incoming?.has(k))) return 'hand'
