@@ -2,8 +2,8 @@ import * as T from 'three'
 import { atOnce } from './frameBudget.js'
 import { bottleGlass, packages, packet, turned, wrappedBox } from './packShapes.js'
 import { classicDisplays } from './classicRange.js'
-import { classicStock } from './classicShelves.js'
-import { displays } from './marketRange.js'
+import { classicStock, jar, lid } from './classicShelves.js'
+import { dipFinish, displays, juiceLid } from './marketRange.js'
 import { groceryPrint } from './marketPrint.js'
 import { stall } from './wares.js'
 
@@ -18,7 +18,8 @@ function shelfShapes() {
   const bag = packet()
   return {
     carton: wrappedBox(), box: wrappedBox(), pouch: bag.clone(), bag, hook: bag.clone(),
-    jar: turned([[1, 0.44], [0.91, 0.5], [0.07, 0.5], [0, 0.42]]),
+    jar: turned([[.75, .506, .4], [.13, .506, 1]]),
+    preserve: turned(jar), cap: lid(12, true),
     can: turned([[1, 0.44], [0.952, 0.44], [0.9, 0.5], [0.09, 0.5], [0.02, 0.43], [0, 0.43]], 12),
     glass: turned([[0.594, 0.504, 0], [0.153, 0.504, 1]]),
     collar: turned([[0.915, 0.193, 0], [0.789, 0.253, 1]]),
@@ -32,7 +33,7 @@ const nutrition = new T.Vector4(1802, 110, 196, 256).divideScalar(2048)
 
 export function groceryShelves(parent, surface, parts) {
   const { box, cylinder, label, panel } = parts
-  const { map, slots } = groceryPrint(surface)
+  const { map, slots, lids } = groceryPrint(surface)
   const packs = packages(parent, 'Пятёрочка', map, nutrition)
   const classics = classicStock(parent, surface, parts, 'Классика'), shop = stall(parent)
   let seed = 474
@@ -127,28 +128,35 @@ export function groceryShelves(parent, surface, parts) {
           for (let k = 0; k < stack; k++) {
             const bottom = hanging ? base : base + 0.018 + k * (h + 0.004)
             const pieces = [add(shape, key, X, bottom, D, turn, sizes[shape], gain)], before = parts.mark()
+            const cover = (print, tint, start, width, height, offset = 0) => {
+              pieces.push(packs.add('cap', {
+                x: X + Math.sin(turn) * offset, y: bottom + start, d: D - Math.cos(turn) * offset,
+                angle: turn, scale: [width, height, width], uv: lids[print], tint, gain, gloss: .35,
+              }))
+            }
             if (shape === 'glass') {
               const glass = key === 'cider' ? 0x955619 : ['heineken', 'tuborg', 'gus'].includes(key) ? 0x092612 : 0x241607
               pieces.push(add('bottle', key, X, bottom, D, turn, sizes[shape], gain, glass))
-              cylinder(X, bottom + h - 0.004, D, 0.0159, 0.009, key === 'heineken' ? 0x277038 : 0xd9b774)
+              cover('glass', key === 'heineken' ? 0x277038 : 0xd9b774, h - .0085, .0318, .009)
               if (!j) pieces.push(add('collar', key, X, bottom, D, turn, sizes[shape], gain))
             } else if (shape === 'carton') {
-              const cap = key === 'pear' || key === 'village' ? 0x136f34 : 0xf4f0e6
-              cylinder(X + nx * 0.008, bottom + h + 0.008, D + nd * 0.008, 0.0144, 0.019, cap)
-            } else if (shape === 'can' || shape === 'jar') {
-              const lid = shape === 'can' ? 0xd0c6a8 : key === 'salsa' ? 0xc3131e : 0x22449b
-              cylinder(X, bottom + h, D, w * 0.475, shape === 'can' ? 0.004 : 0.011, lid)
-              if (!j && shape === 'can') {
-                cylinder(X, bottom + 0.003, D, w * 0.451, 0.005, 0xc4c1af)
-                cylinder(X, bottom + h + 0.0025, D, 0.008, 0.002, 0x888984)
-              }
+              // Keep the spout on the printed front even for sideways cartons.
+              cylinder(X + Math.sin(turn) * .008, bottom + h + .00175, D - Math.cos(turn) * .008, .018, .0035, 0xeee8db)
+              cover('pet', juiceLid(key), h + .0035, .0288, .014, .008)
+            } else if (shape === 'jar') {
+              const { filling, lid: color } = dipFinish[key]
+              pieces.push(add('preserve', key, X, bottom, D, turn, sizes[shape], gain, filling))
+              cover('jar', color, h * .885, w * .9, h * .13)
+            } else if (shape === 'can') {
+              cover('can', 0xffffff, h - .002, w * .95, .004)
+              if (!j) cylinder(X, bottom + .003, D, w * .451, .005, 0xc4c1af)
             }
-            const lids = parts.since(before)
+            const bases = parts.since(before)
             // The shelf faces the aisle even when a carton is turned sideways.
-            const target = type === 'juice' || type === 'sweet' ? packs.target(pieces, parts.pickShape?.(lids, true)) : null
+            const target = type === 'juice' || type === 'sweet' ? packs.target(pieces, parts.pickShape?.(bases, true)) : null
             shop.offer(slots.get(key).family + '-' + key, X, bottom, D, sizes[shape], {
               ...target,
-              angle: rotation, behind: j > 0, take: gone => { packs.hide(pieces, gone); parts.hide(lids, gone) },
+              angle: rotation, behind: j > 0, take: gone => { packs.hide(pieces, gone); parts.hide(bases, gone) },
             })
           }
         }
@@ -158,7 +166,7 @@ export function groceryShelves(parent, surface, parts) {
   }
 
   function* steps() {
-    yield* packs.steps(shelfShapes(), new Set(['bottle']))
+    yield* packs.steps(shelfShapes(), new Set(['bottle', 'preserve']))
     yield* classics.steps({ fromLeft: true })
   }
   function finish() {

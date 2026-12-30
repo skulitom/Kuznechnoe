@@ -173,7 +173,7 @@ function toolWall(kit) {
     kit.shape(hangingRope(), ...w.at(1.52, 1.47, .09), .82, .82, .82, 0xffffff, faces(w)), { open: true })
   spread(1.8, 2.34, 4, (t, i) => { w.box(t, 1.36, 0.06, 0.06, 0.055, 0.024, i % 2 ? 0xc9a24d : iron); hoop(w, t, 1.388, 0.06, 0.02, 0.005, steel, { from: -PI / 2, to: PI / 2 }) })
   spread(1.72, 2.34, 3, (t, i) => { for (const s of [-1, 1]) w.ball(t + s * 0.04, 1.62, 0.06, 0.036, 0.075, 0.014, i % 2 ? 0x8fb7c0 : 0xf0ead8, 0, s * 0.1) })
-  for (const [id, t, y] of [['axe', 1, 1.46], ['rope', 1.2, 1.2], ['knots', 1.52, 1.175], ['glove', 2.03, 1.5]]) tag(w, id, t, y, 0.05)
+  for (const [id, t, y] of [['axe', 1, 1.46], ['rope', 1.2, 1.2], ['knots', 1.52, 1.08], ['glove', 2.03, 1.5]]) tag(w, id, t, y, 0.05)
   // A bench of nail boxes, with paint cans underneath.
   w.box(mid / 2, 0.8, deep / 2, mid - 0.04, 0.04, deep - 0.02, honey)
   w.box(mid / 2, 0.24, deep / 2, mid - 0.08, 0.03, deep - 0.06, honey)

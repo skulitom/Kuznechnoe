@@ -167,7 +167,7 @@ export function packages(parent, name, map, side = new T.Vector4()) {
         // The hand keeps this same slot for picking up and returning the item.
         slot[1] = i
         gloss[i] = part.gloss * v.gain
-        if (printed) rect.set(part.uv, i * 4)
+        if (printed && part.uv) rect.set(part.uv, i * 4)
         span.set(part.span ?? full, i * 2)
         obj.position.set(v.x, v.y + (part.bottom ?? 0), -v.d)
         obj.rotation.set(v.tilt ?? 0, v.angle, 0)

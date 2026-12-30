@@ -1,3 +1,4 @@
+import { metalEnds, paintEnd, screwTops } from './shelfLids.js'
 import { cards, classics, packs } from './classicRange.js'
 import { cellar } from './classicCellar.js'
 import { chiller } from './classicChiller.js'
@@ -23,13 +24,16 @@ function layout() {
   cells.sort((a, b) => b.h - a.h || b.w - a.w)
   // Fill each row from the tallest remaining cell, then with any that fit.
   let y = 0
+  // Fill spare space with the hardware last, preserving price card order.
+  for (const lid of [...metalEnds, ...Object.keys(screwTops)])
+    cells.push({ lid, w: lid in screwTops ? 84 : 104, h: 104 })
   const left = [...cells]
   while (left.length) {
     const tall = left[0].h
     let x = 0
     for (let i = 0; i < left.length;) {
       const cell = left[i]
-      if (x + cell.w <= width) {
+      if (cell.h <= tall && x + cell.w <= width) {
         Object.assign(cell, { x, y })
         x += cell.w + gap
         left.splice(i, 1)
@@ -75,7 +79,12 @@ export function stamp(c, key, x, y, size, focus = 0.5) {
 }
 
 function* draw(c, cells) {
-  for (const [i, { key, family, card, x, y, w, h }] of cells.entries()) {
+  for (const [i, { key, family, card, lid, x, y, w, h }] of cells.entries()) {
+    if (lid) {
+      paintEnd(c, lid, x + 2, y + 2, w - 4)
+      yield
+      continue
+    }
     c.save()
     c.beginPath()
     c.rect(x, y, w, h)
@@ -92,8 +101,12 @@ const sheets = new WeakMap()
 function sheet(surface) {
   if (sheets.has(surface)) return sheets.get(surface)
   const { cells, height } = layout()
-  const slots = new Map()
-  for (const { key, card, product, family, x, y, w, h } of cells) {
+  const slots = new Map(), lids = {}
+  for (const { key, card, product, family, x, y, w, h, lid } of cells) {
+    if (lid) {
+      lids[lid] = [(x + 2) / width, (y + 2) / height, (w - 4) / width, (h - 4) / height]
+      continue
+    }
     const rect = [(x + 1) / width, (y + 1) / height, (w - 2) / width, (h - 2) / height]
     const slot = slots.get(key) ?? slots.set(key, {}).get(key)
     if (card) slot.ticket = rect
@@ -105,7 +118,7 @@ function sheet(surface) {
     c.fillRect(0, 0, width, height)
     return steps = draw(c, cells)
   })
-  const made = { map, slots, width, height, steps }
+  const made = { map, slots, lids, width, height, steps }
   sheets.set(surface, made)
   return made
 }

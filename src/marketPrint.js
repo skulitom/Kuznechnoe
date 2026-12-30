@@ -1,9 +1,12 @@
+import { paintEnd } from './shelfLids.js'
 import { range } from './marketRange.js'
 import { away } from './sheet.js'
 
 // One texture for the new packages and their matching shelf tickets.
 // The lettering, food illustrations and metallic printing are drawn locally.
 const size = 2048, width = 200, height = 260, stride = 336
+// The last row of the sheet has three unused cells before the side panels.
+const closures = ['jar', 'pet', 'glass', 'can']
 export function groceryPrint(surface) {
   const slots = new Map()
   for (const [family, items] of Object.entries(range)) {
@@ -13,6 +16,8 @@ export function groceryPrint(surface) {
       slots.set(key, { family, product, x, y, wrap: rect(0, height), ticket: rect(264, 68) })
     }
   }
+  const lids = {}
+  for (const [i, key] of closures.entries()) lids[key] = [(1204 + 134 * i) / size, 1684 / size, 128 / size, 160 / size]
   const map = away(surface, 'groceryPrint')(size, size, function* (c) {
     // A narrow strip shades the shelf from the back panel out to its lip.
     const shade = c.createLinearGradient(0, 2016, 0, 2048)
@@ -36,6 +41,7 @@ export function groceryPrint(surface) {
       c.restore()
       yield
     }
+    for (const [key, [u, v]] of Object.entries(lids)) paintEnd(c, key, u * size, v * size, 128)
     // Reserve the last cell for the side panels of the cartons and biscuit boxes.
     c.save()
     c.translate(1800, 1680)
@@ -55,7 +61,7 @@ export function groceryPrint(surface) {
     c.fillText('EAC', 146, 233)
     c.restore()
   })
-  return { map, slots }
+  return { map, slots, lids }
 }
 
 function ticket(c, brand, flavour, price, offer) {

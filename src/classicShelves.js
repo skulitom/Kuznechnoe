@@ -1,4 +1,6 @@
 import * as T from 'three'
+import { isFood } from './foodPlan.js'
+import { milkCarton } from './packetModel.js'
 import { meshGrid } from './marketProducts.js'
 import { bottleGlass, packages, packet, turned, wrappedBox } from './packShapes.js'
 import { classicPrint } from './classicPrint.js'
@@ -37,19 +39,20 @@ function block() {
   return geo
 }
 
+// The same pinched seams and folded-in side triangles as a closed carton
+// in hand. Shade the sloping roof and recesses for the aisle light.
 function gable() {
-  const z = 0.5, front = [], sides = []
-  for (const s of [1, -1]) {
-    front.push(
-      [s > 0 ? 0.99 : 0.6, [-0.5, 0, s * z, 0, 0], [0.5, 0, s * z, 1, 0], [0.5, 0.79, s * z, 1, 0.79], [-0.5, 0.79, s * z, 0, 0.79]],
-      [s > 0 ? 1.08 : 0.7, [-0.5, 0.79, s * z, 0, 0.79], [0.5, 0.79, s * z, 1, 0.79], [0.5, 0.92, s * 0.04, 1, 0.92], [-0.5, 0.92, s * 0.04, 0, 0.92]],
-      [s > 0 ? 0.9 : 0.6, [-0.5, 0.92, s * 0.04, 0, 0.92], [0.5, 0.92, s * 0.04, 1, 0.92], [0.5, 1, s * 0.03, 1, 1], [-0.5, 1, s * 0.03, 0, 1]])
-    const u = s > 0 ? 0.985 : 0.015
-    sides.push(
-      [0.66, [s * 0.5, 0, z, u, 0], [s * 0.5, 0, -z, u, 0], [s * 0.5, 0.79, -z, u, 0.79], [s * 0.5, 0.79, z, u, 0.79]],
-      [0.5, [s * 0.5, 0.79, z, u, 0.8], [s * 0.5, 0.79, -z, u, 0.8], [s * 0.36, 0.92, 0, u, 0.92]])
+  const g = milkCarton([1, 1, 1], false)
+  const { normal, color, position } = g.attributes
+  for (let i = 0; i < normal.count; i++) {
+    const y = position.getY(i), front = position.getZ(i) > 0
+    const roof = Math.abs(normal.getY(i)) > .5
+    const face = Math.abs(normal.getX(i)) > .5 ? (y < .79 ? .66 : .52)
+      : front ? (roof ? 1.12 : .99) : .66
+    const light = face * (.72 + .28 * y)
+    color.setXYZ(i, light, light, light)
   }
-  return folded([...front, ...sides])
+  return g
 }
 
 // The half-litre triangle of milk: four equal faces, one of them the front.
@@ -96,17 +99,22 @@ function chub() {
 }
 
 // Seen from above, a round lid or the end of a tin.
-function lid(sides, skirt) {
+export function lid(sides, skirt) {
   const faces = [], at = i => [Math.sin(i * 2 * Math.PI / sides) / 2, Math.cos(i * 2 * Math.PI / sides) / 2]
   for (let i = 0; i < sides; i++) {
     const [a, b] = at(i), [c, d] = at(i + 1), side = 0.68 + 0.26 * b + 0.12 * a
-    faces.push([1, [0, 1, 0, 0, 0], [a, 1, b, 0, 0], [c, 1, d, 0, 0]])
-    if (skirt) faces.push([side, [a, 0, b, 0, 0], [c, 0, d, 0, 0], [c, 1, d, 0, 0], [a, 1, b, 0, 0]])
+    const end = skirt ? .8 : 1
+    const top = (x, z) => [x, 1, z, .5 + x, 1 - (.5 + z) * end]
+    faces.push([1.16, top(0, 0), top(a, b), top(c, d)])
+    if (skirt) {
+      const u = i / sides, v = (i + 1) / sides
+      faces.push([side, [a, 0, b, u, 0], [c, 0, d, v, 0], [c, 1, d, v, .2], [a, 1, b, u, .2]])
+    }
   }
   return folded(faces)
 }
 
-const jar = [[1, 0.4], [0.9, 0.41], [0.85, 0.49], [0.05, 0.496], [0, 0.43]]
+export const jar = [[1, 0.4], [0.9, 0.41], [0.85, 0.49], [0.05, 0.496], [0, 0.43]]
 const pet = [[1, 0.15], [0.92, 0.17], [0.915, 0.2], [0.8, 0.36], [0.69, 0.494], [0.36, 0.494], [0.32, 0.45], [0.15, 0.494], [0, 0.42]]
 const milk = [[1, 0.28], [0.95, 0.29], [0.93, 0.26], [0.84, 0.265], [0.73, 0.37], [0.6, 0.49], [0, 0.47]]
 // The same shapes from the bottom up, closed below, to be seen through.
@@ -126,7 +134,7 @@ export const packForms = (sides = 12, fine = 1) => ({
   'jar, back': turned(outline(jar, [0, 2, 4]), 7), 'pet, back': turned(outline(pet, [0, 2, 4, 8]), 7),
   'milk, back': turned(outline(milk, [0, 3, 5, 6]), 7), 'bottle, back': turned(outline(bottleGlass, [1, 3, 5, 7]), 7),
 })
-const bare = new Set(['rim', 'top', 'cap', ...['jar', 'pet', 'milk', 'bottle'].flatMap(name => [name, name + ', back'])])
+const bare = new Set(['rim', ...['jar', 'pet', 'milk', 'bottle'].flatMap(name => [name, name + ', back'])])
 const gloss = { sleeve: 0.24, rim: 0.5, top: 0.3, cap: 0.16, disc: 0.4, pillow: 0.33, chub: 0.36, tub: 0.24, cup: 0.12, jar: 0.5, pet: 0.52, milk: 0.42, bottle: 0.68, block: 0.1, gable: 0.09, pyramid: 0.12 }
 // Where the paper label sits, as a fraction of the height of the package.
 export const labelled = { tin: 0.05, jar: 0.17, glass: 0.153, pet: 0.385, milk: 0.19, drum: 0.06, roll: 0 }
@@ -140,7 +148,7 @@ const shaped = new Set(['pyramid', 'milk', 'pet', 'tin', 'tub'])
 const takePack = (hide, parts) => gone => hide(parts, gone)
 
 export function classicStock(parent, surface, { label }, name) {
-  const { map, slots } = classicPrint(surface)
+  const { map, slots, lids } = classicPrint(surface)
   const packs = packages(parent, name, map), shop = stall(parent)
   let seed = 1954
   const noise = () => (seed = seed * 16807 % 2147483647) / 2147483647
@@ -151,13 +159,13 @@ export function classicStock(parent, surface, { label }, name) {
   function pattern(key, back, under) {
     const { wrap: uv, pack: { shape, size, face }, tint = 0xb9bcba, lid = 0xb9bcba } = slots.get(key)
     const [w, h, depth] = size, pieces = []
-    const add = (part, scale, bottom = 0, { span, tint = 0xffffff } = {}) => pieces.push({
+    const add = (part, scale, bottom = 0, { span, tint = 0xffffff, print = uv } = {}) => pieces.push({
       shape: back && distant.has(part) ? part + ', back' : part,
-      scale, bottom, gloss: gloss[part], uv, span, tint: new T.Color(tint),
+      scale, bottom, gloss: gloss[part], uv: print, span, tint: new T.Color(tint),
     })
     // Lids and stoppers, by the height of the top, the width and the depth.
-    const top = (height, wide, tint) => under || add('top', [wide, 0.001, wide], height, { tint })
-    const cap = (height, wide, tall, tint) => add('cap', [wide, tall, wide], height - tall, { tint })
+    const top = (height, wide, tint, print = null) => under || add('top', [wide, .001, wide], height - .001, { tint, print })
+    const cap = (height, wide, tall, tint) => add('cap', [wide, tall, wide], height - tall, { tint, print: lids[shape] ?? lids.pet })
     const foot = labelled[shape]
     if (foot === undefined) add(shape, size)
     else {
@@ -167,11 +175,15 @@ export function classicStock(parent, surface, { label }, name) {
       const part = body[shape]
       if (part && !(back && part === 'rim')) add(part, size, 0, { tint: part === 'rim' ? 0xc9cbc8 : tint })
     }
-    if (shape === 'tin') top(back ? h * 0.95 : h - 0.003, w * 0.94, 0xc3c5c1)
+    if (shape === 'tin') top(back ? h * .95 : h - .002, w * .94, 0xffffff, w > .09 ? lids.wide : lids.tin)
     else if (shape === 'drum') cap(h + 0.006, w * 0.98, 0.014, 0xf1efe6)
     else if (shape === 'jar') cap(h * 1.005, w * 0.9, h * 0.1, lid)
-    else if (shape === 'tub') top(h, w * 0.985, tint)
-    else if (shape === 'milk') cap(h * 1.008, w * 0.6, h * 0.045, lid)
+    else if (shape === 'tub') {
+      // The peel-off foil repeats the front print inside its silver rim.
+      top(h + .0002, w * 1.025, 0xb6b1a4)
+      top(h + .0009, w * .898, 0xffffff,
+        [uv[0] + uv[2] * .01, uv[1] + uv[3] * .04, uv[2] * .98, uv[3] * .92])
+    } else if (shape === 'milk') cap(h * 1.008, w * 0.6, h * 0.045, lid)
     else if (shape === 'pet') cap(h * 0.996, w * 0.36, h * 0.055, lid)
     else if (shape === 'glass') {
       // Sparkling wine wears gold foil from the cork to the shoulder.
@@ -229,6 +241,9 @@ export function classicStock(parent, surface, { label }, name) {
     let u = -length / 2
     for (const [key, n, w] of groups) {
       const { size: [, h, depth], stack = 1 } = slots.get(key).pack
+      // Only fixed stacks can omit the ends of the lower layers. Buying
+      // the top copy of a tin or tub exposes the seal directly beneath it.
+      const fixed = !isFood(key)
       const wide = n * w + spare
       const card = [u + wide / 2, front + 0.027]
       ticket(key, x - nd * card[0] + nx * card[1], y - 0.026, d + nx * card[0] + nd * card[1], 0.146, 0.049, nx, nd)
@@ -246,7 +261,7 @@ export function classicStock(parent, surface, { label }, name) {
           const turn = angle + (noise() - 0.5) * (round(key) ? 0.24 : 0.07)
           for (let k = 0; k < layers; k++)
             place(key, x - nd * c + nx * v, y + k * (h + 0.001), d + nx * c + nd * v, turn,
-              { gain: gain * [1, 0.55, 0.3][j], back: j > 0, under: k < layers - 1 })
+              { gain: gain * [1, 0.55, 0.3][j], back: j > 0, under: fixed && k < layers - 1 })
         }
       }
       u += wide

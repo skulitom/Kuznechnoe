@@ -1,0 +1,87 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import * as T from 'three'
+import { classicPrint } from '../src/classicPrint.js'
+import { classicStock } from '../src/classicShelves.js'
+import { groceryPrint } from '../src/marketPrint.js'
+import { groceryShelves } from '../src/marketShelves.js'
+import { batch } from '../src/shopBatch.js'
+import { stall } from '../src/wares.js'
+
+const surface = (width, height) => new T.Texture({ width, height })
+const close = (a, b) => assert.ok(Math.abs(a - b) < 1e-6, a + ' != ' + b)
+
+test('stamped lids share the existing sheets without covering any ticket or label', () => {
+  for (const print of [classicPrint, groceryPrint]) {
+    const { slots, lids } = print(surface)
+    const occupied = [...slots.values()].flatMap(s => [s.wrap, s.ticket]).filter(Boolean)
+    if (print === groceryPrint) occupied.push([1800 / 2048, 1680 / 2048, 200 / 2048, 260 / 2048])
+    for (const [name, rect] of Object.entries(lids)) {
+      const [x, y, w, h] = rect
+      assert.ok(w > 0 && h > 0 && x >= 0 && y >= 0 && x + w <= 1 && y + h <= 1, name)
+      for (const [a, b, c, d] of occupied)
+        assert.ok(x + w <= a || a + c <= x || y + h <= b || b + d <= y, name)
+      occupied.push(rect)
+    }
+  }
+})
+
+test('each tub and tin stays sealed when the one above it sells', () => {
+  for (const key of ['smetana', 'sgush', 'tushonka']) {
+    const room = new T.Group(), stock = classicStock(room, surface, { label() {} }, 'Test')
+    stock.row({ keys: [key], x: 0, y: 1, d: 0, nx: 0, nd: -1, length: .92, front: .23, room: .20 })
+    stock.finish()
+    const { goods } = stall(room), tops = room.getObjectByName('Test · top')
+    const print = tops.geometry.attributes.printRect, m = tops.instanceMatrix
+    const before = m.array.slice()
+    const lower = goods.find(g => goods.some(f => f.x === g.x && f.z === g.z && f.y > g.y))
+    assert.ok(lower, key)
+    const upper = goods.filter(g => g.x === lower.x && g.z === lower.z).sort((a, b) => b.y - a.y)[0]
+    const visible = () => Array.from({ length: tops.count }, (_, i) => i)
+      .filter(i => print.getZ(i) > 0 && m.getComponent(i, 5) > 0)
+    const sealed = visible()
+    assert.equal(sealed.length, goods.length, key)
+    const wrap = stock.slots.get(key).wrap
+    const { lids } = classicPrint(surface)
+    const left = key === 'smetana' ? wrap[0] + .01 * wrap[2] : lids[key === 'sgush' ? 'tin' : 'wide'][0]
+    for (const i of sealed) close(print.getX(i), left)
+    const directlyAbove = i => Math.abs(m.getComponent(i, 12) - upper.x) < .001 &&
+      Math.abs(m.getComponent(i, 14) - upper.z) < .001 && Math.abs(m.getComponent(i, 13) - (upper.y + upper.h)) < .005
+    const remaining = sealed.filter(i => !directlyAbove(i))
+    assert.equal(remaining.length, goods.length - 1)
+    upper.take(true)
+    assert.deepEqual(visible(), remaining)
+    upper.take(false)
+    assert.deepEqual(m.array, before)
+  }
+})
+
+test('carton spouts follow the front, and buying a dip leaves no lid, filling or label behind', () => {
+  const room = new T.Group(), parts = batch(room), shelves = groceryShelves(room, surface, parts)
+  shelves.fill('juice', 0, .48, 0, -1, 2.6, .45)
+  shelves.fill('snack', 4, .48, 0, -1, 2.6, .45)
+  shelves.finish()
+  parts.finish()
+  const mesh = name => room.getObjectByName('Пятёрочка · ' + name)
+  const carton = mesh('carton'), cap = mesh('cap'), m = new T.Matrix4(), top = new T.Matrix4()
+  let sideways = 0
+  for (let i = 0; i < carton.count; i++) {
+    carton.getMatrixAt(i, m)
+    cap.getMatrixAt(i, top)
+    const front = new T.Vector3().setFromMatrixColumn(m, 2).normalize()
+    if (Math.abs(front.x) > .9) sideways++
+    close(top.elements[12], m.elements[12] + .008 * front.x)
+    close(top.elements[14], m.elements[14] + .008 * front.z)
+  }
+  assert.ok(sideways > 0)
+  const jar = stall(room).goods.find(g => g.id === 'dip-salsa')
+  const pieces = [mesh('jar'), mesh('preserve'), cap]
+  const before = pieces.map(p => p.instanceMatrix.array.slice())
+  jar.take(true)
+  for (const piece of pieces) {
+    const matrix = piece.instanceMatrix
+    assert.equal(Array.from({ length: piece.count }, (_, i) => matrix.getComponent(i, 5)).filter(y => !y).length, 1)
+  }
+  jar.take(false)
+  pieces.forEach((p, i) => assert.deepEqual(p.instanceMatrix.array, before[i]))
+})
