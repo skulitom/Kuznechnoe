@@ -68,8 +68,11 @@ export function pathsOverlap(a, toA, b, toB = b) {
 // Heights come in whole millimetres and places in centimetres. What lies on a car or a cushion can
 // be a little lower than its highest place.
 const hair = .006, brim = .012
-const on = (b, x, y, z) => (b.base ? y > b.y + .08 && y < b.top + .06 : abs(y - b.top) < hair) && away(b, x, z) < brim
-const supported = (under, b) => under.solid && b.riding === under.id || under.y < b.y && on(under, b.x, b.y, b.z)
+// A shove can put the middle of a sled past the edge while its runners still
+// overlap the crate. Don't let either end fall through the side.
+const over = (b, at) => away(b, at.x, at.z) < brim || b.solid && at.of && out(at, b)
+const on = (b, at) => (b.base ? at.y > b.y + .08 && at.y < b.top + .06 : abs(at.y - b.top) < hair) && over(b, at)
+const supported = (under, b) => under.solid && b.riding === under.id || under.y < b.y && on(under, b)
 const cell = v => floor(v / 1.5), key = (i, j) => i * 65536 + j
 
 export function solidThings() {
@@ -184,7 +187,7 @@ export function solidThings() {
     // Whether a point is inside something.
     inside: (x, y, z) => near(x, z).some(b => !b.base && y > b.y && y < b.top - .02 && away(b, x, z) < .03),
     // The one that a thing lies on.
-    under: ({ x, y, z }) => near(x, z).find(b => !b.base && on(b, x, y, z)),
+    under: at => near(at.x, at.z).find(b => !b.base && on(b, at)),
     // The same for something that stands on the drawn ground, such as the cassette player.
     carrier: ({ x, y, z }) => near(x, z).find(b => !b.base && b.id !== 'deck' && abs(b.top + lift(b) - y) < .05 && away(b, x, z) < brim),
     // What the eyes meet first, and where.
@@ -239,7 +242,7 @@ export function solidThings() {
           if (!under.solid) { y = min(y, low); continue }
           // Keep the same pile until the crate stops or slides out from under
           // it. Replacing every brick each frame would race pickups by friends.
-          const next = boxes.get(under.id), stays = next && away(next, x, z) < brim
+          const next = boxes.get(under.id), stays = next && over(next, b)
           if (stays && next.sliding && item) { b.riding = under.id; continue }
           delete b.riding
           // A shove can go uphill too. On a slope the ground beneath the
@@ -249,7 +252,7 @@ export function solidThings() {
         if (item) {
           if (y === Infinity) continue
           // Stop on whatever is still underneath, at its new height if it fell too.
-          for (const o of near(x, z)) if (!o.base && o.y < from && o.top < from + hair && away(o, x, z) < brim) y = max(y, moved.get(o.id)?.top ?? o.top)
+          for (const o of near(x, z)) if (!o.base && o.y < from && o.top < from + hair && over(o, b)) y = max(y, moved.get(o.id)?.top ?? o.top)
           if (abs(from - y) < .003) continue
           moved.set(id, { id, item, from, y, top: y + b.top - from })
         }

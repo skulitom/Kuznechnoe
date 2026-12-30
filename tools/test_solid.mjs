@@ -267,6 +267,24 @@ test('a pile on a sliding crate gets one correction per brick, even with a stati
   assert.deepEqual(items().map(o => o.y), [1.05, 1.175, 1.3])
 })
 
+test('a shove must clear the ends of a brick and the wider sled above it', () => {
+  const crate = { x: 0, z: -.9, a: 0, y: 0, top: 1, low: 0, u: .65, v: .55, solid: true }
+  const { lay, items, run } = thrower({ more: { bases: () => [['crate1', crate]] } })
+  lay({ k: 'kirpich', x: 0, y: 1, z: -.9, a: 0, s: 4, r: 5 })
+  lay({ k: 'sanki', x: 0, y: 1.125, z: -.9, a: Math.PI / 2, s: 5, r: 1 })
+  const pile = () => items().sort((a, b) => a.s - b.s).map(o => o.y)
+  run(.03)
+  crate.x = .57 // Both centres are now past the edge.
+  run(.6)
+  assert.deepEqual(pile(), [1, 1.125])
+  crate.x = .72 // Only the sled overlaps the crate.
+  run(.6)
+  assert.deepEqual(pile(), [0, 1])
+  crate.x = 1.3
+  run(.6)
+  assert.deepEqual(pile(), [0, .125])
+})
+
 test('a ball that went through a hoop can fall again when its support is picked up', () => {
   const { lay, lying, items, run } = thrower()
   lay({ k: 'kirpich', x: 0, y: 0, z: -.9, s: 4, r: 5 })
