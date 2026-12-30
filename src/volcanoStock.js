@@ -158,9 +158,10 @@ function serving(kit) {
   board(kit, w, 4.15, 5.4, { ...how, top: marble })
   showcase(kit, w, 5.4, all, cases.fish, { ...how, top: 1.24, shelves: [0.5, 0.76, 1.01] })
   scales(kit, sellers[0][0] + 0.12, top, counter.front + 0.3)
-  register(kit, sellers[1][0] - 0.12, top, counter.front + 0.32)
-  saucer(kit, sellers[1][0] + 0.2, top, counter.front + 0.12)
-  abacus(kit, sellers[1][0] + 0.3, top, counter.front + 0.4)
+  const till = sellers[1][0] + 0.05
+  register(kit, till, top, counter.front + 0.32)
+  saucer(kit, till + 0.32, top, counter.front + 0.12)
+  abacus(kit, till + 0.4, top, counter.front + 0.4)
   // Pies under a net, next to the till.
   const x0 = counter.left + 4.42, d0 = counter.front + 0.24
   box(x0, top + 0.012, d0, 0.42, 0.018, 0.4, honey)

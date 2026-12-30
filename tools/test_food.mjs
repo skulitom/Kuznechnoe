@@ -17,7 +17,7 @@ import { foodPlay } from '../src/foodPlay.js'
 import { play } from '../src/gameMode.js'
 import { forageSounds } from '../src/forageSound.js'
 import { grocer } from '../src/grocer.js'
-import { grocerAngle, grocerBlocked, grocerLevel, grocerPoint, inGrocer, lot, openAllDay, shell } from '../src/grocerPlan.js'
+import { bonnet, grocerAngle, grocerBlocked, grocerLevel, grocerPoint, inGrocer, lot, openAllDay, shell } from '../src/grocerPlan.js'
 import { flow } from '../src/liquid.js'
 import { sloshing, vessel } from '../src/liquidPlan.js'
 import { installMarket } from '../src/marketInterior.js'
@@ -33,7 +33,7 @@ import { inSunShop, sunBlocked } from '../src/sunPlan.js'
 import { installSunShop } from '../src/sunInterior.js'
 import { trailWalker } from '../src/trailWalker.js'
 import { volcanoShop } from '../src/volcano.js'
-import { ground as volcanoGround, volcano } from '../src/volcanoPlan.js'
+import { counter as volcanoCounter, ground as volcanoGround, volcano } from '../src/volcanoPlan.js'
 import { aptekaShop } from '../src/apteka.js'
 import { apteka } from '../src/aptekaPlan.js'
 import { krasnoeShop } from '../src/krasnoe.js'
@@ -110,6 +110,26 @@ const shops = {
   grocer: { ...open(scene => grocer({ shop: { local, box() {} }, scene, surface, Batch })), inside: inGrocer, blocked: (x, z) => grocerBlocked(x, z, all) },
 }
 const world = (shop, g) => new T.Vector3(g.x, g.y, g.z).applyMatrix4(shop.parent.matrixWorld)
+
+for (const [name, counter, count] of [['grocer', bonnet, 5], ['volcano', volcanoCounter, 4]]) {
+  test(`the ${name} counter leaves the top of each pastry stack clear`, () => {
+    const { scene, stalls: [shop] } = shops[name]
+    const onTop = shop.goods.filter(g => g.id && g.y > .94 && g.x > counter.left && g.x < counter.right
+      && -g.z > counter.front && -g.z < counter.back && (name === 'grocer' || ['pirozhok', 'vatrushka', 'bulochka', 'sloyka'].includes(g.id)))
+    const stacks = onTop.filter(g => !onTop.some(t => t.y > g.y && Math.abs(t.x - g.x) < .06 && Math.abs(t.z - g.z) < .06))
+    assert.equal(stacks.length, count)
+    const index = surfaces(scene)
+    index.prepare(Infinity)
+    const rooms = drawnRooms(index), down = new T.Vector3(0, -1, 0)
+    // Sample the sides too, where a till or carton can cut into the food.
+    for (const g of stacks) for (const side of [-1, 0, 1]) {
+      const from = new T.Vector3(g.x + side * (g.pick ? .04 : .09), 1.55, g.z)
+      const top = g.pick ? g.pick(from, down) : from.y - g.y - g.h
+      const hit = rooms.touch({}, ...world(shop, from).toArray(), 0, -1, 0, 1)
+      assert.ok(Math.abs(hit?.distance - top) < .0005, `${g.id} at ${from.x}: saw ${hit?.distance} before ${top}`)
+    }
+  })
+}
 
 test('the supermarket bread rack shows every loaf and ring in front of the wood', () => {
   const { scene, stalls: [shop] } = shops.market

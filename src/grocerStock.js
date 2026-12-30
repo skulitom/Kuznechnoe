@@ -328,13 +328,15 @@ export function redChest({ box, cylinder, panel, print, classics, glass }) {
     panel(glass, [[left + 0.03, y, a], [end - 0.03, y, a], [end - 0.03, v, b], [left + 0.03, v, b]])
     box(x, (y + v) / 2, (a + b) / 2, 0.03, 0.014, Math.hypot(b - a, v - y) + 0.01, ink, 0, Math.atan2(v - y, b - a))
   }
-  // Open cartons of pastries wait on the seller's side.
+  // A flat tray over the curved lid, with room for the cake at the end.
+  const tray = 0.978
+  box(x, tray - 0.009, rear - 0.15, w - 0.04, 0.018, 0.28, 0xc7cbca)
   for (const [i, [key, high]] of [['ptichka', 4], ['zefir', 5], ['pryanik', 3], ['ptichka', 5], ['zefir', 3]].entries()) {
-    const u = left + 0.34 + i * 0.25
-    for (let n = 0; n < high; n++) classics.place(key, u + 0.008 * Math.sin(n * 4 + i), 0.945 + n * 0.0425, rear - 0.17, 0.05 * Math.sin(n * 3 + i), { flat: true })
+    const u = left + 0.15 + i * 0.24
+    for (let n = 0; n < high; n++) classics.place(key, u + 0.008 * Math.sin(n * 4 + i), tray + n * 0.0425, rear - 0.17, 0.05 * Math.sin(n * 3 + i), { flat: true })
   }
-  box(end - 0.24, 1.04, rear - 0.09, 0.34, 0.19, 0.22, 0xd9a7a0, 0.04)
-  box(end - 0.24, 1.15, rear - 0.09, 0.355, 0.03, 0.235, 0xe6bfb7, 0.04)
+  box(end - 0.24, tray + 0.095, rear - 0.15, 0.34, 0.19, 0.22, 0xd9a7a0, 0.04)
+  box(end - 0.24, tray + 0.205, rear - 0.15, 0.355, 0.03, 0.235, 0xe6bfb7, 0.04)
 }
 
 // The long white freezer with a dark blue rim, full of pelmeni and vareniki.
