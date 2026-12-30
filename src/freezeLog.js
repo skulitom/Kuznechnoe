@@ -113,14 +113,14 @@ export function freezeLog(state, now = () => performance.now(), notify, inSettin
   const entries = [], recent = []
   let longestPlay
   let enabled = false, renderer, start, current, previous, stopTracing, serial = 0, total = 0
-  let returnedAt, viaPause = false
+  let returnedAt, viaPause = false, enabledInSettings = false
   function reset() {
     stopTracing?.()
     stopTracing = undefined
     current = previous = null
     recent.length = 0
     returnedAt = undefined
-    viaPause = false
+    viaPause = enabledInSettings = false
     serial++
   }
   function transfer(call, elapsed, bytes, details) {
@@ -180,7 +180,7 @@ export function freezeLog(state, now = () => performance.now(), notify, inSettin
       // completes much later, without recording any settings values.
       if (inSettings?.()) current.settingsOpen = true
       else {
-        if (previous?.settingsOpen) {
+        if (previous ? previous.settingsOpen : enabledInSettings) {
           returnedAt = at
           viaPause = false
         } else if (!previous && viaPause) returnedAt = at
@@ -251,6 +251,9 @@ export function freezeLog(state, now = () => performance.now(), notify, inSettin
     set(value) {
       enabled = value
       reset()
+      // The player can close the panel before the first recorded frame.
+      // Only a running game can have a return from Settings.
+      enabledInSettings = !!(enabled && renderer && inSettings?.())
     },
     get enabled() { return enabled },
     get active() { return enabled && renderer ? profile : null },

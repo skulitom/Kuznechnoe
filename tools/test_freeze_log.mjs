@@ -115,6 +115,42 @@ test('a pause is dated from the first frame back from Settings, including a late
   assert.equal(log.report().events.at(-1).sinceSettingsMs, undefined)
 })
 
+test('closing Settings before the recorder sees its first frame still dates the return', () => {
+  let open = true
+  const { log, paint, advance } = setup(() => open)
+  log.ready(false)
+  log.set(true)
+  advance(400)
+  open = false
+  paint()
+  advance(300)
+  paint()
+  advance(300)
+  paint()
+  const [first, next] = log.report().events
+  assert.equal(first.durationMs, 335)
+  assert.equal(first.sinceSettingsMs, 0)
+  assert.equal(first.settingsOpen, undefined)
+  assert.equal(first.settingsViaPause, undefined)
+  assert.equal(next.sinceSettingsMs, 335)
+})
+
+test('neither recording on the title screen nor a hidden tab creates a Settings return', () => {
+  for (const title of [true, false]) {
+    let open = true
+    const { log, paint, advance } = setup(() => open)
+    if (!title) log.ready(true)
+    log.set(true)
+    if (title) log.ready(true)
+    else log.reset()
+    open = false
+    paint()
+    advance(300)
+    paint()
+    assert.equal(log.report().events[0].sinceSettingsMs, undefined)
+  }
+})
+
 test('Settings under Escape marks the first frame back without charging for time in the menu', () => {
   let open = false
   const { log, paint, advance } = setup(() => open)
