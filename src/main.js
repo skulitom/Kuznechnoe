@@ -14,7 +14,7 @@ import { stackPress, stepAlong } from './stackInput.js'
 import { quickPicker } from './quickPicker.js'
 import { walkChoices } from './walkChoices.js'
 import { homeLabel, sinkOffer, stoveOffer, teaOffer } from './homeActions.js'
-import { changeWear, collectRockets, fits, fitsDecoration, fitsSkewer, headReserved, lostPlay, tryOnPair } from './lostPlan.js'
+import { changeWear, collectRockets, fits, fitsDecoration, fitsSkewer, headReserved, lostPlay, tryOnLayer, tryOnPair } from './lostPlan.js'
 import { restingGrip } from './restingGrip.js'
 import { palPlay } from './pals.js'
 import { handoffPlay } from './handoff.js'
@@ -3459,9 +3459,7 @@ function interact(expected, picked) {
     }
     if (what.layer && what.id !== 'hands') {
       const id = what.id
-      if (bag.layer(id) && !fits(s, bag, id)) return refuse()
-      if (bag.hasLayer(id)) bag.toggleLayer(id)
-      else bag.tryLayer(id)
+      if (!tryOnLayer(s, bag, id)) return refuse()
       ambience.forage('rip', s, .32)
       tell(sign([PersonStanding], bag.layer(id) ? id === 'coat' && s.lined ? tr(...linedName) : tr(...layerNotes[id])
         : tr('В рюкзаке', 'In your pack') + ' · ' + tr(...layerNames[id])))

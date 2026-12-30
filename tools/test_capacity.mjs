@@ -5,7 +5,7 @@ import { play } from '../src/gameMode.js'
 import { food, foodCount, foodIds, roomFor } from '../src/foodPlan.js'
 import { foodPlay } from '../src/foodPlay.js'
 import { pockets, quickItems } from '../src/items.js'
-import { changeClip, changeWear, collectRockets, fits, fitsDecoration, inPockets, kinds, packedGear, roomToDress, space, tryOnPair } from '../src/lostPlan.js'
+import { changeClip, changeWear, collectRockets, fits, fitsDecoration, inPockets, kinds, packedGear, roomToDress, space, tryOnLayer, tryOnPair } from '../src/lostPlan.js'
 import { inventoryGrid } from '../src/inventoryGrid.js'
 import { pocket } from '../src/pocket.js'
 import { rareIds } from '../src/rarePlan.js'
@@ -22,6 +22,43 @@ function visit(t, data = {}, game = 'tuesday') {
   const groceries = n => foodIds.slice(0, n).forEach(id => bag.buyFood(id))
   return { bag, load, s, groceries }
 }
+
+test('a fitting cannot occupy the only place left for a pending pickup', t => {
+  for (const [piece, tryOn] of [
+    ['starterJacket', (s, bag) => roomToDress(s, bag, 'top', 'teal')],
+    ['starterTrousers', (s, bag) => roomToDress(s, bag, 'bottom', 'jeans')],
+    ['starterGloves', (s, bag) => tryOnPair(s, bag, 'hands', 'hands')],
+    ['starterBoots', (s, bag) => tryOnPair(s, bag, 'feet', 'rubber')],
+    ['starterJacket', (s, bag) => tryOnLayer(s, bag, 'coat')],
+    ['starterTrousers', (s, bag) => tryOnLayer(s, bag, 'legs')],
+  ]) {
+    const { s, bag, groceries } = visit(t)
+    s.mode = 'walk'
+    groceries(space(bag))
+    assert.ok(bag.dropWear(piece, false))
+    const release = bag.reserve(piece)
+    assert.equal(tryOn(s, bag), false, piece)
+    bag.eatFood('alenka', 99)
+    assert.ok(tryOn(s, bag), piece)
+    release()
+    assert.ok(bag.takeWear(piece, false))
+    assert.equal(kinds(s, bag).length, space(bag))
+  }
+})
+
+test('putting on a layer from the bag frees a pocket for a returning jacket', t => {
+  const { s, bag, groceries, load } = visit(t, { layers: ['coat'] })
+  s.mode = 'walk'
+  groceries(space(bag) - 1)
+  assert.ok(bag.dropWear('starterJacket', false))
+  const release = bag.reserve('starterJacket')
+  assert.ok(tryOnLayer(s, bag, 'coat'))
+  assert.ok(bag.layer('coat'))
+  release()
+  assert.ok(bag.takeWear('starterJacket', false))
+  assert.equal(kinds(s, load()).length, space(bag))
+  assert.equal(tryOnLayer(s, bag, 'coat'), false)
+})
 
 test('empties share a visible stack without taking a pocket, even in transit', t => {
   const { s, bag, load, groceries } = visit(t)

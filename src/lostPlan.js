@@ -13,7 +13,7 @@ import { angle, desk, heldHelmet, inDutyRoom, level, powerHouse, toggleHelmet } 
 import { slotOf } from './pocket.js'
 import { canChangeShoes, layerRack, shoeRack } from './shoes.js'
 import { packedApparel, wearPlace } from './apparel.js'
-import { hatIds, isHat } from './hats.js'
+import { isHat } from './hats.js'
 import { discId, isSled, sledId } from './sledPlan.js'
 import { deckId, isTape } from './tapeList.js'
 import { field, seats } from './stadiumPlan.js'
@@ -108,12 +108,12 @@ export function bareFor(s, bag, id) {
 }
 // Only one piece can use that spare place, even if two identical hats are
 // lying side by side.
-export function placeReserved(s, bag, id) {
-  const place = wearPlace(id)
-  return bareFor(s, bag, id) && [...bag.incoming?.keys() ?? []].some(k => wearPlace(k) === place && !bag.packed(k)) &&
+function reserved(s, bag, place) {
+  return [...bag.incoming?.keys() ?? []].some(k => wearPlace(k) === place && !bag.packed(k) && bareFor(s, bag, k)) &&
     inPockets(s, bag, carried(s, bag, false)).length > space(bag)
 }
-export const headReserved = (s, bag) => placeReserved(s, bag, hatIds[0])
+export const placeReserved = (s, bag, id) => reserved(s, bag, wearPlace(id))
+export const headReserved = (s, bag) => reserved(s, bag, 'head')
 // The last copy only frees its pocket once a throw or gift is confirmed.
 // A refusal would put the other copy straight back into that stack.
 const stackStays = (bag, id) => bag.packed?.(id) > 1 || bag.incoming?.has(id)
@@ -129,12 +129,13 @@ export function changeClip(s, bag, place, id) {
 // it off or buying a new item needs a free pocket unless only the base is on.
 export function roomToDress(s, bag, part, id) {
   const worn = wornGarment(bag, part)
-  return !worn || bag.ownsGarment(id) && !stackStays(bag, id) || fits(s, bag, worn)
+  if (bag.ownsGarment(id) && !stackStays(bag, id)) return true
+  return worn ? fits(s, bag, worn) : !reserved(s, bag, part)
 }
 
 export function changeGarment(s, bag, part, id) {
   if (part !== 'top' && part !== 'bottom') return false
-  if (!canChangeShoes(s) || (wornGarment(bag, part) ?? null) === id || crowded(s, bag, id) || !roomToDress(s, bag, part, id)) return false
+  if (!canChangeShoes(s) || (wornGarment(bag, part) ?? null) === id || !roomToDress(s, bag, part, id)) return false
   return bag.wearGarment(part, id ?? baseLayers[part])
 }
 
@@ -170,6 +171,14 @@ export function changeWear(s, bag, place, id) {
   return changeClip(s, bag, place, id)
 }
 
+// A borrowed outer layer covers the place a returning jacket or trousers
+// could occupy. A layer from the bag frees its own pocket instead.
+export function tryOnLayer(s, bag, id) {
+  if (!canChangeShoes(s) || id !== 'coat' && id !== 'legs') return false
+  if (bag.hasLayer(id)) return changeWear(s, bag, id, bag.layer(id) ? null : id)
+  return !reserved(s, bag, id === 'coat' ? 'top' : 'bottom') && bag.tryLayer(id)
+}
+
 // A new rack item doesn't vacate a pocket for the pair it replaces.
 export function tryOnPair(s, bag, place, id) {
   if (!canChangeShoes(s)) return false
@@ -177,7 +186,7 @@ export function tryOnPair(s, bag, place, id) {
   if (hands ? id !== 'hands' : place !== 'feet' || !shoeRack.some(pair => pair.id === id)) return false
   const previous = bag.wornPair(place)
   if (hands ? bag.hasLayer(id) : bag.hasPair(id)) return changeWear(s, bag, place, previous === id ? null : id)
-  if (previous && !fits(s, bag, previous)) return false
+  if (previous ? !fits(s, bag, previous) : reserved(s, bag, place)) return false
   return hands ? bag.tryLayer(id) : bag.tryPair(id)
 }
 
