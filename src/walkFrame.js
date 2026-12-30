@@ -19,7 +19,7 @@ export function walkFrame({
   function surroundings(dt, moving) {
     const others = friends.others
     let changed = widen(s, dt, moving, reduced)
-    if (slideDoor(s, dt, reduced)) changed = true
+    if (slideDoor(s, dt, reduced, others)) changed = true
     if (swingSunDoors(s, dt, reduced)) changed = true
     if (swingTicketDoor(s, dt, reduced, others)) changed = true
     if (grocerDoor.advance(s, dt, reduced, others)) changed = true

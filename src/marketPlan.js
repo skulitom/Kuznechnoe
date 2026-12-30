@@ -1,5 +1,6 @@
-import { market, lobby } from './novostroyekPlan.js'
+import { market, lobby, shopFloor } from './novostroyekPlan.js'
 import { nearFitting } from './shopClearance.js'
+import { friendInWay } from './swingDoor.js'
 
 // Local metres. u runs along the front, d increases into the shop.
 const c = Math.cos(market.a),
@@ -31,8 +32,13 @@ export function inShop(x, z, includeLobby = false) {
 }
 
 // The two glazed screens share a control. Leave the door open if someone
-// is in either track, including while backpedalling through a closing door.
-const inTrack = (d) => doorPlanes.some((plane) => Math.abs(d - plane) < 0.48)
+// is in either track or between them, even when closed from the other side.
+const inPassage = d => d > doorPlanes[0] - 0.48 && d < doorPlanes[1] + 0.48
+function inWay({ x, z, y }) {
+  if (y != null && Math.abs(y - shopFloor) > 1.2) return false
+  const p = shopCoords(x, z)
+  return p && Math.abs(p[0] - axis) <= 1.34 && inPassage(p[1])
+}
 export function doorAction(state) {
   if (state.mode !== 'walk') return
   const p = shopCoords(state.x, state.z)
@@ -41,7 +47,7 @@ export function doorAction(state) {
   if (Math.abs(u - axis) > 1.34 || d > 2.9 || d < doorPlanes[0] - 3.1) return
   const forward = Math.cos(state.yaw + market.a)
   if ((d < doorPlanes[0] && forward < 0.2) || (d > 0 && forward > -0.2)) return
-  if (state.doorOpen && (inTrack(d) || (d < 0 && d > doorPlanes[0]))) return
+  if (state.doorOpen && inPassage(d)) return
   return state.doorOpen ? 'close' : 'open'
 }
 export function useDoor(state) {
@@ -50,12 +56,9 @@ export function useDoor(state) {
   state.doorOpen = action === 'open'
   return true
 }
-export function slideDoor(state, dt, reduced) {
+export function slideDoor(state, dt, reduced, others = []) {
   const old = state.doorSlide || 0
-  if (!state.doorOpen && old > 0) {
-    const p = shopCoords(state.x, state.z)
-    if (p && Math.abs(p[0] - axis) < 1.19 && inTrack(p[1])) state.doorOpen = true
-  }
+  if (!state.doorOpen && old > 0 && (inWay(state) || friendInWay(others, inWay))) state.doorOpen = true
   const next = state.doorOpen ? 1 : 0
   if (old === next) return false
   state.doorSlide = reduced ? next : old + Math.sign(next - old) * Math.min(dt * 1.62, Math.abs(next - old))

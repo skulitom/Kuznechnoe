@@ -6,6 +6,8 @@ import { halfWidth, rise, stairBay, stairBlocked, stairPoint } from '../src/stai
 import { phoneAt } from '../src/powerHousePlan.js'
 import { powerPoint } from '../src/substationPlan.js'
 import { express, railPoint } from '../src/stationPlan.js'
+import { axis, doorPlanes, shopPosition } from '../src/marketPlan.js'
+import { shopFloor } from '../src/novostroyekPlan.js'
 
 const dt = .05
 function frame(s, options) {
@@ -36,6 +38,30 @@ test('doors, windows and lights all settle before a stationary walker checks for
   })
   assert.equal(walk(dt, 0, 0, false, false), true)
   assert.equal(walk(dt, 0, 0, false, false), false)
+})
+
+test('both sliding screens protect a walker in the tracks or between them', () => {
+  for (const d of [...doorPlanes, doorPlanes[0] / 2]) for (const reduced of [false, true]) {
+    const [x, z] = shopPosition(axis, d)
+    const s = { x: 0, z: 0, doorSlide: 1, doorOpen: false }
+    const friend = { x, z, y: shopFloor }
+    const walk = frame(s, { reduced, friends: { others: [friend] } })
+    const tick = () => walk(dt, 0, 0, false, false)
+    tick()
+    assert.equal(s.doorSlide, 1)
+    friend.told = { ...friend }
+    friend.x = 0
+    s.doorOpen = false
+    tick()
+    assert.equal(s.doorSlide, 1)
+    friend.told.y += 6
+    s.doorOpen = false
+    tick()
+    assert.ok(s.doorSlide < 1)
+    Object.assign(s, { x, z, doorSlide: 1 })
+    tick()
+    assert.ok(s.doorOpen && s.doorSlide === 1)
+  }
 })
 
 test('the power gate stays open for a friend reaching the threshold between updates', () => {
