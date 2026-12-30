@@ -59,6 +59,7 @@ Each case starts in a fresh browser context. Unless specified below, the walk st
 | `stairs` | On an overcast summer night, walk from the poster to the entrance, open both doors and climb to the flat. Walk down the hall to the study doorway and back outside. Repeat on foot. Check the top landing, the hall and the courtyard on both visits. |
 | `flat` | Use walk links to visit Nyusha’s room from the courtyard twice. Switch the flashlight on upstairs and off before each return. Check both locations and the light on every leg. Compare the 12-frame samples for `first`, `first-return`, `repeat` and `repeat-return` separately. |
 | `arrivals` | On an overcast summer night, follow nine walk links twice in the same game. Visit the station, shop frontage, power station, church ridge, beach, quarry, flat, poster and starting street. Compare the `first-*` and `repeat-*` pairs. Each leg measures at least 14 frame intervals and waits for the first completed draw after the link takes effect. The links force sudden changes of view to expose work that loading at the destination would hide. |
+| `monuments` | Use the same two circuits of walk links on eleven views of the stonemason, the granite bust by the club and the walls of the forest ruins. Each group ends with a close look. Compare first and repeat responses and check the first draw's triangle count with `--diagnostics`. |
 | `swim` | Walk into the shallows at Okunovka Beach. Swim into deep water, hold C to dive, surface and swim backwards onto dry land. Check immersion, eye height and movement. |
 | `quarry` | Raise and lower binoculars twice on the upper rim of the Western quarry. Verify each change in field of view and the original position and heading. |
 | `bridge` | Open the map with M at the marsh footbridge and return to walking. Repeat and check that both visits restore the view. |
@@ -78,7 +79,7 @@ The two food cases seed the same two unopened packs in each fresh context. They 
 To repeat the Settings walk and the poster test on a snowy winter night, run
 `python tools/profile_hitches.py dist --device desktop --case resume --case actions --conditions winter snow night --diagnostics --require-warm-shaders --gap-limit-ms 1000 --timeout 600`.
 
-`--conditions SEASON SKY TIME` replaces the usual overcast summer night in `resume`, `pause-resume`, `actions`, `stairs`, `inventory`, `road-turn` and `arrivals`. Choose one value from each row, in order.
+`--conditions SEASON SKY TIME` replaces the usual overcast summer night in `resume`, `pause-resume`, `actions`, `stairs`, `inventory`, `road-turn`, `arrivals` and `monuments`. Choose one value from each row, in order.
 
 | Argument | Values |
 | --- | --- |

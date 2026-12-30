@@ -16,7 +16,7 @@ default_cases = ('turn', 'sprint', 'shop', 'night')
 looking = ('turn', 'spins', 'power', 'weave', 'market', 'stairs', 'road-turn')
 snacks = ('actions', 'tuesday-actions')
 returns = ('resume', 'pause-resume')
-condition_cases = ('actions', 'stairs', 'road-turn', 'inventory', 'arrivals') + returns
+condition_cases = ('actions', 'stairs', 'road-turn', 'inventory', 'arrivals', 'monuments') + returns
 summer_night = ('summer', 'overcast', 'night')
 porch = '61.12222657,29.88245054,111.801,15.255,65'  # the missing-cat poster at the front door
 street = '61.120568,29.881136,238,4,56'  # southwest walk after Settings
@@ -27,6 +27,7 @@ starts = {
     'stairs': porch,
     'road-turn': '61.12193835,29.88254407,308.254,6,56',  # street southeast of the flat
     'arrivals': street,
+    'monuments': street,
     **dict.fromkeys(returns, street),
     'inventory': street,
     'swim': '61.13662290,29.84476526,180,9,67',  # Okunovka Beach
@@ -50,6 +51,24 @@ starts = {
 }
 arrivals = {name: starts[name] for name in ('station', 'storefront', 'power', 'church', 'swim', 'quarry')}
 arrivals.update(upstairs=upstairs, porch=porch, street=street)
+# Each group ends close to the model. Coming back tests the same
+# sequence after the distant faces have had time to reach the renderer.
+circuits = {
+    'arrivals': arrivals,
+    'monuments': {
+        'square-west': '61.12380499,29.88675264,88.3404,0,66',
+        'square-east': '61.12377448,29.88862683,274.0522,0,66',
+        'square-path': '61.12362999,29.88784561,314.0559,0,66',
+        'square-south': '61.12336435,29.88661718,41.8285,0,66',
+        'square-north': '61.12432011,29.88807571,210.8844,0,66',
+        'square-steps': '61.12381477,29.88726981,90.0000,-4,66',
+        'club-road': '61.12397281,29.87960104,47.7423,0,66',
+        'club-turn': '61.12410563,29.88055112,355.6435,0,66',
+        'club-square': '61.12431383,29.88050919,0.0000,-6,66',
+        'ruins-road': '61.12178861,29.88157042,221.9086,6,66',
+        'ruins-close': '61.12109477,29.88078066,277.8712,3,66',
+    },
+}
 screens = {'desktop': (1280, 720), 'mobile': (390, 844)}
 frame_probe = Path(__file__).with_name('frameProbe.js').read_text(encoding='utf-8')
 probe = Path(__file__).with_name('hitchProbe.js').read_text(encoding='utf-8')
@@ -179,7 +198,7 @@ def visit(browser, base, scenario, device, cpu, timeout, diagnostics=False, requ
           result => window.measurement = result, error => window.measurement = {error:String(error)}) }""",
                       {'scenario': scenario, 'finger': finger, 'entrance': entrance,
                        'courtyard': starts['flat'], 'upstairs': upstairs,
-                       'arrivals': arrivals if scenario == 'arrivals' else None})
+                       'arrivals': circuits.get(scenario)})
         result = page.wait_for_function('window.measurement', polling=250).json_value()
         if errors or 'error' in result:
             raise ValueError(errors or result['error'])
@@ -491,10 +510,10 @@ def validate(scenario, data, conditions=None):
                     distance(inside, dict(x=1213.54, z=95.195)) < .6, f'Missed the study doorway: {inside}')
             require(not yard['step'] and not yard['room'] and distance(yard, dict(x=1204.94, z=86.38)) < .6,
                     f'Did not walk back outside: {yard}')
-    elif scenario == 'arrivals':
-        visits = {f'{visit}-{name}': link for visit in ('first', 'repeat') for name, link in arrivals.items()}
+    elif scenario in circuits:
+        visits = {f'{visit}-{name}': link for visit in ('first', 'repeat') for name, link in circuits[scenario].items()}
         require(list(rows) == list(visits), 'Incomplete arrivals or wrong visit order')
-        previous = street
+        previous = starts[scenario]
         for name, link in visits.items():
             row = rows[name]
             require(len(row['gaps']) >= 14, f'Incomplete {name} arrival')

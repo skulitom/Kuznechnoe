@@ -11,8 +11,8 @@ async ({scenario, entrance, finger, courtyard, upstairs, arrivals}) => {
     const game = JSON.parse(render_game_to_text())
     const {mode, heading, x, z, timeOfDay, shop, apartment, flashlight, weather, elevation} = game
     const view = {mode, heading, x, z, timeOfDay, shop}
-    if (snacks || returning || roadTurn || ['stairs', 'inventory', 'arrivals'].includes(scenario)) Object.assign(view, {weather, season: game.season})
-    if (scenario === 'arrivals') view.room = apartment.room
+    if (snacks || returning || roadTurn || arrivals || ['stairs', 'inventory'].includes(scenario)) Object.assign(view, {weather, season: game.season})
+    if (arrivals) view.room = apartment.room
     if (scenario === 'inventory') {
       const dialog = document.querySelector('dialog[open]')
       view.page = dialog ? dialog.querySelector('.screen')?.dataset.page ?? 'other' : null
@@ -546,7 +546,7 @@ async ({scenario, entrance, finger, courtyard, upstairs, arrivals}) => {
         await walk(step, hold, [[1207.146, 86.854], [1204.94, 86.38]], 111.8, 15)
       })
     }
-  } else if (scenario === 'arrivals') {
+  } else if (arrivals) {
     // Keep the renderer alive between links. Loading a new game at each
     // destination would prepare its first view behind a loading screen.
     for (const visit of ['first', 'repeat']) {

@@ -485,6 +485,34 @@ class TestHitches(unittest.TestCase):
         with self.assertRaises(ValueError):
             profile.validate('arrivals', data)
 
+    def test_monuments_revisits_near_and_distant_views_without_reloading(self):
+        links = profile.circuits['monuments']
+        self.assertEqual(list(links), [
+            'square-west', 'square-east', 'square-path', 'square-south', 'square-north', 'square-steps',
+            'club-road', 'club-turn', 'club-square', 'ruins-road', 'ruins-close',
+        ])
+        self.assertEqual(len(set(links.values())), 11)
+
+        def point(link):
+            return dict(walk(link), timeOfDay='daytime', season='Winter', weather='snow', room=None)
+
+        start = previous = point(profile.street)
+        rows = {}
+        for visit in ('first', 'repeat'):
+            for name, link in links.items():
+                end = point(link)
+                rows[f'{visit}-{name}'] = dict(sample(end), start=previous.copy(), gaps=[16] * 14,
+                                                submitMs=20, redrawMs=65)
+                previous = end
+        data = {'start': start, 'results': rows}
+        conditions = ('winter', 'snow', 'daytime')
+        profile.validate('monuments', data, conditions)
+        for key, change in [('first-square-steps', dict(end=point(links['square-west']))),
+                            ('repeat-square-west', dict(start=start)),
+                            ('repeat-club-turn', dict(redrawMs=0))]:
+            with self.subTest(key=key), patch.dict(rows[key], change), self.assertRaises(ValueError):
+                profile.validate('monuments', data, conditions)
+
     def test_flat_requires_both_visits_light_switches_and_returns(self):
         outside = dict(walk(profile.starts['flat']), room=None, flashlight=False)
         inside = dict(walk(profile.upstairs), room='nyusha', flashlight=True)
