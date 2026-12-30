@@ -888,7 +888,13 @@ export function carryView(camera, ball) {
     prepareCrumbs()
     snackHand('', tornStrip)
     helper(null)
-    // The first two cover every shader without keeping the other
+    // One glass bottle covers both sides of the liquid and the glass
+    // itself. The plastic bottles also have a transparent printed label.
+    for (const id of ['pepsi', 'baikal']) {
+      make.meal(id)
+      yield
+    }
+    // The first two cover every ice cream shader without keeping the other
     // packets' geometry and label textures in phone memory.
     const packs = ['fruktovoe', 'leningrad']
     if (!compact) packs.push('lasunka', 'vafli', 'sovcup', 'stakan', 'lakomka', 'kopeek')

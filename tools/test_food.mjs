@@ -9,7 +9,7 @@ import { everestRoom } from '../src/everest.js'
 import { everestShop } from '../src/everestPlan.js'
 import { gastronomRoom } from '../src/gastronom.js'
 import { gastronom } from '../src/gastronomPlan.js'
-import { foodModel } from '../src/foodModel.js'
+import { foodModel, foodPhotos } from '../src/foodModel.js'
 import { isSkewer } from '../src/firePlan.js'
 import { fishIds, isFish, rodId } from '../src/fishPlan.js'
 import { again, count, dishIds, edible, fireIds, food, foodIds, fromFire, isDish, isFood, isRest, keeps, left, mealPose, mealTime, openTime, pinchAt, remainder, remains, roomFor, sealed, sealGrip, swallow } from '../src/foodPlan.js'
@@ -977,9 +977,11 @@ test('every food opens, shrinks and reaches the lips', () => {
   }
 })
 
-for (const compact of [false, true]) test(`ice cream wrappers, first bites and crumbs reuse the ${compact ? 'phone' : 'desktop'} programs`, () => {
+for (const compact of [false, true]) test(`ice cream wrappers, crumbs and drinks reuse the ${compact ? 'phone' : 'desktop'} programs`, t => {
+  foodPhotos({ lemonade: surface() })
+  t.after(() => foodPhotos({}))
   const camera = new T.PerspectiveCamera(60, 16 / 9, .02, 50), view = carryView(camera, new T.Mesh())
-  assert.equal(Array.from(view.prepareBites(compact)).length, compact ? 2 : 8)
+  assert.equal(Array.from(view.prepareBites(compact)).length, compact ? 4 : 10)
   const prepared = new Set(), labels = new Set()
   function key(o) {
     const m = o.material
@@ -1011,6 +1013,13 @@ for (const compact of [false, true]) test(`ice cream wrappers, first bites and c
     }
   }
   assert.ok(crumbs)
+  for (const id of ['pepsi', 'baikal', 'rest-pepsi', 'rest-baikal']) {
+    const foodLeft = food(id).portions
+    view({ mode: 'walk', food: id, foodLeft }, { lift: 1, release: 9 }, true, 1, false)
+    camera.traverseVisible(o => {
+      if (o.material) assert.ok(prepared.has(key(o)), `${id} needs ${key(o)}`)
+    })
+  }
 })
 
 test('your own arm comes from the lower right whatever you hold', () => {
