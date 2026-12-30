@@ -425,6 +425,20 @@ test('it bounces off walls, stays out of them and slides off a roof', () => {
   assert.ok(top < 2.75, `under the ceiling: ${top}`)
 })
 
+test('a low throw meeting a wall and a raised lip in one step never runs backwards', () => {
+  const start = { x: 0, y: .07, z: 0, vx: 2.5, vy: -1.3, vz: 0 }
+  for (const wall of [.064, .074, .09]) {
+    const end = flight(start, { ...open, surface: x => x > .02 ? .04 : 0, wallAt: x => x > wall })
+    assert.ok(end.legs.every(leg => leg[leg.length === 5 ? 3 : 6] >= 0))
+    // It may slide back down the lip, starting where the throw began.
+    assert.ok(end.x <= wall)
+    assert.ok(Math.abs(end.x + end.legs[0][0] - start.x) < 1e-8)
+    const item = readThing(writeThing({ ...end, k: 'tarelka', r: 1, s: 1 }))
+    assert.ok(item)
+    assert.ok(item.time >= 0)
+  }
+})
+
 test('a throw rebounds at the same point where it reaches a friend or the ceiling', () => {
   for (const balloon of [false, true]) for (const ceiling of [false, true]) {
     const friend = { x: 0, y: 0, z: -1.25 }

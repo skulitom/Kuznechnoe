@@ -128,6 +128,7 @@ export function flight({ x, y, z, vx, vy, vz }, { surface, soil = surface, wallA
   while (total + t < 18 && spare() > 13) {
     // Twelve centimetres at a time.
     const tick = min(1 / 30, .12 / hypot(from.vx + ax * t, from.vy + ay * t, from.vz + az * t))
+    const previous = t
     t += tick
     let [nx, ny, nz] = place()
     const v = velocity()
@@ -232,7 +233,9 @@ export function flight({ x, y, z, vx, vy, vz }, { surface, soil = surface, wallA
       turnTo(v.vx, v.vy, v.vz)
       continue
     }
-    if (v.vy < -.5) t -= min(tick, (base + thick - ny) / -v.vy)
+    // The wall may already have shortened this step. A raised edge at
+    // its foot cannot move the landing back into the previous step.
+    if (v.vy < -.5) t = max(previous, t - (base + thick - ny) / -v.vy)
     ;[x, , z] = place()
     y = base + thick
     // On top of something, and not on the floor or the ground itself.
