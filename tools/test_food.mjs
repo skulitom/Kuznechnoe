@@ -23,7 +23,7 @@ import { sloshing, vessel } from '../src/liquidPlan.js'
 import { installMarket } from '../src/marketInterior.js'
 import { matchingGifts, searchIndex } from '../src/mapLayout.js'
 import { places } from '../src/places.js'
-import { inShop, shopBlocked } from '../src/marketPlan.js'
+import { fixtures, inShop, shopBlocked } from '../src/marketPlan.js'
 import { mushroomIds } from '../src/mushroomPlan.js'
 import { partIds } from '../src/partPlan.js'
 import { isRare, rareIds } from '../src/rarePlan.js'
@@ -110,6 +110,24 @@ const shops = {
   grocer: { ...open(scene => grocer({ shop: { local, box() {} }, scene, surface, Batch })), inside: inGrocer, blocked: (x, z) => grocerBlocked(x, z, all) },
 }
 const world = (shop, g) => new T.Vector3(g.x, g.y, g.z).applyMatrix4(shop.parent.matrixWorld)
+
+test('the supermarket bread rack shows every loaf and ring in front of the wood', () => {
+  const { scene, stalls: [shop] } = shops.market
+  const rack = fixtures.find(f => f.kind === 'bakery'), index = surfaces(scene)
+  index.prepare(Infinity)
+  const rooms = drawnRooms(index), along = new T.Vector3(1, 0, 0)
+  const direction = along.clone().transformDirection(shop.parent.matrixWorld)
+  const baked = shop.goods.filter(g => g.pick && Math.abs(g.x - rack.x) < rack.width / 2 && Math.abs(g.z + rack.d) < rack.depth / 2)
+  assert.equal(baked.length, 175)
+  for (const g of baked) {
+    // Look straight into the bin, a little to one side of a ring's hole.
+    const ring = g.id === 'bublik'
+    const from = new T.Vector3(rack.x - 1.13, g.y - .017, g.z + (ring ? .054 : 0))
+    const eye = world(shop, from), crust = g.pick(from, along)
+    const front = rooms.touch({}, ...eye.toArray(), ...direction.toArray(), 1.5)
+    assert.ok(Math.abs(front?.distance - crust) < .0005, `${g.id} at ${g.z}: saw ${front?.distance} before ${crust}`)
+  }
+})
 
 test('a crouching shopper buys the visible handful across the sloping sweet trays', () => {
   const [shop] = shops.sweetShop.stalls

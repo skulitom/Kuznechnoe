@@ -475,8 +475,11 @@ function* salesFloor(parent, surface, assets) {
   function bread({ x, d, width, depth: l }) {
     const box = (u, ...rest) => parts.box(2 * x - u, ...rest)
     const loaves = ['nareznoy', 'borodinsky', 'kirpich', 'darnitsky', 'bublik']
-    box(x, 1.19, d, 0.785, 2.18, l, 0x805535)
-    shop.wall(x + 0.1, 1.19, d, 0.5, 2.18, l)
+    // The backing starts just beyond the longest loaf. The front half
+    // of the rack is open, including the much thinner bread rings.
+    const back = x + .13
+    parts.box(back, 1.19, d, .52, 2.18, l, 0x805535)
+    shop.wall(back, 1.19, d, .52, 2.18, l)
     for (let j = 0; j < 5; j++) {
       const y = 0.398 + j * 0.383
       box(x, y, d, width, 0.051, l, 0xbd8857)
