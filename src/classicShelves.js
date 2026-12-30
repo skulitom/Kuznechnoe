@@ -178,7 +178,7 @@ export function classicStock(parent, surface, { label }, name) {
       top(h, w * 1.01, 0xf3efe4)
       top(h + 0.0015, w * 0.35, 0x6e5a44)
     }
-    return { size, pieces }
+    return { shape, size, pieces }
   }
 
   // One package, by the middle of its base. `flat` lays it face up with its
@@ -187,16 +187,20 @@ export function classicStock(parent, surface, { label }, name) {
     const variants = patterns[(back ? 1 : 0) + (under ? 2 : 0)]
     let style = variants.get(key)
     if (!style) variants.set(key, style = pattern(key, back, under))
-    const { size, pieces } = style
+    const { shape, size, pieces } = style
     const [w, h, depth] = size, parts = new Array(pieces.length)
-    shop.offer(key, x, y, d, flat ? [w, depth, h] : size, { angle, open: flat, behind: back || under, take: takePack(packs.hide, parts) })
-    if (flat) {
-      x += Math.sin(angle) * h / 2
-      d -= Math.cos(angle) * h / 2
-      y += depth / 2
-    }
     const at = { x, y, d, angle, tilt: flat ? -Math.PI / 2 : 0, gain }
+    if (flat) {
+      at.x += Math.sin(angle) * h / 2
+      at.d -= Math.cos(angle) * h / 2
+      at.y += depth / 2
+    }
     for (let i = 0; i < pieces.length; i++) parts[i] = packs.add(pieces[i].shape, at, pieces[i])
+    // A bottle in the back row can be visible above the sloping sides.
+    const target = shape === 'pyramid' ? packs.target(parts) : null
+    shop.offer(key, x, y, d, flat ? [w, depth, h] : size, {
+      ...target, angle, open: flat, behind: back || under, take: takePack(packs.hide, parts),
+    })
   }
 
   function ticket(key, x, y, d, w, h, nx, nd) {

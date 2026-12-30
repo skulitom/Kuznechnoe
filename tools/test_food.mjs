@@ -205,6 +205,15 @@ test('a glancing view of a supermarket carton picks its own flavor, row and cap'
   assert.ok(Math.abs(cap - (.2 - carton.h - .0175)) < .0001)
 })
 
+test('the open space above a triangular milk carton leaves the bottle behind it in reach', () => {
+  const [shop] = shops.market.stalls
+  const glass = aimAt(shop, [2.921354, 1.77, -15.659927], [1.97672, 1.93985, -16.45027])
+  assert.equal(glass?.id, 'steklo')
+  const milk = aimAt(shop, [1.389444, 1.1, -15.720839], [.423472, 1.247649, -16.478504])
+  assert.equal(milk?.id, 'treugolnik')
+  assert.ok(Math.abs(milk.x - .39151) < .001)
+})
+
 test('the supermarket bread rack shows every loaf and ring in front of the wood', () => {
   const { scene, stalls: [shop] } = shops.market
   const rack = fixtures.find(f => f.kind === 'bakery'), index = surfaces(scene)
