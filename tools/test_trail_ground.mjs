@@ -11,6 +11,7 @@ import { channels } from '../src/streams.js'
 import { surveyCells, terrainHalf, terrainSize, tilesAcross } from '../src/terrainGrid.js'
 import { gradeTerrain } from '../src/terrainPlan.js'
 import { batchesFor } from '../src/townBatch.js'
+import { indexedNormals } from '../src/meshNormals.js'
 import { trailGround } from '../src/trailGround.js'
 import { readHeights, readTown } from './townData.mjs'
 
@@ -118,4 +119,46 @@ test('every subdivided square joins its neighbours without a step, even across d
   assert.ok(fine > 0 && coarse > fine)
   assert.ok(mm.length < keys.length * 50, 'keep most of the outer forest floor on the metre grid')
   assert.ok(deepest < -90 && deepest >= -155 && highest > 85 && highest < 245)
+})
+
+test('fine path tiles drop only the empty verge, after computing the normals of the whole slope', () => {
+  const scene = new T.Scene(), paths = footpaths()
+  const slope = (x, z) => .12 * Math.sin(x * 1.7) + .05 * z * z
+  slope.trailSteps = () => 8
+  const lines = [[-8, -.1, 9, .2, .82], [-2, -5, .4, .1, 1.85]]
+  for (const [x, z, u, v, width] of lines) paths.add([{ x, z }, { x: u, z: v }], width)
+  paths.draw({ scene, H: slope, Batch: batchesFor(slope), assets: {} })
+  let total = 0, kept = 0
+  for (const mesh of scene.children) {
+    const { geometry } = mesh, { position, normal } = geometry.attributes
+    const original = [], index = geometry.index.array
+    let next = 0
+    for (let base = 0; base < position.count; base += 81) {
+      for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) {
+        const k = base + i * 9 + j
+        const square = [k, k + 1, k + 9, k + 9, k + 1, k + 10]
+        original.push(...square)
+        total++
+        if (index[next] === k) {
+          assert.deepEqual(Array.from(index.subarray(next, next + 6)), square)
+          next += 6
+          kept++
+        } else {
+          const centre = new T.Vector2(position.getX(k) + .25, position.getZ(k) + .25)
+          for (const [x, z, u, v, width] of lines) {
+            const p = centre.clone().sub(new T.Vector2(x, z))
+            const axis = new T.Vector2(u - x, v - z)
+            const t = T.MathUtils.clamp(p.dot(axis) / axis.lengthSq(), 0, 1)
+            const distance = p.addScaledVector(axis, -t).length()
+            assert.ok(distance > width / 2 + .42 + .115 + .085 * Math.SQRT2 + .25 * Math.SQRT2)
+          }
+        }
+      }
+    }
+    assert.equal(next, index.length)
+    const ground = new T.BufferGeometry().setAttribute('position', position).setIndex(original)
+    indexedNormals(ground)
+    assert.deepEqual(normal.array, ground.attributes.normal.array)
+  }
+  assert.ok(kept > 0 && kept < total * .8, [kept, total])
 })

@@ -2,7 +2,7 @@ import * as T from 'three'
 import { courtWinter } from './courtWinter.js'
 import { looseGround } from './grit.js'
 import { litterMap } from './forestFloor.js'
-import { cell, pathTiles } from './pathTiles.js'
+import { cell, distanceSquared, pathTiles } from './pathTiles.js'
 import { cellKey, cullByBox } from './spatialBatches.js'
 import { terrainSize, tilesAcross } from './terrainGrid.js'
 
@@ -10,6 +10,30 @@ import { terrainSize, tilesAcross } from './terrainGrid.js'
 // how many treads meet in it. Distance to a capped line also covers forks
 // between mapped nodes and the inside of a bend, without stacked ribbons.
 export const pathLift = .0325
+
+// The fragment shader drops every point more than .42 m past the rim.
+// At a fork it can add .115 m, and the drift moves each axis by at most
+// .085 m. Leave room for all three and the half-diagonal of a ground
+// square. Keep both triangles, in order, if any path could touch it.
+// Do this after computing normals so the edges keep their original light.
+function trimVerge(geometry, patches) {
+  const { array } = geometry.index
+  let read = 0, write = 0
+  for (const { x, z, n, parts } of patches) {
+    const step = cell / n, extra = .7 + step * Math.SQRT1_2
+    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+      const u = x + (i + .5) * step, v = z + (j + .5) * step
+      for (const s of parts) {
+        if (distanceSquared(s, u, v) > (s.r + extra) ** 2) continue
+        if (read !== write) for (let k = 0; k < 6; k++) array[write + k] = array[read + k]
+        write += 6
+        break
+      }
+      read += 6
+    }
+  }
+  if (write < array.length) geometry.setIndex(new T.BufferAttribute(array.slice(0, write), 1))
+}
 
 // `wooded` tells where a path runs under trees.
 export function footpaths(wooded) {
@@ -31,8 +55,9 @@ export function footpaths(wooded) {
     for (const { x, z, parts } of tiles.values()) {
       const n = H.trailSteps?.(x, z) ?? 1
       const key = n === 1 ? null : cellKey(x, z, terrainSize / tilesAcross)
-      if (!batches.has(key)) batches.set(key, new Batch())
-      const ground = batches.get(key), from = ground.vertices.length / 3
+      if (!batches.has(key)) batches.set(key, { ground: new Batch(), patches: [] })
+      const { ground, patches } = batches.get(key), from = ground.vertices.length / 3
+      if (key !== null) patches.push({ x, z, n, parts })
       // Same half-metre triangles as the worn ground. Interpolate the four
       // original canopy samples rather than sampling trees at each step.
       const a = canopy(x / cell, z / cell), b = canopy(x / cell, z / cell + 1)
@@ -57,13 +82,14 @@ export function footpaths(wooded) {
     field.needsUpdate = true
     const options = { transparent: true, depthWrite: false, side: T.FrontSide }
     let material
-    for (const [key, ground] of batches) {
+    for (const [key, { ground, patches }] of batches) {
       // Only the original coarse triangles need the wide normal filter.
       if (key === null) ground.draped = [{ from: 0, to: ground.vertices.length / 3, height: H }]
       const mesh = ground.finish(scene, assets.gravel_road, options, false, material)
       mesh.renderOrder = -3 // under the flared mouths of vehicle junctions
       material ??= mesh.material
       if (key !== null) {
+        trimVerge(mesh.geometry, patches)
         mesh.geometry.computeBoundingBox()
         cullByBox(mesh, mesh.geometry.boundingBox)
       }
