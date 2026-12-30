@@ -138,8 +138,10 @@ export function claimLabel(kind, stage, what, bag) {
   return tr('Настроить телевизор', 'Tune the TV')
 }
 
-// A legacy save can contain only the claim. Its old copy showed both faces.
-const foldedCopy = bag => bag.hasPaper?.('duplicate') && !bag.paperSeen?.('duplicate', true)
+// A legacy save with only the claim showed both faces. A crumpled copy
+// is still the player's sheet, with the same unread back as in the folder.
+const foldedCopy = bag => (bag.hasPaper?.('duplicate') || bag.crumpled?.('duplicate')) &&
+  !bag.paperSeen?.('duplicate', true)
 
 export function firstLead(bag, day) {
   const { stage } = bag.claim

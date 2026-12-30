@@ -21,6 +21,26 @@ function file(initial = {}) {
 test.beforeEach(() => play('tuesday'))
 test.afterEach(() => play('explore'))
 
+test('throwing away the duplicate neither reveals its back nor erases a sketch already seen', () => {
+  const load = file(), bag = load()
+  assert.ok(bag.fileClaim('pine', '22,-18'))
+  assert.ok(bag.takePaper('duplicate', '31,21'))
+  assert.ok(readPaper('duplicate', bag, 1))
+  const note = it => claimNote(it, () => '')
+  for (const back of [false, true]) {
+    if (back) assert.ok(readPaper('duplicate', bag, 1, true))
+    const before = firstLead(bag, 1), drawing = note(bag)
+    assert.equal(drawing.includes('СОЛНЫШКО'), back)
+    assert.ok(bag.crumple('duplicate'))
+    for (const it of [bag, load()]) {
+      assert.ok(!it.hasPaper('duplicate'))
+      assert.deepEqual(firstLead(it, 1), before)
+      assert.equal(note(it), drawing)
+    }
+    assert.ok(bag.unfold('duplicate'))
+  }
+})
+
 test('the pack, letter, inspection and spare empties are separate choices at one lid', () => {
   const item = 'rest-petmol', bottle = 'rest-buratino'
   const bag = file({ food: { [item]: 1, [bottle]: 2 } })()
