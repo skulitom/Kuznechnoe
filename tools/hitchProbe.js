@@ -7,7 +7,8 @@ async ({scenario, entrance, finger, courtyard, upstairs, arrivals}) => {
   const bottles = scenario === 'bottles'
   const roadTurn = scenario === 'road-turn'
   const paused = scenario === 'pause-resume'
-  const returning = paused || scenario === 'resume'
+  const resizing = scenario === 'resize-resume'
+  const returning = paused || resizing || scenario === 'resume'
   const state = () => {
     const game = JSON.parse(render_game_to_text())
     const {mode, heading, x, z, timeOfDay, shop, apartment, flashlight, weather, elevation} = game
@@ -360,6 +361,14 @@ async ({scenario, entrance, finger, courtyard, upstairs, arrivals}) => {
     const record = document.querySelector('#recordFreezes')
     record.click()
     if (record.getAttribute('aria-checked') !== 'true') throw Error('Freeze recording did not start')
+    function resolution(value) {
+      const slider = document.querySelector('[data-tune="resolution"]')
+      slider.value = value
+      slider.dispatchEvent(new Event('input', {bubbles: true}))
+      slider.dispatchEvent(new Event('change', {bubbles: true}))
+      return document.querySelector('#world').width
+    }
+    const reduced = resizing && resolution(.75)
     for (let i = 0; i < 10; i++) await frame()
     // The pause menu stops the game loop, even after closing Settings.
     // Start at the click that gives control back, before taking a step.
@@ -372,6 +381,8 @@ async ({scenario, entrance, finger, courtyard, upstairs, arrivals}) => {
         const name = pass + (go === 's' ? '-return' : '')
         await measure(name, async (step, hold) => {
           if (name === 'first') {
+            // Include the resize itself even if it blocks before the next frame.
+            if (resizing && resolution(1) <= reduced) throw Error('3D resolution did not increase')
             document.querySelector(paused ? '.resumeWalk #menuExplore' : '#dismiss').click()
             await step()
             if (locked) {

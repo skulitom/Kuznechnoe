@@ -15,7 +15,7 @@ from profile_walk import serve, views
 default_cases = ('turn', 'sprint', 'shop', 'night')
 looking = ('turn', 'spins', 'power', 'weave', 'market', 'stairs', 'road-turn')
 snacks = ('actions', 'tuesday-actions')
-returns = ('resume', 'pause-resume')
+returns = ('resume', 'pause-resume', 'resize-resume')
 condition_cases = ('actions', 'bottles', 'stairs', 'road-turn', 'inventory', 'arrivals', 'monuments') + returns
 summer_night = ('summer', 'overcast', 'night')
 porch = '61.12222657,29.88245054,111.801,15.255,65'  # the missing-cat poster at the front door
@@ -774,7 +774,7 @@ def main():
     capture = parser.add_mutually_exclusive_group()
     capture.add_argument('--diagnostics', action='store_true', help='Record frame details, software draw completions and selected action redraws')
     capture.add_argument('--freeze-reports', type=Path, metavar='DIR',
-                         help='Save in-game JSON reports from resume and pause-resume visits')
+                         help='Save in-game JSON reports from Settings walks')
     parser.add_argument('--require-gpu', action='store_true', help='Reject known software or undisclosed renderers')
     parser.add_argument('--require-warm-shaders', action='store_true',
                         help='Fail on any first uniform lookup inside a measured render. Requires --diagnostics.')
@@ -798,7 +798,7 @@ def main():
     if args.require_warm_shaders and not args.diagnostics:
         parser.error('--require-warm-shaders needs --diagnostics')
     if args.freeze_reports and not any(key in returns for key in args.case or ()):
-        parser.error('--freeze-reports needs --case resume or --case pause-resume')
+        parser.error('--freeze-reports needs --case resume, pause-resume or resize-resume')
     if args.runs < 1 or args.timeout < 1 or not 1 <= args.mobile_cpu < math.inf or not 0 <= args.tolerance < math.inf:
         parser.error('Runs, timeout and CPU slowdown must be at least one. Tolerance must be non-negative.')
     if args.gap_limit_ms is not None and not 0 < args.gap_limit_ms < math.inf:

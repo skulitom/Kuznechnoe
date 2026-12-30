@@ -51,6 +51,7 @@ Each case starts in a fresh browser context. Unless specified below, the walk st
 | `sprint` | Hold Shift and W for 4.5 seconds of movement along the pine route. Require over 25 metres of displacement. |
 | `shop` | Jump from town to Pyaterochka via a walk link. Check the door is closed and offers Open. Press E, wait for the sliding doors and hold W to enter. Verify the doors opened, the walker moved over five metres and the shop reports the walker inside. Compare `arrival` and `entry` separately. |
 | `resume` | On an overcast summer night, open Settings → Display, enable freeze recording and close the dialog. The first sample starts at dismissal. Walk forward about 7.5 metres, back and repeat, checking the direction, weather and return position. |
+| `resize-resume` | Set 3D resolution to 75% in Settings. Measure from restoring 100% through closing the panel immediately and taking the same two walks as `resume`. |
 | `pause-resume` | Enable recording from Settings on the pause menu. Measure from the click on Resume exploring, including mouse capture and the first redraw. Repeat the same walk as `resume`. |
 | `inventory` | At the same spot as `resume`, open and close a populated bag twice with I, then the phone with Z. Check the contents and the return to the walk each time. |
 | `bottles` | Outside Pyaterochka on an overcast summer night, look down at the pavement. Select a full glass bottle, draw the arm back to full strength and throw. Repeat with an empty bottle. Require two separate impacts and a clear hand after each throw. |
@@ -80,7 +81,7 @@ The two food cases seed the same two unopened packs in each fresh context. They 
 To repeat the Settings walk and the poster test on a snowy winter night, run
 `python tools/profile_hitches.py dist --device desktop --case resume --case actions --conditions winter snow night --diagnostics --require-warm-shaders --gap-limit-ms 1000 --timeout 600`.
 
-`--conditions SEASON SKY TIME` replaces the usual overcast summer night in `resume`, `pause-resume`, `actions`, `bottles`, `stairs`, `inventory`, `road-turn`, `arrivals` and `monuments`. Choose one value from each row, in order.
+`--conditions SEASON SKY TIME` replaces the usual overcast summer night in `resume`, `pause-resume`, `resize-resume`, `actions`, `bottles`, `stairs`, `inventory`, `road-turn`, `arrivals` and `monuments`. Choose one value from each row, in order.
 
 | Argument | Values |
 | --- | --- |
@@ -90,7 +91,7 @@ To repeat the Settings walk and the poster test on a snowy winter night, run
 
 Use the same conditions on both builds. The benchmark checks the starting view and the end of each phase and rejects a baseline with different conditions. Run `tuesday-actions` separately so the story can keep its starting weather and time.
 
-The `resume` and `pause-resume` cases toggle the in-game recorder. With `--diagnostics` the benchmark takes over recording to avoid measuring the same frame twice. Omit that flag to exercise the recorder itself.
+The `resume`, `pause-resume` and `resize-resume` cases toggle the in-game recorder. With `--diagnostics` the benchmark takes over recording to avoid measuring the same frame twice. Omit that flag to exercise the recorder itself.
 
 To save the game's reports for both returns in installed Chrome, use
 `python tools/profile_hitches.py dist --device desktop --case resume --case pause-resume --channel chrome --require-gpu --freeze-reports captures --output walk.json`.
@@ -102,13 +103,13 @@ The game and the benchmark recognize SwiftShader, llvmpipe, softpipe, lavapipe, 
 
 For `--case inventory`, compare the callback gaps for the first visit and the repeat. An open panel can suspend 3D drawing, so these phases do not require a new scene submission.
 
-With `--diagnostics`, every `night`, `shop`, `resume`, `pause-resume`, `actions`, `tuesday-actions`, `stairs`, `road-turn`, `swim`, `quarry`, `stadium`, `church` and `storm-shop` phase also measures from the first input to the first 3D scene submission (`submitMs`) and observed GPU completion (`redrawMs`). The WebGL fence includes queued work and polling delay. A skipped draw does not count. A submission must occur within its phase, but completion may follow the next input. The runner checks outstanding fences after all phases, leaving input durations and frame intervals unchanged. This measures the first new frame, which may precede the full gesture or dive. The map uses a 2D canvas, so `bridge` only checks frame intervals and game state.
+With `--diagnostics`, every `night`, `shop`, `resume`, `pause-resume`, `resize-resume`, `actions`, `tuesday-actions`, `stairs`, `road-turn`, `swim`, `quarry`, `stadium`, `church` and `storm-shop` phase also measures from the first input to the first 3D scene submission (`submitMs`) and observed GPU completion (`redrawMs`). The WebGL fence includes queued work and polling delay. A skipped draw does not count. A submission must occur within its phase, but completion may follow the next input. The runner checks outstanding fences after all phases, leaving input durations and frame intervals unchanged. This measures the first new frame, which may precede the full gesture or dive. The map uses a 2D canvas, so `bridge` only checks frame intervals and game state.
 
 For `bottles`, the test gives a fresh browser context one drink on key 1 and an empty bottle on key 2. Desktop uses the right mouse button and touch uses the Throw button. With `--diagnostics`, holding and aiming use the first 3D response. For each break, `submitMs` and `redrawMs` start at release and include flight time up to the first picture after impact. The frame's `pose.broken` names the bottle. The rest of the sample covers the settling fragments.
 
 For `shop`, the arrival timer ignores any final picture of the old street before the walk link takes effect. Entry starts at the door action. Neither measurement delays the next input to wait for the graphics card.
 
-For the first leg of `resume` and `pause-resume`, the first picture can still show the old position. With `--diagnostics`, `stepSubmitMs` and `firstStepMs` time submission and completion of the first picture more than 2 cm from the start, allowing for centimetre rounding. Both timers start at the click that hands control back. If that picture is also the first redraw, the measurements share a fence. Builds that predate camera positions in the profiler omit these timings. The gap limit checks `firstStepMs` on each run, and the default comparison includes it when both reports have it.
+For the first leg of `resume`, `pause-resume` and `resize-resume`, the first picture can still show the old position. With `--diagnostics`, `stepSubmitMs` and `firstStepMs` time submission and completion of the first picture more than 2 cm from the start, allowing for centimetre rounding. Both timers start at the click that hands control back. In `resize-resume` they start just before restoring 100%, including any wait for the canvas to change size. If that picture is also the first redraw, the measurements share a fence. Builds that predate camera positions in the profiler omit these timings. The gap limit checks `firstStepMs` on each run, and the default comparison includes it when both reports have it.
 
 To check for pauses while walking past the shop, run
 `python tools/profile_hitches.py dist --case storefront --device desktop --diagnostics --gap-limit-ms 1000`.

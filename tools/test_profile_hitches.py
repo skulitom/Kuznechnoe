@@ -83,7 +83,7 @@ class TestHitches(unittest.TestCase):
         rows = {name: sample((start if 'return' in name else turn).copy())
                 for name in ('first', 'first-return', 'repeat', 'repeat-return')}
         data = {'start': start, 'results': rows}
-        for case in ('resume', 'pause-resume'):
+        for case in ('resume', 'pause-resume', 'resize-resume'):
             with self.subTest(case=case):
                 self.assertEqual(profile.starts[case], profile.street)
                 profile.validate(case, data)
@@ -786,13 +786,13 @@ class TestHitches(unittest.TestCase):
                 with patch('sys.argv', options + extra), self.assertRaises(SystemExit):
                     profile.main()
             runner.assert_not_called()
-            cases = ['--case', 'resume', '--case', 'night', '--case', 'pause-resume']
+            cases = ['--case', 'resume', '--case', 'night', '--case', 'pause-resume', '--case', 'resize-resume']
             with patch('sys.argv', options + cases + ['--runs', '2']), patch.object(profile, 'validate'), \
                     patch.object(profile, 'visit', return_value={'renderer': 'test', 'results': {}, 'recording': {}}) as visit:
                 self.assertEqual(profile.main(), 0)
             self.assertEqual([call.kwargs['recording'] for call in visit.call_args_list], [
                 Path(folder) / f'{device}-{case}-{run}.json' if case != 'night' else None
-                for run in (1, 2) for device in profile.screens for case in ('resume', 'night', 'pause-resume')])
+                for run in (1, 2) for device in profile.screens for case in ('resume', 'night', 'pause-resume', 'resize-resume')])
 
     def test_cli_warm_shader_check_catches_one_fast_lookup_in_three_visits(self):
         start = walk(profile.starts['sprint'])
