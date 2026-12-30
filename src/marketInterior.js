@@ -473,18 +473,20 @@ function* salesFloor(parent, surface, assets) {
   }
 
   function bread({ x, d, width, depth: l }) {
-    const box = (u, ...rest) => parts.box(2 * x - u, ...rest)
+    // A shelf or divider in front of the pointer hides the next bin.
+    function board(u, y, v, w, h, depth, color) {
+      parts.box(u, y, v, w, h, depth, color)
+      shop.wall(u, y, v, w, h, depth)
+    }
     const loaves = ['nareznoy', 'borodinsky', 'kirpich', 'darnitsky', 'bublik']
     // The backing starts just beyond the longest loaf. The front half
     // of the rack is open, including the much thinner bread rings.
-    const back = x + .13
-    parts.box(back, 1.19, d, .52, 2.18, l, 0x805535)
-    shop.wall(back, 1.19, d, .52, 2.18, l)
+    board(x + 0.13, 1.19, d, 0.52, 2.18, l, 0x805535)
     for (let j = 0; j < 5; j++) {
       const y = 0.398 + j * 0.383
-      box(x, y, d, width, 0.051, l, 0xbd8857)
-      box(x + 0.489, y + 0.058, d, 0.061, 0.103, l, 0xc69159)
-      box(x + 0.24, y + 0.05, d, 0.43, 0.05, l - 0.05, 0x9a6a40)
+      board(x, y, d, width, 0.051, l, 0xbd8857)
+      board(x - 0.489, y + 0.058, d, 0.061, 0.103, l, 0xc69159)
+      board(x - 0.24, y + 0.05, d, 0.43, 0.05, l - 0.05, 0x9a6a40)
       for (let k = 0; k < 35; k++) {
         const z = d + l * ((k + 0.5) / 35 - 0.5)
         const kind = loaves[(Math.floor(k / 5) + j * 2) % 5]
@@ -492,10 +494,10 @@ function* salesFloor(parent, surface, assets) {
         if (k % 5 === 2) shelves.classics.ticket(kind, x - 0.524, y + 0.06, z, 0.197, 0.067, -1, 0)
       }
       for (let i = 0; i <= 7; i++)
-        box(x + 0.161, y + 0.112, d + (i / 7 - 0.5) * l, 0.722, 0.211, 0.025, 0xd8a067)
+        board(x - 0.161, y + 0.112, d + (i / 7 - 0.5) * l, 0.722, 0.211, 0.025, 0xd8a067)
     }
-    box(x, 2.279, d, 1.06, 0.232, l, 0x6b432e)
-    box(x + 0.51, 2.158, d, 0.039, 0.041, l, 0xffe8a1)
+    board(x, 2.279, d, 1.06, 0.232, l, 0x6b432e)
+    board(x - 0.51, 2.158, d, 0.039, 0.041, l, 0xffe8a1)
   }
   const lid = new T.MeshBasicMaterial({
     color: 0xc0e9ef,

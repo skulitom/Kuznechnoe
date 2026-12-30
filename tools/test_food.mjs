@@ -149,6 +149,24 @@ test('the supermarket bread rack shows every loaf and ring in front of the wood'
   }
 })
 
+test('aiming through a bread ring or a wooden shelf cannot buy a hidden loaf', () => {
+  const [shop] = shops.market.stalls
+  const aim = (from, to) => {
+    const eye = world(shop, new T.Vector3(...from)), at = world(shop, new T.Vector3(...to))
+    const dx = eye.x - at.x, dz = eye.z - at.z
+    return aimedWare(eye, Math.atan2(dx, dz), Math.atan2(eye.y - at.y, Math.hypot(dx, dz)))?.ware.id
+  }
+  // The first bin is visible when crouched. Standing, the next shelf
+  // cuts across the same loaf. A slanting view clips the side divider.
+  const loaf = [23.51, .549, -8.923]
+  assert.equal(aim([22.38, 1.1, -8.923], loaf), 'nareznoy')
+  assert.equal(aim([22.38, 1.77, -8.923], loaf), undefined)
+  assert.equal(aim([22.38, 1.1, -8.64], [23.51, .523, -8.8685]), undefined)
+  assert.equal(aim([22.38, 1.1, -8.643], [23.51, .523, -8.869]), 'nareznoy')
+  // At this angle the hole in a ring lines up with a different bin.
+  assert.notEqual(aim([22.63325, 1.1, -10.71467], [23.66073, .89667, -11.98022]), 'nareznoy')
+})
+
 test('a crouching shopper buys the visible handful across the sloping sweet trays', () => {
   const [shop] = shops.sweetShop.stalls
   const aim = (x, z, u, y, v) => {
