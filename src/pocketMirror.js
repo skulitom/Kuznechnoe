@@ -1,4 +1,4 @@
-import { apparelName, isApparel } from './apparel.js'
+import { apparelName, isApparel, isStarterWear } from './apparel.js'
 import { tokenArt } from './collection.js'
 import { craftArt } from './craftArt.js'
 import { craftStep, projectIds } from './craftPlan.js'
@@ -313,7 +313,8 @@ function wardrobe({ s, bag, slot, icon, hat, helmet, hurt, resting, portraitRead
     const free = canChangeShoes(s), on = part && bag.layer(id)
     const layer = part && bag.hasLayer(id) ? `<button data-layer="${id}" ${free ? '' : 'disabled'}>${on ? tr('Снять', 'Take off') : tr('Надеть · ', 'Put on · ') + gearName(id, bag)}</button>` : ''
     // Canvas and gaiters can cover a garment. Boots and gloves swap as pairs.
-    const owned = part ? outfitIds[part].filter(piece => bag.ownsGarment(piece)) : bag.originalPairs ? [starterPairs[id]] : []
+    const owned = part ? outfitIds[part].filter(piece => bag.ownsGarment(piece)) :
+      [starterPairs[id]].filter(piece => bag.wears(piece) || bag.packed(piece))
     if (id === 'feet') owned.push(...['trainers', ...shoeRack.map(pair => pair.id)].filter(bag.hasPair))
     if (id === 'hands' && bag.hasLayer(id)) owned.push(id)
     const current = part ? wornGarment(bag, part) : bag.wornPair(id), equipped = on ? id : current
@@ -328,11 +329,13 @@ function wardrobe({ s, bag, slot, icon, hat, helmet, hurt, resting, portraitRead
       return `<button ${control} aria-pressed="${worn}" ${free ? '' : 'disabled'}>
         ${picture(piece)}<span>${action}${gearName(piece, bag)}${bonus}</span>${worn ? icon(Check, 14) : ''}</button>`
     }).join('')}</div>`
+    const put = isStarterWear(current) ? `<div class="mirrorPairs"><button data-put="${current}" ${free ? '' : 'disabled'}>
+      ${tr('Положить', 'Drop')}${on ? ' · ' + gearName(current, bag) : ''}</button></div>` : ''
     const item = equipped && gearName(equipped, bag)
     const art = equipped && picture(equipped)
     const note = pieces.length && !free ? tr('Переоденься, стоя на земле.', 'Stand on the ground to change clothes.')
       : equipped && (on || !part && equipped !== starterPairs[id]) && gearNote(equipped, bag)
-    return [id, shape, label, item, note, layer + choices, art, equipped]
+    return [id, shape, label, item, note, layer + choices + put, art, equipped]
   }
   function equipment(place, shape, label, id, owned, worn, tip) {
     const action = owned ? `<button data-clip="${worn ? '' : id}">${worn ? tr('Снять', 'Take off') : tr('Надеть · ', 'Put on · ') + gearName(id)}</button>` : ''

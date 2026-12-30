@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
-import { baseColors, baseLayers, garments, summerTee, trainers } from './garments.js'
+import { baseColors, baseLayers, garments, jacketIds, summerTee, trainers } from './garments.js'
 import { jacketColor, skinColor } from './partyPlayers.js'
 import { trimColor, woolColor } from './handWool.js'
 import { hatColor, hatForSlot } from './hats.js'
@@ -187,16 +187,18 @@ const made = new Map()
 // The whole figure as one mesh. Your own body has three sets: the limbs, the coat and the
 // head. Somebody `hatless` wears something else there.
 export function bodyShape(slot = 0, { own = false, hatless = false, hat, coat, cycling = false, top, bottom, shoes, socks = false, bareHands = false } = {}) {
+  // A friend's jacket has the same cut as your own, in their colour.
+  const swapped = coat == null && jacketIds.includes(top) ? top : undefined
   if (coat != null || top !== summerTee.id && top !== baseLayers.top && garments[top]?.slot !== 'top') top = undefined
   if (bottom !== baseLayers.bottom && garments[bottom]?.slot !== 'bottom') bottom = undefined
   const worn = hatless ? null : hat === undefined ? hatForSlot(slot) : hat
   // The yard keeper's cap still matches his coat. A traded hat keeps its own colour.
   const dye = hat === undefined ? coat : undefined
   const tee = top === summerTee.id, canvasShoes = !socks && shoes === trainers.id
-  const key = [slot, own, worn, dye, coat, cycling, top, bottom, canvasShoes, socks, bareHands].join()
+  const key = [slot, own, worn, dye, coat, cycling, top, bottom, canvasShoes, socks, bareHands, swapped].join()
   if (made.has(key)) return made.get(key)
   const { add, into, done } = bodyPieces(), { skin, hair } = lookOf(slot)
-  const jacket = new T.Color(coat ?? jacketColor(slot, { top })), shade = jacket.clone().multiplyScalar(.62), navy = bottom === baseLayers.bottom ? baseColors.bottom : garments[bottom]?.color ?? 0x2b3947
+  const jacket = new T.Color(coat ?? jacketColor(slot, { top: swapped ?? top })), shade = jacket.clone().multiplyScalar(.62), navy = bottom === baseLayers.bottom ? baseColors.bottom : garments[bottom]?.color ?? 0x2b3947
   const dark = 0x1b242d, boot = 0x6a4a35, sole = 0x2a2522
   // The coat hangs from the shoulders. Its skirt goes with the legs, so that it lies in the
   // lap of somebody who sits.

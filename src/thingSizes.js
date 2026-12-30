@@ -8,6 +8,12 @@ export default `
 177 370 388 ushanka
 156 411 336 cap
 189 462 452 brim
+71 234 266 starterTrousers
+74 229 261 starterGloves
+159 240 236 starterBoots
+72 234 266 summerTee
+118 240 236 trainers
+80 234 266 jacketBlue jacketAmber jacketPink jacketGreen
 14 71 14 petards
 43 154 43 owls
 68 199 68 sprayRed sprayBlue sprayGreen

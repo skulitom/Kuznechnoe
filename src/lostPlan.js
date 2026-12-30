@@ -12,7 +12,7 @@ import { mapperBase, mapperId, mapperSpot } from './mapperPlan.js'
 import { angle, desk, heldHelmet, inDutyRoom, level, powerHouse, toggleHelmet } from './powerHousePlan.js'
 import { slotOf } from './pocket.js'
 import { canChangeShoes, layerRack, shoeRack } from './shoes.js'
-import { packedApparel } from './apparel.js'
+import { packedApparel, wearPlace } from './apparel.js'
 import { hatIds, isHat } from './hats.js'
 import { discId, isSled, sledId } from './sledPlan.js'
 import { deckId, isTape } from './tapeList.js'
@@ -95,12 +95,26 @@ export const kinds = (s, bag, items = carried(s, bag), gear = bag.wornTools()) =
 // The player can browse one stack of empties even with every pocket full.
 export const inPockets = (s, bag, items, gear) => kinds(s, bag, items, gear).filter(item => item.slot !== 'rests')
 
-// An incoming hat can go straight on a bare head. Only one can use
-// that spare place, even if two identical hats are lying side by side.
-export function headReserved(s, bag) {
-  return !s.helmet && !bag.hat && hatIds.some(id => bag.incoming?.has(id) && !bag.hats(id)) &&
+// A piece of the starting outfit can go straight on where nothing is worn,
+// unless a canvas jacket or gaiters would hide it.
+const covers = { top: 'coat', bottom: 'legs' }
+export function bareFor(s, bag, id) {
+  const place = wearPlace(id)
+  if (place === 'head') return !s.helmet && !bag.hat
+  if (!place || !canChangeShoes(s)) return false
+  return covers[place] ? !bag.layer?.(covers[place]) && !wornGarment(bag, place) : !bag.wornPair(place)
+}
+// Only one piece can use that spare place, even if two identical hats are
+// lying side by side.
+export function placeReserved(s, bag, id) {
+  const place = wearPlace(id)
+  return bareFor(s, bag, id) && [...bag.incoming?.keys() ?? []].some(k => wearPlace(k) === place && !bag.packed(k)) &&
     inPockets(s, bag, carried(s, bag, false)).length > space(bag)
 }
+export const headReserved = (s, bag) => placeReserved(s, bag, hatIds[0])
+// Swapping in the last of a stack frees a cell for the piece coming off. One
+// of several does not, and an expected piece may need the bare place.
+const crowded = (s, bag, id) => placeReserved(s, bag, id) && (bag.packed(id) > 1 || bag.incoming.has(id))
 
 export function changeClip(s, bag, place, id) {
   const items = carried(s, bag)
@@ -111,12 +125,13 @@ export function changeClip(s, bag, place, id) {
 // The worn piece goes in the other item's pocket during a swap. Taking
 // it off or buying a new item needs a free pocket unless only the base is on.
 export function roomToDress(s, bag, part, id) {
-  return !wornGarment(bag, part) || bag.ownsGarment(id) || inPockets(s, bag, carried(s, bag, false)).length < space(bag)
+  const worn = wornGarment(bag, part)
+  return !worn || bag.ownsGarment(id) && !(bag.packed?.(id) > 1) || fits(s, bag, worn)
 }
 
 export function changeGarment(s, bag, part, id) {
   if (part !== 'top' && part !== 'bottom') return false
-  if (!canChangeShoes(s) || (wornGarment(bag, part) ?? null) === id || !roomToDress(s, bag, part, id)) return false
+  if (!canChangeShoes(s) || (wornGarment(bag, part) ?? null) === id || crowded(s, bag, id) || !roomToDress(s, bag, part, id)) return false
   return bag.wearGarment(part, id ?? baseLayers[part])
 }
 
@@ -132,15 +147,14 @@ export function changeWear(s, bag, place, id) {
     if (s.helmet) return stow && fits(s, bag, 'helmet') && toggleHelmet(s)
     if (id === 'helmet') return toggleHelmet(s)
     if (!stow && !isHat(id)) return false
-    // Swapping the last hat in a stack frees a cell for the one coming off.
-    if (headReserved(s, bag) && (bag.hats(id) > 1 || bag.incoming.has(id))) return false
+    if (crowded(s, bag, id)) return false
     if (bag.hat && (stow || bag.hats(id) > 1) && !fits(s, bag, bag.hat)) return false
     return bag.wearHat(id)
   }
   if (place === 'feet' || place === 'hands') {
     if (!canChangeShoes(s)) return false
     const previous = bag.wornPair(place)
-    if (id === previous || stow && !fits(s, bag, previous)) return false
+    if (id === previous || crowded(s, bag, id) || previous && (stow || bag.packed(id) > 1) && !fits(s, bag, previous)) return false
     return bag.wearPair(place, id)
   }
   if (layerRack.some(layer => layer.id === place)) {

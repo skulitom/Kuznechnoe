@@ -1,6 +1,6 @@
 import { lookOf } from './bodyShape.js'
 import { bagArt } from './bagArt.js'
-import { allGarments, baseColors, baseLayers, garments, summerTee, trainers } from './garments.js'
+import { allGarments, baseColors, baseLayers, garments, jacketIds, summerTee, trainers } from './garments.js'
 import { trimColor, woolColor } from './handWool.js'
 import { hatColor, isHat, wornHat } from './hats.js'
 import { jacketColor } from './partyPlayers.js'
@@ -263,10 +263,11 @@ export function equipmentPortrait({ s, bag, slot = 0, helmet, hurt, resting, gea
   const layers = previewLayers(s, bag), { coat, gloves, bareHands } = layers
   const skin = paint(lookOf(slot).skin)
   const top = !coat && (s.top === baseLayers.top || s.top === summerTee.id || garments[s.top]?.slot === 'top') ? s.top : undefined
+  const dye = !coat && jacketIds.includes(s.top) ? s.top : top
   const forearm = top === summerTee.id && skin
   return `<svg class="equipmentPortrait" viewBox="0 0 220 340" aria-hidden="true">
     <ellipse cx="109" cy="316" rx="78" ry="12" fill="#06131e" opacity=".38"/>
-    <g stroke="#142535" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" color="${paint(jacketColor(slot, { top }))}">
+    <g stroke="#142535" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" color="${paint(jacketColor(slot, { top: dye }))}">
       ${bag.pack ? pack : ''}
       ${bag.pack && s.pack && bag.receiver ? receiver : ''}
       ${legs(s, layers)}
@@ -371,9 +372,10 @@ export function garmentArt(id, slot = 0, layer = false) {
     layer = id === 'hands'
     id = 'hands'
   }
-  id = allGarments[id]?.art ?? id
+  const { art = id, color } = allGarments[id] ?? {}
+  id = art
   if (!Object.hasOwn(clothes, id)) return ''
-  const colour = allGarments[id] ? paint(allGarments[id].color) : id === 'hands' ? handColor(layer) : layer ? canvas : paint(jacketColor(slot))
+  const colour = color != null ? paint(color) : id === 'hands' ? handColor(layer) : layer ? canvas : paint(jacketColor(slot))
   return `<svg class="garmentArt" width="40" height="40" viewBox="0 0 40 40" aria-hidden="true">
     <g stroke="#142535" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" color="${colour}">${clothes[id]}${layer && extras[id] || ''}</g>
   </svg>`

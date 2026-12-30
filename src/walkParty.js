@@ -7,8 +7,8 @@ import { codeMark, crew, story } from './gameMode.js'
 import { cleanWords, readName, writeName } from './names.js'
 import { bounds } from './walk.js'
 import { longestCut } from './powerCut.js'
-import { baseLayers, bottomIds, summerTee, topIds } from './garments.js'
-import { apparelIds } from './apparel.js'
+import { baseLayers, bottomIds, jacketIds, summerTee, topIds } from './garments.js'
+import { apparelIds, isLooseWear } from './apparel.js'
 import { isHat } from './hats.js'
 import { readHelmet } from './powerHousePlan.js'
 import { readScreen } from './screenPlan.js'
@@ -122,7 +122,10 @@ export function poseActions() {
 
 // What somebody does with both hands or holds out to a friend.
 // Append new cuts without changing the numbers used by older friends.
-const tops = [...topIds, baseLayers.top], storyTops = [...tops, summerTee.id]
+// Everybody's own jacket takes the colour of their number. Only a jacket
+// that has changed hands needs to be named.
+const storyTops = [...topIds, baseLayers.top, summerTee.id, ...jacketIds]
+const tops = storyTops.map(id => id === summerTee.id ? null : id)
 const visibleTops = () => story() ? storyTops : tops
 const visibleBottoms = [...bottomIds, baseLayers.bottom]
 const ups = [...greetings, 'hand', 'belay', 'tied']
@@ -679,7 +682,7 @@ export function walkParty(game) {
     r.reserved.clear()
   }
   // The host sweeps its ground at dawn. A guest may still be waiting
-  // for a catch, throw or rocket from the night before. Hats survive.
+  // for a catch, throw or rocket from the night before. Clothes survive.
   // Leave the throw queue in order for the host's unnumbered refusals.
   const inFlight = (r, item) => r.items.get(-item.s - 1) === item
   function dawn() {
@@ -691,7 +694,7 @@ export function walkParty(game) {
       free(r, 0)
     }
     for (const [id, item] of r.items) {
-      if (isHat(item.k) || id > 0 && !r.reserved.has(id)) continue
+      if (isLooseWear(item.k) || id > 0 && !r.reserved.has(id)) continue
       r.items.delete(id)
       free(r, id)
     }
@@ -1180,7 +1183,7 @@ export function walkParty(game) {
           link.tosses = Math.min(8, (link.tosses ?? 8) + (now - (link.tossed ?? now)) * .004)
           link.tossed = now
           const near = item && Math.hypot(item.x - pose.x, item.z - pose.z) < 160 && Math.abs(item.y - pose.y) < 60
-          if (!near || link.sunrise && !isHat(item.k) || link.tosses < 1 || !put({ ...item, by: number(link.id) })) conn.send('back')
+          if (!near || link.sunrise && !isLooseWear(item.k) || link.tosses < 1 || !put({ ...item, by: number(link.id) })) conn.send('back')
           else link.tosses--
           return
         }
@@ -2222,9 +2225,9 @@ export function walkParty(game) {
     // Everything lies where it lay, after a refresh and on the next visit.
     lying: () => lying().map(([, text]) => text),
     dawn,
-    // A hat left for a friend survives dawn. Loading a save replaces everything.
-    sweep(keepHats = false) {
-      for (const [id, item] of [...local]) if (!keepHats || !isHat(item.k)) take(id, nobody)
+    // Clothes left for a friend survive dawn. Loading a save replaces everything.
+    sweep(keepClothes = false) {
+      for (const [id, item] of [...local]) if (!keepClothes || !isLooseWear(item.k)) take(id, nobody)
     },
     // At once, and again for whoever had a hand on one of them just then.
     tellDoors() {
@@ -2308,6 +2311,8 @@ export function walkParty(game) {
       if (!room || room.host) return put({ ...item, by: number(0) })
       if (room.flying.length >= 8 || room.items.size >= capacity || room.items.has(-item.s - 1) || !request('toss ' + writeThing(item))) return false
       item.by = number(room.slot)
+      // Only this page needs to know which pocket it came out of.
+      if (thing.cell) item.cell = thing.cell
       if (confirmed) item.confirmed = confirmed
       room.flying.push(item)
       room.items.set(-item.s - 1, item)

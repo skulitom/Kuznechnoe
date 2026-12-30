@@ -35,7 +35,7 @@ import { fieldLabel, fieldOffer } from './fieldActions.js'
 import { aidSign } from './aidView.js'
 import { layerNames, layerNotes, linedName, shoeOffer, shoeNames, shoeNotes, shoeRack } from './shoes.js'
 import { hatNames, hatNotes, isHat, wornHat } from './hats.js'
-import { inPocket, isApparel } from './apparel.js'
+import { inPocket, isApparel, isLooseWear, isStarterWear } from './apparel.js'
 import { receiverMeter } from './receiverSignal.js'
 import { garmentOffer } from './garmentRack.js'
 import { money } from './money.js'
@@ -2138,6 +2138,9 @@ function pickupTarget() {
   return friends && (tosses?.aimed() ?? nearbyThing(friends.drops, s, player, friends.slot) ?? tosses?.top())
 }
 const selection = handHistory(s, bag)
+// It was put on, or given away. What has just been thrown stays in the hand
+// until the arm has swung.
+const lostApparel = () => s.apparel && !inPocket(bag, s.apparel) && !(s.fling < Infinity)
 function putInHand(item, pickup, origin, temporary = false) {
   if (item && s.seat?.play) playground.leave()
   if (item && s.seat?.cycle) cycling.park()
@@ -2300,20 +2303,18 @@ function syncNozzle() {
 function putDown(id, packed = false) {
   if (s.mode !== 'walk' || world.cats.petting) return
   if (!id && s.apparel) {
-    if (!isHat(s.apparel)) return take(null)
+    if (!isStarterWear(s.apparel)) return take(null)
     id = s.apparel
     packed = true
   }
   if (isPaper(id ?? s.paper)) return s.paper && (!id || id === s.paper) && take(null)
-  if (!isHat(id) && (s.tapes || (id ?? s.food) === deckId)) return putDeck()
+  if (!isStarterWear(id) && (s.tapes || (id ?? s.food) === deckId)) return putDeck()
   if (!id && !heldItem(s)) return belt.show()
   if ((id ?? s.food) === 'thermos' && bag.thermosReserved) return tell(tr('Передаём чай…', 'Sending tea…'))
   const done = tosses.put(id, packed)
   if (done === 'full' || done === 'nowhere') refuse()
-  if (isHat(done)) {
-    if (packed && s.apparel === done) putInHand(null, 'stow')
-    friends.moved(true)
-  }
+  // Friends see at once what is no longer worn.
+  if (isLooseWear(done)) friends.moved(true)
   if (done) dirty = true
   return done
 }
@@ -2424,12 +2425,12 @@ function pickedUp(thing, returned = false, required = false) {
   const result = tosses.collect(thing, returned, required)
   if (!result) return false
   const { item, gained, burning, equipped } = result
-  if (isHat(thing.k)) {
+  if (isLooseWear(thing.k)) {
     friends.moved(true)
     phone?.refresh()
     dirty = true
     if (returned) return
-    if (equipped) return tell(tr('На голове · ', 'Wearing · ') + titleOf(thing.k))
+    if (equipped) return tell((isHat(thing.k) ? tr('На голове · ', 'Wearing · ') : tr('Надето · ', 'Wearing · ')) + titleOf(thing.k))
   }
   // Handed over or caught while there is something else in the hand.
   if (heldItem(s) && !burning && (thing.to !== undefined || thing.asked !== undefined)) return belt.show(2400, gained)
@@ -4979,7 +4980,7 @@ function navigate(groundStep, preview) {
   phone = makePhone({ modal, bag, s, icon, preview, quietUI, handoff: () => handoff, inspectItem: inspector.open, craft, toggleLaser, toggleViewer, flaskAction, finder, atGrocer, returnContainers, sellFish, reduced, aid, returnTo, travelBlock: () => blockedInBag || returnBlocked(), handleCopy, rideInParcel, toggleFlashlight, flashlightButton, bins: () => collectionBins,
     raiseWrist: wrist.toggle,
     gearChanged(sound) {
-      if (s.apparel && !inPocket(bag, s.apparel)) putInHand(null, 'stow')
+      if (lostApparel()) putInHand(null, 'stow')
       if (sound) ambience.forage(sound, s, sound === 'rip' ? .32 : 1)
       s.pack = bag.pack
       showCompass()
@@ -6643,7 +6644,7 @@ async function start(resumeView, intent, lobby) {
     if (selection.temporary === rodId && s.food === rodId && fishing.line.stage === 'ready') finishTool()
     if (selection.temporary === deckId && !music.changing) selection.keep()
     if (isSled(selection.temporary) && s.food === selection.temporary && !s.ride) finishTool()
-    if (s.paper && !bag.hasPaper(s.paper) || s.apparel && !inPocket(bag, s.apparel)) putInHand(null, 'stow')
+    if (s.paper && !bag.hasPaper(s.paper) || lostApparel()) putInHand(null, 'stow')
     if (syncRelay && !syncRelay()) syncRelay = undefined
     if (s.lidResponse) {
       s.lidResponse = turningDay || s.mode !== 'walk' ? null :

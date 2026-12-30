@@ -10,7 +10,7 @@ import { isSkewer } from './firePlan.js'
 import { isGlass } from './glassPlan.js'
 import { puffs } from './dandelion.js'
 import { sparkLife } from './snowPlay.js'
-import { hatIds, isHat } from './hats.js'
+import { isLooseWear, looseWear } from './apparel.js'
 
 export { swingTime as flingTime } from './throwPose.js'
 
@@ -33,7 +33,7 @@ export const gliders = {
 // roly-poly rocks, and a top spins until it falls over.
 export const standing = { nevalyashka: 5.5, yula: 7.2 }
 
-const plain = ['rockets', 'sparklers', 'lens', 'snowball', ...hatIds]
+const plain = ['rockets', 'sparklers', 'lens', 'snowball', ...looseWear]
 export const isThing = id => plain.includes(id) || isCracker(id) || isCan(id) || isFind(id) || isFood(id)
 export const things = [...plain, ...crackerIds, ...canIds, ...findIds]
 // How brown it is, for something on a stick, goes with it as `t`.
@@ -51,6 +51,11 @@ export const canPickUp = (item, slot) => item.to === undefined || item.to === sl
 const names = {
   pompom: ['шапку с помпоном', 'pom-pom hat'], ushanka: ['ушанку', 'ushanka'],
   cap: ['кепку', 'baseball cap'], brim: ['панаму', 'sun hat'],
+  jacketBlue: ['синюю куртку', 'blue jacket'], jacketAmber: ['жёлтую куртку', 'amber jacket'],
+  jacketPink: ['розовую куртку', 'pink jacket'], jacketGreen: ['зелёную куртку', 'green jacket'],
+  starterTrousers: ['брюки', 'trousers'], starterGloves: ['шерстяные перчатки', 'wool gloves'],
+  starterBoots: ['коричневые ботинки', 'brown boots'], summerTee: ['летнюю футболку', 'summer T-shirt'],
+  trainers: ['кеды', 'canvas trainers'],
   rockets: ['ракету', 'rocket'], sparklers: ['бенгальский огонь', 'sparkler'], lens: ['бинокль', 'binoculars'], snowball: ['снежок', 'snowball'],
   petards: ['петарду', 'firecracker'], owls: ['петарду «Филин»', 'Eagle Owl banger'],
   berries: ['землянику', 'strawberry'], blueberries: ['чернику', 'blueberries'], raspberries: ['малину', 'raspberry'], lingonberries: ['бруснику', 'lingonberries'],
@@ -107,7 +112,7 @@ export function readThing(raw) {
   try { p = JSON.parse(raw) } catch { return }
   if (!p || typeof p !== 'object') return
   const { x, y, z, k, n = 1, r, dial, t: toast, a = 0, s, w, b, g, by, to, legs = [] } = p, inside = (v, low, high) => Number.isFinite(v) && v >= low && v <= high
-  if (isHat(k) && n !== 1) return
+  if (isLooseWear(k) && n !== 1) return
   if (!validContents(p) || !inside(x, bounds.west, bounds.east) || !inside(z, bounds.north, bounds.south) || !inside(y, -50, 300) || !inside(a, -7, 7) ||
       !Number.isInteger(n) || !inside(n, 1, 3) || !Number.isSafeInteger(s) || s < 0 || (by !== undefined && !inside(by, 0, 9)) || (to !== undefined && ![0, 1, 2, 3].includes(to)) || (b !== undefined && !(Number.isInteger(b) && inside(b, 0, 400))) || (g !== undefined && !(isGlass(k) && Number.isInteger(g) && inside(g, 1, mostNumbers / 5))) ||
       !Array.isArray(legs) || legs.flat().length > mostNumbers) return

@@ -489,11 +489,42 @@ test('a paid hat or money transfer still settles once across dawn, without repla
   }
 })
 
+test('starter clothes change hands once, also across dawn, and a refused piece goes back to its pocket', () => {
+  const pieces = ['starterJacket', 'starterTrousers', 'starterGloves', 'starterBoots']
+  const owned = (bag, id) => bag.packed(id) + Number(bag.wears(id))
+  for (const id of pieces) for (const end of ['given', 'dawn', 'refused']) {
+    const { a, b, deliver, finish } = pair()
+    assert.equal(a.exchange.give(1, id), false, 'not off the body')
+    assert.ok(a.bag.dropWear(id, false) && a.bag.takeWear(id, false))
+    a.bag.moveCells([id, 7])
+    Object.assign(a.s, { apparel: id, yaw: -Math.PI / 2 })
+    // Held out to a friend like any other thing in the hand.
+    assert.equal(a.pals.target()?.act, 'give', id)
+    assert.ok(a.exchange.give(1, a.pals.target().k))
+    deliver()
+    deliver()
+    assert.equal(owned(a.load(), id), 0)
+    if (end === 'dawn') {
+      wake(a)
+      wake(b)
+    }
+    b.busy = end === 'refused'
+    finish()
+    const back = end !== 'given'
+    assert.deepEqual([a, b].map(p => owned(p.load(), id)), back ? [1, 1] : [0, 2], id + ' ' + end)
+    assert.equal(a.load().wears(id), false)
+    if (back) assert.equal(a.load().slotFor(id), '8')
+    assert.equal(a.bag.incoming.size, 0)
+    if (end === 'given') assert.equal(b.gestures.at(-1)[2].k, id === 'starterJacket' ? 'jacketBlue' : id)
+  }
+})
+
 test('a failed save on either side cannot copy or erase a gift across reloads', () => {
   for (const [id, add, amount] of [
     ['alenka', bag => bag.buyFood('alenka', 3), bag => bag.portions('alenka')],
     ['fire-sausage', bag => bag.buyFood('fire-sausage', 2), bag => bag.portions('fire-sausage')],
     ['cap', bag => bag.takeHat('cap', false), bag => bag.hats('cap')],
+    ['trainers', bag => bag.takeWear('trainers', false), bag => bag.packed('trainers')],
     ['lens', () => {}, bag => bag.lenses],
     ['rockets', bag => bag.takeRockets(1), bag => bag.rockets],
     ['sparklers', bag => bag.takeSparklers(1), bag => bag.sparklers],

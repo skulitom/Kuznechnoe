@@ -3,7 +3,7 @@ import { food } from './foodPlan.js'
 import { mouthful } from './foragePlan.js'
 import { deckId } from './tapeList.js'
 import { dialId } from './dialPlan.js'
-import { isHat } from './hats.js'
+import { isLooseWear } from './apparel.js'
 import { validContents } from './tossPlan.js'
 import { withinHands } from './pals.js'
 
@@ -109,9 +109,10 @@ export function handoffPlay({ s, player, bag, friends, tosses, pickedUp, changed
   function debit(offer) {
     const { item, tea } = offer
     if (isCash(item)) return bag.giveRoubles(item.amount)
-    // Only packed hats can be given away. Keep the sender's cell local
+    // Only packed clothes can be given away. Keep the sender's cell local
     // in case the friend moves away before the delivery arrives.
-    if (isHat(item.k)) offer.hatCell = { key: bag.slotFor(item.k), pos: bag.position(item.k) }
+    const wear = isLooseWear(item.k) && bag.packedAs(item.k)
+    if (wear) offer.cell = { key: bag.slotFor(wear), pos: bag.position(wear) }
     if (!tea) {
       if (!tosses.handOver(item)) return false
       // A refused gift comes back. Keep the space it just freed until
@@ -141,7 +142,7 @@ export function handoffPlay({ s, player, bag, friends, tosses, pickedUp, changed
     return true
   }
   function settle(result) {
-    const { slot, item, tea, hatCell, paid, waiting, visit: intended } = outgoing
+    const { slot, item, tea, cell, paid, waiting, visit: intended } = outgoing
     outgoing.release?.()
     outgoing = null
     if (result === 'done') {
@@ -161,7 +162,7 @@ export function handoffPlay({ s, player, bag, friends, tosses, pickedUp, changed
         if (s.food === 'thermos') s.foodLeft = bag.portions('thermos')
       } else {
         // If the flask was already refilled or put down, keep the loose cup.
-        pickedUp({ ...item, to: friends.slot, hatCell }, true)
+        pickedUp({ ...item, to: friends.slot, cell }, true)
       }
     }
     if (paid) changed(item)
@@ -234,9 +235,9 @@ export function handoffPlay({ s, player, bag, friends, tosses, pickedUp, changed
   function dawn() {
     if (incoming) expire()
     if (!outgoing) return
-    // Money and packed hats survive the night. A payment already made
+    // Money and packed starter clothes survive the night. A payment already made
     // still needs its receipt, but the handoff animation belongs to yesterday.
-    if (outgoing.paid && (isCash(outgoing.item) || isHat(outgoing.item.k))) {
+    if (outgoing.paid && (isCash(outgoing.item) || isLooseWear(outgoing.item.k))) {
       outgoing.waiting = true
       return
     }

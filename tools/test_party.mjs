@@ -705,6 +705,55 @@ test('two guests trade their actual starter hats across dawn and the host sees b
   }
 })
 
+test('guests swap jackets and boots on the ground, and everybody sees whose they are now wearing', async () => {
+  function guest() {
+    const p = person({ mode: 'walk', season: 1 }, { onPickup(item) {
+      const { item: id } = p.toss.collect(item)
+      if (id) assert.ok(p.bag.wears(id) || (p.bag.wearGarment('top', id) || p.bag.wearPair('feet', id)))
+      p.party.moved(true)
+    }, onReturn: item => p.toss.collect(item, true) })
+    let saved
+    p.load = () => pocket(undefined, () => ({ getItem: () => saved, setItem: (_, v) => { saved = v } }), null, undefined, () => p.party.slot)
+    p.bag = p.load()
+    for (const key of ['hat', 'top', 'bottom', 'shoes', 'socks', 'bareHands']) Object.defineProperty(p.s, key, { get: () => p.bag[key] })
+    p.toss = tossPlay({ s: p.s, bag: p.bag, drops: () => p.party.drops, send: p.party.toss,
+      player: { ...player, dropPoint: () => ({ x: base.x, y: player.surface(), z: base.z - 1 }) } })
+    return p
+  }
+  const pages = await group(guest(), guest(), guest()), [host, one, two] = pages
+  const everybody = check => until(() => pages.every(check))
+  const seen = who => pages.filter(p => p !== who).map(p => p.seen.get(who.party.slot))
+  try {
+    for (const p of [one, two]) for (const id of ['starterJacket', 'starterBoots']) {
+      assert.ok(p.toss.put(id))
+      p.party.moved(true)
+    }
+    await everybody(p => p.party.drops.size === 4 && Array.from(p.party.drops.keys()).every(id => id > 0))
+    assert.deepEqual(Array.from(host.party.drops.values(), item => item.k).sort(), ['jacketAmber', 'jacketPink', 'starterBoots', 'starterBoots'])
+    await until(() => [one, two].every(who => seen(who).every(pose => pose.top === 'baseTop' && pose.socks)))
+    // What was left for a friend is still there after midnight.
+    host.party.sweep(true)
+    for (const [p, k, id] of [[one, 'jacketPink', 'jacketPink'], [two, 'jacketAmber', 'jacketAmber']]) {
+      const [drop] = Array.from(host.party.drops).find(([, item]) => item.k === k)
+      assert.ok(p.party.pickUp(drop))
+      await until(() => p.bag.top === id && seen(p).every(pose => pose.top === id))
+      assert.equal(p.load().top, id)
+    }
+    // Both reach for the same boots.
+    const [boots] = Array.from(host.party.drops).find(([, item]) => item.k === 'starterBoots')
+    for (const p of [one, two]) p.party.pickUp(boots)
+    await everybody(p => p.party.drops.size === 1)
+    assert.equal(one.bag.wears('starterBoots') + two.bag.wears('starterBoots'), 1)
+    // Your own colour is your own jacket again.
+    assert.equal(one.toss.put('jacketPink'), 'jacketPink')
+    await until(() => two.party.drops.size === 2 && Array.from(two.party.drops.keys()).every(id => id > 0))
+    two.party.pickUp(Array.from(two.party.drops).find(([, item]) => item.k === 'jacketPink')[0])
+    await until(() => two.bag.packed('starterJacket') + Number(two.bag.wears('starterJacket')) === 1)
+  } finally {
+    for (const p of [two, one, host]) p.party.leave()
+  }
+})
+
 test('the host and another guest keep the same peg empty until a packed helmet is returned', async () => {
   const [host, one, two] = await group(person(), person({ helmet: 3 }), person())
   const both = check => [host, two].every(p => check(p.seen.get(1)))

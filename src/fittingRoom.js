@@ -2,7 +2,7 @@ import { Check, Rotate3D, Wallet } from 'lucide'
 import { inClothes } from './clothesPlan.js'
 import { equipmentPortrait, garmentArt } from './equipmentPortrait.js'
 import { story } from './gameMode.js'
-import { allGarments, bottomIds, garments, originals, summerTee, topIds } from './garments.js'
+import { allGarments, bottomIds, garments, jacketIds, originals, summerTee, topIds } from './garments.js'
 import { tr } from './language.js'
 import { roomToDress } from './lostPlan.js'
 import { money } from './money.js'
@@ -17,7 +17,7 @@ export function fittingRoom({ root, s, bag, slot, icon, reduced, garment, gearCh
   const label = id => tr(...garmentFor(id).name)
   const personal = part => {
     const pieces = bag.ownsGarment(originals[part].id) ? [part] : []
-    if (part === 'top' && bag.ownsGarment(summerTee.id)) pieces.push(summerTee.id)
+    if (part === 'top') pieces.push(...[...jacketIds, summerTee.id].filter(id => bag.ownsGarment(id)))
     return pieces
   }
   const heading = tr('Одежда +', 'Odezhda +')
@@ -60,7 +60,7 @@ export function fittingRoom({ root, s, bag, slot, icon, reduced, garment, gearCh
   const worn = part => bag[part] ?? part
   function show() {
     const item = garmentFor(selected), part = item.slot
-    const owned = !!item.art || bag.ownsGarment(selected), on = worn(part) === selected
+    const owned = !!originals[selected] || bag.ownsGarment(selected), on = worn(part) === selected
     const buy = !owned && story()
     const short = buy && item.price > bag.roubles ? money(item.price - bag.roubles) : ''
     if (balance) balance.textContent = money(bag.roubles)
@@ -77,7 +77,7 @@ export function fittingRoom({ root, s, bag, slot, icon, reduced, garment, gearCh
     }
     pose.top = s.top
     pose.bottom = s.bottom
-    pose[part] = item.art ? undefined : selected
+    pose[part] = originals[selected] ? undefined : selected
     figure.innerHTML = equipmentPortrait({ s: pose, bag: kit, slot: slot(), helmet: helmets[s.helmet - 1], gear: bag.wornTools() })
     mirror.mount(figure.firstElementChild)
     root.querySelector('.fittingDetail h3').textContent = label(selected)

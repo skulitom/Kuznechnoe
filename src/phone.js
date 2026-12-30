@@ -1,4 +1,4 @@
-import { isApparel } from './apparel.js'
+import { isApparel, isStarterWear } from './apparel.js'
 import { giveMenu, wireGift } from './giveMenu.js'
 import { previewWalker } from './previewWalker.js'
 import { fittingRoom } from './fittingRoom.js'
@@ -732,7 +732,7 @@ export function makePhone({ modal, dialog, icon: drawIcon, inspectItem, turnStam
         <div><b>${item.name}</b><small>${item.use}</small></div></div>
         <div class="itemActions">${examineButton(item.id)}</div></div>`
       if (item.wear) {
-        const hat = isHat(item.id), same = hat && item.id === wornHat(s, slot())
+        const hat = isHat(item.id), loose = isStarterWear(item.id), same = hat && item.id === wornHat(s, slot())
         const limited = hat ? s.helmet || same : ['coat', 'hands', 'legs', 'feet'].includes(item.wear) && !canChangeShoes(s)
         const note = !hat ? fieldNote(false, item.id) : s.helmet ? `<small>${tr('Сначала снимите каску.', 'Take off your helmet first.')}</small>` : ''
         return `<div class="item"><div class="entry">${item.art}
@@ -740,7 +740,7 @@ export function makePhone({ modal, dialog, icon: drawIcon, inspectItem, turnStam
         </div><div class="itemActions"><button class="${isApparel(item.id) ? '' : 'take'}" data-clip="${item.id}" data-equip="${item.wear}" ${limited ? 'disabled' : ''}>
           ${same ? tr('Уже надето', 'Already equipped') : tr('Надеть', 'Equip')}</button>
           ${isApparel(item.id) ? hold(item) : ''}
-          ${hat ? give(item.id) : ''}${hat ? action(`data-put="${item.id}"`, tr('Положить', 'Drop')) : ''}${examineButton(item.id)}</div></div>`
+          ${loose ? give(item.id) + action(`data-put="${item.id}"`, tr('Положить', 'Drop')) : ''}${examineButton(item.id)}</div></div>`
       }
       const none = item.count === 0 && !item.held, verb = verbOf(item.id, bag), deck = item.id === deckId
       const pouring = item.id === 'thermos' && bag.thermosReserved
@@ -1061,7 +1061,7 @@ export function makePhone({ modal, dialog, icon: drawIcon, inspectItem, turnStam
       return false
     }
     // A second copy keeps its square. A helmet covers the hat without packing it.
-    const stacked = isHat(id) && bag.hats(id)
+    const stacked = isStarterWear(id) && bag.packed(id)
     if (id && !stacked) bag.releaseCell(id)
     if (previous && pos != null && !stacked && id !== 'helmet') bag.moveCells([previous, pos])
     if (place === 'light') flashlightButton?.()

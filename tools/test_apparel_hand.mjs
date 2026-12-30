@@ -4,7 +4,7 @@ import * as T from 'three'
 import { apparelIds, inPocket, packedApparel } from '../src/apparel.js'
 import { carryView } from '../src/carryHand.js'
 import { play } from '../src/gameMode.js'
-import { allGarments, baseLayers, garments } from '../src/garments.js'
+import { jacketIds, allGarments, baseLayers, garments } from '../src/garments.js'
 import { hatIds } from '../src/hats.js'
 import { inspectedId } from '../src/inspectModel.js'
 import { pockets } from '../src/items.js'
@@ -23,6 +23,7 @@ test('each packed item has one pocket, a matching inspection and an independent 
     wardrobe: Object.keys(garments), outfit: baseLayers, layers: layerRack.map(i => i.id),
     homeKit: 'both', shoes: 'socks', pairs: shoeRack.map(i => i.id), bareHands: true,
     hat: null, hats: Object.fromEntries(hatIds.map(id => [id, 1])),
+    clothes: Object.fromEntries(jacketIds.map(id => [id, 1])),
   }
   const bag = pocket(undefined, () => ({ getItem: () => JSON.stringify(save), setItem() {} }))
   const s = { mode: 'walk', season: 3, x: 0, z: 0, pitch: .93, yaw: 0, jump: 0, bob: 0, crouch: 0 }

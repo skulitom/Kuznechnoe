@@ -3,7 +3,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { hatModel, loft } from './bodyShape.js'
 import { merge, part, plain } from './foodParts.js'
 import { boot, gaiter, grip, leather, sole } from './fittingMaterials.js'
-import { allGarments, originals, summerTee, trainers } from './garments.js'
+import { allGarments, isJacket, originals, summerTee, trainers } from './garments.js'
 import { woolColor, trimColor } from './handWool.js'
 import { isHat } from './hats.js'
 import { canvasColor, jacketColor } from './partyPlayers.js'
@@ -62,7 +62,7 @@ function folded(id, slot) {
         panel(0, face + (soft ? 17 : 5), -22, 9, 5, 23, hoodie ? 0xef7d23 : brass, 2)
       }
       for (const side of [-1, 1]) {
-        if (id === originals.top.id || soft)
+        if (isJacket(id) || soft)
           panel(side * 84, face, 61, 10, soft ? 21 : 7, 64, ink, 3, side * .46)
         if (id === 'teal') {
           panel(34 * side, 62, 13, 11, 4, 103, 0xc2d6cf, 0, side * .79)

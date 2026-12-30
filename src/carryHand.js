@@ -6,6 +6,7 @@ import { meetingPoint } from './palView.js'
 import { banknotes } from './roubleNote.js'
 import { isHat } from './hats.js'
 import { hatModel } from './bodyShape.js'
+import { isApparel } from './apparel.js'
 import { apparelKey, apparelModel } from './apparelModel.js'
 import { contactTime, pickupView } from './pickupView.js'
 import { snowArm } from './snowArm.js'
@@ -369,6 +370,7 @@ function giftGrip({ k, amount }, serving) {
     hat.position.y = -.035
     return carryHand('cup', hat)
   }
+  if (isApparel(k)) return apparelHand(k)
   if (k === 'lens') return binocularHands(false)
   if (k === 'rockets') return rocketHand()
   if (k === 'sparklers') {

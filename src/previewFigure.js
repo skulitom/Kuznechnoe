@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { loft, lookOf, sockShape } from './bodyShape.js'
-import { baseColors, baseLayers, garments, summerTee, trainers } from './garments.js'
+import { baseColors, baseLayers, garments, jacketIds, summerTee, trainers } from './garments.js'
 import { woolColor } from './handWool.js'
 import { hatColor } from './hats.js'
 import { canvasColor, jacketColor } from './partyPlayers.js'
@@ -196,7 +196,8 @@ function sleeve(add, side, top, dye, trim, accent, skin) {
 }
 
 function jacket({ add, ring, box, oval, profile }, { slot, pose, gloves, bareHands, coat }) {
-  const top = !coat && pose.top, dye = coat ? canvasColor : jacketColor(slot, pose)
+  // A friend's jacket is the original cut in another colour.
+  const top = !coat && !jacketIds.includes(pose.top) && pose.top, dye = coat ? canvasColor : jacketColor(slot, pose)
   const trim = shade(dye, .56), dark = shade(dye, .27)
   const puff = top === 'puffer', stripe = top === 'stripeKnit', hoodie = top === 'hoodieOrange'
   const tee = top === summerTee.id, { skin } = lookOf(slot)
