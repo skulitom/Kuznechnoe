@@ -29,7 +29,12 @@
     // A walk to the door can exhaust a whole visit's timer allowance.
     // Give the way back and each turn their own budget. Keep the queries
     // until close() so even a long route never polls during play.
-    phase() { queryLimit = queries.length + 2048 },
+    phase() {
+      queryLimit = queries.length + 2048
+      // Even a draw between two measured legs can delay the next input.
+      // Keep its fence without waiting for it here.
+      return completions.at(-1)
+    },
     begin(time) {
       stamp = time
       frame = { update: 0, prepare: 0, render: 0, finish: 0, gpu: null, calls: 0, triangles: 0 }
@@ -90,7 +95,11 @@
     pending(done) {
       if (!frame.calls) return
       const row = frame, start = started
-      completions.push(done.then(() => { row.drawMs = now() - start }, () => { row.drawMs = null }))
+      completions.push(done.then(() => {
+        const end = now()
+        row.drawMs = end - start
+        return end
+      }, () => { row.drawMs = null }))
     },
     end() { mark('finish') },
     sample(time) {

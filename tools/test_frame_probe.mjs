@@ -99,6 +99,7 @@ test('late software draws keep their own start time across skipped frames and th
   trace.pending(new Promise(resolve => { finish = resolve }))
   trace.end()
   const first = trace.sample(1)
+  const earlier = trace.phase()
   time += 12
   trace.begin(2)
   trace.updated()
@@ -112,6 +113,7 @@ test('late software draws keep their own start time across skipped frames and th
   finish()
   await closing
   assert.equal(first.drawMs, 1020)
+  assert.equal(await earlier, 1040, 'the next input can measure the part of the wait that followed it')
   assert.equal(first.render, 10)
   assert.equal(skipped.drawMs, undefined)
 })

@@ -672,6 +672,8 @@ def measure(browser, base, args, freeze_reports=None, conditions=None):
                     record = samples.setdefault(name, {'settings': current, 'runs': []})
                     require(record['settings'] == current, f'{name} renderer changed between runs')
                     timings = metrics(row['gaps'])
+                    if 'priorDrawMs' in row:
+                        print(f"  Earlier picture still pending for {row['priorDrawMs']:.1f} ms after input", file=sys.stderr)
                     if 'redrawMs' in row:
                         timings['redrawMs'] = row['redrawMs']
                         print(f"  First 3D frame submitted at {row['submitMs']:.1f} ms, "

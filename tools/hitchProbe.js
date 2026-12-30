@@ -51,9 +51,9 @@ async ({scenario, entrance, finger, courtyard, upstairs, arrivals}) => {
     let stamp = await frame()
     while (performance.now() - window.walkReady < delay) stamp = await frame()
     // Start immediately before the input, then sample after each game frame.
-    profile?.phase?.()
-    let last = performance.now()
-    const inputAfterReadyMs = last - window.walkReady
+    const previous = profile?.phase?.()
+    const input = performance.now(), inputAfterReadyMs = input - window.walkReady
+    let last = input
     async function step() {
       const time = await frame(), now = performance.now()
       gaps.push(now - last)
@@ -76,6 +76,10 @@ async ({scenario, entrance, finger, courtyard, upstairs, arrivals}) => {
     }
     results[name] = {start: origin, inputAfterReadyMs, gaps, end: state()}
     if (profile) results[name].frames = frames
+    if (previous) completions.push(async () => {
+      const end = await previous
+      if (end > input) results[name].priorDrawMs = end - input
+    })
   }
 
   async function enterShop(hold) {

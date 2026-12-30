@@ -123,6 +123,8 @@ Each entry in `samples` contains all runs, including individual frame gaps in mi
 
 On software WebGL, `--diagnostics` also follows the game's completion fence for each 3D draw. A frame's `drawMs` measures elapsed time from the start of the game callback through observed graphics completion. This includes CPU work, the queue and polling delay. A skipped frame has no such measurement. Check `maxDrawMs` for slow draws after the first one, even if callbacks were short. The runner waits for pending results after the last input. The gap limit checks every run and baseline comparisons include this metric when both reports have it. Hardware renderers and older builds without the hook omit it.
 
+If the last picture before input was still pending, `priorDrawMs` in the new run gives the time from that input to observed completion of the earlier picture. This can include a draw in between two measured phases. The wait can overlap both the new draw and the first response. Do not add it to those timings. Like `drawMs`, it includes any delay before the page next checked the fence.
+
 With `--baseline`, the `comparison` entries give the previous value, measured value, allowed limit and regression flag. The default compares p95, p99, max and `redrawMs` when measured, with a 20% tolerance. Regenerate older diagnostic baselines that lack these redraw times. A single large stall in a long run can raise the maximum while leaving p99 unchanged. To compare only selected frame gap metrics, repeat `--metric` for each of `median`, `p95`, `p99`, `max`, `over33` and `over50` of interest. A baseline count of zero allows no increases when comparing that count.
 
 | Exit | Meaning |
