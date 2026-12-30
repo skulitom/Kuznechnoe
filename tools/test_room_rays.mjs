@@ -3,10 +3,27 @@ import test from 'node:test'
 import * as T from 'three'
 import { flatDepth, flatStep } from '../src/flatPlan.js'
 import { drawnRooms } from '../src/rooms.js'
+import { shopPoint } from '../src/shopPlan.js'
 import { halfWidth, rise, stairBay, stairPoint } from '../src/stairPlan.js'
 import { stairwell } from '../src/stairwell.js'
+import { installSunShop } from '../src/sunInterior.js'
+import { freezer, rise as shopRise, sill } from '../src/sunPlan.js'
 import { surfaces } from '../src/surfaces.js'
-import { flight } from '../src/toss.js'
+import { flight, thick } from '../src/toss.js'
+
+test('rolling items stop in front of both Solnishko displays, clear of the lip', () => {
+  const scene = new T.Scene(), update = installSunShop(scene, () => new T.Texture())
+  update(scene.children[0].position.clone(), { mode: 'walk', sunSwing: 0, sunLift: 0 })
+  scene.updateMatrixWorld(true)
+  const index = surfaces(scene)
+  index.prepare(Infinity)
+  const { touch } = drawnRooms(index)
+  for (const floor of [sill, sill + shopRise]) for (const u of [3.1, 4.8, 5.48]) {
+    const [x, z] = shopPoint(u, -2), [a, b] = shopPoint(u, -1)
+    const hit = touch({}, x, floor + thick, z, a - x, 0, b - z, 1)
+    assert.ok(hit && 2 - hit.distance + thick > freezer[3] + .03, 'leave room to reach the item')
+  }
+})
 
 test('throwing glass and placing an item in the lounge leave the rest of the flat alone', () => {
   const scene = new T.Scene(), update = stairwell(scene, () => new T.Texture())

@@ -572,7 +572,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     // small things fly over a train and a shop.
     const under = (ceiling, low) => !(moving && (size === body ? roof && clearance > ceiling : clearance >= low))
     if (hasStation && (under(datum + 4.7, datum + deck + 2.65) && trainBlocked(x, z) || under(datum + 4.7, hallLevel + 4.8) && ticketBlocked(x, z, s))) return 'wall'
-    if (hasSun && under(sunSill + sunLid, sunSill + 7.2) && sunBlocked(x, z, s, upper, moving ? clearance : undefined)) return 'wall'
+    if (hasSun && under(sunSill + sunLid, sunSill + 7.2) && sunBlocked(x, z, s, upper, moving ? clearance : undefined, size === body ? undefined : size.wall)) return 'wall'
     if (hasGrocer && !(moving && roof && onGrocerRoof(clearance)) && grocerBlocked(x, z, s, size === body ? -Infinity : clearance)) return 'wall'
     const below = shop => !(moving && roof && shop.over(clearance))
     if (shops.some(shop => below(shop) && shop.blocked(x, z, s, clearance))) return 'wall'

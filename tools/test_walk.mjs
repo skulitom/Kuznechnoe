@@ -7629,6 +7629,25 @@ function solnishko() {
   return { s, player, move, here, press }
 }
 
+test('a rocket by the Solnishko display or on its top stays in reach from the aisle', () => {
+  const { s, player } = solnishko()
+  const [x, z] = shopPoint(4.8, -2.3)
+  Object.assign(s, { x, z, yaw: Math.PI - shopAngle, jump: 0 })
+  for (const upper of [false, true]) {
+    s.sunUpper = upper
+    const floor = sill + (upper ? rise : 0)
+    const pick = (d, height) => {
+      const [x, z] = shopPoint(4.8, -d)
+      return nearbyThing(new Map([[1, { x, y: floor + height, z }]]), s, player)
+    }
+    assert.ok(player.start(...shopPoint(4.8, -1.43), 0, upper).error, 'still too close to stand')
+    assert.equal(pick(1.43, 0), 1)
+    assert.equal(pick(1.27, .82), 1)
+    assert.equal(pick(1.1, 0), undefined, 'inside the cabinet')
+    assert.equal(pick(.2, 0), undefined, 'behind the cabinet')
+  }
+})
+
 test('Solnishko has a separate door, a clear threshold and a safe swing in either direction', () => {
   const { s, move, here, press } = solnishko()
   move(0, 3.5)

@@ -444,7 +444,9 @@ function chest(parts, sign, glass, upper, classics, shop) {
   const x = (left + right) / 2,
     d = (front + back) / 2,
     w = right - left
-  box(x, 0.06, d, w - 0.104, 0.119, 0.825, ink)
+  // Keep the plinth just inside the case. A rolling item could otherwise
+  // stop under the front lip, out of reach from the aisle.
+  box(x, 0.06, d, w - 0.012, 0.119, back - front - 0.014, ink)
   box(x, 0.465, d, w, 0.711, 0.96, upper ? oak : white)
   box(x, 0.476, back, w - 0.035, 0.647, 0.045, upper ? jade : blue)
   sign(upper ? 'game' : 'cold', x, 0.477, back + 0.029, w - 0.04, 0.623, 0, 1)
