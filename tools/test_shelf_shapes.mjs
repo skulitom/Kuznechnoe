@@ -129,6 +129,32 @@ test('a biscuit hanging over a tilted tray is still the one under the pointer', 
   assert.equal(aimedWare(beside, 0, 0)?.ware.id, 'kurabye')
 })
 
+test('a direct hit skips the covered row but still checks a loose handful around the camera', () => {
+  const room = new T.Group(), shop = stall(room)
+  room.position.x = 320
+  room.updateMatrixWorld()
+  const size = [.1, .1, .1], eye = { x: 320, y: 1, z: 0 }
+  const aim = () => aimedWare(eye, 0, 0)?.ware
+  shop.offer('kurabye', 0, .95, 1, size)
+  let checked = 0
+  shop.offer('korovka', 0, .95, 1.3, size, {
+    bounds: new T.Box3(new T.Vector3(-.1, .9, -1.4), new T.Vector3(.1, 1.1, -1.2)),
+    pick() { checked++; return 1.25 },
+  })
+  assert.equal(aim(), shop.goods[0])
+  assert.equal(checked, 0)
+  // For an eye inside the box the ray exits behind the first hit, but
+  // an individual piece inside that box may be closer.
+  shop.offer('korovka', 0, .95, .5, size, {
+    bounds: new T.Box3(new T.Vector3(-.1, .9, -1.1), new T.Vector3(.1, 1.1, .1)),
+    pick: () => .4,
+  })
+  assert.equal(aim(), shop.goods[2])
+  shop.goods[0].gone = shop.goods[2].gone = true
+  assert.equal(aim(), shop.goods[1])
+  assert.equal(checked, 1)
+})
+
 test('aiming at a handful only checks the triangles of pieces under the pointer', t => {
   const room = new T.Group(), cube = new T.BoxGeometry()
   room.position.x = 250

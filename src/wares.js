@@ -91,7 +91,7 @@ function meet(g, e, v) {
 }
 
 const eye = new T.Vector3(), look = new T.Vector3(), inverse = new T.Matrix4()
-const sight = new T.Ray(eye, look)
+const sight = new T.Ray(eye, look), entry = new T.Vector3()
 // The solid fittings are axis-aligned in the shop's frame. For a ray
 // return the first wall distance, for a segment the fraction travelled.
 function toWall(walls, dx, dy, dz, end = Infinity) {
@@ -145,6 +145,19 @@ export function aimedWare(from, yaw, pitch, slack = .035) {
         if (x * x + y * y + z * z > (g.reach + .25) ** 2) continue
         // Only from the side it faces.
         if (!g.open && x * g.sin + z * g.cos < 0) continue
+        // Once the pointer is on a pack, only a nearer direct hit matters.
+        // Skip the triangles of a covered row. From inside the bounds the
+        // ray gives the exit point, which can be past a closer piece.
+        if (hit && g.pick && g.bounds) {
+          if (!sight.intersectBox(g.bounds, entry)) continue
+          if (eye.distanceToSquared(entry) > (end + .00001) ** 2 && !g.bounds.containsPoint(eye)) continue
+          const at = g.pick(eye, look)
+          if (at <= g.reach && at < end) {
+            end = at
+            hit = g
+          }
+          continue
+        }
         let { near, gap } = meet(g, eye, look)
         if (g.pick && (g.bounds || !gap && near < end)) {
           const at = !g.bounds || sight.intersectsBox(g.bounds) ? g.pick(eye, look) : Infinity
