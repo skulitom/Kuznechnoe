@@ -749,8 +749,9 @@ export function makePhone({ modal, dialog, icon: drawIcon, inspectItem, turnStam
         <div><b>${item.name}</b><small>${item.use}</small></div></div>
         <div class="itemActions">${examineButton(item.id)}</div></div>`
       if (item.wear) {
-        const hat = isHat(item.id), loose = isStarterWear(item.id), same = hat && item.id === wornHat(s, slot())
-        const limited = hat ? s.helmet || same : ['coat', 'hands', 'legs', 'feet'].includes(item.wear) && !canChangeShoes(s)
+        const hat = isHat(item.id), loose = isStarterWear(item.id)
+        const same = hat ? item.id === wornHat(s, slot()) : loose && bag.wears(item.id)
+        const limited = same || (hat ? s.helmet : ['coat', 'hands', 'legs', 'feet'].includes(item.wear) && !canChangeShoes(s))
         const note = !hat ? fieldNote(false, item.id) : s.helmet ? `<small>${tr('Сначала снимите каску.', 'Take off your helmet first.')}</small>` : ''
         return `<div class="item"><div class="entry">${item.art}
           <div><b>${item.name}</b><small>${item.use}</small>${note}</div>

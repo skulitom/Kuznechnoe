@@ -39,6 +39,28 @@ async function handset(t) {
   return { bag, phone, screen, s, close, modal }
 }
 
+test('the spare of a worn piece can be held or dropped but is already equipped', async t => {
+  const { bag, phone, screen } = await handset(t)
+  toggleLanguage()
+  t.after(toggleLanguage)
+  const pieces = ['summerTee', 'starterTrousers', 'trainers', 'starterBoots']
+  for (const id of pieces) assert.ok(bag.takeWear(id, false))
+  phone.open('inventory')
+  let html
+  screen.querySelector('.inventoryBag').insertAdjacentHTML = (_, text) => { html = text }
+  for (const id of pieces) {
+    const tile = element()
+    tile.dataset.item = id
+    screen.oncontextmenu({ preventDefault() {}, target: { closest: () => tile } })
+    const action = html.match(/data-clip="([^"]+)"[^>]*>\s*([^<]+)/)
+    assert.equal(action[1], id)
+    const worn = id !== 'starterBoots'
+    assert.equal(action[0].includes('disabled'), worn)
+    assert.equal(action[2], worn ? 'Already equipped' : 'Equip')
+    assert.ok(html.includes(`data-hold="${id}"`) && html.includes(`data-put="${id}"`))
+  }
+})
+
 test('a refused pickup releases the pocket on an open phone without rebuilding the page', async t => {
   const { bag, phone, screen, modal } = await handset(t)
   for (const page of ['inventory', 'home']) {
