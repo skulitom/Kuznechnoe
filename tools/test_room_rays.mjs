@@ -55,6 +55,30 @@ test('throwing glass and placing an item in the lounge leave the rest of the fla
   assert.ok(faces < 1000, `placing an item gathered ${faces} faces`)
 })
 
+test('a diagonal probe skips off-line stock and only reuses its own path', t => {
+  const scene = new T.Scene()
+  const shelf = new T.InstancedMesh(new T.BoxGeometry(.06, .04, .1), new T.MeshLambertMaterial(), 21 * 21)
+  for (let x = 0; x <= 20; x++) for (let y = 0; y <= 20; y++)
+    shelf.setMatrixAt(x * 21 + y, new T.Matrix4().makeTranslation(x / 10, y / 10, 0))
+  scene.add(shelf)
+  const index = surfaces(scene)
+  index.prepare(Infinity)
+  t.mock.method(performance, 'now', () => 0)
+  t.mock.method(index, 'collect')
+  const { touch } = drawnRooms(index), item = {}
+  const hit = touch(item, -.5, -.5, 0, 1, 1, 0, 3)
+  assert.ok(Math.abs(hit.y + .02) < 1e-5)
+  const reverse = touch(item, 2.4, 2.4, 0, -1, -1, 0, 2)
+  assert.ok(Math.abs(reverse.y - 2.02) < 1e-5)
+  assert.equal(index.collect.mock.callCount(), 1)
+  const faces = index.collect.mock.calls[0].result.count
+  assert.ok(faces <= 21 * 12, `one diagonal gathered ${faces} faces`)
+  // Same enclosing box, opposite diagonal. Both endpoints have to be checked.
+  const other = touch(item, -.5, 2.5, 0, 1, -1, 0, 3)
+  assert.ok(Math.abs(other.x + .02) < 1e-5)
+  assert.equal(index.collect.mock.callCount(), 2)
+})
+
 test('the same throw sees a new shelf and loses it when its room leaves', () => {
   const scene = new T.Scene(), room = new T.Group()
   const shelf = new T.Mesh(new T.BoxGeometry(2, .2, 1), new T.MeshBasicMaterial())

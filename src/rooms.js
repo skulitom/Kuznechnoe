@@ -4,7 +4,24 @@ const stale = 400 // milliseconds before a door may have moved
 const wide = .6 // metres across a column of `columns`
 
 function contains(box, x, y, z) {
-  return x >= box.x0 && x <= box.x1 && y >= box.y0 && y <= box.y1 && z >= box.z0 && z <= box.z1
+  return x >= box.x0 && x <= box.x1 && y >= box.y0 && y <= box.y1 && z >= box.z0 && z <= box.z1 &&
+    (!box.crosses || box.crosses(x, y, z))
+}
+
+// The enclosing box of a diagonal reach can include most of a display.
+// Keep only boxes whose padded projections cross the line in all three
+// planes. Any two points inside this region can share the same faces.
+function corridor(x, y, z, dx, dy, dz, pad) {
+  if (!dx && !dy || !dy && !dz || !dx && !dz) return
+  const ax = Math.abs(dx), ay = Math.abs(dy), az = Math.abs(dz)
+  return (x0, y0, z0, x1 = x0, y1 = y0, z1 = z0) => {
+    // Doubled centre relative to the ray, and doubled half extents.
+    const u = x0 + x1 - 2 * x, v = y0 + y1 - 2 * y, w = z0 + z1 - 2 * z
+    const a = x1 - x0 + 2 * pad, b = y1 - y0 + 2 * pad, c = z1 - z0 + 2 * pad
+    return Math.abs(u * dy - v * dx) <= a * ay + b * ax &&
+      Math.abs(u * dz - w * dx) <= a * az + c * ax &&
+      Math.abs(v * dz - w * dy) <= b * az + c * ay
+  }
 }
 
 // People walk around a shelf, but something thrown should land on it. Look
@@ -26,7 +43,9 @@ export function drawnRooms(surfaces) {
         const pad = far > .75 ? .02 : at?.faces.count > 128 ? .25 : .55
         const x0 = Math.min(x, u) - pad, y0 = Math.min(y, v) - pad, z0 = Math.min(z, w) - pad
         const x1 = Math.max(x, u) + pad, y1 = Math.max(y, v) + pad, z1 = Math.max(z, w) + pad
-        at = { x0, y0, z0, x1, y1, z1, time: now, revision: surfaces.revision, faces: surfaces.collect(x0, y0, z0, x1, y1, z1, true) }
+        const crosses = far > .75 ? corridor(x, y, z, dx, dy, dz, pad) : undefined
+        const faces = surfaces.collect(x0, y0, z0, x1, y1, z1, true, true, null, false, crosses)
+        at = { x0, y0, z0, x1, y1, z1, time: now, revision: surfaces.revision, crosses, faces }
         sets.set(item, at)
       }
       return cast(at.faces, x, y, z, dx, dy, dz, far) ?? null

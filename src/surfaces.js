@@ -329,10 +329,11 @@ export function surfaces(scene, root = scene) {
   // never use a cat, a friend or an apple on a market stall as a step. `moved` hears of every thing
   // with a transform of its own. At street level doors and room interiors already
   // have their own rules. Skip their faces before transforming and copying them.
-  function collect(x0, y0, z0, x1, y1, z1, nets, rocky = true, moved, street = false) {
+  function collect(x0, y0, z0, x1, y1, z1, nets, rocky = true, moved, street = false, crosses) {
     let n = 0
     const c = new Float32Array(9), v = [0, 0, 0]
-    const apart = (a, i) => a[i] > x1 || a[i + 3] < x0 || a[i + 2] > z1 || a[i + 5] < z0 || a[i + 1] > y1 || a[i + 4] < y0
+    const apart = (a, i) => a[i] > x1 || a[i + 3] < x0 || a[i + 2] > z1 || a[i + 5] < z0 || a[i + 1] > y1 || a[i + 4] < y0 ||
+      crosses && !crosses(a[i], a[i + 1], a[i + 2], a[i + 3], a[i + 4], a[i + 5])
     function face(g, i, index, matrix, flip, kind) {
       const { position, normal } = g.attributes
       for (let j = 0; j < 3; j++) {
