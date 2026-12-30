@@ -219,9 +219,14 @@ export function belayPlay({ s, player, ropes = () => null, faces, friends = () =
   // walker keeps them off the edge, see `fits` in walk.js. Nobody walks off while a friend is up on
   // the rock.
   function steer(right, back) {
-    if (s.offer !== 'belay' || hypot(right, back) < .1) return [right, back]
+    const effort = hypot(right, back)
+    if (s.offer !== 'belay' || effort < .1) return [right, back]
     const h = mine(), c = cos(s.yaw), k = sin(s.yaw)
     if (h) {
+      // Test the same length of step even if two controls are held.
+      const scale = max(1, effort)
+      right /= scale
+      back /= scale
       const end = h.top ? h.way.path.lip : h.way.path.end, far = flat(end, { x: s.x + .45 * (c * right + k * back), z: s.z + .45 * (c * back - k * right) })
       if (far < (h.top ? above : below)[1] || far < flat(end, s)) return [.55 * right, .55 * back]
       if (onWall(h.climber)) {

@@ -79,8 +79,13 @@ export function heavyPlay({ s, player, friends = () => [], slot = () => 0, guest
   // Movement keys while something is held: together the log can be carried,
   // slowly. Otherwise a step lets go.
   function steer(right, back) {
-    if (!s.hold || hypot(right, back) < .1) return [right, back]
-    if (s.hold === 'log' && crew('log').length > 1) return [right * .62, back * .62]
+    const effort = hypot(right, back)
+    if (!s.hold || effort < .1) return [right, back]
+    if (s.hold === 'log' && crew('log').length > 1) {
+      // Apply the carrying pace to one step, even on a diagonal.
+      const pace = .62 / max(1, effort)
+      return [right * pace, back * pace]
+    }
     // Leaning on a car, forward is pushing.
     if (s.hold === 'car' && back < 0 && abs(right) < .5) return [0, 0]
     release()

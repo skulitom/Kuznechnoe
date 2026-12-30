@@ -118,6 +118,18 @@ test('a tight rope runs straight from the edge to the waist, and out round what 
   assert.ok(room(path, { ...me, y: 7 }) < room(path, me) && room(path, { ...me, x: 9 }) < 0)
 })
 
+test('a diagonal step or two controls together cannot hurry the friend holding the rope', () => {
+  const { top } = roped()
+  const pace = hypot(...top.belay.steer(0, -1))
+  assert.ok(0 < pace && pace < 1)
+  for (const [x, z] of [[1, -1], [0, -2], [2, -2], [.3, -.4]]) {
+    const [right, back] = top.belay.steer(x, z)
+    assert.ok(abs(hypot(right, back) - pace * min(1, hypot(x, z))) < 1e-9)
+    assert.ok(abs(right * z - back * x) < 1e-9)
+    assert.equal(top.s.offer, 'belay')
+  }
+})
+
 test('one friend holds the rope at the edge, and the other ties in at the foot', () => {
   const { pages: [top, low], run } = party(cliff(), side, foot)
   run(.1)

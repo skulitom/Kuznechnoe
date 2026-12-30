@@ -182,6 +182,14 @@ test('two carry the log to a fire, one alone lifts an end and walks off without 
   b.play.use()
   wait(1)
   assert.ok(a.s.heavy.lift[0] > .5 && a.s.heavy.lift[1] > .5)
+  for (const p of [a, b]) {
+    const pace = hypot(...p.play.steer(0, -1))
+    for (const [x, z] of [[1, -1], [0, -2], [-1.5, 2], [.3, -.4]]) {
+      const [right, back] = p.play.steer(x, z)
+      assert.ok(Math.abs(hypot(right, back) - pace * Math.min(1, hypot(x, z))) < 1e-9)
+      assert.ok(Math.abs(right * z - back * x) < 1e-9)
+    }
+  }
   for (let i = 0; i < 600 && hypot(a.s.heavy.log.x - fires[0].x, a.s.heavy.log.z - fires[0].z) > 1.4; i++) {
     for (const p of [a, b]) {
       const dx = fires[0].x - p.s.x, dz = fires[0].z - p.s.z, d = hypot(dx, dz), [, back] = p.play.steer(0, -1)
