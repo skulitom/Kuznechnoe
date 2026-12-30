@@ -714,6 +714,8 @@ import {
   firSite, firX, firZ, treeVisit, playHouse, climbingFrame, onPlaza,
   bustCentre, bollards, shelter, shelterFloor, opening, island as gardenIsland, islandEdge,
 } from '../src/plazas.js'
+import { coarseIndex } from '../src/cellMeshes.js'
+import { stoneFigure } from '../src/stonemason.js'
 import { bustGeometry } from '../src/graniteBust.js'
 import { roadSigns, zebras } from '../src/roadSigns.js'
 
@@ -4583,6 +4585,19 @@ test('garden access paths remain open between the inferred plot fences', () => {
       const [x, z] = path.point(u, 0)
       assert.deepEqual(player.start(x, z, 0), { x, z })
     }
+})
+
+test('the monument builds the same distant faces in loading turns and keeps the original sculpture', () => {
+  const model = readFileSync('public/geo/stonemason.bin')
+  const bytes = model.buffer.slice(model.byteOffset, model.byteOffset + model.byteLength)
+  const steps = stoneFigure(bytes)
+  let next = steps.next()
+  assert.equal(next.done, false)
+  while (!next.done) next = steps.next()
+  const { geometry, sparse } = next.value
+  assert.equal(geometry.index.array.buffer, bytes)
+  assert.ok(sparse.count > 0 && sparse.count < geometry.index.count / 2)
+  assert.deepEqual(sparse.array, new Uint16Array(coarseIndex(geometry, 0.05)))
 })
 
 test('the monument has three white–blue–white flags and the sculpt has an outward winding', () => {

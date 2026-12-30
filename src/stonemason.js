@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { distantDetail } from './cellMeshes.js'
+import { coarseSteps, distantDetail, preparedDetail } from './cellMeshes.js'
 import { indexedNormals } from './meshNormals.js'
 import {
   centre,
@@ -12,7 +12,11 @@ import {
 } from './novostroyekPlan.js'
 
 const { PI, sin, cos } = Math
-function figure(bytes) {
+const detail = 0.05
+
+// The full carving takes tens of frames to simplify during a walk.
+// Prepare the same short list in turns while the town is loading.
+export function* stoneFigure(bytes) {
   const n = new DataView(bytes).getUint32(0, true)
   const geo = new T.BufferGeometry()
   const pts = new Int16Array(bytes, 4, 3 * n)
@@ -25,7 +29,8 @@ function figure(bytes) {
   geo.setIndex(new T.BufferAttribute(tris, 1))
   geo.setAttribute('color', new T.BufferAttribute(grey, 3, true))
   indexedNormals(geo)
-  return geo
+  const sparse = new T.Uint16BufferAttribute(yield* coarseSteps(geo, detail), 1)
+  return { geometry: geo, sparse }
 }
 
 function granite(assets, season) {
@@ -89,7 +94,8 @@ export function stonemason({ scene, frame, H, rod, assets, statue, season, plant
     // As with the bust on the square, the index of drawn faces has to know that it stays.
     mesh.updateMatrix()
     mesh.matrixAutoUpdate = false
-    if ((geo.index ?? geo.attributes.position).count > 9000) distantDetail(mesh, 0.05)
+    if (geo === statue.geometry) preparedDetail(mesh, detail, statue.sparse)
+    else if ((geo.index ?? geo.attributes.position).count > 9000) distantDetail(mesh, detail)
     scene.add(mesh)
     return mesh
   }
@@ -109,7 +115,7 @@ export function stonemason({ scene, frame, H, rod, assets, statue, season, plant
   base(1.65, 0.145, 1.724, 0.206, 0x8b6457)
   base(1.36, 1.924, 1.406, 1.237, 0xb18d80)
   base(1.405, 0.044, 1.442, 2.221, 0xb99989)
-  carved(figure(statue), cx, level + 2.239, cz, 1.488)
+  carved(statue.geometry, cx, level + 2.239, cz, 1.488)
   // A real opening through the grindstone and a chamfer on both faces.
   const disc = new T.Shape()
   disc.absarc(0, 0, 0.859, 0, 2 * PI, false)

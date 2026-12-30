@@ -8,7 +8,8 @@ import { townEntrance } from './townEntrance.js'
 import { forestPond } from './forestPond.js'
 import { pondPaths } from './forestPondPlan.js'
 import { mastRoad } from './mastRoad.js'
-import { stonemason } from './stonemason.js'
+import { stoneFigure, stonemason } from './stonemason.js'
+import { inTurns } from './frameBudget.js'
 import { localFloor } from './novostroyekPlan.js'
 import { churchApproach } from './churchApproach.js'
 import { wingGround } from './novostroyekWing.js'
@@ -683,7 +684,8 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
   for (let k = 0; k < 14; k++) rand()
   await breathe()
   // On a slow line the statue may still be on its way.
-  const wind = stonemason({ scene, frame, H, rod, assets, statue: await assets.stonemason, season, plants, solid, Batch, apron, surface })
+  const statue = await inTurns(stoneFigure(await assets.stonemason), breathe, 8)
+  const wind = stonemason({ scene, frame, H, rod, assets, statue, season, plants, solid, Batch, apron, surface })
   avenue({ roads: data.roads, lookup: roadLookup, H, plants, rod, frame })
   oldTrees({ scene, assets, plants, season, overcast }, await groves())
   for (const [x, z, w, h, turn, tint, lift] of knollRocks) boulder(x, z, w, h, turn, tint, lift)
