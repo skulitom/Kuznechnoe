@@ -14,6 +14,11 @@ function angler(ice, aspect = 16 / 9) {
     time += dt
     draw(s, { lift: 1, time, release: 9, refusal }, visible, 1, reduced)
     camera.updateMatrixWorld(true)
+    if (!visible) {
+      assert.equal(draw.tackle(), undefined, 'the hidden rod has no line attachment')
+      assert.equal(right.visible, false)
+      return { visible: left.visible }
+    }
     const { palm, rod } = draw.tackle()
     // Observe the peg on the actual spinning mesh, including any shared wrist movement.
     const [x, y, , r] = rod.knob
