@@ -4,7 +4,7 @@ import { foodIds } from '../src/foodPlan.js'
 import { play } from '../src/gameMode.js'
 import { garments, wornGarment } from '../src/garments.js'
 import { carried, pockets } from '../src/items.js'
-import { changeWear, fits, kinds, space } from '../src/lostPlan.js'
+import { changeWear, fits, kinds, roomToDress, space, usedPockets } from '../src/lostPlan.js'
 import { pocket } from '../src/pocket.js'
 import { snowPlay } from '../src/snowPlay.js'
 import { flingTime, askFor, isThing, readThing, writeThing } from '../src/tossPlan.js'
@@ -386,6 +386,53 @@ test('a refused throw shares its stack, and wearing the other copy still needs r
     assert.equal(again.packed(id), 2 - spare, id)
     assert.equal(again.wears(id), !!spare, id)
     assert.equal(kinds(s, again).length, space(again), id)
+  }
+})
+
+test('a returning copy joins its stack when another pickup needs the empty place', () => {
+  for (const [id, found, saved] of [
+    ['cap', 'ushanka', { hat: 'cap', hats: { cap: 1 } }],
+    ['starterJacket', 'jacketAmber', { clothes: { starterJacket: 2 } }],
+    ['starterBoots', 'trainers', { clothes: { starterBoots: 2 } }],
+  ]) for (const spare of [0, 1]) for (const first of ['return', 'pickup']) {
+    const t = walker(saved, { game: 'tuesday' }), { s, bag, toss } = t
+    for (const k of foodIds.slice(0, 40)) if (kinds(s, bag).length < space(bag) - spare) bag.buyFood(k)
+    assert.ok(toss.put(id))
+    const release = toss.reserve(t.pending), item = { k: found }
+    assert.ok(!toss.refuses(item))
+    const free = toss.reserve(item)
+    const replies = [[release, t.pending, true], [free, item, false]]
+    if (first === 'pickup') replies.reverse()
+    for (const [done, piece, returned] of replies) {
+      done()
+      assert.ok(toss.collect(piece, returned))
+    }
+    const again = t.load()
+    assert.ok(again.wears(spare ? id : found))
+    assert.equal(again.packed(id), 2 - spare)
+    assert.equal(again.packed(found), spare)
+    assert.equal(kinds(s, again).length, space(again))
+  }
+})
+
+test('a refused drop goes back under the coat or gaiters without taking a pocket', () => {
+  for (const [id, part, cover, next] of [
+    ['starterJacket', 'top', 'coat', 'teal'], ['summerTee', 'top', 'coat', 'teal'],
+    ['starterTrousers', 'bottom', 'legs', 'jeans'],
+  ]) for (const spare of [0, 1]) {
+    const data = { ...(id === 'summerTee' ? morning : {}), layers: [cover], wearing: [cover] }
+    const t = walker(data, { game: 'tuesday' }), { s, bag, toss } = t
+    for (const k of foodIds.slice(0, 40)) if (kinds(s, bag).length < space(bag) - spare) bag.buyFood(k)
+    const k = toss.put(id), release = toss.reserve(t.pending)
+    assert.equal(usedPockets(s, bag), space(bag))
+    assert.equal(toss.refuses({ k }) === 'bag', !spare)
+    assert.equal(roomToDress(s, bag, part, next), !!spare)
+    release()
+    assert.equal(toss.refuses({ k }) === 'bag', !spare, 'a fresh pickup cannot go under a layer')
+    assert.ok(toss.collect(t.pending, true).equipped)
+    const again = t.load()
+    assert.ok(again.wears(id) && again.layer(cover))
+    assert.equal(kinds(s, again).length, space(again) - spare)
   }
 })
 

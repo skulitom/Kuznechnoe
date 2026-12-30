@@ -100,16 +100,17 @@ export const inPockets = (s, bag, items, gear) => kinds(s, bag, items, gear).fil
 // unless a canvas jacket or gaiters would hide it. A jump while the host
 // answers doesn't take away that space.
 const covers = { top: 'coat', bottom: 'legs' }
-export function bareFor(s, bag, id) {
+export function bareFor(s, bag, id, restore = false) {
   const place = wearPlace(id)
   if (place === 'head') return !s.helmet && !bag.hat
   if (!place) return false
-  return covers[place] ? !bag.layer?.(covers[place]) && !wornGarment(bag, place) : !bag.wornPair(place)
+  return covers[place] ? (restore || !bag.layer?.(covers[place])) && !wornGarment(bag, place) : !bag.wornPair(place)
 }
+const mayReturnToBody = (s, bag, id) => bareFor(s, bag, id, bag.returningWear?.has(id)) && !bag.packed(id)
 // Only one piece can use that spare place, even if two identical hats are
 // lying side by side.
 function reserved(s, bag, place) {
-  return [...bag.incoming?.keys() ?? []].some(k => wearPlace(k) === place && !bag.packed(k) && bareFor(s, bag, k)) &&
+  return [...bag.incoming?.keys() ?? []].some(k => wearPlace(k) === place && mayReturnToBody(s, bag, k)) &&
     inPockets(s, bag, carried(s, bag, false)).length > space(bag)
 }
 export const placeReserved = (s, bag, id) => reserved(s, bag, wearPlace(id))
@@ -122,7 +123,7 @@ export function usedPockets(s, bag, items) {
   if (used <= limit || !bag.incoming?.size) return used
   const places = new Set()
   for (const id of bag.incoming.keys()) {
-    if (bareFor(s, bag, id) && !bag.packed(id)) places.add(wearPlace(id))
+    if (mayReturnToBody(s, bag, id)) places.add(wearPlace(id))
   }
   return Math.max(limit, used - places.size)
 }

@@ -995,18 +995,17 @@ export function tossPlay({ s, player, bag, rooms, basketball, hold, recycled = (
   // different things are picked up before the host answers either request.
   function reserve({ k = 'rockets', n = 1, r, cell }) {
     if (k === 'sparklers' && r) return
-    return bag.reserve(isLooseWear(k) ? cell?.id ?? bag.ownWear(k) : k, isFood(k) ? r : n)
+    if (isLooseWear(k)) return bag.reserve(cell?.id ?? bag.ownWear(k), n, cell?.worn)
+    return bag.reserve(k, isFood(k) ? r : n)
   }
   function refuses({ k = 'rockets', n = 1, r }) {
     if (isLooseWear(k)) {
       const id = bag.ownWear(k)
-      if (bareFor(s, bag, id)) {
-        if (bag.packed(id)) return false
-        // An earlier request can reserve the body instead of a pocket.
-        // Even mid-jump it isn't a stack that a second pickup can join.
-        if (placeReserved(s, bag, id)) return 'bag'
-        if (isHat(id) || canChangeShoes(s)) return false
-      }
+      if (bag.packed(id)) return false
+      // Even mid-jump or under a coat, a piece returning to the body
+      // isn't a stack that a second pickup can join.
+      if (placeReserved(s, bag, id)) return 'bag'
+      if ((isHat(id) || canChangeShoes(s)) && bareFor(s, bag, id)) return false
       return !fits(id) && 'bag'
     }
     // One of each on a stick at a time.
@@ -1029,10 +1028,11 @@ export function tossPlay({ s, player, bag, rooms, basketball, hold, recycled = (
   function receive(thing, returned, required) {
     const { k = 'rockets', n = 1, r, dial, t = 0, age = 0 } = thing
     if (isLooseWear(k)) {
-      // A bare head is a spare place when the last pocket is full, and so
-      // are bare hands or feet.
+      // A returning piece normally goes back on. If another pickup
+      // needs that place and this copy fits its stack, let it join it.
       const cell = returned && thing.cell, id = cell?.id ?? bag.ownWear(k)
-      const equipped = bareFor(s, bag, id) && (returned && (!cell || cell.worn) || !fits(id))
+      const putBack = returned && (!cell || cell.worn) && !placeReserved(s, bag, id)
+      const equipped = bareFor(s, bag, id, cell?.worn) && (putBack || !fits(id))
       if (bag.takeWear(id, equipped, required, cell) === false) return false
       if (!returned) sound('grasp', s)
       return { item: equipped ? null : id, equipped, gained: { [id]: 1 } }

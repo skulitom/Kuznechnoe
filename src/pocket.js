@@ -881,14 +881,21 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   const lastForDeck = id => installing.has(id) && portions(id) <= 1
   // Room for a guest's purchase or refund until the host replies. These
   // are not possessions yet and never belong in a save or on a shortcut.
-  const incoming = new Map()
-  function reserve(id, n = 1) {
-    incoming.set(id, (incoming.get(id) ?? 0) + n)
+  const incoming = new Map(), returningWear = new Map()
+  function reserve(id, n = 1, worn = false) {
+    // A refused drop can go back under a coat. A fresh pickup of the
+    // very same piece has no such claim, even while both are in flight.
+    function adjust(counts, by) {
+      const total = (counts.get(id) ?? 0) + by
+      if (total) counts.set(id, total)
+      else counts.delete(id)
+    }
+    adjust(incoming, n)
+    if (worn) adjust(returningWear, n)
     return () => {
       if (!n) return
-      const rest = incoming.get(id) - n
-      if (rest) incoming.set(id, rest)
-      else incoming.delete(id)
+      adjust(incoming, -n)
+      if (worn) adjust(returningWear, -n)
       n = 0
     }
   }
@@ -2726,7 +2733,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       return !!crackers[id] && changeStock(id, -1, required)
     },
     // Food is counted in bites and sips, so an open bottle stays open.
-    incoming, reserve, installing, lastForDeck,
+    incoming, reserve, returningWear, installing, lastForDeck,
     foods,
     // Empty bottles, tins and wrappers, the latest first.
     rests,
