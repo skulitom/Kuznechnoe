@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { frameBudget, slowStep } from './frameBudget.js'
+import { forgetLostUploads } from './rendererCleanup.js'
 import { quickSheets } from './sheetUpload.js'
 import { skipHidden, skipStill } from './stillScene.js'
 
@@ -25,6 +26,7 @@ export function worldContext(canvas) {
 
 export function worldRenderer(canvas, resolution = 1) {
   const renderer = new T.WebGLRenderer({ canvas, context: canvas.getContext('webgl2') })
+  forgetLostUploads(renderer)
   // Reading the error logs of two hundred programs back from the graphics card holds up the
   // first frame. The site test asks for them, so a broken shader still fails before release.
   renderer.debug.checkShaderErrors = !import.meta.env?.PROD || !!window.checkShaders
