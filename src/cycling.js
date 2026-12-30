@@ -131,9 +131,15 @@ export function cyclePlay({ s, player, friends = () => [], slot = () => 0, indoo
   // the other side of a rail. In a tight gap put both feet straight down.
   function beside(p, pickup) {
     const others = friends()
-    const blocked = (x, z, y) => player.start(x, z, 0, false, true).error || path.stops(x, z, y)
-    const safe = (x, z, from) => abs(path.level(x, z) - from.level) <= .24 &&
-      !blocked(x, z, from.level) && !blocked((from.x + x) / 2, (from.z + z) / 2, from.level)
+    function safe(x, z, from) {
+      if (abs(path.level(x, z) - from.level) > .24 || player.start(x, z, 0, false, true).error) return false
+      // An end post can fit between the bike and the midpoint of the step.
+      const dx = x - from.x, dz = z - from.z, n = Math.ceil(hypot(dx, dz) / .025)
+      for (let i = 1; i <= n; i++) {
+        if (path.stops(from.x + dx * i / n, from.z + dz * i / n, from.level)) return false
+      }
+      return true
+    }
     const clear = (x, z) => !others.some(q => hypot(q.x - x, q.z - z) < .6 ||
       q.told && hypot(q.told.x - x, q.told.z - z) < .6)
     const exit = (x, z) => ({ x, z, yaw: atan2(x - p.x, z - p.z), pitch: .75 })

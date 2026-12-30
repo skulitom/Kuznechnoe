@@ -87,6 +87,27 @@ test('the host can park a guest’s bike when rounding puts one wheel just insid
   assert.equal(host.left(0), parked)
 })
 
+test('a dismount cannot step through the end of either footbridge or stair rails', () => {
+  const s = { mode: 'walk', season: 1, stairStep: 0, pitch: .5 }
+  const player = walker(town, s, true, floor, H, handrails)
+  const play = cyclePlay({ s, player })
+  for (const [x, z, yaw] of [
+    [1284.54857, 2.52147, -2.21625],
+    [278.49729, -105.78509, -1.59366], // The end of the handrail fits between the hub and the midpoint.
+  ]) {
+    Object.assign(s, { x, z, yaw })
+    play.visible[0] = true
+    assert.ok(play.match(JSON.stringify([[0, x, z, yaw]])))
+    assert.ok(play.mount(0, true))
+    assert.ok(play.park())
+    assert.equal(play.target()?.id, 0)
+    const y = player.bike.level(x, z)
+    for (let i = 1; i <= 44; i++) {
+      assert.ok(!player.bike.stops(x + (s.x - x) * i / 44, z + (s.z - z) * i / 44, y))
+    }
+  }
+})
+
 test('pedalling into a flight of steps switches to pushing and a bike parked on a tread can continue', () => {
   const f = stairways[0], start = f.length - .5
   crossing(f.point(start, 0), f.point(f.top - 1, 0), false, start - f.top - .35)
