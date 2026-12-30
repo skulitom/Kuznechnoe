@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { PerspectiveCamera, Scene, Vector3 } from 'three'
+import { Box3, PerspectiveCamera, Scene, Vector3 } from 'three'
 import { freightTraffic, placeTrain } from '../src/freight.js'
 import { atmosphere, outdoorMaterials } from '../src/atmosphere.js'
 import { sceneOutput } from '../src/sceneOutput.js'
@@ -138,6 +138,55 @@ test('a single freight rolls past, disappears offstage and returns engine first'
   assert.ok(!group.visible && back.visible)
   assert.ok(back.children[0].position.z < back.children[1].position.z)
   assert.ok(back.children[1].name.startsWith('Empty'))
+})
+
+test('the train keeps running behind a hill without repainting a distant street', () => {
+  const { train, run, scene } = fixture()
+  const p = run(walk, 1), eye = observer(1200, 310)
+  eye.lookAt(p.x, 12, p.z)
+  const land = {
+    revision: 1,
+    hidden(box, car) {
+      car.updateMatrixWorld(true)
+      assert.ok(box.containsBox(new Box3().setFromObject(car)))
+      return true
+    },
+  }
+  train.draw(eye)
+  const group = scene.children.find(o => o.visible)
+  assert.equal(train.nearby(), false)
+  train.hide(land)
+  assert.equal(group.visible, false)
+  land.hidden = () => true
+  assert.equal(train.step(walk, .05), false)
+  assert.ok(train.status().head > p.head)
+  land.revision = 0
+  assert.equal(train.step(walk, .05), true, 'no hill answers available')
+  land.revision++
+  train.draw(eye)
+  assert.equal(group.visible, true)
+  assert.equal(train.step(walk, .05), true, 'a reflection may still see it')
+  const close = observer(walk.x, walk.z)
+  close.lookAt(p.x, 12, p.z)
+  train.draw(close)
+  train.hide(land)
+  assert.equal(train.nearby(), true)
+  assert.equal(group.visible, true)
+  assert.equal(train.step(walk, .05), true, 'the crossing keeps its cadence')
+  train.draw(eye)
+  land.hidden = (box, car) => car !== group.children.at(-1)
+  train.hide(land)
+  assert.equal(group.visible, true, 'the rear wagon is still in view')
+  land.hidden = () => true
+  assert.equal(train.step(walk, .05), true, 'clear the last visible wagon')
+  train.draw(eye)
+  train.hide(land)
+  assert.equal(train.step(walk, .05), false)
+  land.hidden = (box, car) => car !== group.children[0]
+  assert.equal(train.step(walk, .05), true, 'a single vehicle coming into view restarts painting')
+  train.draw(eye)
+  train.hide(land)
+  assert.equal(group.visible, true)
 })
 
 test('the train keeps running behind the observer without forcing a repaint', () => {

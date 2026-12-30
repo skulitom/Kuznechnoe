@@ -1,4 +1,4 @@
-import { Frustum, Group, InstancedMesh, MathUtils, Matrix4, Mesh, Quaternion, Sphere, Vector3 } from 'three'
+import { Box3, Frustum, Group, InstancedMesh, MathUtils, Matrix4, Mesh, Quaternion, Sphere, Vector3 } from 'three'
 import { story } from './gameMode.js'
 import { gravelDeparture as departure, morningCollection as ordinaryFrom } from './storyClock.js'
 import { throughTrainModel, freightLength, metalwork, trainPaint } from './throughTrainModel.js'
@@ -105,7 +105,8 @@ export function freightTraffic(scene, { route, crossing, entrances }, prepare, c
   const clip = new Matrix4(), view = new Frustum(), bounds = new Sphere(new Vector3(), freightLength / 2 + 6)
   const roadBounds = new Sphere(route.sample(route.crossing, new Vector3()), 33)
   const beamBounds = new Sphere(new Vector3(), 47)
-  let camera
+  const carBounds = new Box3()
+  let camera, cover
   let active, direction, head, speed, untilFront, sinceRear, service
   let seconds = 0, layover = 0, audible = false, nextCheck = 0
 
@@ -275,7 +276,11 @@ export function freightTraffic(scene, { route, crossing, entrances }, prepare, c
     if (aspectChanged && entrances.signals.some(signal => view.intersectsSphere(signal.bounds))) return true
     if (!speed || nose.distanceToSquared(camera.position) > 1460 ** 2) return false
     route.sample(head - direction * freightLength / 2, bounds.center)
-    if (view.intersectsSphere(bounds)) return true
+    if (view.intersectsSphere(bounds)) {
+      // Only skip when the *last* picture also hid the train. A visible
+      // tail disappearing behind a hill still needs one final repaint.
+      return !cover?.revision || nearby() || !hidden(cover)
+    }
     // The headlight can be visible on the track before the cab enters view.
     if (climate?.dusk.value > .08 && nose.distanceToSquared(camera.position) < 215 ** 2) {
       route.sample(head + direction * 40, beamBounds.center)
@@ -333,7 +338,34 @@ export function freightTraffic(scene, { route, crossing, entrances }, prepare, c
     return service
   }
 
+  // The long sphere can cover half a street. Centre each box between
+  // the bogies as in placeTrain, with room beyond the couplers and
+  // two metres above the highest part of the cab on a grade.
+  function hidden(land) {
+    let tip = head
+    for (const car of active.cars) {
+      const { length, bogies } = car.userData
+      const centre = tip - direction * length / 2, pivot = bogies[1].position.x
+      route.sample(centre - pivot, rear)
+      route.sample(centre + pivot, front)
+      rear.lerp(front, .5)
+      const r = length / 2 + 3
+      carBounds.min.set(rear.x - r, rear.y - 7, rear.z - r)
+      carBounds.max.set(rear.x + r, rear.y + 7, rear.z + r)
+      if (view.intersectsBox(carBounds) && !land.hidden(carBounds, car)) return false
+      tip -= direction * length
+    }
+    return true
+  }
+  function hide(land) {
+    if (active?.group.visible && land.revision && !nearby() && hidden(land)) {
+      active.group.visible = false
+      cover = land
+    }
+  }
+
   function draw(lens) {
+    cover = null
     if (climate) climate.fires.value.elements[11] = 0
     if (!direction) return
     camera = lens
@@ -380,5 +412,5 @@ export function freightTraffic(scene, { route, crossing, entrances }, prepare, c
   function perch(slot) {
     if (service) return wagonPlace(route, head, direction, slot)
   }
-  return { step, draw, blocked, status, nearby, perch, prepare: samples }
+  return { step, draw, hide, blocked, status, nearby, perch, prepare: samples }
 }

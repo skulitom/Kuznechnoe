@@ -931,7 +931,8 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     thread.visible = !!at && at.foot
     reeds(breeze.value, camera.position.x, camera.position.z)
     lilies(camera.position.x, camera.position.z)
-    lake.tick(time, state, software ? lakeAt : null, frames?.slow || sizing.slow)
+    const slow = frames?.slow || sizing.slow
+    lake.tick(time, state, software ? lakeAt : null, slow)
     // The sun still sees the full shadow frustum, even on a misty day.
     limitHaze(camera, mode === 'walk' && !(renderer.shadowMap.enabled && renderer.shadowMap.needsUpdate) ? climate.air.value.x : 0)
     const flat = updateStairs.furnish.at
@@ -941,6 +942,8 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     const shop = !firstTurn && !at && salesFloor && solidPanel(salesFloor.walls) && solidPanel(salesFloor.tiles)
     limitRidges(mode === 'walk' ? camera.position : null, pixels.height, camera.projectionMatrix.elements[5],
       inside ? camera : null, shop ? camera : null)
+    // A sky-only reflection has no second view of the tracks.
+    if (slow && mode === 'walk' && !at) freight?.hide?.(limitRidges.land)
     // The mirror lacked the same.
     if (queue.news) {
       queue.news = false
