@@ -93,6 +93,27 @@ test('map culling keeps crossing roads, enclosing areas and the edges of wide st
   assert.ok(!visibleLines(11, 9, 20, 15)(road))
 })
 
+test('a pause can reuse one still picture until a step, turn or resize', () => {
+  const picture = walkPicture()
+  const walk = { mode: 'walk', x: 1, z: 2, yaw: 3, pitch: 0, fov: 56 }
+  picture.cover()
+  assert.ok(!picture.uncover(walk))
+  picture.drawn(walk)
+  picture.cover()
+  assert.ok(picture.uncover(walk))
+  assert.ok(!picture.uncover(walk))
+  for (const change of [{ z: 2.02 }, { yaw: 3.01 }, { fov: 75 }, { crouch: .2 }, { target: true }]) {
+    picture.drawn(walk)
+    picture.cover()
+    assert.ok(!picture.uncover({ ...walk, ...change }))
+    assert.ok(!picture.uncover(walk))
+  }
+  picture.drawn(walk)
+  picture.clear()
+  picture.cover()
+  assert.ok(!picture.uncover(walk), 'changing resolution clears the canvas even while paused')
+})
+
 test('only the same walk can show its previous picture for one frame on return', () => {
   const picture = walkPicture()
   const walk = { mode: 'walk', x: 12, z: 6, yaw: 1, fov: 75 }

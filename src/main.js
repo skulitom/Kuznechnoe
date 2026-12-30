@@ -877,6 +877,7 @@ function settingsPage() {
       }
     },
     resize(scale) {
+      picture.clear()
       world?.resize(scale)
       dirty = true
     },
@@ -1761,6 +1762,7 @@ function startWalk({ place, position, capture = true } = {}) {
 }
 // A solo walk stays in memory under the title screen. Only changing games
 // or choosing another save needs to load the town again.
+const picture = walkPicture()
 let pauseMenu, remember
 function openMainMenu() {
   if (pauseMenu || modal.open || el('loading') || turningDay) return
@@ -1785,6 +1787,9 @@ function openMainMenu() {
     discard: discardStory,
     begin() {
       pauseMenu = null
+      // Let the first input share the next view instead of queuing a
+      // stationary redraw on the very frame the menu comes down.
+      if (s.mode === 'walk') picture.cover()
       if (visitedSettings) freezes.resumeFromSettings()
       ambience.pause(false)
       dirty = true
@@ -5796,7 +5801,6 @@ async function start(resumeView, intent, lobby) {
   })
   if (resumeView?.mode === 'aerial') Object.assign(s, resumeView)
   const preview = previewWalker({ s, bag, slot: mySlot, reduced })
-  const picture = walkPicture()
   let back
   const townData = loadData('geo/town.json', 'json').then(eastMap).then(town => {
     if (!startupFailed && !resumeView && openMapFirst(location.hash, story(), lastPlace(), hadGroup())) {

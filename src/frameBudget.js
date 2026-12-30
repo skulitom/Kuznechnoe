@@ -87,7 +87,7 @@ export function stepwise(make, at, reach = 60) {
   return Object.assign(all, { at, reach, ahead })
 }
 
-// While the map covers a walk, the browser still has its last picture.
+// While the map or pause menu covers a walk, the browser keeps its last picture.
 // Give that picture one paint on return, without copying the WebGL buffer.
 export function walkPicture() {
   const fields = ['x', 'z', 'yaw', 'pitch', 'fov', 'sunUpper', 'stairStep', 'seat', 'crouch', 'flashlight', 'lightGrade', 'season', 'weather', 'timeOfDay']
@@ -98,11 +98,11 @@ export function walkPicture() {
   function clear() {
     ready = covered = false
   }
+  function cover() {
+    covered = ready
+  }
   function drawn(s, overWalk) {
-    if (s.mode === 'map' && overWalk) {
-      covered = ready
-      return
-    }
+    if (s.mode === 'map' && overWalk) return cover()
     clear()
     if (!settled(s)) return
     for (const key of fields) last[key] = s[key]
@@ -113,7 +113,7 @@ export function walkPicture() {
     covered = false
     return settled(s) && fields.every(key => last[key] === s[key])
   }
-  return { drawn, uncover, clear }
+  return { drawn, cover, uncover, clear }
 }
 
 // A longer interval can be a suspended tab, even in the middle of a turn.
