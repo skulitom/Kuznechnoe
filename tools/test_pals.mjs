@@ -52,8 +52,13 @@ test('there is one backpack, one whistle and one thermos for each player', () =>
     s.yaw = Math.PI
     assert.equal(finds.target(), undefined)
     s.yaw = 0
-    if (it.id === 'backpack') bag.takePack()
-    else bag.buyFood(it.id)
+    if (it.id === 'backpack') {
+      const release = bag.reserve(it.id)
+      assert.equal(finds.target(), undefined, 'already reaching for a backpack')
+      release()
+      assert.equal(finds.target()?.id, it.id)
+      bag.takePack()
+    } else bag.buyFood(it.id)
     assert.equal(finds.target(), undefined, `one ${it.id} is enough`)
   }
   Object.assign(s, { x: second.x, z: second.z + 1.2, pitch: Math.atan2(1.5, 1.2) })

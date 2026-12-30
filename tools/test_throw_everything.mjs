@@ -126,6 +126,24 @@ test('a backpack goes on the back at once, and what does not fit any more stays'
   assert.equal(toss.refuses({ k: 'backpack' }), 'hand')
 })
 
+test('the campfire and desk cannot replace gear before the host answers a pickup', () => {
+  for (const k of ['backpack', 'token']) {
+    for (const accepted of [true, false]) {
+      const { toss, bag, load } = walker({}, { game: 'tuesday', slot: 1 })
+      if (k === 'token') assert.ok(deliver(bag))
+      const take = () => k === 'token' ? bag.takeToken() : bag.takePack()
+      assert.equal(toss.refuses({ k }), false)
+      const release = toss.reserve({ k })
+      assert.equal(take(), false)
+      assert.equal(bag.owned(k), 0)
+      release()
+      assert.ok(accepted ? toss.collect({ k }) : take())
+      assert.equal(bag.owned(k), 1)
+      assert.equal(load().owned(k), 1)
+    }
+  }
+})
+
 test('a backpack only goes into a bin that is wide enough', () => {
   for (const [r, inside] of [[.2, false], [.6, true]]) {
     const t = walker({ pack: true }, { rims: [{ i: 0, x: 0, y: .6, z: -1.3, r, deep: .4, wide: r }] })

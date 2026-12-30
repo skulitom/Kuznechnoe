@@ -199,6 +199,8 @@ export function houseAction(s, eye, taken = []) {
   const offer = (act, n, o) => { if (!best || o < best.off) best = { act, n, off: o } }
   knobs.forEach(p => { const { away, off: o } = off(s, eye, p); if (away < 1.8 && o < 0.26) offer(s[keys[p.n].open] ? 'dark' : 'light', p.n, o) })
   const mine = heldHelmet(s)
+  // Keep the place for a helmet being picked up or returned by the host.
+  if (!mine && s.helmetPending) return best
   pegs.forEach((p, i) => {
     const n = i + 1, { away, off: o } = off(s, eye, p)
     if (away < 1.9 && o < 0.3 && (mine === n || !taken.includes(n))) offer(mine ? 'doff' : 'don', mine || n, o)
@@ -206,7 +208,7 @@ export function houseAction(s, eye, taken = []) {
   return best
 }
 export function useHouse(s, { act, n }) {
-  if (act === 'don' && !heldHelmet(s) && readHelmet(n)) s.helmet = n
+  if (act === 'don' && !s.helmetPending && !heldHelmet(s) && readHelmet(n)) s.helmet = n
   else if (act === 'doff' && heldHelmet(s) === n) {
     delete s.helmet
     delete s.packedHelmet

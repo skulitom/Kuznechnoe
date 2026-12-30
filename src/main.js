@@ -627,7 +627,8 @@ const s = { ...pose(home()), ...loadPreferences(), get shoes() { return story() 
   get bottom() { return bag.bottom },
   get sheltered() { return !player?.onRoof && indoors(this.x, this.z) },
   get hasToken() { return bag.hasToken },
-  get tokenOut() { return bag.tokenOut },
+  get tokenOut() { return bag.tokenOut || bag.incoming.has('token') },
+  get helmetPending() { return bag.incoming.has('helmet') },
   // The pegs of helmets that lie about stay empty as well.
   get looseHelmets() {
     const list = []
@@ -3970,9 +3971,9 @@ function writeNotebook(by) {
 }
 function takeFind({ id, day }, origin) {
   if (isRare(id) ? !meals.hasRoom(id) : id !== 'backpack' && !fits(s, bag, id)) return refuse()
+  if (id === 'backpack' && !bag.takePack()) return
   ambience.forage('toss', s)
   if (id === 'backpack') {
-    bag.takePack()
     s.pack = true
     return belt.show(2400)
   }

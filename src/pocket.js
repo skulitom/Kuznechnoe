@@ -2406,7 +2406,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     },
     get hasToken() { return hasToken },
     takeToken() {
-      if (!story() || hasToken || tokenOut || claimStage() !== 'sent') return false
+      if (!story() || hasToken || tokenOut || incoming.has('token') || claimStage() !== 'sent') return false
       hasToken = true
       save()
       return true
@@ -2806,7 +2806,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     get hasPack() { return pack },
     get pack() { return pack && !packedBag },
     takePack() {
-      if (pack) return false
+      if (pack || incoming.has('backpack')) return false
       pack = true
       save()
       return true

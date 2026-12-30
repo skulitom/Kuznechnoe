@@ -168,6 +168,19 @@ test('helmets hang on the right of the main hall, one for each head', () => {
   for (const n of [0, -1, 1.5, '1', null, helmets.length + 1]) assert.equal(readHelmet(n), undefined)
 })
 
+test('a pending helmet pickup blocks the peg and a tap on an old offer until the reply', () => {
+  const spot = helmets[0].spot, s = looking(spot[0], 4.4, spot)
+  const take = houseAction(s, eye)
+  assert.equal(take.act, 'don')
+  s.helmetPending = true
+  assert.notEqual(houseAction(s, eye)?.act, 'don')
+  useHouse(s, take)
+  assert.equal(s.helmet, undefined)
+  s.helmetPending = false
+  useHouse(s, houseAction(s, eye))
+  assert.equal(s.helmet, take.n)
+})
+
 test('a packed helmet leaves its peg empty and can be worn again or hung straight back up', () => {
   const spot = helmets[1].spot, friend = looking(spot[0], 4.4, spot)
   const { s, p } = visit(spot[0], 4.4, friend)
