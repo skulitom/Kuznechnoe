@@ -80,6 +80,40 @@ test('the opening view stands on the measured road without an extra step or came
   assert.equal(feet(), 0)
 })
 
+test('following a walk link on a live frame settles on the ground without replaying a step', () => {
+  const { s, p, feet, go } = yard([box(20, 0, 0, 6, .078, 4)], [])
+  for (const dt of [1 / 60, .05, 1 / 120]) {
+    p.reset()
+    Object.assign(s, { x: 20, z: 1, jump: 0, arms: 1 })
+    p.step(dt, 0, 0, false)
+    near(feet(), .078, 1e-6)
+    assert.equal(s.bob, 0)
+    assert.equal(p.step(1 / 60, 0, 0, false), false, 'no camera motion to draw')
+  }
+  // Walking across the same kerb must still ease the view up.
+  p.reset()
+  Object.assign(s, { x: 20, z: 2.5 })
+  p.step(1 / 60, 0, 0, false)
+  go(.6, 0, -1, () => feet() > .05)
+  near(feet(), .078, 1e-6)
+  assert.ok(s.bob < -.01, 'smoothing on the actual step')
+})
+
+test('landing on another pavement after a step starts with a fresh footing', () => {
+  const { s, p, feet, go } = yard([box(20, 0, 0, 6, .31, 4), box(30, 0, 0, 6, .19, 4)], [])
+  p.reset()
+  Object.assign(s, { x: 20, z: 2.5 })
+  p.step(1 / 60, 0, 0, false)
+  go(.6, 0, -1, () => feet() > .05)
+  near(feet(), .31, 1e-6)
+  assert.ok(s.bob < -.1)
+  p.reset()
+  Object.assign(s, { x: 30, z: 1 })
+  p.step(1 / 120, 0, 0, false)
+  near(feet(), .19, 1e-6)
+  assert.equal(s.bob, 0)
+})
+
 test('things put down by hand rest on the same paving as the walker', () => {
   const { p, put, feet } = yard([box(20, 0, 0, 6, .08, 4)], [])
   put(20, 0)
