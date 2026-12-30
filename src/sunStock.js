@@ -323,9 +323,6 @@ export function fitCounter(parts, sign, glass, upper, shop) {
     toy(parts, shop, 'pyramid', 3.47, 1.103, center + 0.168)
     // The divider at x matches the pickup target in sunAction.
     const { x, d, pack } = rocketStand
-    // A direct hit on the toys wins over the wide till prompt. The trays
-    // themselves still stop the ray before it reaches the toys behind them.
-    shop.wall(crackerStand.x, 1.24, crackerStand.d, .896, .3, .30)
     shop.wall(x, 1.30, d, .896, .57, .31)
     for (const side of [-1, 1]) {
       const u = x + side * .224
@@ -348,9 +345,12 @@ export function fitCounter(parts, sign, glass, upper, shop) {
       cylinder(u + .014, h - .124, row - .006, .0021, .054, 0x286148, -.25, .55)
       sparkler(parts, x + .224 + (i - 2.5) * .055, d + (i % 2 ? .044 : -.044), .09 + .016 * (i % 3), (2.5 - i) * .034)
     }
+    // The trucks and rings show through the glass below these trays.
+    // Only a direct hit on a tray or its contents belongs to the till.
+    const crackers = parts.mark()
     firecrackers(parts, sign)
-    // At the end of the counter the trucks and rings show past the
-    // poppers. Only their actual tray and paper tubes block a toy sale.
+    shop.offer(null, crackerStand.x, 1.103, crackerStand.d, [.896, .37, .31],
+      { open: true, ...parts.pickShape(parts.since(crackers), true) })
     const before = parts.mark()
     partyPoppers(parts, sign)
     shop.offer(null, popperStand.x, 1.10, popperStand.d, [.434, .38, .31],

@@ -145,6 +145,10 @@ test('aiming through gaps in the upper Solnyshko toys selects the truck color or
   assert.equal(buy([2.94064, 1.77, -4.10719], [2.96807, .94183, -5.43452]), 'truck-purple')
   assert.equal(buy([2.73394, 1.1, -.63045], [4.02593, 1.01085, -1.01767]), 'pyramid')
   assert.equal(buy([3.00479, 1.77, -3.95849], [3.47219, 1.2611, -5.46725]), 'pyramid')
+  // Just below the firecracker tray the cab is visible through the glass.
+  const from = [3.298756, 1.77, -4.308572]
+  assert.equal(buy(from, [3.5257, .897225, -5.152791]), 'truck-purple')
+  assert.equal(buy(from, [3.5257, 1.18, -5.11]), undefined)
   // A direct hit on the poppers still leaves the till action in charge.
   assert.equal(buy([3.198, 1.1, -4.07], [3.198, 1.18, -5.11]), undefined)
 })
