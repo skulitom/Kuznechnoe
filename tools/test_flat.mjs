@@ -9,7 +9,7 @@ import { neighbourhoodCats } from '../src/cats.js'
 import { pocket } from '../src/pocket.js'
 import { elevations } from '../src/frontage.js'
 import {
-  stairBay, stairDoor, stairEntry, stairLocal, stairPoint, inStairs, rise as stairRise,
+  stairBay, stairBlocked, stairDoor, stairEntry, stairLocal, stairPoint, inStairs, rise as stairRise,
   apartmentDoor, flatRoom, halfWidth, stairCeiling, yardOpening, gableOpening,
 } from '../src/stairPlan.js'
 import { flatStep, flatDepth, flatBlocked, furniture, rooms, yardWindows, cactusWindow, casements, screen, wallScreen } from '../src/flatPlan.js'
@@ -594,6 +594,23 @@ test('the balcony sash can swing away from a walker beside the plant', () => {
     assert.deepEqual([s.x, s.z], [x, z])
     for (let i = 0; i < 60; i++) advanceWindows(s, .02, false)
     assert.equal(s.windows.balcony.swing, 0)
+  }
+})
+
+test('a remote turn cannot swing the sash across a walker between two clear angles', () => {
+  for (const [name, u, d, reduced] of [['kitchen', 1.36, -4.99, true], ['balcony', 4.323333, 7.52, false]]) {
+    const [x, z] = stairPoint(halfWidth + u, -flatDepth - d)
+    for (const open of [false, true]) {
+      const sash = { open, swing: +!open }
+      const s = { x, z, stairStep: flatStep, windows: { [name]: sash } }
+      assert.ok(!stairBlocked(x, z, s))
+      for (let i = 0; i < 40; i++) advanceWindows(s, .05, reduced)
+      assert.notEqual(sash.swing, +open, name)
+      assert.ok(!sashBlocked(u, d, s))
+      s.x = 0
+      advanceWindows(s, 2, reduced)
+      assert.equal(sash.swing, +open, name)
+    }
   }
 })
 

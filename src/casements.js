@@ -2,12 +2,15 @@ import { casements, flatDepth, flatStep, windowSpans } from './flatPlan.js'
 import { drapeCovers } from './drapes.js'
 import { flatRoom, halfWidth, rise as stairRise, stairBay, stairLocal, stairPoint } from './stairPlan.js'
 import { clearance, progress, sashAngle, sashClearance, walkerRadius } from './windowSash.js'
+import { friendInWay } from './swingDoor.js'
 export { handleTurn, sashAngle, sashBlocked, veilDrawn } from './windowSash.js'
 
 const { abs, cos, max, min, sin } = Math
-function flatPosition(s) {
-  if (s.stairStep !== flatStep || !flatRoom(s.x, s.z)) return
-  const [u, w] = stairLocal(s.x, s.z)
+const floor = stairBay.sill + flatStep * stairRise
+const flatPosition = s => s.stairStep === flatStep && flatCoords(s.x, s.z)
+function flatCoords(x, z) {
+  if (!flatRoom(x, z)) return
+  const [u, w] = stairLocal(x, z)
   return [u - halfWidth, -w - flatDepth]
 }
 
@@ -16,7 +19,7 @@ export function throughWindow(x, y, z, s) {
   if (!s.windows) return false
   const p = stairLocal(x, z)
   if (!p) return false
-  const a = p[0] - halfWidth, b = -p[1] - flatDepth, h = y - stairBay.sill - flatStep * stairRise
+  const a = p[0] - halfWidth, b = -p[1] - flatDepth, h = y - floor
   for (const name in s.windows) {
     if (!casements[name] || progress(s, name) < 0.7) continue
     const { hinge, along, into, width, low, high } = casements[name], dx = a - hinge[0], dd = b - hinge[1]
@@ -52,19 +55,23 @@ export function windowAction(s) {
   return name && (s.windows?.[name]?.open ? 'closeWindow' : 'openWindow')
 }
 
+function inSwing(casement, start, target, x, d) {
+  // The closest approach is when the sash points at us or at one end
+  // of its travel. A sash swinging away needs no extra room to close.
+  const { hinge, along, into } = casement
+  const dx = x - hinge[0], dd = d - hinge[1]
+  const toward = Math.atan2(dx * into[0] + dd * into[1], dx * along[0] + dd * along[1])
+  const nearest = max(min(start, target), min(max(start, target), toward))
+  return clearance(casement, nearest, x, d) < sashClearance
+}
+
 // No step is needed if the sash misses us. If it would hit us and there
 // is no clear step, leave the window as it was.
 function stepAside(s, name, target, free) {
   const casement = casements[name], [x, d] = flatPosition(s)
-  const start = sashAngle(s, name)
-  // The closest approach is when the sash points at us or at one end
-  // of its travel. A sash swinging away needs no extra room to close.
-  const { hinge, width, along, into } = casement
-  const dx = x - hinge[0], dd = d - hinge[1]
-  const toward = Math.atan2(dx * into[0] + dd * into[1], dx * along[0] + dd * along[1])
-  const nearest = max(min(start, target), min(max(start, target), toward))
-  if (clearance(casement, nearest, x, d) >= sashClearance) return
-  const angle = Math.atan2(dd, dx)
+  if (!inSwing(casement, sashAngle(s, name), target, x, d)) return
+  const { hinge, width } = casement
+  const angle = Math.atan2(d - hinge[1], x - hinge[0])
   // A friend can leave only a narrow strip between the open sash and
   // the balcony door. Try the edge of the swing, then a little further.
   for (const extra of [.03, 0, .1, .2, .3, .4, .5]) {
@@ -89,16 +96,20 @@ export function useWindow(s, free, move) {
   if (spot) move(spot)
   return true
 }
-export function advanceWindows(s, dt, reduced) {
+export function advanceWindows(s, dt, reduced, others = []) {
   if (!s.windows) return false
   let changed = false
   const at = flatPosition(s)
   for (const name in s.windows) {
     const state = s.windows[name], old = state.swing, target = +state.open
     if (old === target) continue
+    const start = sashAngle(s, name)
     state.swing = reduced ? target : old + Math.sign(target - old) * min(dt / 1.15, abs(target - old))
-    // Wait for anyone who walks into the way of the moving sash.
-    if (at && clearance(casements[name], sashAngle(s, name), ...at) < sashClearance) {
+    // Someone can enter the swing after the handle has been turned.
+    const end = sashAngle(s, name)
+    const stops = p => p && inSwing(casements[name], start, end, ...p)
+    if (start !== end && (stops(at) || friendInWay(others, ({ x, y, z }) =>
+      (y == null || abs(y - floor) <= 1.2) && stops(flatCoords(x, z))))) {
       state.swing = old
       continue
     }

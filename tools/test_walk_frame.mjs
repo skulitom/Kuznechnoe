@@ -150,6 +150,27 @@ test('a door opened from the other side stops before its corner passes a station
   }
 })
 
+test('the balcony window waits for a friend who arrived after it started moving', () => {
+  const [x, z] = stairPoint(halfWidth + 4.75, -flatDepth - 7.78)
+  const y = stairBay.sill + flatStep * rise
+  for (const reduced of [true, false]) {
+    const sash = { open: true, swing: .35 }
+    const friend = { x, y, z }
+    const s = { x: 0, z: 0, windows: { balcony: sash } }
+    const walk = frame(s, { reduced, friends: { others: [friend] } })
+    const settle = () => { for (let i = 0; i < 24; i++) walk(dt, 0, 0, false, false) }
+    settle()
+    assert.ok(sash.swing < 1)
+    friend.told = { x, y, z }
+    friend.x = 0
+    settle()
+    assert.ok(sash.swing < 1)
+    friend.told.y += 16 * rise
+    settle()
+    assert.equal(sash.swing, 1)
+  }
+})
+
 test('a shared door waits for both the visible and reported positions, only on the same floor', () => {
   for (const [name, step, point] of [
     ['stair', 0, stairPoint(-.05, .45)],

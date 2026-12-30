@@ -27,7 +27,7 @@ export function walkFrame({
     if (advancePowerDoor(s, dt, reduced, others)) changed = true
     if (stairDoor.advance(s, dt, reduced, others)) changed = true
     if (apartmentDoor.advance(s, dt, reduced, others)) changed = true
-    if (advanceWindows(s, dt, reduced)) changed = true
+    if (advanceWindows(s, dt, reduced, others)) changed = true
     if (settleLamps(s)) changed = true
     if (advanceHouse(s, dt, reduced, others, ambience.forage, dialLevel?.())) changed = true
     return changed
