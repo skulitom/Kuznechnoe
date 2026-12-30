@@ -199,6 +199,29 @@ test('a page that draws seldom says every step once, though the timeline of Safa
   assert.deepEqual(places.filter(Boolean), [1, 2, 3, 4, 5, 6, 7])
 })
 
+test('whoever replaces a rider is drawn where they joined', async t => {
+  const page = open(), one = await friend('one', { x: .9, z: 0, onShoulders: true, jump: 1.5 })
+  let two
+  t.after(() => {
+    one.party.leave()
+    two?.party.leave()
+    heard.pagehide()
+  })
+  await until(() => page.friends.others.length === 1)
+  await asked(page, 20)
+  const [rider] = page.friends.others
+  assert.ok(rider.onMe && Math.abs(rider.x) < .01)
+  one.party.leave()
+  await until(() => !page.friends.others.length)
+  two = await friend('two', { x: 20, z: 0 })
+  await until(() => page.friends.others.length === 1)
+  page.friends.update(1 / 60)
+  const [arrival] = page.friends.others
+  assert.equal(arrival.slot, rider.slot)
+  assert.equal(arrival.x, 20)
+  assert.ok(!arrival.onMe)
+})
+
 test('whoever stands on my shoulders can rest there, and falls asleep on the ground when I walk off', async t => {
   const page = open(), one = await friend('one', { x: 0, z: 0, onShoulders: true, jump: 1.5 })
   t.after(() => {

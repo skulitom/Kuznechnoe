@@ -16,6 +16,9 @@ export const markerColor = slot => ['#68d5ff', '#ffbd50', '#ffa1e4', '#70e5ac'][
 
 // Solo motion and interactions with a single partner use the same helpers.
 export const walkers = other => Array.isArray(other) ? other : other ? [other] : []
+// A remote walker's poses change, and a slot can pass to somebody else between frames.
+// Local and standalone poses have only a slot.
+export const walkerId = p => p.visit ?? p.slot
 const occupies = (p, x, z) => p.seatYaw != null && Math.hypot(x - p.x, z - p.z) <= .42
 export const seatTaken = (others, x, z) =>
   walkers(others).some(p => occupies(p.told ?? p, x, z))

@@ -3,7 +3,7 @@ import { yardGate } from './yardGate.js'
 import { clearLine } from './clearLine.js'
 import { mast, galleryRails } from './mastPlan.js'
 import { schoolFrontObstacles } from './schoolFrontPlan.js'
-import { lostSeat, partySize, roundPose, seatTaken, walkers } from './partyPlayers.js'
+import { lostSeat, partySize, roundPose, seatTaken, walkerId, walkers } from './partyPlayers.js'
 import { clearArrival } from './partyLanding.js'
 import { sprintSpeed } from './resistance.js'
 import { armRecovery, climbingEffort, gripFactor } from './remedy.js'
@@ -829,7 +829,8 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
   let shortHop = false, pulling = false
   // Keep the rider's height in s.jump so headroom, roof edges, camera and
   // network poses all use the same feet. Only a jump can catch shoulders.
-  let liftAge = -1, earlyJump = 0, takeoffYaw = 0, baseSlot
+  let liftAge = -1, earlyJump = 0, takeoffYaw = 0, baseVisit
+  const isBase = p => walkerId(p) === baseVisit
   // Standing on shoulders in a lake is not touching the water's surface.
   const footing = 0.015
   let mates = [], sunk = 0, plunge = 0, slidFrom = null, shifted
@@ -1056,7 +1057,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       if (!low || feet < top || ground + s.jump > top) return
       // Absorb the approach speed so releasing forward won't slide us off.
       vx = vz = 0
-      baseSlot = friend.slot
+      baseVisit = walkerId(friend)
       s.onShoulders = true
     }
     liftAge = low ? -1 : Math.max(0, liftAge + t)
@@ -1082,7 +1083,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     glide(0.35, () => {
       stop()
       vy = 0
-      baseSlot = friend.slot
+      baseVisit = walkerId(friend)
       liftAge = -1
       sunk = Math.max(0, -shoulderHeight(friend)) / eyeSink
       s.onShoulders = true
@@ -2063,7 +2064,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       const low = target > 0 || s.crouch > 0
       const stairs = hasStairs && !Number.isFinite(roofY) && inStairs(s.x, s.z)
       if (earlyJump) {
-        const friend = friends.find(p => p.slot === baseSlot)
+        const friend = friends.find(isBase)
         if (vy <= 0 || shortHop || !nearBase(friend, ground, 0.85)) earlyJump = 0
         else if (friend.crouch < 0.55) boost(earlyJump - anticipation)
         else earlyJump = Math.max(0, earlyJump - t)
@@ -2216,7 +2217,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       const bite = hold < Infinity && !s.flip ? Math.min(blend, (hold + scramble * change) * t / (change || 1)) : blend
       vx += moreX * bite
       vz += moreZ * bite
-      if (s.onShoulders && !right && !back) carriedBy(friends.find(p => p.slot === baseSlot), t)
+      if (s.onShoulders && !right && !back) carriedBy(friends.find(isBase), t)
       sliding = (icy ? skidding : give.hold < slick) && !airborne && !right && !back && Math.hypot(vx, vz) > 0.25
       if (Math.abs(vx) < 0.001) vx = 0
       if (Math.abs(vz) < 0.001) vz = 0
@@ -2421,7 +2422,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       roofY = nextRoof
       if (s.onShoulders || (friends.length && vy < 0 && Number.isFinite(reach))) {
         // Stay with the same base even if a second player walks underneath.
-        const friend = s.onShoulders ? friends.find(p => p.slot === baseSlot)
+        const friend = s.onShoulders ? friends.find(isBase)
           : friends.find(p => p.crouch >= 0.55 && nearBase(p, ground, 0.56))
         shoulders(friend, feet, ground, t)
       }

@@ -1,4 +1,5 @@
 import { shoulderHeight } from './dive.js'
+import { walkerId } from './partyPlayers.js'
 
 // Whoever stands on a friend’s shoulders is told of a little later than the friend, who has walked
 // on by then. So they are drawn on the shoulders themselves, and not in the air behind them.
@@ -11,26 +12,27 @@ const holds = p => !p.onShoulders && !p.climbing && p.seatYaw == null
 const beside = (p, q) => hypot(q.x - p.x, q.z - p.z, q.depth > .03 ? 0 : q.y + shoulderHeight(q) - p.y)
 
 export function carrying() {
-  // By the number of the rider: whose shoulders they are on, and how far that is from where they
-  // were told to be.
+  // Remember whose shoulders each rider is on, and how far that is from where they were told to be.
   const riders = new Map()
   // `me` is how I stand in the walk, if I do. `even` says whose place is told anew every time.
   return (others, me, dt, even = () => true) => {
+    for (const id of riders.keys()) if (!others.some(p => walkerId(p) === id)) riders.delete(id)
     for (const p of others) {
       p.onMe = false
-      let r = riders.get(p.slot)
+      const id = walkerId(p)
+      let r = riders.get(id)
       if (!r && !p.onShoulders || !even(p)) {
-        if (r) riders.delete(p.slot)
+        if (r) riders.delete(id)
         continue
       }
-      if (!r) riders.set(p.slot, r = { on: null, x: 0, y: 0, z: 0, share: 0 })
+      if (!r) riders.set(id, r = { on: null, x: 0, y: 0, z: 0, share: 0 })
       const people = p.onShoulders ? [me, ...others].filter(q => q && q !== p && holds(q)) : []
-      const same = people.find(q => q.slot === r.on && far(p, q) < lost)
+      const same = people.find(q => walkerId(q) === r.on && far(p, q) < lost)
       // Until they have found their feet up there, it may turn out to be somebody else.
       const base = same && r.share === 1 ? same : people.filter(q => q === same || !q.jumping && far(p, q) < near).sort((a, b) => beside(p, a) - beside(p, b))[0]
       if (base) {
         const dry = !(base.depth > .03)
-        Object.assign(r, { on: base.slot, x: base.x - p.x, y: dry ? base.y + shoulderHeight(base) - p.y : 0, z: base.z - p.z })
+        Object.assign(r, { on: walkerId(base), x: base.x - p.x, y: dry ? base.y + shoulderHeight(base) - p.y : 0, z: base.z - p.z })
         p.onMe = base === me
       } else r.on = null
       // Nobody jumps from one place to the other.
@@ -38,7 +40,7 @@ export function carrying() {
       p.x += r.x * r.share
       p.y += r.y * r.share
       p.z += r.z * r.share
-      if (!r.share && !p.onShoulders) riders.delete(p.slot)
+      if (!r.share && !p.onShoulders) riders.delete(id)
     }
   }
 }

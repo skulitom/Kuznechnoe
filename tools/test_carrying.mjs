@@ -217,6 +217,32 @@ test('from a friend’s shoulders a ledge is in reach that nobody gets up on alo
   assert.ok(up(6.5, true) < 1.7)
 })
 
+test('a new arrival in the same spot cannot carry on with the old rider', () => {
+  const s = { mode: 'walk', x: 0, z: 0, yaw: 0, pitch: 0, season: 1, crouch: 0, immersion: 0, jump: 0 }
+  const w = walker({ buildings: [], lakes: [], roads: [] }, s, true, () => 0)
+  const mate = { slot: 1, visit: {}, x: 0, y: 0, z: 0, crouch: .67, depth: 0 }
+  const step = (dt, friend) => w.step(dt, 0, 0, false, undefined, false, [friend])
+  w.jump()
+  step(.7, mate)
+  step(.3, { ...mate, crouch: 0 })
+  assert.ok(s.onShoulders)
+  const arrival = { ...mate, visit: {}, x: .4, crouch: 0 }
+  step(1 / 60, arrival)
+  assert.ok(!s.onShoulders)
+  assert.equal(s.x, 0)
+  step(1, arrival)
+  assert.equal(s.jump, 0)
+})
+
+test('a spectator sees the rider on the closest shoulders once the first carrier leaves', () => {
+  const carry = carrying(), carrier = { slot: 0, visit: {}, x: 0, y: 10, z: 0 }
+  const rider = { slot: 1, visit: {}, x: .2, y: 11.5, z: 0, onShoulders: true }
+  carry([carrier, { ...rider }], null, .2)
+  const friend = { ...carrier, slot: 2, visit: {}, x: .3 }
+  carry([{ ...carrier, visit: {}, x: 2.5 }, friend, rider], null, 1 / 60)
+  assert.equal(rider.x, friend.x)
+})
+
 test('whoever jumps from one friend to another is drawn on the right shoulders', () => {
   const carry = carrying(), first = { slot: 0, x: 0, y: 10, z: 0 }, second = { slot: 1, x: 2, y: 10, z: 0 }
   // What their page says every time, and where they are drawn.

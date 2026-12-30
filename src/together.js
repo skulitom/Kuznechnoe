@@ -695,7 +695,12 @@ export function together({ lobby, journal, bagSaved, keepSky, watch, world, s, p
         if (even && old) stay(old, current)
         // Asked for only when it is drawn, and no part of what they sent.
         // Hands that push or pull are where they were last said to be, not where they are drawn.
-        Object.defineProperties(current, { lamp: { get: () => p.torch ? entry.avatar.lamp() : null }, told: { value: told } })
+        if (!old) entry.visit = {}
+        Object.defineProperties(current, {
+          lamp: { get: () => p.torch ? entry.avatar.lamp() : null },
+          told: { value: told },
+          visit: { value: entry.visit },
+        })
         // Keep arrival time local. A first step after a pause gets the whole frame.
         const gap = now - (entry.steppedAt ?? 0)
         entry.receivedAt = entry.moving > 0 ? now : null
@@ -713,7 +718,6 @@ export function together({ lobby, journal, bagSaved, keepSky, watch, world, s, p
           if (inParty() && !gate?.waiting) updateCompanion(old, current)
         }
         else {
-          entry.visit = {}
           welcome(slot)
           others.push(current)
           others.sort((a, b) => a.slot - b.slot)
