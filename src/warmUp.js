@@ -160,6 +160,10 @@ export async function drawLater(renderer, scene, camera, queue, streets, rooms =
       if (full()) await rest()
     }
   }
+  // A linked program can still take time on its first actual draw. A
+  // handful of tiny meshes can start several such programs together.
+  // Start at most one new program per turn across both upload queues.
+  const started = new Set()
   async function send(surfaces, moved) {
     let sent = 0
     for (const batch of portions(surfaces)) {
@@ -184,11 +188,26 @@ export async function drawLater(renderer, scene, camera, queue, streets, rooms =
           prepared.add(material)
         }
       }
-      await rest()
-      // A turn may already have reached these objects during the transfer.
-      const unseen = part.filter(object => !alreadyDrawn(renderer, object) && within(scene, object))
-      if (unseen.length) drawPart(renderer, scene, camera, unseen, dot)
-      if (moved?.()) return surfaces.slice(sent)
+      for (let i = 0; i < part.length;) {
+        await rest()
+        const unseen = [], before = started.size
+        for (; i < part.length; i++) {
+          const object = part[i]
+          // A turn may already have reached this object during the transfer.
+          if (alreadyDrawn(renderer, object) || !within(scene, object)) continue
+          // The groups of a single mesh have to go together.
+          const { material } = object
+          const key = Array.isArray(material) ? material : renderer.properties?.get(material)?.currentProgram
+          if (key && !started.has(key)) {
+            if (started.size > before) break
+            started.add(key)
+          }
+          unseen.push(object)
+        }
+        if (unseen.length) drawPart(renderer, scene, camera, unseen, dot)
+        // A jump can overtake the middle of a batch too.
+        if (moved?.()) return part.slice(i).concat(surfaces.slice(sent))
+      }
     }
   }
   function gap({ at }) {

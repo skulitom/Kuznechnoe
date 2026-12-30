@@ -376,6 +376,54 @@ test('desktop sends terrain and large street buffers once without waking their m
   assert.equal(trees.material, small.material)
 })
 
+test('small street meshes share a background turn until a second new program needs its first draw', async () => {
+  const scene = new T.Scene(), camera = new T.Camera(), visits = []
+  const programs = new Map(), geometry = new T.BoxGeometry()
+  const add = (name, program) => {
+    const mesh = new T.Mesh(geometry)
+    mesh.name = name
+    scene.add(mesh)
+    programs.set(mesh.material, { currentProgram: program })
+    return mesh
+  }
+  const green = {}, stone = {}, roof = {}
+  const street = [add('leaves', green), add('clover', green), add('wall', stone), add('roof', roof),
+    add('stairs', stone), add('grass', green), add('slates', roof)]
+  const renderer = {
+    properties: programs, shadowMap: {}, getRenderTarget() {}, setRenderTarget() {},
+    render(scene) { visits.push(scene.children.map(mesh => mesh.name)) },
+  }
+  let turns = 0
+  await drawLater(renderer, scene, camera, { there: () => true }, () => street, [], undefined, async () => {
+    if (++turns === 3) scene.remove(street[2])
+  }, () => 0)
+  assert.deepEqual(visits, [['leaves', 'clover'], ['roof'], ['stairs', 'grass', 'slates']])
+  assert.equal(turns, 4, 'skip a removed mesh and leave its program for the steps')
+})
+
+test('a jump between background draws keeps the remaining meshes and sends the new neighbours first', async () => {
+  const scene = new T.Scene(), camera = new T.Camera(), sent = []
+  const programs = new Map(), geometry = new T.BoxGeometry()
+  geometry.computeBoundingSphere()
+  const street = [0, 1, 100, 95].map(x => {
+    const mesh = new T.Mesh(geometry)
+    mesh.position.x = x
+    scene.add(mesh)
+    programs.set(mesh.material, { currentProgram: {} })
+    return mesh
+  })
+  scene.updateMatrixWorld()
+  const renderer = {
+    properties: programs, shadowMap: {}, getRenderTarget() {}, setRenderTarget() {},
+    render(scene) {
+      for (const mesh of scene.children) sent.push(mesh.position.x)
+      camera.position.x = 100
+    },
+  }
+  await drawLater(renderer, scene, camera, { there: () => true }, () => street, [], undefined, async () => {}, () => 0)
+  assert.deepEqual(sent, [0, 100, 95, 1])
+})
+
 test('a first view and a quick turn free their upload slots for the unseen street', async () => {
   const scene = new T.Scene(), camera = new T.Camera(), visits = []
   let bound
