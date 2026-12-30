@@ -48,6 +48,29 @@ test('picking up a shelf model takes its print and shaped parts, leaving tickets
   assert.deepEqual([solid, labels, sheets].map(g => g.index.array), original)
 })
 
+test('a printed body and a solid handle are one target, separate from the next print on the sheet', () => {
+  const room = new T.Group(), parts = batch(room), paper = new T.Texture()
+  const sales = [], kit = { ...parts, shop: { offer(...args) { sales.push(args.at(-1)) } } }
+  for (const x of [0, .2]) {
+    offered(kit, 'puzyri', [x, 1, 3], [.1, .2, .1], () => {
+      parts.panel(paper, [[x - .05, 1, 3], [x + .05, 1, 3], [x + .05, 1.1, 3], [x - .05, 1.1, 3]])
+      parts.cylinder(x, 1.16, 3, .01, .08, 0xffffff)
+    }, { loose: true })
+  }
+  parts.finish()
+  const [a, b] = sales
+  const hit = (item, x, y = 1.04) => item.pick(new T.Vector3(x, y, 0), new T.Vector3(0, 0, -1))
+  assert.ok(a.bounds.containsPoint(new T.Vector3(.04, 1.04, -3)))
+  assert.ok(Math.abs(hit(a, .04) - 3) < 1e-9)
+  assert.ok(hit(a, 0, 1.16) < 3)
+  assert.equal(hit(a, .2), Infinity)
+  a.take(true)
+  assert.equal(hit(a, .04), Infinity)
+  assert.ok(Math.abs(hit(b, .2) - 3) < 1e-9)
+  a.take(false)
+  assert.ok(Math.abs(hit(a, .04) - 3) < 1e-9)
+})
+
 test('at the Everest counter a visible pastry wins over the empty corner of the next bun', () => {
   const room = new T.Group(), kit = { ...batch(room), shop: stall(room, 3.3) }
   const pie = (kind, x, d) => offered(kit, kind, [x, 1.01, d], [.165, .095, .15],

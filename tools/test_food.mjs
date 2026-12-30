@@ -220,9 +220,24 @@ test('the lollipop sticks at Umka select their own sweet and leave gaps to the b
   const [shop] = shops.umka.stalls
   const bottle = aimAt(shop, [3.97225, 1.77, -4.37035], [5.89374, 1.00614, -4.98296])
   assert.equal(bottle?.id, 'puzyri')
+  assert.ok(Math.abs(bottle.x - 5.9) < .001 && Math.abs(bottle.z + 4.997) < .001)
   const stick = aimAt(shop, [4.23706, 1.77, -4.28869], [5.69648, 1.09025, -4.98033])
   assert.equal(stick?.id, 'ledenets')
   assert.ok(Math.abs(stick.x - 5.71904) < .001)
+})
+
+test('each bottle of bubbles has a solid body and an open loop on the wand', () => {
+  const [shop] = shops.umka.stalls
+  const bottles = shop.goods.filter(g => g.id === 'puzyri')
+  assert.equal(bottles.length, 6)
+  const look = new T.Vector3(0, 0, -1)
+  for (const g of bottles) {
+    const hit = (dx, y) => g.pick(new T.Vector3(g.x + dx, y, g.z + .2), look)
+    assert.ok(hit(0, .98) < .2)
+    assert.ok(hit(0, 1.013) < .2)
+    assert.ok(hit(.0132, 1.0562) < .2)
+    assert.equal(hit(0, 1.0562), Infinity)
+  }
 })
 
 test('a crouching shopper buys the visible handful across the sloping sweet trays', () => {

@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { shelfShapes } from './shelfShapes.js'
+import { hitSheet, shelfShapes } from './shelfShapes.js'
 import { putAway, putPrintAway } from './putAway.js'
 import { floorShade } from './shopFloorShade.js'
 import { atOnce } from './frameBudget.js'
@@ -38,17 +38,26 @@ export function batch(group, { sides = 10, ball = [9, 7] } = {}) {
     return pieces
   }
   function pickShape(pieces, loose) {
-    const part = printed.get(pieces)?.[0]
-    if (!pieces.length && part?.page === shapes.page) return shapes.target(part)
+    const prints = printed.get(pieces), part = prints?.[0]
+    if (!pieces.length && !loose && part?.page === shapes.page) return shapes.target(part)
     // Some handfuls are made of separate pieces. Enclose each piece in
     // any rotation before testing the real surfaces of these few copies.
-    if (loose && pieces.length) {
+    if (loose && (pieces.length || prints)) {
       const bounds = new T.Box3(), point = new T.Vector3()
       for (const [k, i] of pieces) {
         const [x, y, z, w, h, l] = lists[k][i]
         const r = Math.hypot(w, h, l) * (lists[k] === cubes ? .5 : 1)
         bounds.expandByPoint(point.set(x - r, y - r, z - r))
         bounds.expandByPoint(point.set(x + r, y + r, z + r))
+      }
+      // A turned bottle and its wand loop are made from sheets, only
+      // the cap and handle are cylinders. Include just this sale's faces.
+      if (part?.page === shapes.page) bounds.union(shapes.target(part).bounds)
+      if (prints) for (const f of faces.values()) {
+        const sheet = prints.find(p => p.page === f.page)
+        if (!sheet) continue
+        for (let i = sheet.start; i < sheet.end; i++)
+          bounds.expandByPoint(point.fromArray(f.p, f.indices[i] * 3))
       }
       return { bounds, pick: hitPieces.bind(null, pieces) }
     }
@@ -89,6 +98,9 @@ export function batch(group, { sides = 10, ball = [9, 7] } = {}) {
     let near = Infinity
     for (const hit of hits) near = Math.min(near, hit.distance)
     hits.length = 0
+    const prints = !only && printed.get(pieces)
+    if (prints) for (const { page, start, end } of prints)
+      near = Math.min(near, hitSheet(ray.ray, page, start, end))
     return near
   }
   function panel(map, pts, uv = [0, 0, 1, 1], color = 0xffffff) {
@@ -216,8 +228,11 @@ export function batch(group, { sides = 10, ball = [9, 7] } = {}) {
       yield
       const g = new T.BufferGeometry()
       g.setIndex(f.indices)
-      if (f.page) f.page.index = g.index.setUsage(T.DynamicDrawUsage)
       g.setAttribute('position', new T.Float32BufferAttribute(f.p, 3))
+      if (f.page) {
+        f.page.index = g.index.setUsage(T.DynamicDrawUsage)
+        f.page.points = g.attributes.position.array
+      }
       g.setAttribute('uv', new T.Float32BufferAttribute(f.uv, 2))
       g.setAttribute('color', new T.Float32BufferAttribute(f.colors, 3))
       const mat = map?.isMaterial

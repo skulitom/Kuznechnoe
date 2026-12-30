@@ -1,22 +1,29 @@
 import * as T from 'three'
 
 const ray = new T.Ray(), a = new T.Vector3(), b = new T.Vector3(), c = new T.Vector3(), point = new T.Vector3()
-// Test just the triangles of one pack in shop coordinates.
-function hitShape(page, pieces, eye, look) {
+// Test one sale's triangles, using the live index so a bought pack
+// leaves a gap on the same sheet as its neighbours.
+export function hitSheet(beam, page, start, end) {
   if (!page.index) return Infinity
   const { points, index: { array } } = page
+  let nearest = Infinity
+  for (let i = start; i < end; i += 3) {
+    a.fromArray(points, array[i] * 3)
+    b.fromArray(points, array[i + 1] * 3)
+    c.fromArray(points, array[i + 2] * 3)
+    if (beam.intersectTriangle(a, b, c, false, point)) nearest = Math.min(nearest, beam.origin.distanceToSquared(point))
+  }
+  return Math.sqrt(nearest)
+}
+
+function hitShape(page, pieces, eye, look) {
   ray.set(eye, look)
   let nearest = Infinity
   for (const { start, end, box } of pieces) {
     if (pieces.length > 1 && !ray.intersectsBox(box)) continue
-    for (let i = start; i < end; i += 3) {
-      a.fromArray(points, array[i] * 3)
-      b.fromArray(points, array[i + 1] * 3)
-      c.fromArray(points, array[i + 2] * 3)
-      if (ray.intersectTriangle(a, b, c, false, point)) nearest = Math.min(nearest, eye.distanceToSquared(point))
-    }
+    nearest = Math.min(nearest, hitSheet(ray, page, start, end))
   }
-  return Math.sqrt(nearest)
+  return nearest
 }
 
 // Different silhouettes can share one draw. Leave positions and paint on

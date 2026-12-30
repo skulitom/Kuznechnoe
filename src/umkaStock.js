@@ -406,7 +406,7 @@ function counterTop(kit) {
       w.rod(x, y + .0385 * k, v, .019 * k, .013 * k, 0xf5bd29)
       w.rod(x, y + .06 * k, v, .0022 * k, .033 * k, red)
       turnedToy(w, x, y + .092 * k, v, k, hoopProfile(.0165, .00225), red, { upright: true })
-    })
+    }, { loose: true })
   }
   for (let k = 0; k < 3; k++) w.art('pattern' + k % 2, 0.12 + 0.12 * k, 0.6, deep - 0.01 + 0.001 * k, 0.17, 0.24)
   shopkeeper(kit, print, { position: seller, skin: 0xffcfab, hair: 0xb98548, apron: 0x5c8fbe, shirt: 0xf6e3e6 })
