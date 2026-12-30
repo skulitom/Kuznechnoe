@@ -18,13 +18,14 @@ const labels = {
 export function pushLoads({ s, player, friends, guest, sound, reduced, send = () => {}, ask = () => false,
   indoors = () => false, loose = () => {}, bikes = () => {}, syncSupports = () => {} }) {
   const level = (x, z) => player.stand?.(x, z).level ?? player.snowGround(x, z)
+  const moving = new Map(), homes = new Map(loadHomes.map(p => [p.id, p]))
   // Use the same axes and half-widths as the solid boxes for dropped items.
   const box = ({ id, kind, x, z, width, depth, h, turn }) => {
     const y = level(x, z)
-    return { id, kind, x, y, z, a: PI / 2 - turn, s: cos(turn), c: sin(turn), u: width / 2, v: depth / 2, low: y, top: y + h, h, solid: true }
+    return { id, kind, x, y, z, a: PI / 2 - turn, s: cos(turn), c: sin(turn), u: width / 2, v: depth / 2, low: y, top: y + h, h, solid: true,
+      get sliding() { return moving.has(id) } }
   }
   const loads = s.heavy.loads = loadHomes.map(box), boxes = loads.map(b => [b.id, b])
-  const moving = new Map(), homes = new Map(loadHomes.map(p => [p.id, p]))
   const log = () => box({ ...s.heavy.log, id: 'log', kind: 'log', width: logLength, depth: .3, h: .3, turn: s.heavy.log.a })
   const freeLog = () => !s.heavy.log.fire && s.hold !== 'log' && !friends().some(p => p.hold === 'log')
   const close = (b, p) => abs(b.x - p.x) < 3.6 && abs(b.z - p.z) < 3.6

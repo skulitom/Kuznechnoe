@@ -805,12 +805,13 @@ export function tossPlay({ s, player, bag, rooms, basketball, hold, recycled = (
     for (const [id, item] of list) if (item.k && item.b === undefined && !item.w && !item.g && !solid.has(id)) solid.add(id, { ...solid.box(item.k, item), of: item })
   }
   function letDown(was) {
-    const moved = solid.falling(was)
+    const moved = solid.falling(was, (x, z) => player.stand?.(x, z).level ?? player.snowGround?.(x, z))
     for (const { id, item, from, y } of moved) {
-      const { to, held, asked, ...rest } = item
+      const { to, held, asked, swish, ...rest } = item
+      const legs = from > y ? [[0, from - y, 0, 0, 0, 0, sqrt(2 * (from - y) / gravity)]] : undefined
       remove(id)
       solid.remove(id)
-      send({ ...rest, y, ...(item.k === 'sparklers' && { r: max(0, item.r - item.age) }), legs: [[0, from - y, 0, 0, 0, 0, sqrt(2 * (from - y) / gravity)]] })
+      send({ ...rest, y, ...(item.k === 'sparklers' && { r: max(0, item.r - item.age) }), legs })
     }
     if (moved.length) adopt(drops())
   }
@@ -818,7 +819,7 @@ export function tossPlay({ s, player, bag, rooms, basketball, hold, recycled = (
   // nothing once somebody has it in their hands.
   function base(id, box) {
     const was = solid.get(id)
-    if (was ? box && ['x', 'y', 'z', 'a', 'top'].every(k => was[k] === box[k]) : !box) return
+    if (was ? box && ['x', 'y', 'z', 'a', 'top', 'sliding'].every(k => was[k] === box[k]) : !box) return
     solid.remove(id)
     if (box) solid.add(id, { ...box, s: sin(box.a), c: cos(box.a), base: !box.solid })
     return was

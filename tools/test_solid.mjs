@@ -234,6 +234,56 @@ test('a pickup just as the car moves leaves the rest of the pile on the ground',
   assert.deepEqual(items().map(o => o.y).sort(), [0, .125])
 })
 
+test('shoving a crate uphill lifts the whole pile and leaves it on the ground where it slips off', () => {
+  const crate = { x: 0, z: -.9, a: 0, y: 0, top: .98, low: 0, u: .65, v: .55, solid: true }
+  const ground = { ...flat, stand: () => ({ level: .04 }) }
+  const { lay, items, run } = thrower({ ground, more: { bases: () => [['crate1', crate]] } })
+  for (let i = 0; i < 3; i++) lay({ k: 'kirpich', x: 0, y: .98 + i * .125, z: -.9, a: 0, s: 80 + i, r: 5 })
+  const pile = () => items().sort((a, b) => a.s - b.s).map(o => o.y)
+  run(.03)
+  Object.assign(crate, { x: .2, y: .01, low: .01, top: .99 })
+  run(.1)
+  assert.deepEqual(pile(), [.99, 1.115, 1.24])
+  assert.ok(items().every(o => !o.time))
+  Object.assign(crate, { x: 1.3, y: .08, low: .08, top: 1.06 })
+  run(1)
+  assert.deepEqual(pile(), [.04, .165, .29])
+  assert.ok(items().every(o => o.time > 0))
+})
+
+test('a pile on a sliding crate gets one correction per brick, even with a stationary last frame', () => {
+  const crate = { x: 0, z: -.9, a: 0, y: 0, top: 1, low: 0, u: .65, v: .55, solid: true }
+  const { lay, items, lying, run } = thrower({ more: { bases: () => [['crate1', crate]] } })
+  for (let i = 0; i < 3; i++) lay({ k: 'kirpich', x: 0, y: 1 + i * .125, z: -.9, a: 0, s: 80 + i, r: 5 })
+  run(.03)
+  for (let i = 1; i <= 5; i++) {
+    Object.assign(crate, { sliding: true, x: .04 * i, y: .01 * i, low: .01 * i, top: 1 + .01 * i })
+    run(.03)
+    assert.deepEqual([...lying.keys()], [1, 2, 3])
+  }
+  crate.sliding = false
+  run(.03)
+  assert.deepEqual([...lying.keys()], [4, 5, 6])
+  assert.deepEqual(items().map(o => o.y), [1.05, 1.175, 1.3])
+})
+
+test('a ball that went through a hoop can fall again when its support is picked up', () => {
+  const { lay, lying, items, run } = thrower()
+  lay({ k: 'kirpich', x: 0, y: 0, z: -.9, s: 4, r: 5 })
+  lay({ k: 'myach', x: 0, y: .125, z: -.9, s: 5, r: 1, swish: 1,
+    legs: [[0, 1, 2, 0, 6, -2, 1], [0, 2.1, 0, 0, -2, 0, .48]] })
+  lying.get(2).age = 4
+  run(.03)
+  lying.delete(1)
+  run(.03)
+  assert.equal(lying.size, 1)
+  const [ball] = items()
+  assert.equal(ball.k, 'myach')
+  assert.equal(ball.y, 0)
+  assert.equal(ball.legs.length, 1)
+  assert.ok(!ball.swish)
+})
+
 test('only one of a group lets things down, and the town of somebody else leaves them alone', () => {
   const { put, look, items, lying, run } = thrower({ hosting: false })
   look(0, -.9)
