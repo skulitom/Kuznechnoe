@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
+import { sealedPacket } from './packShapes.js'
 import { meshGrid } from './marketProducts.js'
 import { merge, part, solid } from './foodParts.js'
 
@@ -32,23 +33,9 @@ function box(w, h, d) {
   return merge(parts)
 }
 
-// A thin film puffed out in the middle. Both heat seals are pressed
-// flat and crimped. Finer wrinkles fan out from the ends of the seals.
 function packet(w, h, d) {
   const rows = [0, .009, .029, .037, .043, .058, .09, .14, .21, .3, .41, .5, .61, .73, .81, .87, .93, .95, .957, .965, .986, 1]
-  const g = meshGrid(48, rows.length - 1, (u, v, j) => {
-    const t = rows[j], a = (u - .5) * 2 * PI, x = sin(a), z = cos(a)
-    const k = min(t, 1 - t), puff = sin(PI * t) ** .46
-    const fan = sin(21 * x + 9 * t) * cos(4 * x - 11 * t)
-    const seam = clamp((k - .037) * 19)
-    const crease = fan * (.055 + .14 * max(0, 1 - k * 5)) + .043 * sin(x * 13 + t * 8)
-    const cut = k === 0 ? .0025 * cos(24 * a) : 0
-    const crimp = (.01 + .009 * sin(38 * x) + (j === 2 || j === 19 ? .009 : 0))
-    const side = x * (.494 - .067 * puff * seam + .01 * sin(12 * t))
-    const y = 1 - t + cut + .014 * fan * puff * seam
-    const depth = (t - .5) * .33 + z * (crimp + seam * puff * (.476 + crease))
-    return [w * side, h * y, d * depth, .5 + x * .5, t, 1]
-  })
+  const g = sealedPacket(48, rows, [w, h, d])
   g.computeVertexNormals()
   return g.toNonIndexed()
 }

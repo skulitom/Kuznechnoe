@@ -19,20 +19,35 @@ export function wrappedBox() {
   return g
 }
 
-export function packet(columns = 12, rows = 10) {
-  return meshGrid(columns, rows, (u, t) => {
-    const a = (u - 0.5) * Math.PI * 2, x = Math.sin(a), z = Math.cos(a)
-    const bulge = Math.pow(Math.sin(t * Math.PI), 0.46)
-    const crease = Math.sin(x * 13 + t * 4) * Math.cos(t * 12 - x * 5)
-    const seal = t < 0.06 || t > 0.94
-    return [
-      x * (0.495 - 0.069 * bulge + 0.013 * Math.sin(12 * t)),
-      1 - t + bulge * crease * 0.018,
-      z * (bulge * (0.48 + crease * 0.058) + 0.009) + (t - 0.5) * 0.33,
-      0.5 + x * 0.5, t,
-      (0.54 + 0.43 * Math.abs(z) + 0.24 * crease) * (seal ? 0.72 : 1 - t * 0.19),
-    ]
+// Both the loose packet and its shelf copy follow the same puffed film,
+// pinched seals, wrinkles and printed face. Only the shop bakes in light.
+export function sealedPacket(columns, rows, size) {
+  const { PI, sin, cos, max, min, abs } = Math
+  const [w, h, d] = size ?? [1, 1, 1]
+  return meshGrid(columns, rows.length - 1, (u, v, j) => {
+    const t = rows[j], a = (u - .5) * 2 * PI, x = sin(a), z = cos(a)
+    const k = min(t, 1 - t), puff = sin(PI * t) ** .46
+    const fan = sin(21 * x + 9 * t) * cos(4 * x - 11 * t)
+    const seam = min(1, max(0, (k - .037) * 19))
+    const crease = fan * (.055 + .14 * max(0, 1 - k * 5)) + .043 * sin(x * 13 + t * 8)
+    const cut = size && k === 0 ? .0025 * cos(24 * a) : 0
+    const crimp = (.01 + .009 * sin(38 * x) + (t === .029 || t === .965 ? .009 : 0))
+    const side = x * (.494 - .067 * puff * seam + .01 * sin(12 * t))
+    const y = 1 - t + cut + .014 * fan * puff * seam
+    const depth = (t - .5) * .33 + z * (crimp + seam * puff * (.476 + crease))
+    const light = size ? 1 : (.54 + .43 * abs(z) + .22 * fan) * (k < .05 ? .72 : 1 - t * .19)
+    return [w * side, h * y, d * depth, .5 + x * .5, t, light]
   })
+}
+
+export function packet(columns = 12, rows = 10) {
+  // Reserve a ring for each pressed seam even on the cheaper front rows.
+  const profile = Array.from({ length: rows + 1 }, (_, i) => i / rows)
+  if (rows >= 6) {
+    profile[1] = .037
+    profile[rows - 1] = .965
+  }
+  return sealedPacket(columns, profile)
 }
 
 // Fewer sides can be asked for, with most of them kept round the front.

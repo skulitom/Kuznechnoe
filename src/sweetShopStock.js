@@ -1,3 +1,5 @@
+import { shelfContact } from './shelfContact.js'
+import { wrappers, trayPiece } from './snackPieces.js'
 import { displayCrop } from './shelfProduce.js'
 import * as T from 'three'
 import { abacus, board, iceChests, register, saucer, scales, showcase } from './everestStock.js'
@@ -84,19 +86,16 @@ function shell(kit, ground) {
   for (let i = 0; i < 11; i++) box(mid, 0.025, front + 0.16 + i * 0.068, 1.62, 0.005, 0.024, 0x2a2522)
 }
 
-// The colours of each sweet in its paper, as in foodModel.js.
-const papers = {
-  sever: [0x1f4f9a, 0xeaf4fb], lastochka: [0x17315f, 0xf7d24a], burevestnik: [0x1b6a8c, 0xf3ead0], shkolnye: [0x8a2a1c, 0xf0c95a], trufel: [0x5a2f78, 0xe9c65c], grilyazh: [0x9a3a1c, 0xe9c65c],
-  gusi: [0xfaf1da, 0xef8a1f], rakovye: [0xe8503a, 0xfdf4ee], kiskis: [0xf2c62c, 0xc8281f], mishka: [0x3f78a8, 0xd9e9f4], shapochka: [0xb8322c, 0xf6e3c8], belochka: [0x3f7d4a, 0xe3efc8],
-  karakum: [0xd8a03a, 0x7a3a22], korovka: [0xf0cf5a, 0xfdf6e2], klyuchik: [0xe0ad38, 0xa8382c], barbaris: [0xc22f3c, 0xf3c9c4],
-}
-const baked = { sushki: 0xe0ab58, ovsyanoe: 0xbd8748, pryanik: 0x9a5c30, kurabye: 0xe6b768, zefir: 0xfdf3ee, pastila: 0xf4b9c6 }
+const scalesOnTray = { sushki: 1.28, kurabye: 1.26, ovsyanoe: 1.1, zefir: 1.12 }
 // Loose goods heaped in a box in four handfuls. Each one is a bag to buy. The
 // heap slopes down to the customer. t and v are the middle of the box.
 function heap(kit, w, key, t, y, v, wide, long, slope = 0, rows = 3) {
-  const { box, cylinder, produce } = kit, [color, paper] = papers[key] ?? [baked[key]], small = !!paper
+  const { box, produce } = kit, small = key in wrappers
+  const scale = scalesOnTray[key] ?? 1.04
   const tilt = w.nd ? -w.nd * slope : 0, height = (u, z) => y - (z - v) * slope
-  w.box(t, y - 0.012, v, wide, 0.03, long, lit(color, 0.55), slope)
+  // A bare tray shows through the holes in the sushki and is left
+  // behind when the last handful is bought.
+  w.box(t, y - 0.012, v, wide, 0.03, long, 0xb8a381, slope)
   const across = small ? 4 : 3, step = [wide / 2 / across, long / 2 / rows]
   for (let h = 0; h < 4; h++) {
     const a = t + (h % 2 - 0.5) * wide / 2, b = v + (floor(h / 2) - 0.5) * long / 2, [x, base, d] = w.at(a, height(a, b), b), size = w.nx ? [long / 2, 0.06, wide / 2] : [wide / 2, 0.06, long / 2]
@@ -106,20 +105,18 @@ function heap(kit, w, key, t, y, v, wide, long, slope = 0, rows = 3) {
         const top = n >= count, m = top ? (n - count) * 2 + 1 : n, wobble = sin(n * 12.9 + t * 41 + h * 7.7), other = cos(n * 7.3 + v * 19 + h * 3.1)
         const p = a + (m % across - (across - 1) / 2) * step[0] + 0.007 * wobble, q = b + (floor(m / across) - (rows - 1) / 2) * step[1] + 0.006 * other
         const [i, o, k] = w.at(p, height(p, q) + (small ? 0.014 : 0.012) + (top ? small ? 0.017 : 0.02 : 0), q), yaw = 2.6 * wobble
-        if (small) {
-          box(i, o, k, 0.034, 0.019, 0.023, color, yaw, tilt + 0.25 * other, 0.16 * wobble)
-          box(i, o, k, 0.068, 0.005, 0.021, paper, yaw, tilt + 0.25 * other, 0.16 * wobble)
-        } else if (key === 'sushki') {
-          cylinder(i, o, k, 0.027, 0.014, n % 3 ? color : 0xd09a48, tilt + 0.3 * other, 0.3 * wobble)
-          cylinder(i, o + 0.001, k, 0.011, 0.0145, 0x8a5a28, tilt + 0.3 * other, 0.3 * wobble)
-        } else if (key === 'zefir') {
-          for (const s of [-1, 1]) produce(i, o + 0.008 + s * 0.007, k, 0.024, 0.011, 0.024, n % 3 ? color : 0xf8c9d2, tilt)
-        } else if (key === 'pastila') box(i, o + 0.004, k, 0.05, 0.02, 0.024, [color, 0xfdf6f0, 0xf7e2a0][n % 3], yaw, tilt)
-        else {
-          const r = key === 'pryanik' ? 0.03 : 0.026
-          produce(i, o, k, r, key === 'pryanik' ? 0.016 : 0.011, r, n % 4 === 1 ? lit(color, 0.92) : color, tilt + 0.2 * other)
-          if (key === 'pryanik') produce(i, o + 0.0045, k, r * 0.9, 0.0135, r * 0.9, 0xf0dcc2, tilt + 0.2 * other)
-          else if (key === 'kurabye') produce(i, o + 0.007, k, 0.008, 0.008, 0.008, 0xb8241c)
+        if (!top) shelfContact(kit, i, y + .003 - (q - v) * Math.tan(slope), k,
+          .035, small ? .017 : .033, yaw, -w.nx * Math.tan(slope), -w.nd * Math.tan(slope))
+        if (key === 'pryanik') {
+          produce(i, o, k, .03, .016, .03, n % 4 === 1 ? 0x90542a : 0x9a5c30, tilt + .2 * other)
+          produce(i, o + .0045, k, .027, .0135, .027, 0xf0dcc2, tilt + .2 * other)
+        } else if (key === 'pastila') {
+          for (const s of [-1, 1]) box(i, o + s * .005, k, .044, .01, .018, s < 0 ? 0xfff6f0 : 0xf6b8c8, yaw, tilt)
+        } else {
+          const zefir = key === 'zefir'
+          const centre = zefir ? o + .012 + (top ? .013 : 0) : o
+          kit.shape(trayPiece(key), i, centre, k, scale, scale, scale, bright(.97 + .1 * wobble),
+            yaw, tilt + .22 * other, .16 * wobble)
         }
       }
     }, { open: true })

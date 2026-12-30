@@ -33,7 +33,7 @@ function rings(sides, profile, shape) {
 }
 
 const cream = 0xf6efdb, gilt = 0xf5c554
-const wrappers = {
+export const wrappers = {
   mishka: [0x326da1, cream], shapochka: [0xb8322c, cream], belochka: [0x387a42, 0xede0b8],
   karakum: [0xd8a03a, 0x7a3a22], korovka: [0xf0cf5a, cream, 0xa34a29], klyuchik: [0xe0ad38, 0xa8382c, cream],
   barbaris: [0xc22f3c, 0xf3c9c4, 0x467441], sever: [0x1f4f9a, 0xeaf4fb, 0x81b3d2],
@@ -41,12 +41,14 @@ const wrappers = {
   trufel: [0x5a2f78, 0xe9c65c, cream], grilyazh: [0x9a3a1c, 0xe9c65c, 0xf8e6bc],
   gusi: [0xfaf1da, 0xef8a1f, 0xb6301c], rakovye: [0xe8503a, 0xfdf4ee, 0xbe2618], kiskis: [0xf2c62c, 0xc8281f, cream],
 }
-function wrapped(id, [ink, paper, trim = gilt]) {
+function wrapped(id, [ink, paper, trim = gilt], shelf = false) {
   const drop = ['barbaris', 'gusi', 'rakovye', 'trufel'].includes(id)
   const half = [[3, 8.6], [8, 8.5], [10, 8.5], [11.2, 8.5], [12, 8.5], [15, 8.3],
     [17.5, 6.7], [19.5, 2.6], [21, 2.1], [23, 4.1], [27, 6.8], [32, 9.6]]
-  const paperWrap = rings(12, both(half), (h, r, a) => {
-    const d = abs(h), end = d > 18, fold = cos(6 * a), twist = a + sign(h) * min(1.32, max(0, d - 16) * .16)
+  // Keep the stripe, pinched waist and splayed ends in a full tray.
+  const profile = shelf ? [half[1], half[2], half[5], half[8], half[11]] : half
+  const paperWrap = rings(shelf ? 6 : 12, both(profile), (h, r, a) => {
+    const d = abs(h), end = d > 18, fold = cos((shelf ? 3 : 6) * a), twist = a + sign(h) * min(1.32, max(0, d - 16) * .16)
     const wrinkle = grain(h, a), lip = d > 30 ? .6 * wrinkle : 0
     const edge = v => end || drop ? v : sign(v) * abs(v) ** .58
     const radius = r * (end ? 1 + .19 * fold : drop ? 1.09 - .002 * d * d : 1) * (1 + .025 * wrinkle)
@@ -55,6 +57,7 @@ function wrapped(id, [ink, paper, trim = gilt]) {
     return [edge(sin(twist)) * radius, h + lip, edge(cos(twist)) * radius * (end ? .91 : .84),
       color, 1 + .08 * wrinkle + (end ? .26 * fold : 0)]
   }).rotateZ(-PI / 2)
+  if (shelf) return paperWrap
   // Small stamped rosette on either face of the band.
   const seal = rings(10, [[6.45, 5.2], [7.53, 4.8], [7.58, .01]], (h, r, a) => {
     const d = r * (1 + .18 * cos(5 * a))
@@ -127,19 +130,19 @@ function wafer(artek) {
   }).scale(.001, .001, .001)
 }
 
-function kurabye() {
-  const biscuit = rings(36, [[-5, .01], [-5, 14], [-4, 17], [-1, 18.2], [2, 17.6], [4.8, 13], [5.3, 9], [3.5, 6], [3, .01]],
+function kurabye(shelf = false) {
+  const biscuit = rings(shelf ? 12 : 36, [[-5, .01], [-5, 14], [-4, 17], [-1, 18.2], [2, 17.6], [4.8, 13], [5.3, 9], [3.5, 6], [3, .01]],
     (h, r, a) => {
       const flutes = cos(6 * a) + .45 * cos(12 * a), u = r * (1 + .12 * flutes)
       return [u * sin(a), h + .83 * flutes * r / 18, u * cos(a), h < -2 ? 0xbd7530 : 0xe2aa58, 1 + .22 * flutes]
     })
-  const jam = rings(14, [[3, 6.1], [4.7, 6.4], [6.6, 5], [7.2, 2.5], [7.5, .01]],
+  const jam = rings(shelf ? 7 : 14, [[3, 6.1], [4.7, 6.4], [6.6, 5], [7.2, 2.5], [7.5, .01]],
     (h, r, a) => [r * sin(a), h, r * cos(a), h < 5 ? 0x841c0b : 0xc62d16, 1 + .28 * sin(a + h)])
   return merge([biscuit, jam]).rotateX(PI / 2)
 }
 
-function oat() {
-  return rings(24, [[-3.6, .01], [-3.5, 21], [-2.4, 23], [.4, 24], [2.5, 22], [4.5, 17], [5.1, 11], [5.3, 6], [5.4, .01]],
+function oat(shelf = false) {
+  return rings(shelf ? 10 : 24, [[-3.6, .01], [-3.5, 21], [-2.4, 23], [.4, 24], [2.5, 22], [4.5, 17], [5.1, 11], [5.3, 6], [5.4, .01]],
     (h, r, a) => {
       const fleck = grain(h, a, r), radius = r * (1 + .027 * fleck)
       return [radius * sin(a), h + .7 * fleck * r / 24, radius * cos(a),
@@ -148,8 +151,10 @@ function oat() {
 }
 
 // Two halves of whipped fruit puree, piped in spirals and joined base to base.
-function zefir() {
-  return merge([-1, 1].map(side => rings(30, [[0, 19], [1.2, 20], [4, 19.7], [8, 17.6], [12, 14.2], [15, 10], [17, 6.3], [18, 3], [19, .01]],
+function zefir(shelf = false) {
+  const profile = [[0, 19], [1.2, 20], [4, 19.7], [8, 17.6], [12, 14.2], [15, 10], [17, 6.3], [18, 3], [19, .01]]
+  const ringsAlong = shelf ? profile.filter((_, i) => i % 2 === 0) : profile
+  return merge([-1, 1].map(side => rings(shelf ? 20 : 30, ringsAlong,
     (h, r, a) => {
       const fold = cos(10 * a), u = r * (1 + .062 * fold), turn = a + h * .044
       return [u * sin(turn) + 2 * (h / 19) ** 4, h, .87 * u * cos(turn), side > 0 ? 0xfff8f2 : 0xf3adbc, .91 + .12 * fold]
@@ -291,8 +296,8 @@ function fillet(smoked) {
     }).rotateZ(PI / 2)
 }
 
-function bagel() {
-  const g = new T.TorusGeometry(14.5, 5.8, 9, 24), p = g.attributes.position
+function bagel(shelf = false) {
+  const g = new T.TorusGeometry(14.5, 5.8, shelf ? 5 : 9, shelf ? 12 : 24), p = g.attributes.position
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i), y = p.getY(i), z = p.getZ(i)
     p.setXYZ(i, x, y * .96 + .42 * sin(x / 5), max(-4.9, z + .27 * sin(y / 4)))
@@ -345,6 +350,16 @@ const snacks = {
   doshirak: noodles, kurochka: noodles, rollton: noodles, bigbon: noodles,
   kosichka: braid, sosiski: sausage, krab: crabStick, salo: () => cuts(true), polosatik: () => cuts(false),
   seld: () => fillet(false), skumbria: () => fillet(true),
+}
+
+// In the bag a biscuit faces the shopper. On a tray it lies flat, jam up.
+const trays = new Map()
+export function trayPiece(id) {
+  if (!trays.has(id)) {
+    const g = wrappers[id] ? wrapped(id, wrappers[id], true) : snacks[id](true)
+    trays.set(id, g.rotateX(-PI / 2))
+  }
+  return trays.get(id)
 }
 
 const made = new Map()

@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
+import { shelfContact } from './shelfContact.js'
 import { offered } from './wares.js'
 import { shelfCrop } from './produceModel.js'
 
@@ -58,8 +59,12 @@ export function fillCrate(kit, id, x, floor, d, width, depth, slope, side = fals
       const v = (Math.floor(slot / across) - (deep - 1) / 2) * dz + .003 * Math.cos(n * 3)
       const base = floor + v * Math.tan(slope) + layer * h * (rows === 2 ? 1.63 : 1.35)
       const a = x + (side ? -v : u), b = d + (side ? u : v)
-      offered(kit, id, [a, base, b], size, () =>
-        displayCrop(kit, id, a, base + h, b, [w, h, l], n, side ? Math.PI / 2 : 0, slope), { open: true })
+      const angle = side ? Math.PI / 2 : 0
+      offered(kit, id, [a, base, b], size, () => {
+        if (!layer) shelfContact(kit, a, base, b, 1.34 * w, 1.24 * l, angle,
+          side ? -Math.tan(slope) : 0, side ? 0 : Math.tan(slope))
+        displayCrop(kit, id, a, base + h, b, [w, h, l], n, angle, slope)
+      }, { open: true })
     }
   }
 }

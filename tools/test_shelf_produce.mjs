@@ -29,7 +29,7 @@ test('carrots and cucumbers follow the wooden slope and stay within their bins',
     const samples = []
     const kit = {
       shape: (...sample) => samples.push(sample),
-      mark() {}, since() {}, shop: { offer() {} },
+      panel() {}, mark() {}, since() {}, shop: { offer() {} },
     }
     fillCrate(kit, id, 0, 0, 0, width, depth, slope, side)
     assert.equal(samples.length, total)
