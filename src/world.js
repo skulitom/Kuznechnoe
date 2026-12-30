@@ -738,6 +738,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
   output.attach(scene, object => {
     skipEmpty(object)
     shopLamps.added(object)
+    if (parallel) queue.arrived(object)
   })
   orderDrawing(renderer)
   drawAgain(renderer)
@@ -947,6 +948,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
       inside ? camera : null, shop ? camera : null)
     // A sky-only reflection has no second view of the tracks.
     if (slow && mode === 'walk' && !at) freight?.hide?.(limitRidges.land)
+    if (parallel) queue.beforeDraw()
     // The mirror lacked the same.
     if (queue.news) {
       queue.news = false

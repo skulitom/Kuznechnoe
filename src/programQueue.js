@@ -176,6 +176,29 @@ export function programQueue(renderer, camera, lit, cores = navigator.hardwareCo
       throw error
     } finally { going = false }
   }
+  // A new cat, visitor or item often uses an existing program with
+  // fresh uniforms. Record the object here but let its lighting, maps
+  // and geometry settle before asking Three which program it needs.
+  const newcomers = new Set()
+  function arrived(object) {
+    if (!loading && !self.whole && object.material?.isMaterial &&
+        !known.has(object.material) && newcomers.size < 128) newcomers.add(object)
+  }
+  function beforeDraw() {
+    if (!newcomers.size) return
+    const end = performance.now() + 1.5
+    // Leave the rest to the usual guard if a whole room appears
+    // at once. Submit only, without polling the card for a result.
+    let fresh = false
+    for (const object of newcomers) {
+      if (self.whole || performance.now() >= end) break
+      if (!object.material?.visible || known.has(object.material) || !shaped(object)) continue
+      add(object, () => -1, true)
+      fresh = true
+    }
+    newcomers.clear()
+    if (fresh) submit(end)
+  }
   function lacks(material, object) {
     // Many newly visible objects share a program. Ask only for a missing
     // combination, including when a familiar object changes material.
@@ -215,11 +238,12 @@ export function programQueue(renderer, camera, lit, cores = navigator.hardwareCo
     left = []
     asked = []
     for (const some of [making, waiting, missed]) some.clear()
+    newcomers.clear()
     self.whole = true
   })
   // `news` tells that something has come since the last picture that it lacked. A `whole` picture lacks
   // nothing, however long the page has to wait for it.
-  const self = { news: false, whole: false, add, there, ask, begin, complete, finish, guard }
+  const self = { news: false, whole: false, arrived, beforeDraw, add, there, ask, begin, complete, finish, guard }
   return self
 }
 

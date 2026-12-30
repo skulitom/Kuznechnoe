@@ -417,6 +417,82 @@ test('a new material using a checked program can appear next frame even on a bus
   assert.equal(picture(card, [second]), 'other paper')
 })
 
+test('a newly attached coat can use its checked program in the first picture', async t => {
+  const { rest, next } = visit(t), card = pretendCard(), queue = programQueue(card, null, null, 4, rest)
+  const first = thing('hare'), second = thing('dog')
+  queue.guard(scene)
+  queue.add(first, () => 0)
+  queue.ask(Infinity)
+  card.work()
+  queue.ask(Infinity)
+  await queue.complete()
+  // The second coat needs its own uniforms, with the very same program.
+  const program = card.info.programs[0]
+  let calls = 0
+  card.make = () => { calls++; return program }
+  card.behind = 10
+  second.visible = false
+  queue.arrived(second)
+  queue.arrived(new T.Mesh(second.geometry, second.material))
+  assert.equal(calls, 0, 'light the coat before selecting its program')
+  queue.beforeDraw()
+  await Promise.resolve()
+  assert.equal(calls, 1)
+  assert.equal(await next(), false)
+  assert.equal(card.behind, 10)
+  assert.equal(program.looked, 1)
+  card.behind = 0
+  second.visible = true
+  assert.equal(picture(card, [second]), 'dog')
+  assert.equal(queue.news, false, 'nothing missing from this picture')
+})
+
+test('checking new arrivals yields to the picture after a costly submission', async t => {
+  let clock = 0
+  const card = pretendCard(), queue = programQueue(card, null, null, 4)
+  const first = thing('shelf'), second = thing('boxes'), { compile } = card
+  t.mock.method(performance, 'now', () => clock)
+  card.compile = root => { compile.call(card, root); clock += 5 }
+  queue.guard(scene)
+  await queue.complete()
+  queue.arrived(first)
+  queue.arrived(second)
+  queue.beforeDraw()
+  assert.deepEqual(card.asked, ['shelf'])
+  assert.equal(picture(card, [first, second]), '')
+  await Promise.resolve()
+  assert.deepEqual(card.asked, ['shelf', 'boxes'])
+  card.work()
+  queue.ask(Infinity)
+  assert.equal(picture(card, [first, second]), 'shelf,boxes')
+})
+
+test('an unchecked arrival still waits for the real program outside the render', async t => {
+  const { rest, next } = visit(t), card = pretendCard(), queue = programQueue(card, null, null, 4, rest)
+  const item = thing('ice cream'), absent = thing('absent')
+  queue.guard(scene)
+  queue.arrived(absent)
+  await queue.complete()
+  queue.arrived(item)
+  queue.arrived(thing('not ready'))
+  queue.beforeDraw()
+  assert.ok(!card.asked.includes('absent'), 'no backlog from loading')
+  const program = card.info.programs[0]
+  assert.equal(program.name, 'ice cream')
+  assert.equal(picture(card, [item]), '')
+  assert.equal(program.looked, 0)
+  await Promise.resolve()
+  card.work()
+  await next()
+  assert.ok(queue.news && queue.there(item))
+  assert.equal(picture(card, [item]), 'ice cream')
+  assert.equal(program.looked, 1)
+  queue.arrived(thing('lost'))
+  card.lose()
+  queue.beforeDraw()
+  assert.ok(!card.asked.includes('lost'))
+})
+
 test('each material of a thing and each kind of thing waits for its own program', async () => {
   const card = pretendCard(), queue = programQueue(card, null, null, 4), wall = thing('wall'), row = new T.InstancedMesh(wall.geometry, wall.material, 3), house = thing('door')
   house.material = [wall.material, house.material]
