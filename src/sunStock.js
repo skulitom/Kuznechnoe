@@ -496,7 +496,9 @@ export function stockRoom(parts, sign, glass, upper, classics, shop) {
     sign(labels[section], x, 2.33, 7.834, 2.407, 0.446)
     const fire = upper && section === 2
     for (let j = 0; j <= 4; j++) {
-      const y = 0.107 + 0.493 * j
+      // Give the bears a little of the spare height over the trucks.
+      const bears = upper && section === 0 && j === 2
+      const y = 0.107 + 0.493 * j - (bears ? 0.05 : 0)
       box(x, y, 8.13, 2.418, 0.048, 0.666, upper ? 0xe5d9bd : oak)
       box(x, y - 0.008, 7.79, 2.431, 0.051, 0.028, 0x614535)
       if (j === 4) continue
@@ -515,7 +517,7 @@ export function stockRoom(parts, sign, glass, upper, classics, shop) {
           }
         }
       } else if (upper) {
-        if (section === 0 && j === 2) {
+        if (bears) {
           for (let i = -2; i <= 2; i++) toy(parts, shop, i % 2 ? 'teddy-cream' : 'teddy', x + i * .467, y + .024, 8.061)
         } else if (j === 1 || (j === 3 && section === 0)) {
           for (let i = -2; i <= 2; i++) {

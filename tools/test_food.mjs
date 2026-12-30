@@ -131,6 +131,25 @@ for (const [name, counter, count] of [['grocer', bonnet, 5], ['volcano', volcano
   })
 }
 
+test('the trucks, bears and stacking rings fit between the Solnyshko toy shelves', t => {
+  const { scene, stalls } = shops.sun
+  const shop = stalls.find(s => s.goods.some(g => g.id === 'teddy'))
+  const toys = shop.goods.filter(g => g.x < 2.68 && g.z < -7.8 && /^(teddy|truck|pyramid)/.test(g.id))
+  assert.equal(toys.length, 15)
+  const index = surfaces(scene)
+  index.prepare(Infinity)
+  const rooms = drawnRooms(index)
+  t.after(() => { for (const g of toys) g.take(false) })
+  for (const g of toys) g.take(true)
+  for (const g of toys) {
+    const at = world(shop, g)
+    const above = rooms.touch({}, ...at.toArray(), 0, 1, 0, 1)
+    const below = rooms.touch({}, ...at.toArray(), 0, -1, 0, 1)
+    assert.ok(above?.distance >= g.h, `${g.id} hits the shelf above`)
+    assert.ok(Math.abs(below?.distance - g.h) < .002, `${g.id} needs to sit on its shelf`)
+  }
+})
+
 test('the slanted rails at Solnyshko clear the tilted heels of both kinds of bread', t => {
   const { scene, stalls } = shops.sun
   const shop = stalls.find(s => s.goods.some(g => g.id === 'nareznoy'))
