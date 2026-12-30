@@ -1,11 +1,12 @@
 import * as T from 'three'
 import { pieces } from './pickerModel.js'
+import { roadsterTint as enamel, visit } from './anglerPath.js'
 import { bodyView } from './bodyView.js'
 import { ankleHeight, hipX, shoulderX, shoulderY, neckY, calf, thigh, upperArm, handDown } from './bodyShape.js'
 
 const { PI, sin, cos, min, max, sqrt } = Math
 const { smoothstep: ease, lerp } = T.MathUtils
-const sides = [-1, 1], enamel = 0x228883, metal = 0xd9dace, rubber = 0x292626, hide = 0x71402a, ochre = 0xf1ae40
+const sides = [-1, 1], metal = 0xd9dace, rubber = 0x292626, hide = 0x71402a, ochre = 0xf1ae40
 const paint = new T.MeshLambertMaterial({ vertexColors: true, userData: { late: true } })
 function joint(parent, geometry) {
   const node = geometry ? new T.Mesh(geometry, paint) : new T.Group()
@@ -71,6 +72,7 @@ function bicycle(root) {
   const stand = joint(bike, prop.finish())
   stand.position.set(0, .32, .223)
   return (p, off) => {
+    bike.visible = !p.taken
     bike.position.set(p.x, p.y, p.z)
     bike.rotation.set(p.pitch, p.yaw, p.lean, 'YXZ')
     steering.rotation.y = p.steer
@@ -134,12 +136,28 @@ export function anglerModel(root, rod, floor, bank) {
   joint(head, cap.finish())
   const target = new T.Vector3()
   return (p, u, shore, now, windup, angle, reel, notice) => {
-    const off = ease(u, .2, 1.7), move = ease(u, 2, 2.75), walk = shore * 3 * PI
+    const { loss } = p, age = loss?.age ?? 0, aside = ease(age, 0, .5)
+    const protest = ease(age, .43, .91) - ease(age, 1.56, 2.32)
+    const riding = 1 - ease(u, .2, 1.7), off = 1 - riding * (1 - aside)
+    const move = ease(u, 2, 2.75), steps = shore * 3
+    const walk = (lerp(steps, Math.round(steps), aside) + (loss?.walk ?? 0) / .67) * PI
     const pedals = ride(p, off), stopped = 1 - ease(p.pace, .025, .32)
-    const shift = .64 * off, take = ease(u, 1.5, 2), breath = .007 * sin(now * 2.4)
+    const shift = .64 * (1 - riding), take = max(ease(u, 1.5, 2), aside), breath = .007 * sin((now + age) * 2.4)
     man.position.set(p.x, p.y, lerp(p.z + shift, bank.z, shore))
-    if (off) man.position.y = lerp(p.y, floor(p.x, man.position.z) + .017, off)
-    man.rotation.set(p.pitch * (1 - off), lerp(p.yaw, PI, move), p.lean, 'YXZ')
+    let facing = lerp(p.yaw, PI, move)
+    if (loss) {
+      // Step out to the left of the departing wheel. Look back towards
+      // the missing bike, then turn east and go home along the road.
+      const side = .6 * riding * aside * (1 - ease(loss.road, 0, 1.5))
+      man.position.x = p.x - side * cos(p.yaw)
+      man.position.z = p.z + side * sin(p.yaw) + max(0, loss.rise - loss.walk)
+      const glance = lerp(p.yaw - .92, 0, 1 - riding)
+      facing = lerp(facing, glance, ease(age, .18, 1.12))
+      const home = p.yaw + (now <= visit ? PI : 0), turn = home - facing
+      facing += Math.atan2(sin(turn), cos(turn)) * ease(age, 2.05 + loss.rise / 1.45, 2.95 + loss.rise / 1.45)
+    }
+    if (off) man.position.y = lerp(p.y, floor(man.position.x, man.position.z) + .017, off)
+    man.rotation.set(p.pitch * (1 - off), facing, p.lean * (1 - aside), 'YXZ')
     look(p, man, notice)
     const { kind, age: t = 4, turn = 0, shock = 0 } = p.reply ?? {}
     const greet = kind === 'wave', paper = kind === 'paper'
@@ -156,27 +174,29 @@ export function anglerModel(root, rod, floor, bank) {
     hips.position.set(-.061 * stopped, .935 - .047 * off - .071 * sin(PI * off) + .016 * sin(walk) ** 2 - .052 * stopped - .083 * dip * shore, .155 * (1 - off))
     // Lean into the outside grip in a bend, and over the reel at the bank.
     chest.rotation.x = lerp(-.38 - .13 * Math.abs(p.steer), -.087 + breath + .16 * windup - .1 * take, off) - .145 * dip
-    head.rotation.set(-chest.rotation.x - .15 * off + .28 * windup + pitch,
-      -.26 * sin(PI * move) + .05 * sin(now) + yaw, (paper ? .14 : -.07) * glance)
+    head.rotation.set(-chest.rotation.x - .15 * off + .28 * windup + pitch + .23 * protest,
+      -.26 * sin(PI * move) * (1 - aside) + .05 * sin(now + age) + yaw, (paper ? .14 : -.07) * glance + .13 * protest)
     view.face.squint = .22 + (paper ? .64 : shock * .28) * glance
     view.face.closed = max(ease(sin(now * 1.62), .991, .999), dip)
-    view.face.brow = (paper ? -.38 : .55) * glance
-    view.face.smile = .24 + .28 * windup + (greet ? .65 : paper || shock ? -.58 : 0) * glance
-    angle += .17 * dip
+    view.face.brow = (paper ? -.38 : .55) * glance - .74 * protest
+    view.face.smile = .24 + .28 * windup + (greet ? .65 : paper || shock ? -.58 : 0) * glance - .59 * protest - .22 * aside
+    angle = lerp(angle + .17 * dip, -.53, aside)
     rod.group.position.set(-.264 + shift, 1.041, -.325).lerp(target.set(.143, 1.134 + .254 * windup + breath, -.37 + .17 * windup), take)
     rod.group.rotation.x = lerp(-.18, angle, take)
     rod.wind(reel)
     const [kx, ky, kz, r] = rod.knob
     for (const [i, { side: s, leg, shin, foot, arm, fore, fist }] of limbs.entries()) {
-      const step = s < 0 ? ease(u, .08, .85) : ease(u, .67, 1.76), high = sin(PI * step), stride = s * sin(walk)
+      const step = max(s < 0 ? ease(u, .08, .85) : ease(u, .67, 1.76), ease(age, s < 0 ? 0 : .18, s < 0 ? .33 : .57))
+      const high = sin(PI * step), stride = s * sin(walk)
       leg.position.set(hipX * s, 0, 0).add(hips.position)
       foot.position.copy(pedals[i])
       foot.position.y += ankleHeight + .012
       foot.position.z += .054
       foot.position.x += shift
       if (s < 0 && stopped) foot.position.lerp(target.set(-.26, ankleHeight - .035, .02), stopped)
-      foot.position.lerp(target.set(s * .123, ankleHeight + .107 * max(0, stride), .05 * s + .195 * cos(walk) * s * sin(PI * shore)), step)
-      foot.position.y += (s > 0 ? .405 : .082) * high
+      const walking = loss ? max(sin(PI * shore) * (1 - aside), ease(loss.walk, 0, .28)) : sin(PI * shore)
+      foot.position.lerp(target.set(s * .123, ankleHeight + .107 * max(0, stride), .05 * s + .195 * cos(walk) * s * walking), step)
+      foot.position.y += (s > 0 ? lerp(.405, .082, ease(age, 0, .18)) : .082) * high
       foot.position.z -= .198 * high
       // The two soles can be several centimetres apart on the sloping bank.
       if (off) {
@@ -192,7 +212,8 @@ export function anglerModel(root, rod, floor, bank) {
       fist.position.x += shift
       if (s > 0) target.copy(rod.group.position)
       else target.set(kx, ky - r * sin(reel), kz + r * cos(reel)).applyQuaternion(rod.group.quaternion).add(rod.group.position)
-      fist.position.lerp(target, ease(u, s > 0 ? .63 : 1.39, s > 0 ? 1.5 : 2.3))
+      fist.position.lerp(target, max(ease(u, s > 0 ? .63 : 1.39, s > 0 ? 1.5 : 2.3), aside))
+      if (s < 0 && protest) fist.position.lerp(target.set(-.39, 1.67 + .05 * sin(14 * age), -.36), protest)
       pole.set(.75 * s, -1, .5)
       reach(arm, fore, fist, upperArm, handDown)
       fist.quaternion.copy(fore.quaternion)

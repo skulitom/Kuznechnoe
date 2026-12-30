@@ -4,7 +4,7 @@ import { Scene, Vector3 } from 'three'
 import { lakeAngler } from '../src/lakeAngler.js'
 import { skipStill } from '../src/stillScene.js'
 import { routePlants } from '../src/okunovka.js'
-import { bank, park, fishingDay, ridePath } from '../src/anglerPath.js'
+import { bank, park, fishingDay, onRidePath, ridePath } from '../src/anglerPath.js'
 import { floor, trees, water, visitor, town, terrain, roads } from './land.mjs'
 
 const { sin, cos, abs, hypot } = Math
@@ -31,6 +31,7 @@ test('both tyres, the handlebars and the walk to the bank stay on clear dry grou
   for (let i = 1; i <= 1500; i++) {
     const p = path.sample(i / 1500 * path.duration, floor)
     const { x, y, z, yaw, pitch } = p
+    assert.ok(onRidePath(x, z))
     for (const side of [0, -.45, .45]) free(x + side * cos(yaw), z - side * sin(yaw))
     for (const end of [-.52, .52]) {
       const a = x - end * sin(yaw), b = z - end * cos(yaw)
@@ -52,8 +53,74 @@ function watch(reduced = false) {
     prepared.push(object)
   })
   const tick = (dt, overrides, others, context) => step({ ...fair, ...overrides }, dt, { day: 2, surface: player.surface, others, ...context })
-  return { scene, prepared, tick }
+  return { scene, prepared, tick, bike: step.bike }
 }
+
+test('the only bike available to take is the one in the scene, moving or parked', () => {
+  const { scene, tick, bike } = watch()
+  assert.ok(!bike() && !onRidePath(bank.x, bank.z) && !onRidePath(NaN, park.z))
+  tick(0)
+  const roadster = scene.getObjectByName('Roadster')
+  assert.ok(bike().moving && bike().speed > 3)
+  assert.equal(bike().yaw, roadster.rotation.y)
+  assert.equal(bike().x, roadster.position.x)
+  tick(19)
+  assert.ok(!bike().moving && !bike().speed)
+  assert.equal(bike().x, park.x)
+  assert.equal(bike().z, park.z)
+  tick(.1, {}, [], { paused: true })
+  assert.ok(!bike())
+  tick(.1)
+  assert.ok(bike())
+  tick(.1, { x: 0 })
+  assert.ok(!bike())
+  tick(.1, { weather: 'rain' })
+  assert.ok(!bike())
+})
+
+test('intercepted on the causeway or while fishing, Kolya steps aside, protests and goes home on foot', () => {
+  for (const at of [1, 12.9, 22, 59]) {
+    const { scene, tick, bike } = watch()
+    tick(at)
+    const rider = scene.getObjectByName('Kolya'), roadster = scene.getObjectByName('Roadster')
+    const start = rider.position.clone(), last = start.clone(), arm = rider.getObjectByName('Left hand')
+    const lost = { bikeTaken: true }
+    for (let i = 1; i <= 9 * 30; i++) {
+      tick(1 / 30, {}, [], lost)
+      assert.ok(!bike() && !roadster.visible && scene.children[0].visible)
+      assert.ok(last.distanceTo(rider.position) < .16, 'the angler stays in view without jumping')
+      last.copy(rider.position)
+      if (i === 30) {
+        assert.ok(arm.position.y > 1.5, 'he raises his free hand')
+        assert.ok(!scene.getObjectByName('Float').visible)
+      }
+      if (i > 20) assert.ok(abs(rider.position.y - floor(rider.position.x, rider.position.z)) < .05)
+    }
+    assert.ok(last.distanceTo(start) > 4)
+    tick(1, { mode: 'map' }, [], { paused: true })
+    assert.ok(!bike() && !scene.children[0].visible)
+    tick(.04, {}, [], lost)
+    assert.ok(!bike() && !roadster.visible && last.distanceTo(rider.position) < .16)
+  }
+})
+
+test('a late arrival or reduced motion never brings back an already claimed roadster', () => {
+  for (const reduced of [false, true]) {
+    const { scene, tick, bike } = watch(reduced)
+    const taken = { bikeTaken: true }
+    tick(0, {}, [], taken)
+    assert.ok(!bike())
+    tick(22, {}, [], taken)
+    const roadster = scene.getObjectByName('Roadster')
+    assert.ok(!bike() && !roadster.visible)
+    assert.equal(scene.getObjectByName('Kolya').position.z, bank.z)
+    assert.ok(tick(.01))
+    assert.ok(bike() && roadster.visible)
+    assert.ok(tick(.02, {}, [], taken))
+    assert.ok(!bike() && !roadster.visible)
+    if (reduced) assert.equal(tick(1, {}, [], taken), false)
+  }
+})
 
 test('Kolya pedals in, parks, casts twice, retrieves the line and rides off', () => {
   const { scene, prepared, tick } = watch()

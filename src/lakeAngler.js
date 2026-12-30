@@ -65,16 +65,18 @@ function fisherman(root, floor) {
     // water. Reverse those steps while packing up after the second cast.
     const u = max(0, min(now, visit - now)), shore = ease(u, 2.64, 4.72)
     const phase = now - (now >= 19 ? 19 : 5)
-    const extend = ease(u, 4.22, 5.53)
+    // Gather the line before turning away from the water.
+    const gather = p.loss ? ease(p.loss.age, 0, .62) : 0
+    const extend = ease(u, 4.22, 5.53) * (1 - gather)
     const windup = ease(phase, .62, 1.68) - ease(phase, 1.68, 2.15)
     const snap = ease(phase, 1.7, 2.11) - ease(phase, 2.11, 2.88)
-    const out = ease(phase, 2, 3) - ease(phase, 12.05, 13.85)
+    const out = (ease(phase, 2, 3) - ease(phase, 12.05, 13.85)) * (1 - gather)
     const bite = max(0, sin((phase - 7) * 6)) * (ease(phase, 7, 7.5) - ease(phase, 8.6, 9.3))
     const angle = -.55 - .52 * extend + 1.47 * windup - .36 * snap + .13 * bite
     const reel = ease(phase, 11.84, 13.98) * 8 * PI
-    pose(p, u, shore, now, windup, angle, reel, notice)
+    pose(p, u, shore, now, windup * (1 - gather), angle, reel, notice)
     rod.pose(extend, .055 * extend - .18 * snap + .11 * bite)
-    line(u, now, out, bite)
+    line(gather === 1 ? 0 : u, now, out, bite)
   }
 }
 
@@ -92,17 +94,17 @@ function passing(p, walker) {
 const approach = 12, home = visit + 26.7
 
 export function lakeAngler(scene, floor, reduced, prepare) {
-  let root, path, setPose, clock, last
+  let root, path, setPose, clock, last, loss
   function hide() {
     if (!root?.visible) return false
     root.visible = false
     return true
   }
-  return (s, dt, { day, surface = floor, others, outside = true, elapsed = 0, notice, paused } = {}) => {
+  function step(s, dt, { day, surface = floor, others, outside = true, elapsed = 0, notice, paused, bikeTaken = false } = {}) {
     if (paused) return hide()
     if (!outside || s.mode !== 'walk' || !fishingDay(s, day)) {
       clock = undefined
-      last = undefined
+      last = loss = undefined
       return hide()
     }
     if (clock >= home) return false
@@ -112,7 +114,7 @@ export function lakeAngler(scene, floor, reduced, prepare) {
       return hide()
     }
     let pace = 1
-    if (!reduced && last && (clock < 0 || clock > visit)) {
+    if (!reduced && !bikeTaken && last && (clock < 0 || clock > visit)) {
       let limit = passing(last, s)
       if (others) for (const friend of others) limit = min(limit, passing(last, friend))
       pace = max(last.pace - 2.2 * dt, min(limit, last.pace + .78 * dt))
@@ -129,10 +131,40 @@ export function lakeAngler(scene, floor, reduced, prepare) {
       last = undefined
       return hide()
     }
-    if (reduced && root?.visible) return false
+    if (reduced && root?.visible && last.taken === bikeTaken) return false
     path ??= ridePath()
-    const now = reduced ? 10.4 : clock
-    const p = path.sample(now < 0 ? path.duration + now : max(0, now - visit), surface)
+    if (!bikeTaken) loss = undefined
+    if (bikeTaken && !reduced && last && !last.taken && root?.visible) {
+      const now = last.now, u = min(now, visit - now)
+      // If he was already fishing, he must first walk up the bank. In
+      // either lane on the causeway he can continue east on foot.
+      const rise = T.MathUtils.lerp(.64 * ease(u, .2, 1.7), bank.z - park.z, ease(u, 2.64, 4.72))
+      loss = { now, rise, age: 0, pace: last.pace }
+    }
+    // Visitors arriving after the bicycle has gone may find Kolya
+    // fishing, but never see him arrive or leave on another bicycle.
+    if (bikeTaken && !loss && !reduced && (clock < 5 || clock > visit - 5)) return hide()
+    const now = reduced ? 10.4 : loss?.now ?? clock
+    let p
+    if (loss) {
+      loss.age += dt
+      const back = now <= visit
+      loss.walk = max(0, loss.age - 2.5) * 1.45
+      loss.road = max(0, loss.walk - loss.rise)
+      const start = back ? path.duration + min(0, now) : now - visit
+      p = path.sample(start, surface, back ? -loss.road : loss.road)
+      // Leave by the bend. Otherwise the loop would bring him all the
+      // way back to the bank again after an early interception.
+      if (loss.road && p.x > 642.5) {
+        clock = home
+        last = undefined
+        return hide()
+      }
+      pace = T.MathUtils.lerp(loss.pace, 1, ease(loss.age, 0, .5))
+      p.loss = loss
+    } else p = path.sample(now < 0 ? path.duration + now : max(0, now - visit), surface)
+    p.now = now
+    p.taken = bikeTaken
     p.pace = pace
     p.lean *= pace * pace * (1 - .78 * hesitate)
     last = p
@@ -149,4 +181,11 @@ export function lakeAngler(scene, floor, reduced, prepare) {
     setPose(p, now, reduced ? undefined : notice)
     return true
   }
+  function bike() {
+    if (!root?.visible || !last || last.taken) return
+    const { x, y, z, yaw, now } = last
+    const moving = now < 0 || now > visit
+    return { x, y, z, yaw, moving, speed: moving ? last.speed * last.pace : 0 }
+  }
+  return Object.assign(step, { bike })
 }

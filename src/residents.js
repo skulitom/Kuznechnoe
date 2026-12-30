@@ -104,7 +104,7 @@ export function residents(scene, floor, reduced, prepare, clear, drawn, cats, ya
   const context = { day, clear, drawn, cats, notice: signals.notice, arrive: schedule.arrive }
   const outings = { shop, school, fishing: ponds }
   let previous, paused = false
-  function step(s, dt, player, friends, bag, ambience) {
+  function step(s, dt, player, friends, bag, ambience, bikeTaken = false) {
     // Hide a visit while looking at the map. Keep its progress, including
     // any meal already offered and the current flight of the ball.
     signals.begin(s, player.onRoof)
@@ -117,6 +117,7 @@ export function residents(scene, floor, reduced, prepare, clear, drawn, cats, ya
     context.led = friends.led
     context.bag = bag
     context.ambience = ambience
+    context.bikeTaken = bikeTaken
     const outing = schedule.step(s, dt, ambience)
     const active = paused ? previous : outings[outing]
     let changed = false
@@ -136,6 +137,6 @@ export function residents(scene, floor, reduced, prepare, clear, drawn, cats, ya
   }
   return Object.assign(step, {
     disturb: signals.disturb, wave: signals.wave, whistle: signals.whistle, bell: signals.bell,
-    activities: schedule.activities,
+    activities: schedule.activities, bike: ponds.bike,
   })
 }

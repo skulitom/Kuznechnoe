@@ -179,7 +179,7 @@ test('a guest parks from the last riding pose and only a complete valid row repl
   assert.equal(distance(at, pose), 0)
   assert.equal(at.yaw, pose.seatYaw)
   const [row] = JSON.parse(host.sent[0])
-  for (const bad of ['?', '{}', '[[3,1,1,1]]', '[[0,1,1,7]]', '[[0,8000,1,0]]', JSON.stringify([row, row])]) {
+  for (const bad of ['?', '{}', '[[4,1,1,1]]', '[[0,1,1,7]]', '[[0,8000,1,0]]', JSON.stringify([row, row])]) {
     assert.equal(guest.play.match(bad), false)
     assert.equal(guest.play.left(1), at)
   }
@@ -355,5 +355,41 @@ test('whatever height a bike is offered at, it can be mounted', () => {
     const offered = !!play.target()
     assert.equal(play.mount(1), offered, `${up}`)
     assert.equal(!!s.seat, offered)
+  }
+})
+
+test('Kolya’s parked or moving roadster changes hands once, including when a guest takes it', () => {
+  for (const speed of [0, 4.2]) {
+    const npcBike = () => ({ x: 570, z: -118.98, yaw: Math.PI / 2, speed })
+    const host = rider(0, { npcBike }), guest = rider(1, { npcBike })
+    for (const { s, player, draw } of [host, guest]) {
+      Object.assign(s, { x: 570, z: -120.6, yaw: Math.PI, pitch: .48 })
+      player.reset()
+      draw()
+    }
+    const { play, s, asked } = guest
+    assert.equal(play.taken(), false)
+    assert.ok(play.target()?.steal)
+    assert.ok(play.mount(3))
+    assert.equal(play.taken(), true)
+    assert.equal(s.seat.cycle.speed, Math.min(speed, 3))
+    assert.equal(asked[0][0], 'take')
+    assert.equal(host.play.requested('take', { ...asked[0][1], x: 100 }), false)
+    assert.ok(host.play.requested(...asked[0]))
+    assert.equal(host.play.requested(...asked[0]), false)
+    assert.equal(host.play.taken(), true)
+    host.others.push({ slot: 1, cycle: { id: 3 } })
+    host.draw()
+    assert.equal(host.play.target(), undefined)
+    assert.ok(play.match(host.sent.at(-1)))
+    assert.ok(play.park())
+    assert.ok(host.play.requested(...asked[1]))
+    host.others.length = 0
+    host.draw()
+    assert.equal(host.play.target()?.id, 3)
+    assert.ok(!host.play.target().steal)
+    assert.ok(host.scene.children.at(-1).getObjectByName('Frame'))
+    host.play.fresh()
+    assert.equal(host.play.taken(), false)
   }
 })

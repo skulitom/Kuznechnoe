@@ -3,7 +3,7 @@ import { washingLines } from './stationGardens.js'
 import { gust } from './soundStage.js'
 import { raining } from './conditions.js'
 import { pieces } from './pickerModel.js'
-import { racks } from './cyclePlan.js'
+import { cycleTints, racks } from './cyclePlan.js'
 import { bicycle, cycleModel } from './cycleModel.js'
 import { trailWalker, walkerClothes } from './trailWalker.js'
 
@@ -73,7 +73,7 @@ export function washing(scene, H, still) {
 // A bicycle comes or goes between visits, never under the walker's eyes.
 export function parked(scene, H) {
   const metal = new T.MeshLambertMaterial({ vertexColors: true })
-  const bikes = racks.map(([x, z, a, tint], i) => {
+  function stand([x, z, a, tint], i) {
     const bike = new T.Mesh(bicycle(tint), metal)
     const foot = u => H(x + u * cos(a), z + u * sin(a))
     const l = foot(-.52), r = foot(.52)
@@ -81,19 +81,23 @@ export function parked(scene, H) {
     bike.position.set(x, (l + r) / 2 + .044, z)
     bike.visible = false
     scene.add(bike)
+    return bike
+  }
+  const bikes = cycleTints.map((tint, i) => {
+    const rack = racks[i], bike = rack && stand(rack, i)
     let present, moving
     return (s, time, play) => {
-      const d = hypot(s.x - x, s.z - z)
+      const d = rack ? hypot(s.x - rack[0], s.z - rack[1]) : Infinity
       if (d > 90) present = undefined
       else if (present == null) present = s.timeOfDay !== 'night' && s.season !== 3 && s.weather !== 'snow' &&
         !raining(s.weather) && (i !== 0 || Math.floor(time / 73) % 3 !== 2)
       const left = play?.left(i), busy = play?.occupied(i)
       const mine = s.mode === 'walk' && s.seat?.cycle?.id === i && s.seat.cycle
       const here = mine || (!busy && left && hypot(s.x - left.x, s.z - left.z) < 90 && left)
-      bike.visible = !!present && !left && !busy
+      if (bike) bike.visible = !!present && !left && !busy
       if (here) (moving ??= cycleModel(scene, tint)).pose(here)
       if (moving) moving.visible = !!here
-      if (play) play.visible[i] = bike.visible || !!here && !mine
+      if (play) play.visible[i] = !!bike?.visible || !!here && !mine
     }
   })
   return (s, time, play) => { for (const visit of bikes) visit(s, time, play) }

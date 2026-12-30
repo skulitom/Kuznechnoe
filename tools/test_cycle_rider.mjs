@@ -41,7 +41,7 @@ test('a bicycle goes through the host with turning wheels, hands free and feet a
 
 test('a bad bicycle or a conflicting seat stays out of a validated pose', () => {
   const p = ride(0)
-  for (const cycle of ['bike', [], [...p.cycle, 1], [3, 0, 0, 0, 0, 0], [0, 600, 241, 0, 0, 0],
+  for (const cycle of ['bike', [], [...p.cycle, 1], [4, 0, 0, 0, 0, 0], [0, 600, 241, 0, 0, 0],
     [1, 0, 0, -900, 0, 0], [0, 0, 0, 0, 70000, 2], [1, 0, 0, 0, null, 0], [0, 0, 0, 0, 0, .1]]) {
     assert.equal(readPosition(JSON.stringify({ ...p, cycle })).cycle, undefined)
   }

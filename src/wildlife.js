@@ -2,7 +2,7 @@ import { flockful } from './feedPlan.js'
 
 // Every group advances even when a redraw has already been requested. The
 // clock on the wall keeps calls and movements in time for people walking together.
-export function wildlife({ s, world, friends, ambience, bag, seeds, wild, player }) {
+export function wildlife({ s, world, friends, ambience, bag, seeds, wild, player, cycling }) {
   if (!world) return () => {
     s.petting = undefined
     return false
@@ -21,7 +21,7 @@ export function wildlife({ s, world, friends, ambience, bag, seeds, wild, player
     // refresh budget for distant cats and small changes of pose.
     // Going indoors can be the last change for a while. Remember it
     // even when this tick is too close to the previous paint.
-    if (world.residents?.(s, dt, player, friends, bag, ambience)) residentsChanged = true
+    if (world.residents?.(s, dt, player, friends, bag, ambience, cycling?.taken())) residentsChanged = true
     let dirty = residentsChanged && elapsed > (software ? 85 : 16)
     if (dirty) residentsChanged = false
     if (catsMoved && elapsed > (software ? 85 : 28)) dirty = true

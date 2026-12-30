@@ -2631,7 +2631,7 @@ const providers = [
   },
   () => {
     const what = cycling?.target()
-    return what && located('cycle', what, what, .24)
+    return what && { ...located('cycle', what, what, .24), intent: what.steal ? 'steal' : 'ride', subject: what.id }
   },
   () => {
     if (!sledding || !friends.others.length) return
@@ -4079,7 +4079,7 @@ function syncDoor() {
   if (contextual) {
     showOffer(...contextual)
   } else if (cycle) {
-    const name = cycle === 'park' ? tr('Слезть с велосипеда', 'Park bicycle') : tr('Сесть на велосипед', 'Ride bicycle')
+    const name = cycle.steal ? tr('Угнать велосипед Коли', 'Steal Kolya’s bicycle') : cycle === 'park' ? tr('Слезть с велосипеда', 'Park bicycle') : tr('Сесть на велосипед', 'Ride bicycle')
     showOffer(name, Bike)
   } else if (is('aidFriend')) {
     const name = is('aidFriend').act === 'ask' ? tr('Попросить о перевязке', 'Ask for a dressing') : tr('Перевязать друга', 'Bandage friend')
@@ -6098,6 +6098,7 @@ async function start(resumeView, intent, lobby) {
     empty: () => putInHand(null),
     blocked: () => hint('seatTaken', tr('Здесь уже сидят', 'That seat is taken'), 2200, 2) })
   cycling = cyclePlay({ s, player, reduced, indoors, friends: company, slot: mySlot, underfoot: groundAt,
+    npcBike: () => world?.residents?.bike(),
     drawn: underPaws, empty: () => putInHand(null), sound: ambience.cycle, guest, ...homeMessages('bikes'),
     blocked: () => hint('cycleTurn', lastHand() === 'keys'
       ? tr('A / D — развернуть велосипед на месте', 'A / D turn the bike on the spot')
@@ -6546,7 +6547,7 @@ async function start(resumeView, intent, lobby) {
   }
   if (s.watch) s.routine = townRoutine(s, openBins, ambience.forage, quarry, reduced)
   const stirWater = lakeActivity({ s, world, friends, player, ambience, splash })
-  const stepWildlife = wildlife({ s, world, friends, ambience, bag, seeds, wild, player })
+  const stepWildlife = wildlife({ s, world, friends, ambience, bag, seeds, wild, player, cycling })
   const simulate = simulation({
     s, world, friends, player, ambience, reduced, stirWater, stepWildlife,
     sledding, storm, outage, fireworkShow, petards, points, tosses, pals, heavy, angels,

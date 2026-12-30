@@ -7,6 +7,7 @@ const { PI, abs, atan2, hypot, min, max, round, sqrt } = Math
 // just behind Kolya's toes. The float lands well beyond the shallows.
 export const bank = { x: 570, z: -116.66, level: 16.43 }
 export const park = { x: 570, z: -118.98 }
+export const roadsterTint = 0x228883
 export const visit = 42
 export const fishingDay = (s, day) => s.season !== 3 && !raining(s.weather) && s.weather !== 'snow' &&
   (s.timeOfDay === 'morning' || s.timeOfDay === 'evening' || s.timeOfDay === 'daytime' && (s.season === 1 || day === 0 || day === 6))
@@ -21,6 +22,21 @@ const track = [
   [638.2, -87.97], [631.6, -92.07], [617.72, -99.76], [605.7, -104.62], [595.9, -108.48],
   [585.64, -114.54], [579.8, -118.02], [576.8, -118.39], [573.6, -118.82],
 ]
+
+// The two visits can be a few seconds apart when a walker has held up
+// the rider on just one screen. Check a pickup against the lane itself.
+export function onRidePath(x, z, reach = .8) {
+  if (!Number.isFinite(x) || !Number.isFinite(z)) return false
+  let [a, b] = track.at(-1)
+  for (const [u, v] of track) {
+    const dx = u - a, dz = v - b
+    const k = max(0, min(1, ((x - a) * dx + (z - b) * dz) / (dx * dx + dz * dz)))
+    if (hypot(x - a - dx * k, z - b - dz * k) <= reach) return true
+    a = u
+    b = v
+  }
+  return false
+}
 
 // Integrate a speed profile once by distance. Wheel and crank rotations use
 // the same distance, so slowing for bends and braking never changes the stride.
@@ -53,8 +69,8 @@ export function ridePath() {
     const u = (t - times[lo]) / (times[hi] - times[lo])
     return length * (lo + (lo === 0 ? u * u : hi === n ? 1 - (1 - u) ** 2 : u)) / n
   }
-  function sample(t, surface) {
-    const d = distance(t)
+  function sample(t, surface, walked = 0) {
+    const d = distance(t) + walked
     at(d, p)
     at(d - .52, a)
     at(d + .52, b)

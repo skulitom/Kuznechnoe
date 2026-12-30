@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { roadsterTint } from './anglerPath.js'
 import { pieces } from './pickerModel.js'
 
 const { PI, sin, cos } = Math
@@ -157,6 +158,11 @@ function frame(tint) {
     rod(steel, [.022 * side, .579, .34], [.058 * side, .579, .34], .011)
   }
   carrier(parts)
+  if (tint === roadsterTint) {
+    parts.slab(0xd87423, 0, .839, .53, .34, .174, .327)
+    parts.slab(0xf1ae40, 0, .938, .53, .35, .04, .337)
+    for (const side of sides) parts.slab(leather, side * .1, .861, .53, .027, .206, .344)
+  }
   saddle(parts)
   return parts.finish()
 }
@@ -292,7 +298,7 @@ export function cycleModel(scene, tint) {
   }
   if (!enamels.has(tint)) {
     const base = enamels.get(primer)
-    enamels.set(tint, { frame: enamel(base.frame, tint), fork: enamel(base.fork, tint) })
+    enamels.set(tint, { frame: tint === roadsterTint ? frame(tint) : enamel(base.frame, tint), fork: enamel(base.fork, tint) })
   }
   const parts = enamels.get(tint), bike = new T.Group()
   function mount(name, shape, parent = bike) {

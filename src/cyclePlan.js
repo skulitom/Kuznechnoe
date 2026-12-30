@@ -1,3 +1,4 @@
+import { roadsterTint } from './anglerPath.js'
 import { shopPoint, shopAngle, curb } from './shopPlan.js'
 import { grocerPoint, grocerAngle } from './grocerPlan.js'
 
@@ -12,6 +13,8 @@ export const racks = [
   [...shopPoint(15.65, curb - .36), shopAngle, 0x953c35],
   [...grocerPoint(7.4, -.4), grocerAngle, 0x53735a],
 ]
+export const roadsterId = racks.length
+export const cycleTints = [...racks.map(r => r[3]), roadsterTint]
 
 // Pull the bicycle clear on the side where the walker stands, and point
 // both shop bikes towards the opening in the rail. The grocer has a wall.

@@ -1,4 +1,5 @@
-import { cycleAt, footingAt, freeSpot, fromRack, pedal, racks, rolls, swing } from './cyclePlan.js'
+import { cycleAt, cycleTints, footingAt, freeSpot, fromRack, pedal, racks, roadsterId, rolls, swing } from './cyclePlan.js'
+import { onRidePath } from './anglerPath.js'
 import { clearLine } from './clearLine.js'
 import { openGround } from './outskirts.js'
 import { cycleTyre } from './cycleTyres.js'
@@ -13,7 +14,7 @@ const arm = .7, carry = .7
 // A moving bike belongs to the pose of the person riding it.
 export function cyclePlay({ s, player, friends = () => [], slot = () => 0, indoors = () => false,
   underfoot = () => 'asphalt', drawn = () => {}, empty = () => {}, sound = () => {},
-  guest = () => false, send = () => {}, ask = () => {}, blocked = () => {}, reduced = false }) {
+  guest = () => false, send = () => {}, ask = () => {}, blocked = () => {}, reduced = false, npcBike = () => {} }) {
   const visible = [], ground = {
     level: player.sled.level,
     stops(x, z, y) {
@@ -25,20 +26,24 @@ export function cyclePlay({ s, player, friends = () => [], slot = () => 0, indoo
   }
   let left = new Map(), bell = 0
   const occupied = id => s.seat?.cycle?.id === id || friends().some(p => p.cycle?.id === id)
-  const where = id => left.get(id) ?? { id, x: racks[id][0], z: racks[id][1] }
+  const taken = () => left.has(roadsterId) || occupied(roadsterId)
   function target() {
     if (s.mode !== 'walk' || s.target || s.seat || s.ride || s.hold || s.offer || s.tied || s.hang ||
         s.fling < Infinity || s.swimming || s.wading || s.jump || s.onShoulders || s.binoculars ||
         s.climb || player.onRoof || player.climbing || player.reeling || s.pitch < -.38) return
-    for (let id = 0; id < racks.length; id++) {
-      if (!visible[id] || occupied(id)) continue
-      const { x, z } = where(id), dx = x - s.x, dz = z - s.z, far = hypot(dx, dz)
+    for (let id = 0; id < cycleTints.length; id++) {
+      if (occupied(id)) continue
+      const steal = id === roadsterId && !left.has(id)
+      const rider = steal && npcBike()
+      if (steal ? !rider : !visible[id]) continue
+      const { x, z } = rider || left.get(id) || { x: racks[id][0], z: racks[id][1] }
+      const dx = x - s.x, dz = z - s.z, far = hypot(dx, dz)
       if (far > 2.4 || far > .85 && -dx * sin(s.yaw) - dz * cos(s.yaw) < .66 * far) continue
       const y = ground.level(x, z)
       if (abs(y - player.surface(s.x, s.z)) > arm || indoors(s.x, s.z)) continue
       // Reach over the low tubes at the shop, never through a wall.
       if (!clearLine(player.wallAt, s, { x, z }, y + 1.22)) continue
-      return { id, x, y: y + .77, z }
+      return { id, x, y: y + .77, z, ...(steal && { steal, yaw: rider.yaw, speed: rider.speed }) }
     }
   }
   // Over a kerb or a low rail, but never through a wall, onto somebody or indoors.
@@ -46,14 +51,15 @@ export function cyclePlay({ s, player, friends = () => [], slot = () => 0, indoo
     !friends().some(q => hypot(q.x - at.x, q.z - at.z) < .9) && clearLine(player.wallAt, p, at, p.level + 1.22), side)
   const shown = (x, z, y) => max(y, drawn(x, y, z) ?? y, s.season === 3 ? player.snowTop(x, z) : y)
   function mount(id) {
-    if (target()?.id !== id) return false
-    const start = left.get(id) ?? fromRack(id, s)
+    const here = target()
+    if (here?.id !== id) return false
+    const start = here.steal ? here : left.get(id) ?? fromRack(id, s)
     let { x, z } = start, yaw = wrap(start.yaw)
     let at = footingAt(ground, x, z, yaw, ground.level(x, z))
     if (!at) {
       // Something has come to stand in its way since. Pull it clear first.
       const free = clearing({ x, z, yaw, level: ground.level(x, z) })
-      if (!free) return false
+      if (!free || here.steal && !onRidePath(free.x, free.z)) return false
       x = free.x
       z = free.z
       yaw = wrap(free.yaw)
@@ -65,6 +71,13 @@ export function cyclePlay({ s, player, friends = () => [], slot = () => 0, indoo
     cycle.y = shown(x, z, at.y)
     empty()
     player.rest({ x, z, yaw, y: cycle.y, cycle, eye: 1.52, pitch: .31, exit: { x, z } })
+    if (here.steal) {
+      cycle.speed = Math.min(3, here.speed || 0)
+      // Keep a fallback at the handover if the rider disconnects before parking.
+      left.set(id, parkedAt(cycle))
+      if (guest()) ask('take')
+      else send(row())
+    }
     sound('mount', cycle)
     return true
   }
@@ -204,11 +217,15 @@ export function cyclePlay({ s, player, friends = () => [], slot = () => 0, indoo
     return { id, x, z, yaw, y: shown(x, z, y), pitch: footingAt(ground, x, z, yaw, y)?.pitch ?? 0, parked: true }
   }
   function requested(text, pose) {
-    if (!/^[0-2]$/.test(text) || readCycle(pose?.cycle)?.id !== +text || s.seat?.cycle?.id === +text) return false
+    const id = readCycle(pose?.cycle)?.id
+    if (id == null || s.seat?.cycle?.id === id) return false
     const { x, z, seatYaw: yaw } = pose
+    if (text === 'take') {
+      if (id !== roadsterId || left.has(id) || !onRidePath(x, z)) return false
+    } else if (text !== String(id) || id === roadsterId && !left.has(id) && !onRidePath(x, z)) return false
     if (![x, z, yaw].every(Number.isFinite) || abs(yaw) > 3.142) return false
     if (!openGround(x, z) || !footingAt(ground, x, z, yaw, ground.level(x, z))) return false
-    left.set(+text, parkedAt({ id: +text, x, z, yaw }))
+    left.set(id, parkedAt({ id, x, z, yaw }))
     send(row())
     return true
   }
@@ -220,19 +237,19 @@ export function cyclePlay({ s, player, friends = () => [], slot = () => 0, indoo
   function match(text) {
     let rows
     try { rows = JSON.parse(text) } catch { return false }
-    if (!Array.isArray(rows) || rows.length > racks.length) return false
+    if (!Array.isArray(rows) || rows.length > cycleTints.length) return false
     const next = new Map()
     for (const item of rows) {
       if (!Array.isArray(item) || item.length !== 4 || !item.every(Number.isFinite)) return false
       const [id, x, z, yaw] = item
-      if (!Number.isInteger(id) || !racks[id] || next.has(id) || !openGround(x, z) || abs(yaw) > 3.142) return false
+      if (!Number.isInteger(id) || !cycleTints[id] || next.has(id) || !openGround(x, z) || abs(yaw) > 3.142) return false
       next.set(id, parkedAt({ id, x, z, yaw }))
     }
     left = next
     return true
   }
   return {
-    target, mount, park, ring, drive, visible, occupied, requested, row, match,
+    target, mount, park, ring, drive, visible, occupied, taken, requested, row, match,
     left: id => left.get(id),
     fresh() { left.clear() },
     status: () => ({ riding: s.seat?.cycle ?? null, parked: [...left.values()].filter(p => !occupied(p.id)) }),

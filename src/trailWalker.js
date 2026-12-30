@@ -21,7 +21,7 @@ import { hanging } from './discModel.js'
 import { discHigh, isSled, sledHigh, sledId } from './sledPlan.js'
 import { rideBody } from './rideBody.js'
 import { cycleGrip, cycleModel, cyclePedal } from './cycleModel.js'
-import { racks } from './cyclePlan.js'
+import { cycleTints } from './cyclePlan.js'
 import { packModel } from './packModel.js'
 import { again, food, mealPose, openTime, sealed, swallow } from './foodPlan.js'
 import { story } from './gameMode.js'
@@ -844,7 +844,7 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
     const { id, steer, wheel, crank, pitch, lean } = p.cycle
     if (own) view.hollow()
     else {
-      bicycle = bikes[id] ??= cycleModel(root, racks[id][3])
+      bicycle = bikes[id] ??= cycleModel(root, cycleTints[id])
       bicycle.visible = true
       bicycle.pose({ x: 0, y: 0, z: 0, yaw: 0, steer, crank, wheel })
     }
