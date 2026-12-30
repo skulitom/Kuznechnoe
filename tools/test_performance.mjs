@@ -2173,8 +2173,20 @@ function mirrorDraws(lakes = []) {
     mirror.onAfterRender(renderer)
     return draws
   }
-  return { camera, lake, render }
+  return { camera, lake, render, gl }
 }
+
+test('water at the same viewpoint needs a fresh mirror and fresh queries after a graphics reset', () => {
+  const { camera, lake, render, gl } = mirrorDraws()
+  camera.position.set(0, 25, 0)
+  assert.equal(render(false), 1)
+  const read = gl.getQueryParameter
+  gl.getQueryParameter = () => assert.fail('query belongs to the previous context')
+  lake.restore()
+  assert.equal(render(), 2)
+  gl.getQueryParameter = read
+  assert.equal(render(), 2)
+})
 
 test('walking past distant water reuses the view through head bob but respects changes in light and lens', () => {
   const { camera, lake, render } = mirrorDraws([[12, [[-60, -180], [60, -180], [60, -280], [-60, -280]], []]])

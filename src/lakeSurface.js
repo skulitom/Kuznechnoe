@@ -40,7 +40,7 @@ export function water(scene, lakes, shore, season, small, streams, overcast, tra
   lake.frustumCulled = false
   // Draw after buildings, terrain and trees so hidden water fails the depth test.
   lake.renderOrder = 90
-  const visibility = waterVisibility(), streamVisibility = waterVisibility()
+  let visibility = waterVisibility(), streamVisibility = waterVisibility()
   // Streams draw separately after the opaque water. Measure their own
   // depth-tested pixels when they could use this mirror. A hillside or a
   // railway bank can hide the whole stream even a few metres from it.
@@ -175,6 +175,15 @@ export function water(scene, lakes, shore, season, small, streams, overcast, tra
       relight = true
     },
     refresh: () => {
+      lastFov = 0
+    },
+    // Restoration discards the reflected image and every pending or
+    // reusable query, even if the player hasn't moved.
+    restore() {
+      visibility = waterVisibility()
+      streamVisibility = waterVisibility()
+      warmed = testStream = false
+      lastTime = -Infinity
       lastFov = 0
     },
   }

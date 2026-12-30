@@ -1263,6 +1263,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     canvas.addEventListener('webglcontextrestored', () => location.reload())
   } else canvas.addEventListener('webglcontextrestored', () => {
     forgetViews()
+    lake.restore()
     renderer.shadowMap.needsUpdate = true
   })
   steps = cliffRock
