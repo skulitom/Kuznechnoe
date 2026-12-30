@@ -248,6 +248,52 @@ test('a long walk leaves timers for the return and the final turn without pollin
 const run = Function('window', 'document', 'performance', 'requestAnimationFrame', 'setTimeout', 'KeyboardEvent',
   'render_game_to_text', 'PointerEvent', 'return (' + readFileSync(new URL('hitchProbe.js', import.meta.url), 'utf8') + ')')
 
+test('returning from Settings times the first step even if the game draws the old street first', async () => {
+  for (const still of [true, false]) {
+    let clock = 0, speed = 0, polls = [], freed = 0
+    const now = () => clock, walker = {mode: 'walk', x: 10.004, z: 5, yaw: 0, pitch: 0}
+    const gl = {
+      TIMEOUT_EXPIRED: 1, CONDITION_SATISFIED: 2,
+      getExtension: () => null, isContextLost: () => false, flush() {},
+      fenceSync: () => ({ ready: clock + 60 }),
+      clientWaitSync: mark => clock < mark.ready ? gl.TIMEOUT_EXPIRED : gl.CONDITION_SATISFIED,
+      deleteSync() { freed++ },
+    }
+    const browser = {
+      walkReady: 0, walkProfiler: probe(gl, now),
+      dispatchEvent(e) { speed = e.down ? (e.key === 'w' ? .1 : -.1) : 0 },
+    }
+    class Key {
+      constructor(type, {key}) { this.down = type === 'keydown'; this.key = key }
+    }
+    function frame(done) {
+      clock += 20
+      const checking = polls
+      polls = []
+      for (const poll of checking) poll()
+      const trace = browser.walkProfiler
+      trace.begin(clock)
+      walker.x += speed
+      trace.updated()
+      if (still || speed) {
+        trace.submit({}, walker)
+        trace.submitted({calls: 1, triangles: 1}, {width: 10, height: 10})
+      }
+      trace.end()
+      done(clock)
+    }
+    const document = { querySelector: () => ({click() {}, getAttribute: () => 'true', getContext: () => gl}) }
+    const play = run(browser, document, {now}, frame, fn => polls.push(fn), Key, () => JSON.stringify(walker))
+    const { results } = await play({scenario: 'resume'})
+    assert.equal(results.first.submitMs, still ? 20 : 40)
+    assert.equal(results.first.redrawMs, still ? 80 : 100)
+    assert.equal(results.first.stepSubmitMs, 40)
+    assert.equal(results.first.firstStepMs, 100)
+    assert.equal(results.repeat.firstStepMs, undefined)
+    assert.equal(freed, still ? 5 : 4, 'when the first picture moves, share its fence')
+  }
+})
+
 test('an arrival ignores the old street and waits for the new view even after fourteen frames', async () => {
   for (const diagnostics of [false, true]) {
     let clock = 0, elapsed = 0, changed, poll, released = 0

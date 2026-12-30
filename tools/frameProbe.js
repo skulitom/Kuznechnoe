@@ -89,6 +89,7 @@
       frame.calls = info.calls
       frame.triangles = info.triangles
       frame.pixels = canvas.width * canvas.height
+      return frame.pose
     },
     // A software draw can outlive several callbacks. Follow the game's
     // own fence, keeping its result with the callback that submitted it.

@@ -92,25 +92,41 @@ async ({scenario, entrance, finger, courtyard, upstairs, arrivals}) => {
   }
 
   // A game-loop tick can skip the scene while the previous draw is still
-  // on the GPU. Fence just the first real scene submission after input.
+  // on the GPU. Fence the first real scene submission after input.
   function firstDraw(name, ready = () => true) {
     const gl = document.querySelector('#world').getContext('webgl2')
+    const walking = returning && name === 'first'
     let started, submitMs, redrawMs, pending
+    let stepSubmitMs, stepDone
     function submitted(info, canvas) {
-      profile?.submitted(info, canvas)
-      if (!info.calls || submitMs != null || !ready()) return
-      submitMs = performance.now() - started
+      const pose = profile?.submitted(info, canvas)
+      // Closing Settings can draw the old view before the first step.
+      // Poses are rounded to centimetres. Allow for rounding at rest.
+      const first = submitMs == null
+      const step = walking && stepSubmitMs == null && pose &&
+        Math.hypot(pose.x - start.x, pose.z - start.z) > .02
+      if (!info.calls || !first && !step || !ready()) return
+      const sent = performance.now() - started, done = fence()
+      if (first) {
+        submitMs = sent
+        pending = done?.then(ms => { redrawMs = ms })
+      }
+      if (step) {
+        stepSubmitMs = sent
+        stepDone = done
+      }
+    }
+    function fence() {
       const mark = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)
       if (!mark) return
       gl.flush()
-      pending = new Promise(done => {
+      return new Promise(done => {
         function poll() {
           const status = gl.clientWaitSync(mark, 0, 0)
           const elapsed = performance.now() - started
           if (status === gl.TIMEOUT_EXPIRED && elapsed < 60000) return setTimeout(poll, 4)
-          redrawMs = status === gl.CONDITION_SATISFIED || status === gl.ALREADY_SIGNALED ? elapsed : NaN
           gl.deleteSync(mark)
-          done()
+          done(status === gl.CONDITION_SATISFIED || status === gl.ALREADY_SIGNALED ? elapsed : NaN)
         }
         setTimeout(poll, 4)
       })
@@ -137,6 +153,11 @@ async ({scenario, entrance, finger, courtyard, upstairs, arrivals}) => {
           await pending
           if (!complete()) throw Error('Missing ' + name + ' redraw')
           Object.assign(results[name], {submitMs, redrawMs})
+          if (stepSubmitMs != null) {
+            const firstStepMs = await stepDone
+            if (!Number.isFinite(firstStepMs)) throw Error('Failed to measure first step after Settings')
+            Object.assign(results[name], {stepSubmitMs, firstStepMs})
+          }
         })
       },
     }

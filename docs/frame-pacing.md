@@ -103,6 +103,8 @@ For `--case inventory`, compare the callback gaps for the first visit and the re
 
 With `--diagnostics`, every `night`, `resume`, `pause-resume`, `actions`, `tuesday-actions`, `stairs`, `road-turn`, `swim`, `quarry`, `stadium`, `church` and `storm-shop` phase also measures from the first input to the first 3D scene submission (`submitMs`) and observed GPU completion (`redrawMs`). The WebGL fence includes queued work and polling delay. A skipped draw does not count. A submission must occur within its phase, but completion may follow the next input. The runner checks outstanding fences after all phases, leaving input durations and frame intervals unchanged. This measures the first new frame, which may precede the full gesture or dive. The map uses a 2D canvas, so `bridge` only checks frame intervals and game state.
 
+For the first leg of `resume` and `pause-resume`, the first picture can still show the old position. With `--diagnostics`, `stepSubmitMs` and `firstStepMs` time submission and completion of the first picture more than 2 cm from the start, allowing for centimetre rounding. Both timers start at the click that hands control back. If that picture is also the first redraw, the measurements share a fence. Builds that predate camera positions in the profiler omit these timings. The gap limit checks `firstStepMs` on each run, and the default comparison includes it when both reports have it.
+
 To check for pauses while walking past the shop, run
 `python tools/profile_hitches.py dist --case storefront --device desktop --diagnostics --gap-limit-ms 1000`.
 Each pass records the turnaround position in addition to the start and finish. Allow a longer `--timeout` on a software renderer.

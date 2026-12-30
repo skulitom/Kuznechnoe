@@ -87,6 +87,16 @@ class TestHitches(unittest.TestCase):
             with self.subTest(case=case):
                 self.assertEqual(profile.starts[case], profile.street)
                 profile.validate(case, data)
+                frames = [{'calls': 1, 'pose': start}, {'calls': 0}, {'calls': 1, 'pose': turn}]
+                timings = dict(frames=frames + [{'calls': 0}] * 57, submitMs=8, redrawMs=20,
+                               stepSubmitMs=35, firstStepMs=1012)
+                with patch.dict(rows['first'], timings):
+                    profile.validate(case, data)
+                    for invalid in [dict(stepSubmitMs=8), dict(firstStepMs=34), dict(firstStepMs=float('nan'))]:
+                        with patch.dict(rows['first'], invalid), self.assertRaisesRegex(ValueError, 'first step'):
+                            profile.validate(case, data)
+                    with patch.dict(frames[2], pose=start), self.assertRaisesRegex(ValueError, 'first step'):
+                        profile.validate(case, data)
                 for phase, invalid in [('first', start), ('repeat', dict(heading=0)), ('first-return', turn),
                                        ('repeat-return', dict(weather='clear')), ('repeat', dict(pitch=18))]:
                     with patch.dict(rows[phase]['end'], invalid), self.assertRaises(ValueError):
@@ -673,6 +683,19 @@ class TestHitches(unittest.TestCase):
         report = {'samples': {'desktop/flat/first': {'runs': rows}}}
         self.assertEqual(profile.gap_failures(report, 1000), [
             {'sample': 'desktop/flat/first', 'run': 2, 'max': 1000}])
+
+    def test_early_stationary_draw_does_not_hide_a_slow_first_step(self):
+        phase = 'desktop/resume/first'
+        metrics = dict(profile.metrics([16, 17]), redrawMs=180, firstStepMs=1012)
+        report = {'schema': 1, 'samples': {phase: {'runs': [{'metrics': metrics}], 'settings': {}, 'median': metrics}}}
+        self.assertEqual(profile.gap_failures(report, 1000), [
+            {'sample': phase, 'run': 1, 'firstStepMs': 1012}])
+        before = metrics.copy()
+        baseline = {'schema': 1, 'samples': {phase: {'settings': {}, 'median': before}}}
+        del before['firstStepMs']
+        self.assertNotIn(phase + '/firstStepMs', profile.compare(report, baseline, None, 20))
+        before['firstStepMs'] = 500
+        self.assertTrue(profile.compare(report, baseline, None, 20)[phase + '/firstStepMs']['regression'])
 
     def test_recordings_use_the_display_download_and_keep_empty_reports(self):
         page = MagicMock()

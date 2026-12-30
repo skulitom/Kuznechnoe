@@ -306,6 +306,14 @@ def distance(a, b):
     return math.hypot(a['x'] - b['x'], a['z'] - b['z'])
 
 
+def check_redraw(row, first, submit, redraw, name):
+    # A slow draw may finish after the next input. Only submission must
+    # fall inside the interval that contains the requested picture.
+    require(first is not None and sum(row['gaps'][:first]) - 1 <= submit <= sum(row['gaps'][:first + 1]) + 1
+            and 0 <= submit <= redraw and math.isfinite(redraw) and redraw > 0,
+            f'Invalid {name} redraw timing')
+
+
 def check_view(state, link):
     lat, lon, heading, *_ = map(float, link.split(','))
     target = {'x': (lon - 29.86) * 53890, 'z': (61.123 - lat) * 111430}
@@ -324,13 +332,8 @@ def validate(scenario, data, conditions=None):
     for name, row in rows.items():
         require(row['end']['mode'] == 'walk' and len(row['gaps']) >= 10, f'Incomplete {name} sample')
         if scenario in ('swim', 'quarry', 'stadium', 'church', 'night', 'storm-shop', 'stairs', 'road-turn') + snacks + returns and 'frames' in row:
-            # A slow first draw may finish after the next input.
-            # Only submission must be inside the first interval with a draw.
             first = next((i for i, frame in enumerate(row['frames']) if frame['calls']), None)
-            submit, redraw = row.get('submitMs', -1), row.get('redrawMs', -1)
-            require(first is not None and sum(row['gaps'][:first]) - 1 <= submit <= sum(row['gaps'][:first + 1]) + 1
-                    and 0 <= submit <= redraw and math.isfinite(redraw) and redraw > 0,
-                    f'Invalid {name} redraw timing')
+            check_redraw(row, first, row.get('submitMs', -1), row.get('redrawMs', -1), name)
     if scenario == 'turn':
         for name in ('first', 'repeat'):
             row = rows[name]
@@ -537,6 +540,13 @@ def validate(scenario, data, conditions=None):
                     f'{visit} did not return to the courtyard with the light off')
     elif scenario in returns:
         require(set(rows) == {'first', 'first-return', 'repeat', 'repeat-return'}, 'Incomplete walk after Settings')
+        opening = rows['first']
+        # Older builds did not supply camera positions to the profiler.
+        frames = opening.get('frames', [])
+        if any(f.get('pose') for f in frames) or 'firstStepMs' in opening:
+            step = next((i for i, f in enumerate(frames)
+                         if f['calls'] and f.get('pose') and distance(start, f['pose']) > .02), None)
+            check_redraw(opening, step, opening.get('stepSubmitMs', -1), opening.get('firstStepMs', -1), 'first step')
         pitch, fov = map(float, starts[scenario].split(',')[-2:])
         # A walk link sets the starting lens. The first steps ease back
         # to the normal lens for the viewport (mouseLook.widen).
@@ -599,7 +609,7 @@ def compare(report, baseline, fields, tolerance):
         defaults = ['p95', 'p99', 'max']
         if 'redrawMs' in sample['median']:
             defaults.append('redrawMs')
-        for field in ('maxDrawMs', 'maxGpuMs'):
+        for field in ('firstStepMs', 'maxDrawMs', 'maxGpuMs'):
             if field in sample['median'] and field in previous['median']:
                 defaults.append(field)
         for field in fields or defaults:
@@ -612,7 +622,7 @@ def compare(report, baseline, fields, tolerance):
     return checks
 
 
-gap_metrics = ('max', 'redrawMs', 'maxDrawMs', 'maxGpuMs', 'maxRecordedMs')
+gap_metrics = ('max', 'redrawMs', 'firstStepMs', 'maxDrawMs', 'maxGpuMs', 'maxRecordedMs')
 
 
 def gap_failures(report, limit):
@@ -678,6 +688,10 @@ def measure(browser, base, args, freeze_reports=None, conditions=None):
                         timings['redrawMs'] = row['redrawMs']
                         print(f"  First 3D frame submitted at {row['submitMs']:.1f} ms, "
                               f"completed by {row['redrawMs']:.1f} ms", file=sys.stderr)
+                    if 'firstStepMs' in row:
+                        timings['firstStepMs'] = row['firstStepMs']
+                        print(f"  First step submitted at {row['stepSubmitMs']:.1f} ms, "
+                              f"completed by {row['firstStepMs']:.1f} ms", file=sys.stderr)
                     if args.diagnostics:
                         times = draw_times(row)
                         worst = row['slowest'] = breakdown(row)
