@@ -28,7 +28,8 @@ export function walkView(s, player, { place, position, portrait, lens }) {
   const { x, z, upper = false } = position ?? s
   const roof = position?.roof && (position.y ?? true)
   const step = position ? position.stairStep ?? stairFromHeight(x, z, position.y) : 0
-  const at = roof ? { x, z } : player.start(...(place?.walk || [x, z]), 110, upper, true, step)
+  const keep = roof || !place && position && player.savedStep?.(position, step)
+  const at = keep ? { x, z } : player.start(...(place?.walk || [x, z]), 110, upper, true, step)
   if (at.error) return null
   // A place's walkFov describes how it was measured. Only a saved manual
   // lens overrides the current screen's field of view.

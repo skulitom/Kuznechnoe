@@ -558,7 +558,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     }
     return top
   }
-  function obstacle(x, z, moving = false, clearance = -Infinity, upper = s.sunUpper, step = s.stairStep, size = body) {
+  function obstacle(x, z, moving = false, clearance = -Infinity, upper = s.sunUpper, step = s.stairStep, size = body, returning = false) {
     // Somebody who is in something already may walk out of it.
     const own = moving && size === body
     // Nobody jumps over a cow. A body gets over the car, a pile or a ball of snow from above.
@@ -597,7 +597,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       if (x < b.west || x > b.east || z < b.north || z > b.south) continue
       // Feet use the rise to the top, and measured throws use the mesh.
       // Other projectiles still need the sides up to the actual rim.
-      if (moving && b.top && size !== small) continue
+      if ((moving || returning) && b.top && size !== small) continue
       // Rails of a landing high up, with free ground below.
       if (b.from != null && !(clearance >= b.from && clearance <= (b.to ?? Infinity))) continue
       if (b.stairWall && !aboveBay) {
@@ -638,6 +638,13 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       if (own && tops && b.from == null && !Number.isFinite(cap) && overIt(b, x, z, edge, clearance)) continue
       return 'wall'
     }
+  }
+  // A walker can stand on a low kerb or nearer a rail than a new marker.
+  // Trust that footing only at the saved point, with the same walkable rise.
+  function savedStep({ x, z, y, upper = false }, step) {
+    return Number.isFinite(y) && !room(x, y, z) &&
+      Math.abs(baseSurface(x, z, false, undefined, stepHeight) - y) < .001 &&
+      !obstacle(x, z, false, -Infinity, upper, step, body, true) && !movable?.loadAt?.(x, z)
   }
   // Place a marker at the nearest usable point when a click lands on a roof.
   function start(x, z, max = 25, upper = false, allowWater = false, step = 0, open = () => true) {
@@ -2724,7 +2731,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
   reset()
   return {
     reelTo, get reeling() { return !!reel },
-    start, beside, standOnRoof, reset, jump, lift, step, stop, surface, refreshWater, seatAction, toggleSeat, barAction, useBar, openWindow, stepTo, scale,
+    start, savedStep, beside, standOnRoof, reset, jump, lift, step, stop, surface, refreshWater, seatAction, toggleSeat, barAction, useBar, openWindow, stepTo, scale,
     edgeBelow, climbDown, canPull, takeRope, roomBeside, takeHand,
     // The highest place to stand over a point that is not above y.
     floor: standAt,

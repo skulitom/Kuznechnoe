@@ -9,6 +9,7 @@ import { approaches } from '../src/okunovka.js'
 import { sampler } from '../src/paving.js'
 import { depot } from '../src/plazas.js'
 import { walker } from '../src/walk.js'
+import { standing, walkView } from '../src/walkView.js'
 import { readHeights, readTown } from './townData.mjs'
 
 const town = readTown(), H = sampler(readHeights())
@@ -106,6 +107,45 @@ test('a dismount cannot step through the end of either footbridge or stair rails
       assert.ok(!player.bike.stops(x + (s.x - x) * i / 44, z + (s.z - z) * i / 44, y))
     }
   }
+})
+
+test('resume keeps the same footing after parking close to a creek rail or a stair kerb', () => {
+  const s = { mode: 'walk', season: 1, stairStep: 0, pitch: .5 }
+  const player = walker(town, s, true, floor, H, handrails)
+  const play = cyclePlay({ s, player })
+  for (const [x, z, yaw] of [[338.46259, 10.63563, -.0709], [1470.03765, -88.99422, .56995]]) {
+    Object.assign(s, { x, z, yaw })
+    play.visible[0] = true
+    assert.ok(play.match(JSON.stringify([[0, x, z, yaw]])))
+    assert.ok(play.mount(0, true))
+    assert.ok(play.park())
+    const position = standing(s, player)
+    const view = walkView(s, player, { position, lens: 65 })
+    assert.deepEqual([view.x, view.z], [s.x, s.z])
+    assert.equal(player.surface(view.x, view.z), position.y)
+    assert.equal(play.target()?.id, 0)
+  }
+})
+
+test('a saved step does not open a new spawn point, a high rail or a wall', () => {
+  const s = { x: 0, z: 0, yaw: 0, pitch: 0 }
+  const ring = [[-.3, -.1], [.3, -.1], [.3, .1], [-.3, .1]]
+  let height = .25
+  const player = walker({ buildings: [], lakes: [] }, s, true, () => 0, undefined, [
+    { ring, top: () => height }, ring.map(([x, z]) => [x + 3, z]),
+  ])
+  const stays = (x, y) => {
+    const view = walkView(s, player, { position: { ...s, x, y }, lens: 65 })
+    return view?.x === x && view.z === s.z
+  }
+  assert.ok(stays(0, height))
+  assert.ok(!stays(0, undefined))
+  assert.ok(!stays(0, 0))
+  assert.ok(!stays(3, 0))
+  assert.ok(player.start(0, 0, 0, false, true).error)
+  height = 1.2
+  assert.ok(!stays(0, .25))
+  assert.ok(!stays(0, height))
 })
 
 test('pedalling into a flight of steps switches to pushing and a bike parked on a tread can continue', () => {
