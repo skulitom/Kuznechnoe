@@ -249,6 +249,13 @@ export function drawStretches(renderer, scene, land, software = false, lake = nu
     // any stream visibility query. Keep two-pass glass in one piece.
     const strips = material.transparent && (material.userData.pavement || material.userData.still) &&
       (material.side !== T.DoubleSide || material.forceSinglePass) && !geometry.groups.length
+    // A single view can reveal many long paths at once. Measure their
+    // runs while loading, before the first reflection or a phone upload.
+    const { index } = geometry
+    if (strips && material.userData.pavement && index && !position.version && !index.version &&
+        !rooms.get(geometry)?.has(index) && atHand(position) && atHand(index)) {
+      remember(geometry, roomsAlong(index.array, position))
+    }
     // What was chosen, from which list of faces, and in which round.
     let list, room, chosen = 0, start = 0, count = Infinity, original
     const split = ground || strips || (software && !material.transparent && !geometry.groups.length)

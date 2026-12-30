@@ -148,6 +148,25 @@ test('a phone that keeps its shapes on the card draws in parts what was measured
   }
 })
 
+test('the first reflection and street view can skip hidden paving before any measuring turn', () => {
+  const scene = new T.Scene(), camera = eye(3), first = road(), path = road(), other = road(), lake = {}
+  path.material.transparent = true
+  path.material.userData.pavement = true
+  scene.add(first, path, other)
+  const { renderer, draw } = painter(scene)
+  drawStretches(renderer, scene, flat, false, lake)
+  // The first use may be a reflection. No CPU copy is left after the upload on a phone.
+  for (const holder of [path.geometry.index, path.geometry.attributes.position])
+    Object.defineProperty(holder, 'array', { get: () => assert.fail('reading back the path') })
+  const reflected = draw(camera, lake)
+  assert.ok(reflected.get(path).share < 1)
+  assert.equal(reflected.get(first).share, 1)
+  const street = draw(camera)
+  assert.ok(street.get(path).share < 1)
+  assert.ok(street.get(first).share < 1)
+  assert.equal(street.get(other).share, 1)
+})
+
 test('mirrors get the whole shape, and a warm-up keeps what it has set', () => {
   const scene = new T.Scene(), mesh = road(), camera = eye(3), { drawRange } = mesh.geometry
   scene.add(mesh)
