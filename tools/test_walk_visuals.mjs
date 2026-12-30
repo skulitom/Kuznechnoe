@@ -88,7 +88,7 @@ test('Things to try opens the relevant pictured activity and keeps the other not
     const sheet = controlSheet({ icon: () => '', mode: 'walk', touch, tale: true, mapped: false, activity: 'climb' })
     assert.match(sheet, /data-activity="climb" aria-pressed="true"/)
     assert.equal(sheet.match(/data-activity=/g).length, 9)
-    assert.equal(sheet.match(/<li>/g).length, 44)
+    assert.equal(sheet.match(/<li>/g).length, 45)
     assert.equal(sheet.match(/<section [^>]+ hidden>/g).length, 8)
     assert.match(sheet, /class="controlDemo"/)
     if (touch) {
@@ -96,6 +96,24 @@ test('Things to try opens the relevant pictured activity and keeps the other not
       assert.equal(sheet.match(/<dt><button type="button" class="controlDemo"/g).length, 5)
     } else assert.match(sheet, /gestureKeys/)
   }
+})
+
+test('Outdoors explains pushing the bicycle with the active controls in both languages', t => {
+  const push = opts => {
+    const sheet = controlSheet({ icon: () => '', mode: 'walk', activity: 'roam', ...opts })
+    const outdoors = sheet.match(/<section id="tips-roam"[^>]*>(.*?)<\/section>/s)[1]
+    const tips = [...outdoors.matchAll(/<li>(.*?)<\/li>/gs)].map(m => m[1])
+    const matches = tips.filter(note => /Вести велосипед рядом|Push bicycle/.test(note))
+    assert.equal(matches.length, 1)
+    return matches[0]
+  }
+  const stick = [{ touch: true }, { pad: true, activePad: true }]
+  assert.match(push({}), /Зажмите E.*Вести велосипед рядом.*W\/S.*A\/D/)
+  for (const opts of stick) assert.match(push(opts), /кнопку действия.*Вести велосипед рядом.*стиком/)
+  toggleLanguage()
+  t.after(toggleLanguage)
+  assert.match(push({ pad: true }), /Hold E.*Push bicycle.*W\/S.*A\/D/)
+  for (const opts of stick) assert.match(push(opts), /action button.*Push bicycle.*stick/)
 })
 
 test('each ride and the basketball hoop have a distinct prompt and playground help follows the input', t => {
