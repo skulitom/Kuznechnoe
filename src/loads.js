@@ -63,7 +63,30 @@ export function pushLoads({ s, player, friends, guest, sound, reduced, send = ()
     if (far < .001 || far > 1.05) return put(b, x, z)
     sound(b.kind === 'barrel' || b.kind === 'barrow' ? 'clunk' : 'stoneSlide', b, .6)
     if (reduced) return put(b, x, z)
-    moving.set(b.id, { b, x, z, fromX: b.x, fromZ: b.z, age: 0, duration: .2 + far * .23 })
+    const goal = { ...b, b, fromX: b.x, fromZ: b.z, age: 0, duration: .2 + far * .23 }
+    put(goal, x, z)
+    moving.set(b.id, goal)
+  }
+  // A diagonal shove sweeps its corners outside both footprints. Check
+  // the remaining trip in the same short steps as the original push.
+  function pathGap(m, x, z) {
+    const dx = m.x - m.b.x, dz = m.z - m.b.z
+    let gap = boxGap(m.b, x, z)
+    for (let i = 1, n = Math.ceil(hypot(dx, dz) / .05); i <= n; i++) {
+      gap = min(gap, boxGap(m.b, x - dx * i / n, z - dz * i / n))
+    }
+    return gap
+  }
+  // Reserve the path without letting somebody stand on a cart before
+  // it gets there. Anyone caught by a late update can still walk out.
+  function incoming(x, z, low, high, wide) {
+    if (!moving.size) return false
+    for (const m of moving.values()) {
+      if (m.top <= low || m.y >= high || !close(m, { x, z })) continue
+      const gap = pathGap(m, x, z)
+      if (gap < wide && gap <= pathGap(m, s.x, s.z)) return true
+    }
+    return false
   }
   function step(dt) {
     if (!moving.size) return false
@@ -125,7 +148,7 @@ export function pushLoads({ s, player, friends, guest, sound, reduced, send = ()
     }
     const nearby = loads.filter(q => q !== b && close(b, q))
     if (b.id !== 'log' && close(b, s.heavy.log)) nearby.push(log())
-    for (const m of moving.values()) if (close(b, m.b)) nearby.push({ ...m.b, x: m.x, z: m.z })
+    for (const m of moving.values()) if (close(b, m.b)) nearby.push(m)
     const solid = loose()
     const spot = { ...b }
     const clear = ([u, v]) => {
@@ -199,8 +222,9 @@ export function pushLoads({ s, player, friends, guest, sound, reduced, send = ()
     for (const b of loads) put(b, homes.get(b.id).x, homes.get(b.id).z)
   }
   return {
-    target, use, step, row, requested, match, fresh, boxes,
-    blocks: (x, z) => loads.some(b => abs(x - b.x) < 2 && abs(z - b.z) < 2 && boxGap(b, x, z) < .25),
+    target, use, step, row, requested, match, fresh, boxes, incoming,
+    blocks: (x, z) => loads.some(b => abs(x - b.x) < 2 && abs(z - b.z) < 2 && boxGap(b, x, z) < .25) ||
+      !!moving.size && [...moving.values()].some(m => pathGap(m, x, z) < .25),
     status: () => loads.map(({ id, kind, x, y, z }) => ({ id, kind, x, y, z, moving: moving.has(id) })),
   }
 }

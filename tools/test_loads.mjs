@@ -5,7 +5,7 @@ import { heavyPlay } from '../src/heavy.js'
 import { logHome } from '../src/heavyPlan.js'
 import { loadHomes } from '../src/loadPlan.js'
 import { loadView } from '../src/loadView.js'
-import { movables } from '../src/solid.js'
+import { boxGap, movables } from '../src/solid.js'
 import { tossPlay } from '../src/toss.js'
 import { readHeights, readTown } from './townData.mjs'
 import { gradeTsentralnaya } from '../src/tsentralnayaPlan.js'
@@ -69,6 +69,31 @@ test('the wheel follows the smooth push and its solid support leaves the old foo
   step(0)
   assert.equal(loads.row(), '[]')
   assert.equal(solid.get(job.id).x, barrow.x)
+})
+
+test('a runner cannot enter the path of a wheelbarrow after a friend starts pushing', () => {
+  const { s, player, loads, step } = game({ town: true, reduced: false })
+  const home = loadHomes.find(b => b.id === 'gardenBarrow')
+  const cart = s.heavy.loads.find(b => b.id === home.id)
+  function run(from, turn, dt) {
+    loads.fresh()
+    step(0)
+    const friend = { ...beside(home), y: cart.y, slot: 1 }
+    friend.yaw += turn
+    Object.assign(s, from)
+    player.reset()
+    assert.ok(loads.use(loads.target(friend), friend))
+    for (let frame = 0; frame < 20; frame++) {
+      player.step(dt, 0, -1, true, () => {}, false, [friend])
+      step(dt)
+      assert.ok(boxGap(cart, s.x, s.z) >= .19, 'the moving cart has room on every frame')
+    }
+  }
+  const ahead = home.width / 2 + 1.03 + .4
+  run({ ...beside(home, 2), x: home.x - ahead * cart.s, z: home.z - ahead * cart.c }, 0, .05)
+  assert.ok(along(cart, home) < -1)
+  // Run past the corner that sweeps outside both the start and end.
+  run({ x: 1.541, z: -209.91, yaw: .994, pitch: .35 }, -.66, 1 / 30)
 })
 
 test('a push stops at a thin fence and cannot go through a person, bike, loose item, water, wall or drop', () => {

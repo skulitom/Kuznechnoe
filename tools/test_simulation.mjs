@@ -50,6 +50,16 @@ test('a moving sled requests a paint without skipping guests, events or wildlife
   ])
 })
 
+test('loose items and player collisions see the load where it is drawn this frame', () => {
+  const { game, page } = setup()
+  let load = 0, floor
+  game.heavy.step = dt => { load += dt; return true }
+  game.tosses.step = () => { floor = load }
+  const step = simulation(game, page)
+  assert.equal(step(.05, 50), true)
+  assert.equal(floor, .05)
+})
+
 test('visibility gates only the paint and follows a map closing during the tick', () => {
   const { game, page, s } = setup('map')
   let ticks = 0

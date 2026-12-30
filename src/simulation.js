@@ -49,9 +49,10 @@ export function simulation(game, page) {
 
     if (page.nibbling && mouthful[s.finds] && wild.use()) dirty = true
     if (game.points.step(dt) && scene()) dirty = true
+    // Refresh the solid supports after the cart, log and car have moved.
+    if (game.heavy.step(dt) && scene()) dirty = true
     if (game.tosses.step(dt) && scene()) dirty = true
     if (game.pals.step(dt)) dirty = true
-    if (game.heavy.step(dt) && scene()) dirty = true
     if (game.angels.step(dt)) dirty = true
     game.summits.step(dt)
     if (game.mapper) {

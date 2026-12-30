@@ -268,7 +268,11 @@ export function movables({ s, lying, heavy, fort, snowmen }) {
     },
     footing: (x, z, below) => max(lying()?.footing(x, z, below) ?? none, snowmen()?.footing(x, z, below) ?? none),
     // `low` is what the feet get over.
-    stops: (x, z, low, wide) => !!lying()?.blocks(x, z, low, low + 1.4 - (s.crouch || 0), wide, s.x, s.z) || !!snowmen()?.blocks(x, z, low) || !!fort()?.blocks(x, z) && !fort().blocks(s.x, s.z),
+    stops(x, z, low, wide) {
+      const high = low + 1.4 - (s.crouch || 0)
+      return !!lying()?.blocks(x, z, low, high, wide, s.x, s.z) || !!heavy?.()?.loads?.incoming?.(x, z, low, high, wide) ||
+        !!snowmen()?.blocks(x, z, low) || !!fort()?.blocks(x, z) && !fort().blocks(s.x, s.z)
+    },
     beside: (x, z, low, see) => lying()?.beside(x, z, low, low + 1.4 - (s.crouch || 0), see),
     inside: (x, y, z) => !!lying()?.inside(x, y, z),
     car: (x, z) => heavy()?.outline(x, z),
