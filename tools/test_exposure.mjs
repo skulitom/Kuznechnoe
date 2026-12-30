@@ -179,7 +179,7 @@ test('the fitting rack is per person, cannot mint hats by dropping, and rolls ba
     assert.ok(bag.tryHat('brim'))
     assert.equal(bag.hats('pompom'), 1)
     assert.ok(bag.dropHat('brim', false))
-    assert.ok(!read().hatAvailable('brim'))
+    assert.ok(!read().onRack('brim'))
     assert.ok(!read().tryHat('brim'))
     bag.nextDay()
     assert.ok(read().tryHat('brim'))
@@ -190,7 +190,7 @@ test('the fitting rack is per person, cannot mint hats by dropping, and rolls ba
   assert.ok(!saved.tryHat('brim'))
   assert.equal(saved.hat, 'pompom')
   assert.equal(saved.hats('pompom'), 0)
-  assert.ok(saved.hatAvailable('brim'))
+  assert.ok(saved.onRack('brim'))
 })
 
 test('Explore has no accumulating strain, new clothing or coupon claims', () => {

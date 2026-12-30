@@ -504,6 +504,103 @@ test('there is one player on a walk: a guest carries it to the beach and everybo
   assert.equal(guest.told.at(-1), 'given')
 })
 
+// Somebody whose arm throws the player as well.
+function arm(me) {
+  const { s, bag, player, hold, play } = me, heard = []
+  Object.assign(player, { velocity: () => ({ x: 0, z: 0 }), wallAt: () => false, roofTop: () => -Infinity })
+  const toss = tossPlay({ s, player, bag, hold, drops: () => new Map(), sound: kind => heard.push(kind), random: () => .4,
+    deck: { ready: () => play.throwable(), fling: at => play.fling(at), put: () => play.put() } })
+  return { toss, heard, throwIt(held) {
+    toss.press()
+    for (let t = 0; t < held; t += .05) toss.step(.05)
+    return toss.release()
+  } }
+}
+
+test('a longer press throws the player, and it lands playing where everybody can take it', () => {
+  const { people: [host, guest], run } = walk(2)
+  for (const p of [guest, host]) {
+    const other = p === host ? guest : host, hand = arm(p)
+    p.look(handle(p.s.deck.home ? home : p.s.deck))
+    if (!p.s.deck.home) p.stand(p.s.deck.x + 1.2 * sin(p.s.deck.a), p.s.deck.z + 1.2 * cos(p.s.deck.a), handle(p.s.deck))
+    assert.equal(p.play.use(), 'take')
+    run(1)
+    if (!playing(p.s.deck)) p.play.toggle()
+    run(.2)
+    assert.ok(p.play.mine() && playing(p.s.deck))
+    p.stand(500, 40, { x: 500, y: floor, z: 0 })
+    p.s.pitch = 0
+    run(.2)
+    other.stand(503, 36, { x: 500, y: floor, z: 30 })
+    assert.equal(hand.throwIt(.9), deckId)
+    run(.1)
+    assert.equal(p.s.deck.by, null)
+    assert.ok(hypot(p.s.deck.x - 500, p.s.deck.z - 40) > 3, 'it flies some way')
+    assert.ok(host.s.deck.flight && guest.s.deck.flight, 'both see it in the air')
+    same(host, guest)
+    p.s.fling = Infinity
+    run(2)
+    assert.ok(!host.s.deck.flight && !guest.s.deck.flight)
+    assert.ok(host.heard.includes('stand') && guest.heard.includes('stand'))
+    assert.ok(playing(host.s.deck), 'and it does not miss a note')
+    assert.ok(!p.play.mine() && !p.bag.portions(deckId) && p.s.food === null)
+    same(host, guest)
+  }
+})
+
+test('a tap puts the player down, and it stays in the hand while something is done to it', () => {
+  const me = person(), { s, play, look, run, bag } = me, hand = arm(me)
+  look(handle(home))
+  play.use()
+  run(1)
+  bag.buyFood('tape-waltz')
+  assert.equal(play.flip(1), 'choose')
+  assert.ok(!play.throwable() && !play.fling({ x: 1, y: floor, z: 1, a: 0 }))
+  play.press()
+  run(swapping + 5)
+  assert.ok(play.throwable())
+  me.stand(300, 300, { x: 300, y: floor, z: 290 })
+  assert.equal(hand.throwIt(.05), 'put')
+  assert.ok(hypot(s.deck.x - 300, s.deck.z - 300) < 1.7 && !s.deck.flight)
+})
+
+test('thrown into the lake it is back on its desk, dry', () => {
+  const { people: [host, guest], run } = walk(2, { pond: () => ({ level: floor + .4 }) })
+  for (const p of [host, guest]) {
+    const hand = arm(p)
+    p.look(handle(home))
+    assert.equal(p.play.use(), 'take')
+    run(1)
+    p.stand(500, 40, { x: 500, y: floor, z: 0 })
+    run(.1)
+    assert.equal(hand.throwIt(.9), deckId)
+    assert.ok(hand.heard.includes('splash'))
+    run(.2)
+    assert.ok(host.s.deck.home && !host.s.deck.flight)
+    same(host, guest)
+    p.s.fling = Infinity
+    run(.2)
+    assert.ok(!p.bag.portions(deckId))
+  }
+})
+
+test('a host that does not answer a throw leaves the player with its carrier', () => {
+  const { people: [host, guest], run } = walk(2), refuse = host.play.requested
+  guest.look(handle(home))
+  guest.play.use()
+  run(1)
+  guest.stand(500, 40, { x: 500, y: floor, z: 0 })
+  run(.1)
+  host.play.requested = (text, ...more) => !text.startsWith('put') && refuse(text, ...more)
+  assert.ok(guest.play.fling({ x: 500, y: floor, z: 30, a: 0 }))
+  run(2)
+  assert.ok(guest.play.mine() && guest.bag.portions(deckId) && host.s.deck.by === 1)
+  host.play.requested = refuse
+  const pose = { x: 500, y: floor, z: 40 }
+  for (const text of ['put g50000,0,-5000,0', 'put g90000,0,3000,0']) assert.ok(!refuse(text, pose, 1), 'nobody throws that far')
+  assert.ok(guest.play.throwable())
+})
+
 test('two hands at the same time get one player, and nobody takes it from far away', () => {
   const { people: [host, a, b], run } = walk(3)
   for (const p of [a, b]) p.look(handle(home))

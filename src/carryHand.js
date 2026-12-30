@@ -6,7 +6,7 @@ import { meetingPoint } from './palView.js'
 import { banknotes } from './roubleNote.js'
 import { isHat } from './hats.js'
 import { hatModel } from './bodyShape.js'
-import { isApparel } from './apparel.js'
+import { isApparel, wearCut } from './apparel.js'
 import { apparelKey, apparelModel } from './apparelModel.js'
 import { contactTime, pickupView } from './pickupView.js'
 import { snowArm } from './snowArm.js'
@@ -351,7 +351,7 @@ export function foodHand(id) {
 export const tears = id => ['wrapper', 'pack'].includes(food(remainder(id))?.kind)
 
 // Use the same fitted gloves for gifts taken straight out of the bag.
-function giftGrip({ k, amount }, serving) {
+function giftGrip({ k, amount, r }, serving) {
   // Offer the little thermos cup on the palm, leaving its rim and sides
   // free for the receiver's ordinary drinking grip.
   if (serving) {
@@ -370,7 +370,7 @@ function giftGrip({ k, amount }, serving) {
     hat.position.y = -.035
     return carryHand('cup', hat)
   }
-  if (isApparel(k)) return apparelHand(k)
+  if (isApparel(k)) return apparelHand(k, k === 'helmet' ? r : undefined)
   if (k === 'lens') return binocularHands(false)
   if (k === 'rockets') return rocketHand()
   if (k === 'sparklers') {
@@ -401,7 +401,7 @@ export function handoffHands(parent, meals, prepare = hand => hand) {
     // interrupted by another gesture or an inventory change.
     if (last) last.userData.item.position.copy(inPalm)
     const serving = gift?.k === 'flask-tea' && gift.giving
-    const key = serving ? 'pour' : gift?.k
+    const key = serving ? 'pour' : gift?.k === 'helmet' ? 'helmet' + gift.r : gift?.k
     if (last && (!pose || kept.get(key) !== last)) {
       last.visible = false
       if (last.userData.steam) teaSteam(last, 0)
@@ -571,7 +571,7 @@ export function carryView(camera, ball) {
     for (const id in snacks) snacks[id].visible = false
     return inLeft = helpers[kind]
   }
-  let fist, palm, wand, spark, binoculars, sheet, folded
+  let fist, palm, wand, spark, binoculars, sheet, folded, lastHelmet = 1
   const tins = new Map(), gathered = {}, meals = {}, snacks = {}, papers = {}, clothes = {}
   const make = {
     rocket() { if (!fist) group.add(fist = rocketHand()) },
@@ -597,6 +597,9 @@ export function carryView(camera, ball) {
     },
     meal(id) { if (!meals[id]) group.add(meals[id] = foodHand(id)) },
     apparel(id, slot) {
+      // A helmet that has just been thrown is no longer in the pocket, but
+      // it stays in the hand until the arm comes forward.
+      if (id === 'helmet') slot = lastHelmet = slot ?? lastHelmet
       const key = apparelKey(id, slot)
       if (!clothes[key]) group.add(clothes[key] = apparelHand(id, slot))
       folded = clothes[key]
@@ -1027,7 +1030,7 @@ export function carryView(camera, ball) {
     }
     if (folded) folded.visible = false
     if (apparel) {
-      make.apparel(apparel, slot)
+      make.apparel(apparel, wearCut(apparel, slot, s))
       folded.visible = true
     }
     sleeves(s.worn)

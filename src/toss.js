@@ -9,7 +9,9 @@ import { deckId } from './tapeList.js'
 import { handful, isFind, mouthful } from './foragePlan.js'
 import { heldItem } from './pocket.js'
 import { isHat } from './hats.js'
-import { isLooseWear, isStarterWear } from './apparel.js'
+import { isApparel, isClothing, isLooseWear, isOnlyOne } from './apparel.js'
+import { heldHelmet } from './powerHousePlan.js'
+import { isPaper } from './paperPlan.js'
 import { bareFor, placeReserved } from './lostPlan.js'
 import { canChangeShoes } from './shoes.js'
 import { isCan } from './sprayPlan.js'
@@ -359,7 +361,7 @@ export function flight({ x, y, z, vx, vy, vz }, { surface, soil = surface, wallA
 // hand. It then belongs to whoever picks it up.
 // `hold` takes something else in hand, `stop` ends a meal after this mouthful,
 // and `drops` is everything lying about.
-export function tossPlay({ s, player, bag, rooms, basketball, hold, recycled = () => {}, stop = () => {}, drops, send, crack = () => {}, prick = () => {}, lob = () => {}, impact = () => {}, sound = () => {}, friends = () => [], drawn, hosting = () => true, remove = () => {}, bases = () => [], bins = [], fits = () => true, self = () => 0, take = () => {}, slingBusy = () => false, strength = () => 7.3, random = Math.random }) {
+export function tossPlay({ s, player, bag, rooms, basketball, hold, recycled = () => {}, stop = () => {}, drops, send, crack = () => {}, prick = () => {}, lob = () => {}, impact = () => {}, sound = () => {}, friends = () => [], drawn, hosting = () => true, remove = () => {}, bases = () => [], bins = [], deck, fits = () => true, self = () => 0, take = () => {}, slingBusy = () => false, strength = () => 7.3, random = Math.random }) {
   s.pull = s.flung = 0
   s.fling = Infinity
   let held, pressed, late = false, after, thrown = 0, waiting = false, swept = 0, trod
@@ -377,14 +379,17 @@ export function tossPlay({ s, player, bag, rooms, basketball, hold, recycled = (
     if (s.can) return { k: s.can }
     if (s.cracker) return s.crackerLit > 0 ? { k: s.cracker, lit: true } : !(s.crackerThrow < crackerTime) && bag.crackers(s.cracker) ? { k: s.cracker } : undefined
     if (s.finds || s.food) return one(s.finds || s.food)
-    if (isStarterWear(s.apparel)) return one(s.apparel)
+    if (s.apparel || s.paper) return one(s.apparel || s.paper)
     if (s.snowball) return { k: 'snowball' }
   }
+  // A jacket lies there in its colour, and a helmet remembers its number.
+  const loose = id => ({ k: bag.looseWear(id), ...(id === 'helmet' && { r: heldHelmet(s) }) })
   // The next one of a kind, in the hand or in the bag.
   function one(k) {
     if (bag.lastForDeck?.(k)) return
     if (k === 'thermos' && bag.thermosReserved) return
-    if (isStarterWear(k)) return bag.packed(k) > 0 ? { k: bag.looseWear(k) } : undefined
+    if (isApparel(k)) return bag.packed(k) > 0 ? loose(k) : undefined
+    if (isPaper(k)) return bag.hasPaper(k) ? { k } : undefined
     if (isFind(k)) return s[k] ? { k, ...(mouthful[k] > 1 && { n: min(mouthful[k], s[k]) }), ...(k === 'clocks' ? { r: s.fluff } : k === 'burs' && { r: s.burDry ? 1 : 0 }) } : undefined
     if (isFood(k)) {
       const r = k === s.food ? s.foodLeft : left(k, bag.portions(k))
@@ -400,7 +405,8 @@ export function tossPlay({ s, player, bag, rooms, basketball, hold, recycled = (
     if (isLooseWear(k)) {
       removed = bag.dropWear(source, true, required)
       if (bag.packed(source)) next = source
-    } else if (k === 'lens') removed = bag.useLens(required)
+    } else if (isPaper(k)) removed = bag.crumple(k, required)
+    else if (k === 'lens') removed = bag.useLens(required)
     else if (k === 'rockets') {
       removed = bag.useRocket(required)
       if (bag.rockets) next = 'rocket'
@@ -439,8 +445,7 @@ export function tossPlay({ s, player, bag, rooms, basketball, hold, recycled = (
     begin()
   }
   function begin() {
-    // Nobody throws the cassette player. It is put down.
-    if (held !== undefined || s.fling < Infinity || eating() || !quiet() || !inHand() || s.food === deckId) return
+    if (held !== undefined || s.fling < Infinity || eating() || !quiet() || !inHand() || s.food === deckId && !deck?.ready()) return
     held = 0
     return true
   }
@@ -474,7 +479,7 @@ export function tossPlay({ s, player, bag, rooms, basketball, hold, recycled = (
     for (const [, item] of drops()) if (item.b === i) n++
     return n
   }
-  const around = k => bins.filter(b => hypot(b.x - s.x, b.z - s.z) < 40 && (roomy(b) || food(k)?.way !== 'sled')).map(b => {
+  const around = k => bins.filter(b => hypot(b.x - s.x, b.z - s.z) < 40 && (roomy(b) || k !== 'backpack' && food(k)?.way !== 'sled')).map(b => {
     const n = filled(b.i)
     return { ...b, rest: restIn(b, n), full: n >= holds(b) }
   })
@@ -522,10 +527,30 @@ export function tossPlay({ s, player, bag, rooms, basketball, hold, recycled = (
     const aim = basket()
     if (aim && aim.id === id) return go(.65, aim)
   }
+  // There is one cassette player for everybody, and it keeps its own place. A
+  // tap puts it down, as with the key for that. It is too big for a bin.
+  function flingDeck(force) {
+    if (!deck?.ready()) return
+    if (!force) return deck.put()
+    const a = anyWay(), end = course(launch(force), deckId, [], undefined, a), { x, y, z, floats } = end
+    if (story() && !openGround(x, z)) return
+    s.fling = 0
+    if (!deck.fling(floats ? undefined : { x, y, z, a })) {
+      s.fling = Infinity
+      return
+    }
+    thrown++
+    s.flung = force
+    after = null
+    sound('toss', s)
+    if (floats) sound('splash', end)
+    return deckId
+  }
   function go(force, aim) {
     held = undefined
     const thing = quiet() && !eating() && inHand()
-    if (!thing || thing.k === deckId) return
+    if (!thing) return
+    if (thing.k === deckId) return flingDeck(force)
     thrown++
     s.flung = force
     const { k, lit } = thing
@@ -618,10 +643,10 @@ export function tossPlay({ s, player, bag, rooms, basketball, hold, recycled = (
   }
   function put(k, packed = false) {
     // Straight off the body, or out of the hand or a pocket.
-    const worn = !packed && isStarterWear(k), wear = isStarterWear(k) ? bag.looseWear(k) : k
-    if (worn && (!bag.wears(k) || (isHat(k) ? s.helmet : !canChangeShoes(s)))) return
+    const worn = !packed && isApparel(k)
+    if (worn && (!bag.wears(k) || (isHat(k) ? s.helmet : isClothing(k) && !canChangeShoes(s)))) return
     const own = inHand(), mine = !worn && (k === undefined || k === heldKey(own))
-    const thing = mine ? own : worn ? { k: wear } : one(k)
+    const thing = mine ? own : worn ? loose(k) : one(k)
     if (!thing || thing.lit || thing.k === deckId || !quiet() || held !== undefined || s.fling < Infinity) return
     if (mine && eating()) return stop()
     if (mine && binAhead(bins, { x: s.x, y: player.surface(s.x, s.z) + s.jump + eyeHeight(s), z: s.z }, s.yaw, s.pitch)) return go(0)
@@ -642,7 +667,7 @@ export function tossPlay({ s, player, bag, rooms, basketball, hold, recycled = (
   // Snapshot just one transferable item. Re-read it at payment time: the
   // player may have eaten, dropped or equipped it while waiting for a reply.
   function gift(k) {
-    if (!isThing(k) && !isStarterWear(k) || !quiet() || held !== undefined || s.fling < Infinity || k === deckId || bag.lent?.has(k)) return
+    if (!isThing(k) && !isApparel(k) || isPaper(k) || !quiet() || held !== undefined || s.fling < Infinity || k === deckId || bag.lent?.has(k)) return
     const own = inHand(), mine = k === heldKey(own)
     if (mine && eating()) return
     const thing = mine ? own : one(k)
@@ -1006,13 +1031,17 @@ export function tossPlay({ s, player, bag, rooms, basketball, hold, recycled = (
   function refuses({ k = 'rockets', n = 1, r }) {
     if (isLooseWear(k)) {
       const id = bag.ownWear(k)
+      if (isOnlyOne(id) && (bag.owned(id) || bag.incoming?.has(id))) return 'hand'
+      if (id === 'token' && !bag.tokenFits()) return 'unlinked'
       if (bag.packed(id)) return false
       // Even mid-jump or under a coat, a piece returning to the body
       // isn't a stack that a second pickup can join.
       if (placeReserved(s, bag, id)) return 'bag'
-      if ((isHat(id) || canChangeShoes(s)) && bareFor(s, bag, id)) return false
+      if ((!isClothing(id) || canChangeShoes(s)) && bareFor(s, bag, id)) return false
       return !fits(id) && 'bag'
     }
+    // Only whoever crumpled a sheet knows what it was.
+    if (isPaper(k)) return !bag.crumpled(k) && 'hand'
     // One of each on a stick at a time.
     if ((isSkewer(k) || single(k)) && (bag.portions(k) || bag.incoming?.has(k))) return 'hand'
     if (story() && isDevice(k) && !bag.neural) return 'unlinked'
@@ -1037,10 +1066,18 @@ export function tossPlay({ s, player, bag, rooms, basketball, hold, recycled = (
       // needs that place and this copy fits its stack, let it join it.
       const cell = returned && thing.cell, id = cell?.id ?? bag.ownWear(k)
       const putBack = returned && (!cell || cell.worn) && !placeReserved(s, bag, id)
-      const equipped = bareFor(s, bag, id, cell?.worn) && (putBack || !fits(id))
-      if (bag.takeWear(id, equipped, required, cell) === false) return false
+      // A backpack goes on the back at once, as the one by the campfire does.
+      const equipped = bareFor(s, bag, id, cell?.worn) && (putBack || id === 'backpack' && !returned || !fits(id))
+      if (bag.takeWear(id, equipped, required, cell, r) === false) return false
       if (!returned) sound('grasp', s)
-      return { item: equipped ? null : id, equipped, gained: { [id]: 1 } }
+      // A watch or torch may have found its free clip by itself.
+      const worn = equipped || !bag.packed(id)
+      return { item: worn ? null : id, equipped: worn, gained: { [id]: 1 } }
+    }
+    if (isPaper(k)) {
+      if (!bag.unfold(k, required)) return false
+      if (!returned) sound('rustle', s)
+      return { item: k, gained: { [k]: 1 } }
     }
     let added = true
     if (k === 'lens') added = bag.takeLens(required)
@@ -1096,7 +1133,7 @@ export function tossPlay({ s, player, bag, rooms, basketball, hold, recycled = (
     }),
   }
 }
-const metal = new Set(['lens', 'sparklers'])
+const metal = new Set(['lens', 'sparklers', 'watch', 'token'])
 const hardItems = new Set(['clunk', 'glassTap', 'plasticTap', 'tinTap'])
 // The glove damps a container much more than a landing does. A full
 // bottle gives a short muted knock, an empty one rings through the wool.
@@ -1118,6 +1155,8 @@ function landing(k) {
   if (isRare(k) || k === 'sticks') return 'stick'
   if (isPart(k) || metal.has(k)) return 'clunk'
   if (isCan(k)) return 'tinTap'
+  if (k === 'helmet' || k === 'light') return 'plasticTap'
+  if (isPaper(k)) return 'patter'
   if (['samolyotik', 'tetrad', 'leaves', popperId].includes(k)) return 'patter'
   if (isGlass(k)) return 'glassTap'
   // A full container has the same shell as its empty counterpart.

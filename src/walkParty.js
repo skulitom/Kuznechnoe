@@ -8,7 +8,7 @@ import { cleanWords, readName, writeName } from './names.js'
 import { bounds } from './walk.js'
 import { longestCut } from './powerCut.js'
 import { baseLayers, bottomIds, jacketIds, summerTee, topIds } from './garments.js'
-import { apparelIds, isLooseWear } from './apparel.js'
+import { apparelIds, outlastsNight } from './apparel.js'
 import { isHat } from './hats.js'
 import { readHelmet } from './powerHousePlan.js'
 import { readScreen } from './screenPlan.js'
@@ -694,7 +694,7 @@ export function walkParty(game) {
       free(r, 0)
     }
     for (const [id, item] of r.items) {
-      if (isLooseWear(item.k) || id > 0 && !r.reserved.has(id)) continue
+      if (outlastsNight(item.k) || id > 0 && !r.reserved.has(id)) continue
       r.items.delete(id)
       free(r, id)
     }
@@ -1183,7 +1183,7 @@ export function walkParty(game) {
           link.tosses = Math.min(8, (link.tosses ?? 8) + (now - (link.tossed ?? now)) * .004)
           link.tossed = now
           const near = item && Math.hypot(item.x - pose.x, item.z - pose.z) < 160 && Math.abs(item.y - pose.y) < 60
-          if (!near || link.sunrise && !isLooseWear(item.k) || link.tosses < 1 || !put({ ...item, by: number(link.id) })) conn.send('back')
+          if (!near || link.sunrise && !outlastsNight(item.k) || link.tosses < 1 || !put({ ...item, by: number(link.id) })) conn.send('back')
           else link.tosses--
           return
         }
@@ -2227,7 +2227,7 @@ export function walkParty(game) {
     dawn,
     // Clothes left for a friend survive dawn. Loading a save replaces everything.
     sweep(keepClothes = false) {
-      for (const [id, item] of [...local]) if (!keepClothes || !isLooseWear(item.k)) take(id, nobody)
+      for (const [id, item] of [...local]) if (!keepClothes || !outlastsNight(item.k)) take(id, nobody)
     },
     // At once, and again for whoever had a hand on one of them just then.
     tellDoors() {

@@ -2,7 +2,9 @@ import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { hatModel, loft } from './bodyShape.js'
 import { merge, part, plain } from './foodParts.js'
+import { gearShape, packPaint } from './gearModel.js'
 import { boot, gaiter, grip, leather, sole } from './fittingMaterials.js'
+import { gearNames } from './apparel.js'
 import { allGarments, isJacket, originals, summerTee, trainers } from './garments.js'
 import { woolColor, trimColor } from './handWool.js'
 import { isHat } from './hats.js'
@@ -115,22 +117,28 @@ function folded(id, slot) {
 // One shared mesh geometry per cut and dye. Tilt the peaks towards the eye.
 // The thumb sits at the right edge, as it does when carrying a large loaf.
 const geometry = new Map()
-export const apparelKey = (id, slot = 0) => id === originals.top.id ? id + slot : id
-export function apparelGeometry(id, slot) {
-  const key = apparelKey(id, slot)
+// A helmet has its number in place of a slot.
+export const apparelKey = (id, slot = 0) => id === originals.top.id || id === 'helmet' ? id + slot : id
+// These would hide the view at their full size.
+const small = { helmet: .72, backpack: .45 }
+const isGear = id => Object.hasOwn(gearNames, id)
+export function apparelGeometry(id, slot, { whole, plainCanvas = true } = {}) {
+  const key = [apparelKey(id, slot), whole, plainCanvas].join()
   let shape = geometry.get(key)
   if (!shape) {
-    shape = isHat(id) ? hatModel(id).geometry.rotateY(2.26) : folded(id, slot)
-    if (isHat(id)) shape.scale(.79, .79, .79)
+    shape = isHat(id) ? hatModel(id).geometry.rotateY(2.26) : isGear(id) ? gearShape(id, slot, plainCanvas) : folded(id, slot)
+    const size = whole ? 1 : isHat(id) ? .79 : small[id] ?? 1
+    if (size !== 1) shape.scale(size, size, size)
     shape.computeBoundingBox()
     geometry.set(key, shape)
   }
   return shape
 }
 
-export function apparelModel(id, slot) {
-  const shape = apparelGeometry(id, slot)
-  const item = new T.Mesh(shape, plain())
+// `whole` is for lying about. The hand carries some things smaller.
+export function apparelModel(id, slot, whole) {
+  const shape = apparelGeometry(id, slot, { whole, plainCanvas: false })
+  const item = new T.Mesh(shape, id === 'backpack' ? packPaint() : plain())
   item.position.set(.032 - shape.boundingBox.max.x, -.035, 0)
   item.name = id
   return item

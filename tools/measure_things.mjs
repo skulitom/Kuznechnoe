@@ -1,6 +1,6 @@
 import { writeFileSync } from 'node:fs'
 import { foodIds } from '../src/foodPlan.js'
-import { things } from '../src/tossPlan.js'
+import { ball, things } from '../src/tossPlan.js'
 
 // How big everything is that can lie about, taken from its model, so that the game
 // need not build all the models to know what stands on what. Run it after adding or changing a thing:
@@ -15,7 +15,7 @@ export function measure(k) {
   const { half, long, aside } = thingModel({ k, r: 1, a: 0, s: 1 }).userData
   return [half, long, aside].map(v => Math.round(2000 * v))
 }
-export const kinds = [...new Set([...things, ...foodIds])]
+export const kinds = [...new Set([...things, ball, ...foodIds])]
 export function table() {
   const groups = new Map()
   for (const k of kinds) {

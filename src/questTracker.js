@@ -240,6 +240,10 @@ export const followPostmark = (s, bag, proofs = bag?.postmarks, flash = flashAva
 // how a lead connects to an earlier find.
 export function dayPlan(bits, s, bag, limit = 2) {
   if (bag && !bag.neural) {
+    if (bag.tokenOut) return [{ task: 'token', after: 0,
+      text: ['Подобрать жетон', 'Pick up the token'],
+      detail: ['Жетон лежит там, куда я его бросил. Если не найду, утром посмотрю на столе возле принтера.',
+        'The token is where I threw it. If I can’t find it, I’ll check the desk beside the printer in the morning.'] }]
     if (bag.linked) return [{ task: 'token', after: 0, ...(bag.hasToken ? {
       text: ['Вернуть жетон за ухо', 'Put the token back on'],
       detail: ['Жетон в сумке. Без него телефон показывает только старые записи.',

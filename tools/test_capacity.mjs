@@ -300,7 +300,7 @@ test('binoculars only use storage and a number while stowed', t => {
   assert.equal(changeClip(s, bag, 'belt', 'lens'), false)
 })
 
-test('a mounted cassette player, map and wrist device leave all ten numbers free', t => {
+test('a mounted cassette player, map and wrist device leave the numbers to what is in the pockets', t => {
   const { s, bag } = visit(t, {
     pack: true, receiver: true, food: { karta: 1, pogoda: 1 },
     clips: { watch: 'pogoda' }, slots: { magnitofon: '1', lens: '2', pogoda: '5', karta: '6' },
@@ -309,8 +309,8 @@ test('a mounted cassette player, map and wrist device leave all ten numbers free
   assert.deepEqual(bag.wornTools(), {
     neck: 'lens', watch: 'pogoda', map: 'karta', light: 'light', strap: 'magnitofon',
   })
-  assert.deepEqual(quickItems(s, bag), [])
-  assert.equal(bag.state().slots, undefined)
+  assert.deepEqual(quickItems(s, bag).map(i => i.id), ['watch'], 'the watch came off for the wrist device')
+  assert.deepEqual(bag.state().slots, { watch: '1' })
 })
 
 test('the pouch enlarges pockets and backpack without losing the slot for a stowed pack', t => {

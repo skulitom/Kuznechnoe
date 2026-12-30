@@ -217,6 +217,10 @@ export function drawGear(part, kit) {
   else clipped(gear.light, -.16, 1.248, -.156)
   if (isPaper(held)) drawSheet(part, held)
   // The same folded piece, turned outward under the lowered hand's thumb.
-  else if (isApparel(held)) part.add(apparelGeometry(held, slot), null, .184, .738, -.165, Math.PI, 1.42, 0, .8)
+  // Small gear moves up to the thumb.
+  else if (isApparel(held)) {
+    const shape = apparelGeometry(held, held === 'helmet' ? kit.packedHelmet : slot), { max } = shape.boundingBox
+    part.add(shape, null, .184 + Math.max(0, .094 - .8 * max.x), .738 + Math.max(0, .075 - .8 * max.z), -.165, Math.PI, 1.42, 0, .8)
+  }
   else if (held && !(held === 'light' && pose.torch)) drawTool(part, held, .31, .80, -.16, pose)
 }

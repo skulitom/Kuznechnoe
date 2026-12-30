@@ -196,7 +196,7 @@ test('folded clothes and hats in hand stay in the portrait on every turn and ret
   const gear = figure.root.getObjectByName('gear')
   for (const apparel of [...apparelIds, 'starterJacket']) {
     const slot = 2
-    figure.update({ ...outfit({ apparel }, bag, slot), gear: {} })
+    figure.update({ ...outfit({ apparel, packedHelmet: slot }, bag, slot), gear: {} })
     const { geometry } = gear
     assert.deepEqual(colours(geometry), colours(apparelGeometry(apparel, slot)), apparel)
     const { position } = geometry.attributes

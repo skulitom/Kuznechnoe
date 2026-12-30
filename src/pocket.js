@@ -41,8 +41,8 @@ import { places } from './places.js'
 import { inPockets, nightGear, toolClips } from './wornTools.js'
 import { ropeId } from './ropePlan.js'
 import { discId, sledId } from './sledPlan.js'
-import { apparelIds, isApparel, starterClothes, wearPlace } from './apparel.js'
-import { hatRack, shoeRack, liningWire, starterPairs } from './shoes.js'
+import { apparelIds, countedWear, isApparel, isOnlyOne, layerIds, pairIds, shopClothes, starterClothes, starterTools, wearPlace } from './apparel.js'
+import { fittingRack, hatRack, liningWire, starterPairs } from './shoes.js'
 import { allGarments, baseLayers, garments, jacketFor, originals, summerTee, wornGarment } from './garments.js'
 import { noteValues } from './roublePlan.js'
 import { hatForSlot, hatIds, isHat } from './hats.js'
@@ -115,7 +115,7 @@ export const themes = {
 export const slotKeys = '1234567890'
 export const slotOf = id => isPaper(id) ? paperSlot(id) : isRest(id) ? 'rests' : isTape(id) ? 'tapes' : isMushroom(id) ? 'mushrooms' : isFish(id) ? 'fish' : isPart(id) ? 'parts' : isRare(id) ? 'rares' : id
 const kept = new Set(['lens', 'rockets', 'sparklers', 'snowball', ...canIds, ...crackerIds, ...findOrder, ...foodIds.map(slotOf), ...paperIds.map(slotOf), ...apparelIds])
-const gearSlots = new Set(['helmet', 'watch', 'light', 'backpack', 'token', ...apparelIds])
+const gearSlots = new Set(apparelIds)
 const validPlace = (id, pos) => (kept.has(id) || gearSlots.has(id)) && Number.isInteger(pos) && pos >= 0 && pos < 100
 const equipment = new Set(['whistle', 'thermos', rodId, ropeId, sledId, discId])
 const isDigit = digit => typeof digit === 'string' && /^[0-9]$/.test(digit)
@@ -289,13 +289,21 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   const hasSummer = () => homeKit !== 'original'
   // The kit says which clothes this walker set out with. Only a piece that
   // has come or gone since is written down, so an old save has all of them.
-  const fromKit = id => id === originals.bottom.id ? 1 : id === summerTee.id || id === 'trainers' ? Number(hasSummer()) :
+  const fromKit = id => id === originals.bottom.id || starterTools.includes(id) ? 1 : id === summerTee.id || id === 'trainers' ? Number(hasSummer()) :
     id === originals.top.id || id === starterPairs.hands || id === starterPairs.feet ? Number(hasOriginal()) : 0
-  const clothes = new Map(starterClothes.map(id => {
-    const n = data.clothes?.[id]
-    return [id, Number.isSafeInteger(n) && n >= 0 ? n : fromKit(id)]
+  // Things from the shop are in lists of their own. Only several of a kind
+  // need a number, so older saves can be read as they are.
+  const fromShop = new Set([
+    ...known(data.wardrobe, shopClothes), ...known(story() && data.layers, layerIds), ...known(story() && data.pairs, pairIds),
+  ])
+  const borrowable = [...layerIds, ...pairIds]
+  const clothes = new Map(countedWear.map(id => {
+    const n = data.clothes?.[id], usual = fromShop.has(id) ? 1 : fromKit(id)
+    return [id, borrowable.includes(id) && !story() ? 0 : Number.isSafeInteger(n) && n >= 0 ? n : usual]
   }))
   const hasClothes = id => clothes.get(id) > 0
+  const ownedOf = ids => ids.filter(hasClothes)
+  const written = (id, n) => n !== (starterClothes.includes(id) || starterTools.includes(id) ? fromKit(id) : Number(n > 0))
   const cans = known(data.cans, canIds)
   for (const change of ['add', 'delete']) cans[change] = (id, required = false) => {
     const had = cans.has(id)
@@ -311,7 +319,8 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   // until the first change, then keep the actual item even on a different walk.
   let hat = isHat(data.hat) || data.hat === null ? data.hat : undefined
   const onHead = () => hat === undefined ? hatForSlot(slot()) : hat
-  const issuedHats = known(story() && data.issuedHats, hatRack.map(h => h.id))
+  // One of each thing to try on a day. The list began with the hats.
+  const issuedHats = known(story() && data.issuedHats, fittingRack.map(item => item.id))
   const hats = new Map()
   for (const id of hatIds) {
     const n = data.hats?.[id]
@@ -432,7 +441,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     return false
   }
   // Called with everything carried now, each time someone looks at the numbers.
-  function settle(here, state) {
+  function settle(here) {
     let moved = false
     // Keep a player's preferred numbers and saved sets, but never reserve
     // a digit for a tool already on the body or mounted on the backpack.
@@ -444,9 +453,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     if (layout.size) {
       for (const id of layout.keys()) {
         if (!gearSlots.has(id)) continue
-        const packed = isApparel(id) ? here.includes(id) : id === 'token' ? hasToken && !neural :
-          id === 'helmet' ? state?.packedHelmet : id === 'backpack' ? packedBag : worn[id] !== id
-        if (!packed) moved = layout.delete(id)
+        if (!here.includes(id)) moved = layout.delete(id)
       }
     }
     carrying = here
@@ -562,7 +569,6 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   const archive = known(linked && data.archive, archiveIds)
   if (linked) archive.add('install')
   let revision = 0
-  const pairs = known(story() && data.pairs, shoeRack.map(pair => pair.id))
   const fitted = known(story() && data.fitted, ['lens', 'felt', 'coat'])
   // These personal tools stay with the starter kit across mornings.
   const available = projectIds.filter(craftAvailable)
@@ -625,14 +631,12 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     flask = before
     return false
   }
-  if (!neural && !pairs.has('felt')) fitted.delete('felt')
-  const layers = known(story() && data.layers, ['coat', 'hands', 'legs'])
-  if (!linked || !neural && !layers.has('coat')) fitted.delete('coat')
-  const wearing = known(data.wearing, [...layers])
-  // Paid clothes live in this save's wardrobe, apart from the loose gear
-  // that can disappear with the town at midnight.
-  const wardrobe = known(data.wardrobe, Object.keys(garments))
-  const ownsGarment = id => wardrobe.has(id) || hasClothes(id) && !!allGarments[id]
+  // Its lining or padding waits with a piece that lies about in the town.
+  const aroundToday = id => hasClothes(id) || issuedHats.has(id)
+  if (!neural && !aroundToday('felt')) fitted.delete('felt')
+  if (!linked || !neural && !aroundToday('coat')) fitted.delete('coat')
+  const wearing = known(data.wearing, ownedOf(layerIds))
+  const ownsGarment = id => hasClothes(id) && !!allGarments[id]
   const outfit = {}
   for (const part of ['top', 'bottom']) {
     const id = data.outfit?.[part]
@@ -642,14 +646,14 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   // summer T-shirt, and under that the shirt and leggings nobody can take off.
   if (!outfit.top && !hasClothes(originals.top.id)) outfit.top = hasClothes(summerTee.id) ? summerTee.id : baseLayers.top
   if (!outfit.bottom && !hasClothes(originals.bottom.id)) outfit.bottom = baseLayers.bottom
-  const clips = toolClips(data.clips, id => id === 'lens' ? lenses > 0 : id === 'watch' || id === 'light' || meals.has(id), save)
+  const clips = toolClips(data.clips, id => id === 'lens' ? lenses > 0 : starterTools.includes(id) ? hasClothes(id) : meals.has(id), save)
   function wornTools(incoming) {
     const worn = clips.worn(incoming)
     if (neural) worn.ear = 'token'
     if (attached()) worn.strap = deckId
     return worn
   }
-  const hasPair = id => id === 'street' ? hasClothes(starterPairs.feet) : id === 'trainers' ? hasClothes(id) : pairs.has(id)
+  const hasPair = id => id === 'street' ? hasClothes(starterPairs.feet) : (id === 'trainers' || pairIds.includes(id)) && hasClothes(id)
   const streetShoes = () => ['street', 'trainers'].find(hasPair) ?? 'socks'
   let shoes = data.shoes === 'socks' || hasPair(data.shoes) ? data.shoes : streetShoes()
   let bareHands = !hasClothes(starterPairs.hands) || data.bareHands === true && !wearing.has('hands')
@@ -663,7 +667,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   function wearPair(place, id) {
     const before = wornPair(place)
     if (place === 'hands') {
-      if (id !== null && !(id === starterPairs.hands && hasClothes(id)) && !(id === 'hands' && layers.has(id))) return false
+      if (id !== null && !(id === starterPairs.hands && hasClothes(id)) && !(id === 'hands' && hasClothes(id))) return false
       swapWorn(before, id)
       if (id === 'hands') wearing.add(id)
       else wearing.delete('hands')
@@ -678,11 +682,19 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     return true
   }
   const wears = id => {
+    if (id === 'helmet') return !!forage?.helmet
+    if (id === 'backpack') return pack && !packedBag
+    if (id === 'token') return neural
     const place = wearPlace(id)
+    if (starterTools.includes(id)) return clips.worn()[place] === id
+    if (place === 'coat' || place === 'legs') return wearing.has(id)
     return place === 'head' ? onHead() === id : place === 'top' || place === 'bottom' ? wornGarment(outfit, place) === id : wornPair(place) === id
   }
-  // How many of a starter piece are in the pockets and not on the body.
-  const packed = id => isHat(id) ? hats.get(id) ?? 0 : clothes.has(id) ? clothes.get(id) - Number(wears(id)) : 0
+  // How many of a piece somebody has, and how many of those are in the
+  // pockets and not on the body.
+  const owned = id => id === 'helmet' ? Number(!!(forage?.helmet || forage?.packedHelmet)) : id === 'backpack' ? Number(pack)
+    : id === 'token' ? Number(hasToken) : isHat(id) ? (hats.get(id) ?? 0) + Number(wears(id)) : clothes.get(id) ?? 0
+  const packed = id => isApparel(id) ? owned(id) - Number(wears(id)) : 0
   // The day on which each rare rocket was last found, or 0 when it is back in its place.
   const hunted = Object.fromEntries(rareIds.filter(id => Number.isSafeInteger(data.hunted?.[id])).map(id => [id, data.hunted[id]]))
   let steps = Number.isSafeInteger(data.steps) && data.steps > 0 ? data.steps : 0
@@ -703,8 +715,12 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   // Older saves may hold an item passed by a friend without its discovery.
   if (story()) for (const id of noted.devices) if (meals.has(id)) notes.devices.add(id)
   let hasToken = neural || story() && data.hasToken === true
+  // Left somewhere today. A new one only lies on the desk in the morning.
+  let tokenOut = story() && !hasToken && data.tokenOut === true
   let claim = readClaim(story() && data.claim, hasToken || linked)
   const papers = known(story() && data.papers, looseIds)
+  // Sheets that were thrown away today. What they prove stays true.
+  const crumpled = known(story() && data.crumpled, paperIds)
   let queuedPrint = story() ? readPrint(data.queuedPrint) : undefined
   let printout = story() ? readPrint(data.printout) : undefined
   let duplicateSource = papers.has('duplicate') && validSource(data.duplicateSource) ? data.duplicateSource : undefined
@@ -929,8 +945,8 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     const item = (id, on) => (neural && on ? worn : loose).push(id)
     if (pack) item('backpack', !packedBag)
     if (s.helmet || s.packedHelmet) item('helmet', s.helmet)
-    for (const id of layers) item(id, wearing.has(id))
-    for (const id of pairs) item(id, shoes === id)
+    for (const id of ownedOf(layerIds)) item(id, wearing.has(id))
+    for (const id of ownedOf(pairIds)) item(id, shoes === id)
     for (const id of inField()) if (nightGear.includes(id) && !lent.has(id)) worn.push(id)
     return { worn, loose }
   }
@@ -1146,18 +1162,26 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     return false
   }
   function buyGarment(id) {
-    if (typeof id !== 'string' || !Object.hasOwn(garments, id) || wardrobe.has(id)) return false
+    if (typeof id !== 'string' || !Object.hasOwn(garments, id) || hasClothes(id)) return false
     const { slot, price } = garments[id], cost = story() ? price : 0
     if (roubles < cost) return false
     // The receipt, balance and first wear must reach storage together.
     const before = outfit[slot]
-    wardrobe.add(id)
+    clothes.set(id, 1)
     outfit[slot] = id
     if (pay('garments', cost, cost > 0)) return true
     if (before) outfit[slot] = before
     else delete outfit[slot]
-    wardrobe.delete(id)
+    clothes.set(id, 0)
     return false
+  }
+  // From the rack in the shop, unless today's one is already taken.
+  function borrow(id) {
+    if (hasClothes(id)) return true
+    if (issuedHats.has(id)) return false
+    issuedHats.add(id)
+    clothes.set(id, 1)
+    return true
   }
   // A swap from a menu or the shop uses the same pocket as a drag.
   function swapCell(before, id) {
@@ -1182,19 +1206,24 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   const wearCell = id => ({ id, key: slots[id], pos: layout.get(id) })
   const dress = id => {
     const place = wearPlace(id)
-    if (place === 'hands') bareHands = false
+    if (layerIds.includes(id)) wearing.add(id)
+    if (place === 'hands') bareHands = !hasClothes(starterPairs.hands)
     else if (place === 'feet') shoes = id === starterPairs.feet ? 'street' : id
-    else if (id === originals[place].id) delete outfit[place]
-    else outfit[place] = id
+    else if (id === originals[place]?.id) delete outfit[place]
+    else if (originals[place]) outfit[place] = id
   }
-  const undress = place => {
+  const undress = id => {
+    const place = wearPlace(id)
+    wearing.delete(id)
     if (place === 'hands') bareHands = true
     else if (place === 'feet') shoes = 'socks'
-    else outfit[place] = baseLayers[place]
+    else if (originals[place]) outfit[place] = baseLayers[place]
   }
   function wearNow() {
-    const before = { ...outfit }, pair = shoes, bare = bareHands
+    const before = { ...outfit }, pair = shoes, bare = bareHands, over = [...wearing]
     return () => {
+      wearing.clear()
+      for (const id of over) wearing.add(id)
       for (const part of ['top', 'bottom']) {
         if (before[part]) outfit[part] = before[part]
         else delete outfit[part]
@@ -1205,13 +1234,16 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   }
   function takeClothes(k, equip, required = false, cell) {
     const id = cell?.id ?? ownWear(k)
-    if (!clothes.has(id)) return false
+    if (!clothes.has(id) || borrowable.includes(id) && !story()) return false
     const count = clothes.get(id), fresh = !packed(id), undo = wearNow()
+    // A watch or torch finds a free clip by itself, like other tools.
+    const unclip = clips.beforePickup(id)
     clothes.set(id, count + 1)
     if (equip) dress(id)
-    else if (fresh) returnCell(id, cell)
+    else if (fresh && packed(id)) returnCell(id, cell)
     if (save(required)) return true
     clothes.set(id, count)
+    unclip?.()
     undo()
     return false
   }
@@ -1219,12 +1251,61 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     if (!clothes.has(id) || !(fromBag ? packed(id) : wears(id))) return false
     const count = clothes.get(id), pos = layout.get(id), key = slots[id], undo = wearNow()
     if (fromBag && packed(id) === 1) swapCell(null, id)
-    if (!fromBag) undress(wearPlace(id))
+    if (!fromBag) undress(id)
     clothes.set(id, count - 1)
     // Work gloves over bare hands do not leave a wool pair to go back to.
     if (id === starterPairs.hands && !hasClothes(id)) bareHands = true
     if (save(required)) return true
     clothes.set(id, count)
+    undo()
+    if (pos != null) layout.set(id, pos)
+    if (key) slots[id] = key
+    return false
+  }
+  // Of these there is just one. The helmet lasts no longer than the walk.
+  function gearNow() {
+    const before = { pack, packedBag, mounted, hasToken, neural, tokenOut }, on = forage?.helmet, off = forage?.packedHelmet
+    return () => {
+      ({ pack, packedBag, mounted, hasToken, neural, tokenOut } = before)
+      if (forage) setHelmet(on, off)
+    }
+  }
+  function setHelmet(on, off) {
+    if (on) forage.helmet = on
+    else delete forage.helmet
+    if (off) forage.packedHelmet = off
+    else delete forage.packedHelmet
+  }
+  // Only whoever has earned a token of their own can carry one.
+  const tokenFits = () => story() && !hasToken && (linked || claimStage() === 'sent')
+  function takeGear(id, equip, required = false, cell, number) {
+    if (owned(id) || id === 'token' && !tokenFits() || id === 'helmet' && !(forage && number)) return false
+    const undo = gearNow()
+    if (id === 'helmet') equip ? setHelmet(number) : setHelmet(undefined, number)
+    else if (id === 'backpack') {
+      pack = true
+      packedBag = !equip
+    } else {
+      hasToken = true
+      tokenOut = false
+      neural = !!equip && linked
+    }
+    if (packed(id)) returnCell(id, cell)
+    if (save(required)) return true
+    undo()
+    return false
+  }
+  function dropGear(id, fromBag, required = false) {
+    if (!(fromBag ? packed(id) : wears(id))) return false
+    const undo = gearNow(), pos = layout.get(id), key = slots[id]
+    if (fromBag) swapCell(null, id)
+    if (id === 'helmet') setHelmet()
+    else if (id === 'backpack') pack = packedBag = mounted = false
+    else {
+      hasToken = neural = false
+      tokenOut = true
+    }
+    if (save(required)) return true
     undo()
     if (pos != null) layout.set(id, pos)
     if (key) slots[id] = key
@@ -1343,7 +1424,8 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       (claim.stage !== 'posted' || nextClaim(claim, 'copy', duplicateSource)),
   }
   const inFolder = id => isPaper(id) && !!(evidence[id] ? evidence[id]() : papers.has(id))
-  const hasPaper = id => story() && inFolder(id)
+  const ownPaper = id => story() && inFolder(id)
+  const hasPaper = id => ownPaper(id) && !crumpled.has(id)
   // The lid and the player can be separated by a reload before the
   // duplicate is read. Keep only a different, well-formed source.
   for (const id of papers) {
@@ -1395,7 +1477,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     return marks
   }
   function paperSeen(id, back = false) {
-    return hasPaper(id) && typeof back === 'boolean' && seen(id, back)
+    return ownPaper(id) && typeof back === 'boolean' && seen(id, back)
   }
   // The blue sheet must have passed through a real printer first.
   const canMatchDoors = () => (claim.stage === 'return' || claim.stage === 'sent') &&
@@ -1417,6 +1499,8 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   function nextDay(s) {
     if (!story()) return
     queuedPrint = printout = undefined
+    crumpled.clear()
+    tokenOut = false
     tin.clear()
     pot = null
     gaveCorner = false
@@ -1490,9 +1574,9 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     if (!neural || packedBag) pack = mounted = false
     packedBag = false
     if (!neural) wearing.clear()
-    for (const id of layers) if (!wearing.has(id)) layers.delete(id)
-    if (!neural && pairs.has(shoes)) shoes = streetShoes()
-    for (const id of pairs) if (shoes !== id) pairs.delete(id)
+    if (!neural && pairIds.includes(shoes)) shoes = streetShoes()
+    for (const id of borrowable) clothes.set(id, Number(wears(id)))
+    for (const id of starterTools) clothes.set(id, 1)
     if (!neural) fitted.clear()
 
     // A found tool can be picked up at its original spot tomorrow. Clear
@@ -1553,6 +1637,8 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       ...(visits && { visits }),
       ...(gaveCorner && { gaveCorner }),
       ...(story() && { neural, issued, hasToken }),
+      ...(tokenOut && { tokenOut }),
+      ...(crumpled.size && { crumpled: [...crumpled] }),
       ...(morning && { morning }),
       ...(fitted.size && { fitted: [...fitted] }),
       ...(crafts.size && { crafts: Object.fromEntries(crafts) }),
@@ -1624,17 +1710,17 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       ...(stamped.size && { stamped: [...stamped] }),
       ...(received.size && { received: [...received] }),
       ...(received.size && { provisions: Object.fromEntries(findOrder.filter(savedFind).map(id => [id, savedFind(id)])) }),
-      ...(layers.size && { layers: [...layers], wearing: [...wearing] }),
+      ...(ownedOf(layerIds).length && { layers: ownedOf(layerIds), wearing: [...wearing] }),
       ...(homeKit !== 'original' && { homeKit }),
-      ...(starterClothes.some(id => clothes.get(id) !== fromKit(id)) && {
-        clothes: Object.fromEntries([...clothes].filter(([id, n]) => n !== fromKit(id))) }),
-      ...(wardrobe.size && { wardrobe: [...wardrobe] }),
-      ...((wardrobe.size || outfit.top || outfit.bottom) && { outfit: { ...outfit } }),
+      ...([...clothes].some(([id, n]) => written(id, n)) && {
+        clothes: Object.fromEntries([...clothes].filter(([id, n]) => written(id, n))) }),
+      ...(ownedOf(shopClothes).length && { wardrobe: ownedOf(shopClothes) }),
+      ...((ownedOf(shopClothes).length || outfit.top || outfit.bottom) && { outfit: { ...outfit } }),
       ...(hat !== undefined && { hat }),
       ...(hats.size && { hats: Object.fromEntries(hats) }),
       ...(bareHands && { bareHands }),
-      ...(pairs.size && { pairs: [...pairs] }),
-      ...((pairs.size || shoes !== 'street') && { shoes }),
+      ...(ownedOf(pairIds).length && { pairs: ownedOf(pairIds) }),
+      ...((ownedOf(pairIds).length || shoes !== 'street') && { shoes }),
       ...(Object.keys(hunted).length && { hunted: { ...hunted } }),
       ...(visited.size && { visited: [...visited] }),
       ...(tasted.size && { tasted: [...tasted] }),
@@ -1875,7 +1961,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     get lenses() { return lenses },
     get hat() { return onHead() },
     hats: id => hats.get(id) ?? 0,
-    hatAvailable: id => !issuedHats.has(id) || onHead() === id || hats.has(id),
+    onRack: id => !issuedHats.has(id) || owned(id) > 0,
     tryHat(id) {
       if (!story() || !hatRack.some(h => h.id === id) || issuedHats.has(id) || onHead() === id || hats.has(id)) return false
       const previous = onHead(), old = hat
@@ -1923,14 +2009,34 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       if (key) slots[id] = key
       return false
     },
-    // Any piece of the starting outfit, hats included. `packed` counts what is
-    // in the pockets, `wears` is what is on the body.
-    packed, wears, looseWear, ownWear, wearCell,
-    takeWear(id, equip, required = false, cell) {
-      return isHat(id) ? this.takeHat(id, equip, required, cell) : takeClothes(id, equip, required, cell)
+    // Anything worn, hats included. `packed` counts what is in the pockets,
+    // `wears` is what is on the body. `number` says which helmet it is.
+    owned, packed, wears, looseWear, ownWear, wearCell, tokenFits,
+    get tokenOut() { return tokenOut },
+    takeWear(id, equip, required = false, cell, number) {
+      return isHat(id) ? this.takeHat(id, equip, required, cell) : isOnlyOne(id) ? takeGear(id, equip, required, cell, number)
+        : takeClothes(id, equip, required, cell)
     },
     dropWear(id, fromBag, required = false) {
-      return isHat(id) ? this.dropHat(id, fromBag, required) : dropClothes(id, fromBag, required)
+      return isHat(id) ? this.dropHat(id, fromBag, required) : isOnlyOne(id) ? dropGear(id, fromBag, required)
+        : dropClothes(id, fromBag, required)
+    },
+    // A sheet goes into a ball and leaves the folder. Whoever threw it away
+    // can unfold it again, or take another where the first one came from.
+    crumpled: id => crumpled.has(id) && ownPaper(id),
+    crumple(id, required = false) {
+      if (!hasPaper(id)) return false
+      crumpled.add(id)
+      if (save(required)) return true
+      crumpled.delete(id)
+      return false
+    },
+    unfold(id, required = false) {
+      if (!crumpled.has(id) || !ownPaper(id)) return false
+      crumpled.delete(id)
+      if (save(required)) return true
+      crumpled.add(id)
+      return false
     },
     takeLens(required = false) {
       const undo = clips.beforePickup('lens')
@@ -2224,14 +2330,17 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     paperData: id => id === 'duplicate' && hasPaper(id) ? duplicateSource : undefined,
     takePaper(id, source) {
       if (id === 'printout' && story() && queuedPrint) {
-        const old = printout
+        const old = printout, away = crumpled.delete(id)
         printout = queuedPrint
         queuedPrint = undefined
         if (save(!!storage)) return true
         queuedPrint = printout
         printout = old
+        if (away) crumpled.add(id)
         return false
       }
+      // Another copy of a sheet that was thrown away.
+      if (crumpled.has(id) && ownPaper(id)) return this.unfold(id, !!storage)
       if (!story() || !looseIds.includes(id) || hasPaper(id) || id.startsWith('strip')) return false
       if (id === 'fax' && !needsFax()) return false
       if (id === 'reply' && needsFax()) return false
@@ -2241,6 +2350,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
         duplicateSource = validSource(source) ? source : undefined
       }
       papers.add(id)
+      crumpled.delete(id)
       if (hasPaper(id) && save(!!storage)) return true
       papers.delete(id)
       if (id === 'duplicate') duplicateSource = undefined
@@ -2296,7 +2406,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     },
     get hasToken() { return hasToken },
     takeToken() {
-      if (!story() || hasToken || claimStage() !== 'sent') return false
+      if (!story() || hasToken || tokenOut || claimStage() !== 'sent') return false
       hasToken = true
       save()
       return true
@@ -2379,7 +2489,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       care = record
       save()
     },
-    fitted: id => fitted.has(id) && (id !== 'felt' || pairs.has(id)) && (id !== 'coat' || layers.has(id)),
+    fitted: id => fitted.has(id) && (id === 'lens' || hasClothes(id)),
     craftGrade: id => crafts.get(id) ?? 0,
     knowsRecipe: id => recipes.has(id),
     get tishkaTrail() { return tishkaTrail },
@@ -2463,7 +2573,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       return false
     },
     fitCoat(part, canLine) {
-      if (!story() || !neural || canLine !== true || !layers.has('coat') || fitted.has('coat') ||
+      if (!story() || !neural || canLine !== true || !hasClothes('coat') || fitted.has('coat') ||
           part !== liningWire || !meals.has(part) || lent.has(part) || lastForDeck(part)) return false
       const before = portions(part)
       if (before === 1) meals.delete(part)
@@ -2476,7 +2586,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     },
     retrofit(id) {
       if (!story() || fitted.has(id)) return false
-      if (id === 'lens' ? !lenses : id !== 'felt' || !pairs.has(id)) return false
+      if (id === 'lens' ? !lenses : id !== 'felt' || !hasClothes(id)) return false
       fitted.add(id)
       save()
       return true
@@ -2647,18 +2757,17 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       save()
       return true
     },
-    hasLayer: id => layers.has(id),
+    hasLayer: id => layerIds.includes(id) && hasClothes(id),
     layer: id => wearing.has(id),
     tryLayer(id) {
-      if (!story() || !['coat', 'hands', 'legs'].includes(id)) return false
-      layers.add(id)
+      if (!story() || !layerIds.includes(id) || !borrow(id)) return false
       if (id === 'hands') return wearPair('hands', id)
       wearing.add(id)
       save()
       return true
     },
     toggleLayer(id) {
-      if (!story() || !layers.has(id)) return false
+      if (!story() || !layerIds.includes(id) || !hasClothes(id)) return false
       if (id === 'hands') return wearPair('hands', wearing.has(id) ? null : id)
       if (!wearing.delete(id)) {
         swapCell(null, id)
@@ -2673,8 +2782,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     get shoes() { return shoes },
     hasPair,
     tryPair(id) {
-      if (!story() || !shoeRack.some(pair => pair.id === id)) return false
-      pairs.add(id)
+      if (!story() || !pairIds.includes(id) || !borrow(id)) return false
       return wearPair('feet', id)
     },
     wear(id) {

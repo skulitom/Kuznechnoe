@@ -12,8 +12,12 @@ function pack(t, data = {}) {
   t.after(() => play('explore'))
   let row = JSON.stringify({ rockets: 2, sparklers: 3, ...data })
   const storage = () => ({ getItem: () => row, setItem: (_, text) => { row = text } })
-  const load = () => pocket(undefined, storage)
   const s = { mode: 'walk', planted: [] }
+  const load = () => {
+    const bag = pocket(undefined, storage)
+    bag.bindForage(s)
+    return bag
+  }
   const cells = bag => {
     const list = quickItems(s, bag).filter(item => !item.wear).concat(gearCells(s, bag, 0))
     return inventoryGrid(list, space(bag), bag).map(item => item?.slot ?? null)
@@ -113,10 +117,11 @@ test('stowing the backpack and moving another stack leaves displaced items where
   bag.moveCells(['rockets', 10], ['sparklers', 29])
   assert.ok(changeWear(s, bag, 'back', null))
   const before = cells(bag)
-  assert.deepEqual(before.slice(10, 13), ['rockets', 'sparklers', 'backpack'])
-  bag.moveInGrid(before, 10, 0)
+  assert.deepEqual(before.slice(10, 13), ['rockets', 'sparklers', null])
+  assert.equal(before[0], 'backpack', 'it can be taken in the hand with a number like spare clothes')
+  bag.moveInGrid(before, 10, 1)
   const expected = [...before]
-  expected[0] = 'rockets'
+  expected[1] = 'rockets'
   expected[10] = null
   assert.deepEqual(cells(bag), expected)
   assert.deepEqual(cells(load()), expected)
@@ -130,12 +135,12 @@ test('a full loose row keeps its overflow in place when the backpack comes off',
   bag.moveCells(...ids.map((id, i) => [id, i + 10]))
   assert.ok(changeWear(s, bag, 'back', null))
   const before = cells(bag)
-  assert.deepEqual(before.slice(0, 3), ['klyuchik', 'backpack', null])
+  assert.deepEqual(before.slice(0, 3), ['backpack', 'klyuchik', null])
   bag.moveInGrid(before, 10, 2)
-  assert.equal(bag.itemAt('1'), 'klyuchik')
-  assert.equal(bag.itemAt('2'), undefined)
+  assert.equal(bag.itemAt('1'), 'backpack')
+  assert.equal(bag.itemAt('2'), 'klyuchik')
   assert.equal(bag.itemAt('3'), 'rockets')
-  assert.deepEqual(cells(load()).slice(0, 3), ['klyuchik', 'backpack', 'rockets'])
+  assert.deepEqual(cells(load()).slice(0, 3), ['backpack', 'klyuchik', 'rockets'])
   assert.equal(cells(load())[10], null)
 })
 

@@ -18,7 +18,9 @@ import { binAhead, bins, openings, urns } from '../src/bins.js'
 import { court as schoolCourt, sportLift } from '../src/stadiumPlan.js'
 import { basketball, basketTime, hoops } from '../src/basketball.js'
 import { flight, gripSound, thick, tossPlay } from '../src/toss.js'
-import { along, askFor, flingTime, fullTime, isThing, knocks, power, readThing, speedOf, tapTime, things, writeThing } from '../src/tossPlan.js'
+import { along, askFor, ball, flingTime, fullTime, isThing, knocks, power, readThing, speedOf, tapTime, things, writeThing } from '../src/tossPlan.js'
+import { paperIds } from '../src/paperPlan.js'
+import { helmets } from '../src/powerHousePlan.js'
 import { deckId } from '../src/tapeList.js'
 import { installCanvas } from './pageParts.mjs'
 
@@ -726,7 +728,14 @@ test('messages about things are checked', () => {
     { legs: [[900, 0, 0, 0, 0, 0, 1]] }, { legs: [[0, 0, 0, 1, -7]] }, { legs: Array(9).fill([0, 0, 0, 0, 0, 0, 0]) }])
     assert.equal(readThing(JSON.stringify({ ...good, ...bad })), undefined, JSON.stringify(bad))
   for (const text of ['', 'null', '3', '[]', '{']) assert.equal(readThing(text), undefined)
-  for (const id of [...things, ...foodIds]) assert.ok(isThing(id))
+  const inStory = ['coat', 'hands', 'legs', 'studs', 'rubber', 'felt', 'token']
+  for (const id of [...things, ...foodIds]) assert.equal(isThing(id), !inStory.includes(id), id)
+  play('tuesday')
+  for (const id of [...things, ...foodIds, ...paperIds]) assert.ok(isThing(id), id)
+  play('explore')
+  for (const id of [...paperIds, ball]) assert.ok(!isThing(id), id)
+  for (const [r, ok] of [[undefined, false], [0, false], [1, true], [helmets.length, true], [helmets.length + 1, false]])
+    assert.equal(!!readThing(JSON.stringify({ ...good, k: 'helmet', r })), ok, `helmet ${r}`)
 })
 
 test('only what has come to rest within reach can be picked up', () => {
@@ -804,8 +813,8 @@ test('a pending pickup or returned throw keeps its portions, stack and pocket fr
 })
 
 test('every model lies on the ground', () => {
-  for (const k of [...things, ...foodIds]) {
-    const r = foodIds.includes(k) ? food(k).portions : k === 'clocks' ? 2 : k === 'burs' ? 1 : k === 'sparklers' ? 0 : undefined
+  for (const k of [...things, ball, ...foodIds]) {
+    const r = foodIds.includes(k) ? food(k).portions : k === 'clocks' ? 2 : k === 'burs' || k === 'helmet' ? 1 : k === 'sparklers' ? 0 : undefined
     const items = new Map([[1, { k, r, n: 1, x: 5, y: 2, z: 5, a: .7, s: 12, age: 9, time: 0, touch: 0 }]]), scene = new T.Scene()
     thingView(scene, false)(items, null, 0)
     const [mesh] = scene.children, box = new T.Box3()
@@ -987,7 +996,7 @@ test('bulk disposal saves each stack once and retains any packs a shared walk ca
   }
 })
 
-test('the cassette player is never thrown', () => {
+test('the cassette player only flies with the tape code that keeps its place', () => {
   const t = thrower()
   t.bag.buyFood(deckId)
   t.hold(deckId)

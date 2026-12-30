@@ -4,6 +4,7 @@ import { speaking } from './speaking.js'
 import { walkerAttention } from './attention.js'
 import { restingGrip } from './restingGrip.js'
 import { winterIdle } from './winterIdle.js'
+import { wearCut } from './apparel.js'
 import { helmetGeometry } from './helmet.js'
 import { wornHat } from './hats.js'
 import { helmets } from './powerHousePlan.js'
@@ -1766,7 +1767,12 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
             fore.add(palm)
           }
           if (p.food && !meals[p.food]) fore.add(meals[p.food] = shadowed(foodHand(p.food)))
-          if (p.apparel && !clothes[p.apparel]) fore.add(clothes[p.apparel] = shadowed(apparelHand(p.apparel, slot)))
+          const cut = wearCut(p.apparel, slot, p)
+          if (p.apparel && (!clothes[p.apparel] || p.apparel === 'helmet' && cut && clothes.helmet.userData.cut !== cut)) {
+            clothes[p.apparel]?.removeFromParent()
+            fore.add(clothes[p.apparel] = shadowed(apparelHand(p.apparel, cut)))
+            clothes[p.apparel].userData.cut = cut
+          }
           if (p.food) {
             // A gulp takes a moment, and a new bottle is full at once.
             if (p.food !== previous?.food || p.left > poured || reduced) poured = p.left

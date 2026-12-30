@@ -78,6 +78,13 @@ thing that exists once:
 
 Numbers sent to friends come from the order of lists such as `fitIds`. Add new entries at the end.
 
+Whatever the inventory shows can be thrown away. [test_throw_everything.mjs](../tools/test_throw_everything.mjs) goes
+through all of it, so a new thing fails there until it can be thrown, saved and picked up again. Something the story
+needs has to come back at dawn, in `nextDay` of [pocket.js](../src/pocket.js), and what it has led to must not depend on
+still having it. Clothes and gear are in [apparel.js](../src/apparel.js). `ownPaper` says a sheet was earned and
+`hasPaper` that it is not lying somewhere in a ball. The cassette player keeps its own place, so its throw is in
+[tapePlay.js](../src/tapePlay.js).
+
 ## Rules the owner has settled
 
 - **Show, don't tell.** No text boxes, toasts or "are you sure?" over the walk. Use light, sound, faces, icons, or a slow

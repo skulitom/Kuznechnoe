@@ -1,4 +1,4 @@
-import { isApparel, isStarterWear } from './apparel.js'
+import { isApparel } from './apparel.js'
 import { giveMenu, wireGift } from './giveMenu.js'
 import { previewWalker } from './previewWalker.js'
 import { fittingRoom } from './fittingRoom.js'
@@ -747,22 +747,21 @@ export function makePhone({ modal, dialog, icon: drawIcon, inspectItem, turnStam
     return group.map(item => {
       if (item.id === 'token' && !bag.linked) return `<div class="item"><div class="entry">${item.art}
         <div><b>${item.name}</b><small>${item.use}</small></div></div>
-        <div class="itemActions">${examineButton(item.id)}</div></div>`
+        <div class="itemActions">${hold(item)}${give(item.id)}${action(`data-put="${item.id}"`, tr('Положить', 'Drop'))}${examineButton(item.id)}</div></div>`
       if (item.wear) {
-        const hat = isHat(item.id), loose = isStarterWear(item.id)
-        const same = hat ? item.id === wornHat(s, slot()) : loose && bag.wears(item.id)
+        const hat = isHat(item.id), same = hat ? item.id === wornHat(s, slot()) : bag.wears(item.id)
         const limited = same || (hat ? s.helmet : ['coat', 'hands', 'legs', 'feet'].includes(item.wear) && !canChangeShoes(s))
         const note = !hat ? fieldNote(false, item.id) : s.helmet ? `<small>${tr('Сначала снимите каску.', 'Take off your helmet first.')}</small>` : ''
         return `<div class="item"><div class="entry">${item.art}
           <div><b>${item.name}</b><small>${item.use}</small>${note}</div>
-        </div><div class="itemActions"><button class="${isApparel(item.id) ? '' : 'take'}" data-clip="${item.id}" data-equip="${item.wear}" ${limited ? 'disabled' : ''}>
+        </div><div class="itemActions"><button data-clip="${item.id}" data-equip="${item.wear}" ${limited ? 'disabled' : ''}>
           ${same ? tr('Уже надето', 'Already equipped') : tr('Надеть', 'Equip')}</button>
-          ${isApparel(item.id) ? hold(item) : ''}
-          ${loose ? give(item.id) + action(`data-put="${item.id}"`, tr('Положить', 'Drop')) : ''}${examineButton(item.id)}</div></div>`
+          ${hold(item)}
+          ${give(item.id) + action(`data-put="${item.id}"`, tr('Положить', 'Drop'))}${examineButton(item.id)}</div></div>`
       }
       const none = item.count === 0 && !item.held, verb = verbOf(item.id, bag), deck = item.id === deckId
       const pouring = item.id === 'thermos' && bag.thermosReserved
-      const put = pouring ? tr('Передаём чай…', 'Sending tea…') : deck ? tr('Поставить', 'Put down') : tr('Положить', 'Put down')
+      const put = pouring ? tr('Передаём чай…', 'Sending tea…') : deck ? tr('Поставить', 'Put down') : isPaper(item.id) ? tr('Смять и бросить', 'Crumple and drop') : tr('Положить', 'Put down')
       const clip = !worn.includes(item.id) && Object.entries(clips()).find(([, options]) => options.includes(item.id))?.[0]
       return `<div class="item">
       <div class="entry" ${paint(item)}>${itemPicture(item.id) || icon(item.shape, 32)}
@@ -776,7 +775,7 @@ export function makePhone({ modal, dialog, icon: drawIcon, inspectItem, turnStam
         ${none ? '' : examineButton(item.id) + give(item.id)}
         ${verb ? action(`data-eat="${item.id}"`, verb) : ''}
         ${isPart(item.id) && s.deck?.mine ? action(`data-fit="${item.id}"`, tr('Вставить', 'Put in'), '', disabled || (music()?.handy() ? '' : 'disabled')) : ''}
-        ${none || isPaper(item.id) || deck && bag.receiver ? '' : action(`data-put="${item.id}"`, put, '', pouring ? 'disabled' : disabled)}
+        ${none || deck && bag.receiver ? '' : action(`data-put="${item.id}"`, put, '', pouring ? 'disabled' : disabled)}
         ${(extras[item.id]?.() ?? []).join('')}
         ${clip ? action(`data-clip="${item.id}" data-equip="${clip}"`, tr('Закрепить', 'Equip'), '', '') : ''}
       </div>

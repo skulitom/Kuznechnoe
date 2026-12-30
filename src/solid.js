@@ -1,4 +1,5 @@
 import { balloons } from './presents.js'
+import { isPaper } from './paperPlan.js'
 import sizes from './thingSizes.js'
 
 // Whatever lies about is solid: things come to rest on each other, a pile stops whoever walks into
@@ -13,7 +14,7 @@ const known = new Map(sizes.trim().split('\n').flatMap(line => {
 // Berries are too small to measure. `u` is half the length and `v` half the width.
 const least = .02
 export function sizeOf(k) {
-  const { high = 0, u = 0, v = 0 } = known.get(k) ?? {}
+  const { high = 0, u = 0, v = 0 } = known.get(isPaper(k) ? 'paperBall' : k) ?? {}
   return { high: high || least, u: max(least, u), v: max(least, v) }
 }
 // Nothing stays on top of these.

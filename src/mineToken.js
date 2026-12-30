@@ -2,7 +2,7 @@ import * as T from 'three'
 import { carbonDoorView } from './carbonDoorView.js'
 import { carbonInk } from './carbonInk.js'
 import { marks } from './claimPlan.js'
-import { deskCarbonView, tokenPrint } from './deskCarbon.js'
+import { deskCarbonView, tokenCheck } from './deskCarbon.js'
 import { chairs, flatDepth, flatStep, furniture } from './flatPlan.js'
 import { printerButton, studyPrinter } from './flatStudy.js'
 import { gloss, merge, part, plain } from './foodParts.js'
@@ -35,7 +35,7 @@ export function printerOrigin(s, id = 'fax') {
 }
 export const faxOrigin = printerOrigin({})
 
-const atDesk = s => story() && !s.hasToken && !s.neural && inStudy(s)
+const atDesk = s => story() && !s.hasToken && !s.neural && !s.tokenOut && inStudy(s)
 const waiting = s => s.claimStage === 'sent' && atDesk(s)
 const returning = s => s.claimStage === 'return' || s.claimStage === 'pending' && s.checkedDate > 0 &&
   s.watch?.day > s.checkedDate && marks.includes(s.claimMark)
@@ -124,19 +124,8 @@ function deskTarget(s, eye, offBy, at, along, from, page) {
   } else if (off < .05 + Math.atan2(.115, distance)) return { kind: 'token', what: mineToken, at, off }
 }
 
-// Millimetres, face up. The hole goes right through the brass check.
 function tokenModel() {
-  const blank = new T.Shape()
-  blank.moveTo(-46, 27).lineTo(-20, 51).lineTo(20, 51).lineTo(46, 27)
-    .lineTo(46, -30).lineTo(25, -51).lineTo(-25, -51).lineTo(-46, -30).closePath()
-  const hole = new T.Path()
-  hole.absarc(0, 34, 9, 0, Math.PI * 2)
-  blank.holes.push(hole)
-  const brass = new T.ExtrudeGeometry(blank, { depth: 6, bevelThickness: 1.5, bevelSize: 2, bevelSegments: 1, curveSegments: 8 })
   const bar = (w, h, d, color) => part(new T.BoxGeometry(w, h, d), color)
-  const { picks, number } = tokenPrint()
-  const tag = [part(brass, (x, y, z) => z < 6 ? 0x935126 : z === 6 ? 0xffe5a5 : 0xe9ae53),
-    picks.translate(0, 0, 8), number.translate(0, -32, 8)]
   // The stamped face is all that shows above the folded time slip.
   const slip = [bar(169, 125, 1, 0xe9dfc6)]
   for (let row = 0; row < 7; row++) {
@@ -144,7 +133,7 @@ function tokenModel() {
     slip.push(bar(width, row === 0 ? 6 : 2, .4, 0x584d40).translate(width / 2 - 69, 46 - row * 12, .7))
   }
   for (let i = 0; i < 17; i++) slip.push(bar(i % 3 + 1, 17, .4, 0x613528).translate(8 + 4 * i, -38, .7))
-  const body = merge([merge(tag).rotateZ(.18).translate(-8, 0, 2), merge(slip).rotateZ(-.17).translate(9, 2, -1)])
+  const body = merge([tokenCheck().rotateZ(.18).translate(-8, 0, 2), merge(slip).rotateZ(-.17).translate(9, 2, -1)])
   const model = new T.Mesh(body, gloss())
   model.scale.setScalar(.001)
   model.position.set(x, floor + .7805, z)

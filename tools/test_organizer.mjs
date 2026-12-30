@@ -162,7 +162,7 @@ test('bad save data, out-of-range requests and edits of returned objects cannot 
   assert.equal(bag.activeKeySet, 0)
   bag.keySet(1).lens = '8'
   bag.state().keySets[1].lens = '7'
-  assert.deepEqual(bag.keySet(1), { lens: '0' })
+  assert.deepEqual(bag.keySet(1), { lens: '0', backpack: '4' })
   for (const n of ['1', 1.5, 0, 2, NaN, '__proto__']) {
     assert.equal(bag.saveKeySet(n), false)
     assert.equal(bag.recallKeySet(n), false)

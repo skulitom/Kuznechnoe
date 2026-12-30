@@ -113,7 +113,7 @@ test('a friend holds one hat or folded garment and frees the right hand when it 
     const grips = hands()
     assert.equal(grips.length, 1, apparel)
     const item = grips[0].userData.item
-    assert.equal(item.geometry, apparelGeometry(apparel, 0))
+    assert.equal(item.geometry, apparelGeometry(apparel, 0, { plainCanvas: false }))
     assert.ok(!fist.visible)
     const box = new T.Box3().setFromObject(item, true)
     assert.ok(box.max.z < -.12 && box.min.y > .9, apparel)

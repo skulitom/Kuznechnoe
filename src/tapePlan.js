@@ -78,6 +78,8 @@ export function wind(deck, dt) {
 }
 // Close enough to it, for somebody whose feet are at `y`.
 export const reaches = (p, at, far = within) => hypot(p.x - at.x, p.z - at.z) < far && at.y - p.y > -1.7 && at.y - p.y < 2
+// A thrown one comes down farther off, but not out of sight.
+export const lands = (p, at) => at.home || hypot(p.x - at.x, p.z - at.z) < 32 && at.y - p.y < 9
 
 const limit = 5000
 const turned = a => atan2(sin(a), cos(a))

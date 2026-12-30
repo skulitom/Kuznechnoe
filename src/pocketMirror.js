@@ -1,4 +1,4 @@
-import { apparelName, isApparel, isStarterWear } from './apparel.js'
+import { apparelName, isApparel } from './apparel.js'
 import { tokenArt } from './collection.js'
 import { craftArt } from './craftArt.js'
 import { craftStep, projectIds } from './craftPlan.js'
@@ -274,12 +274,14 @@ function wardrobe({ s, bag, slot, icon, hat, helmet, hurt, resting, portraitRead
   const empty = tr('Пусто', 'Empty'), draw = gearArt(helmet, bag.shoes)
   const gear = bag.wornTools(), available = clips()
   const walking = s.mode === 'walk' ? '' : 'disabled'
+  const putButton = (id, name = '', off = walking) => `<button data-put="${id}" ${off}>${tr('Положить', 'Drop')}${name}</button>`
   function accessory(place, label, shape, hint = '') {
     const id = gear[place], wrist = place === 'watch', torch = place === 'light'
     const name = tool => basic[tool] ? gearName(tool, bag) : titleOf(tool)
-    const choices = available[place].filter(tool => tool !== id && (tool === 'lens' ? bag.lenses : basic[tool] || bag.amount(tool)))
+    const choices = available[place].filter(tool => tool !== id && (tool === 'lens' ? bag.lenses : basic[tool] ? bag.owned(tool) : bag.amount(tool)))
     const pick = choices.map(tool => `<button data-clip="${tool}">${tr('Закрепить · ', 'Equip · ')}${name(tool)}</button>`)
     if (id) pick.push(`<button data-clip="">${tr('Снять', 'Unclip')}</button>`)
+    if (basic[id]) pick.push(putButton(id))
     let use = ''
     if (id === 'light') {
       use = `<button data-light aria-pressed="${!!s.flashlight}">${s.flashlight ? tr('Выключить', 'Switch off') : tr('Включить', 'Switch on')}</button>`
@@ -329,8 +331,9 @@ function wardrobe({ s, bag, slot, icon, hat, helmet, hurt, resting, portraitRead
       return `<button ${control} aria-pressed="${worn}" ${free ? '' : 'disabled'}>
         ${picture(piece)}<span>${action}${gearName(piece, bag)}${bonus}</span>${worn ? icon(Check, 14) : ''}</button>`
     }).join('')}</div>`
-    const put = isStarterWear(current) ? `<div class="mirrorPairs"><button data-put="${current}" ${free ? '' : 'disabled'}>
-      ${tr('Положить', 'Drop')}${on ? ' · ' + gearName(current, bag) : ''}</button></div>` : ''
+    const drops = [on && id, current].filter(Boolean)
+    const put = drops.length ? `<div class="mirrorPairs">${drops.map(piece =>
+      putButton(piece, on ? ' · ' + gearName(piece, bag) : '', free ? '' : 'disabled')).join('')}</div>` : ''
     const item = equipped && gearName(equipped, bag)
     const art = equipped && picture(equipped)
     const note = pieces.length && !free ? tr('Переоденься, стоя на земле.', 'Stand on the ground to change clothes.')
@@ -340,7 +343,8 @@ function wardrobe({ s, bag, slot, icon, hat, helmet, hurt, resting, portraitRead
   function equipment(place, shape, label, id, owned, worn, tip) {
     const action = owned ? `<button data-clip="${worn ? '' : id}">${worn ? tr('Снять', 'Take off') : tr('Надеть · ', 'Put on · ') + gearName(id)}</button>` : ''
     const mounted = place === 'back' && worn && bag.receiver
-    const controls = mounted ? `<button data-inspect="${deckId}">♫ · ${tr('Приёмник', 'Receiver')}</button>` + action : action
+    const receiver = mounted ? `<button data-inspect="${deckId}">♫ · ${tr('Приёмник', 'Receiver')}</button>` : ''
+    const controls = worn ? `<div class="mirrorPairs">${receiver}${action}${putButton(id)}</div>` : action
     return [place, shape, label, worn && (gearName(id) + (mounted ? ' ♫' : '')), owned ? gearNote(id) : story() ? '' : tip, controls, null, worn && id]
   }
   function headwear() {
@@ -350,7 +354,7 @@ function wardrobe({ s, bag, slot, icon, hat, helmet, hurt, resting, portraitRead
     if (heldHelmet(s)) choices.push('helmet')
     const actions = hat ? [
       `<button data-clip="">${tr('Снять', 'Take off')}</button>`,
-      `<button data-put="${hat}" ${walking}>${tr('Положить', 'Drop')}</button>`,
+      putButton(hat),
     ] : []
     for (const id of choices) actions.push(`<button data-clip="${id}" title="${gearNote(id)}">${tr('Надеть · ', 'Put on · ')}${gearName(id)}</button>`)
     const note = hat ? gearNote(hat) : !story() && !choices.length && tr('На старой подстанции можно взять каску.', 'Look for a helmet at the old substation.')
@@ -370,7 +374,7 @@ function wardrobe({ s, bag, slot, icon, hat, helmet, hurt, resting, portraitRead
     story() ? accessory('map', tr('Карта', 'Map'), MapPinned) :
       ['pocket', Wallet, tr('Карман', 'Pocket'), null, ''],
     ...(bag.tokenOpen ? [['ear', Ear, tr('Ухо', 'Ear'), gear.ear && gearName('token'), '',
-      bag.hasToken ? `<div class="mirrorPairs">${gear.ear ? `<button data-clip="">${tr('Снять', 'Unclip')}</button>` :
+      bag.hasToken ? `<div class="mirrorPairs">${gear.ear ? `<button data-clip="">${tr('Снять', 'Unclip')}</button>${putButton('token')}` :
         bag.linked ? `<button data-clip="token">${tr('Закрепить', 'Equip')}</button>` :
           `<button data-examine="token">${tr('Осмотреть', 'Inspect')} · R</button>`}</div>` : '',
       tokenArt, gear.ear]] : []),

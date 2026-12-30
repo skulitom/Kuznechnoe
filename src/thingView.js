@@ -4,6 +4,9 @@ import { hatModel } from './bodyShape.js'
 import { isHat } from './hats.js'
 import { isLooseWear } from './apparel.js'
 import { apparelModel } from './apparelModel.js'
+import { crumpled } from './gearModel.js'
+import { plain } from './foodParts.js'
+import { isPaper } from './paperPlan.js'
 import { balloons, presents } from './presents.js'
 import { canModel } from './sprayTin.js'
 import { crackerModel } from './crackerModel.js'
@@ -22,7 +25,7 @@ import { isCracker } from './crackerPlan.js'
 import { isPart } from './partPlan.js'
 import { deckId, isTape } from './tapeList.js'
 import { rippleTime, thick } from './toss.js'
-import { along, standing } from './tossPlan.js'
+import { along, ball, standing } from './tossPlan.js'
 import { dollRound } from './toyModel.js'
 import { dollAt, topAt } from './toyPlan.js'
 
@@ -44,7 +47,8 @@ export function model({ k, n = 1, r, t, dial }, cold) {
   if (isCracker(k)) return crackerModel(k)
   if (k === 'lens') return binocularModel()
   if (isHat(k)) return hatModel(k)
-  if (isLooseWear(k)) return apparelModel(k)
+  if (isLooseWear(k)) return apparelModel(k, k === 'helmet' ? r : undefined, true)
+  if (k === ball || isPaper(k)) return new T.Mesh(crumpled(), plain())
   if (k === 'snowball') return snowballModel()
   if (k === 'burs') return burModel(!!r)
   if (k === 'sticks') return stickModel()

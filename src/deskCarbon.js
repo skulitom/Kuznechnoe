@@ -102,6 +102,20 @@ export function tokenPrint() {
   return { picks: merge(picks), number: merge(number) }
 }
 
+// The brass check in millimetres, face up. The hole goes right through it.
+export function tokenCheck() {
+  const blank = new T.Shape()
+  blank.moveTo(-46, 27).lineTo(-20, 51).lineTo(20, 51).lineTo(46, 27)
+    .lineTo(46, -30).lineTo(25, -51).lineTo(-25, -51).lineTo(-46, -30).closePath()
+  const hole = new T.Path()
+  hole.absarc(0, 34, 9, 0, Math.PI * 2)
+  blank.holes.push(hole)
+  const brass = new T.ExtrudeGeometry(blank, { depth: 6, bevelThickness: 1.5, bevelSize: 2, bevelSegments: 1, curveSegments: 8 })
+  const { picks, number } = tokenPrint()
+  return merge([part(brass, (x, y, z) => z < 6 ? 0x935126 : z === 6 ? 0xffe5a5 : 0xe9ae53),
+    picks.translate(0, 0, 8), number.translate(0, -32, 8)])
+}
+
 function make(scene, mark, drawing) {
   const back = new T.Mesh(part(new T.BoxGeometry(182, 113, .6), 0x396575), plain())
   back.name = 'desk carbon'

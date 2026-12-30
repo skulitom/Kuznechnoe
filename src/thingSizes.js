@@ -8,12 +8,23 @@ export default `
 177 370 388 ushanka
 156 411 336 cap
 189 462 452 brim
-71 234 266 starterTrousers
-74 229 261 starterGloves
+71 234 266 starterTrousers jeans trousers
+74 229 261 starterGloves hands
 159 240 236 starterBoots
-72 234 266 summerTee
+72 234 266 teal stripeKnit summerTee
+80 243 266 hoodieOrange
+105 234 270 puffer
+80 234 266 coat jacketBlue jacketAmber jacketPink jacketGreen
+74 216 232 legs
+159 240 239 studs
+231 240 236 rubber
+134 240 236 felt
 118 240 236 trainers
-80 234 266 jacketBlue jacketAmber jacketPink jacketGreen
+149 316 332 helmet
+231 499 394 backpack
+64 70 66 watch
+51 165 50 light
+10 106 96 token
 14 71 14 petards
 43 154 43 owls
 68 199 68 sprayRed sprayBlue sprayGreen
@@ -25,6 +36,7 @@ export default `
 79 222 786 sticks
 31 31 23 lingonberries
 13 155 86 leaves
+62 71 70 paperBall
 13 78 52 alenka babaev
 13 78 53 vdohnov
 85 208 164 mishka shapochka belochka karakum korovka klyuchik barbaris rest-mishka rest-shapochka rest-belochka rest-karakum rest-korovka rest-klyuchik rest-barbaris rest-sushki rest-kartofel rest-palochki

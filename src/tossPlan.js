@@ -10,7 +10,9 @@ import { isSkewer } from './firePlan.js'
 import { isGlass } from './glassPlan.js'
 import { puffs } from './dandelion.js'
 import { sparkLife } from './snowPlay.js'
-import { isLooseWear, looseWear } from './apparel.js'
+import { isLooseWear, layerIds, looseWear, pairIds } from './apparel.js'
+import { isPaper } from './paperPlan.js'
+import { helmets } from './powerHousePlan.js'
 
 export { swingTime as flingTime } from './throwPose.js'
 
@@ -34,12 +36,17 @@ export const gliders = {
 export const standing = { nevalyashka: 5.5, yula: 7.2 }
 
 const plain = ['rockets', 'sparklers', 'lens', 'snowball', ...looseWear]
-export const isThing = id => plain.includes(id) || isCracker(id) || isCan(id) || isFind(id) || isFood(id)
+// These are only found in the story.
+const storyWear = new Set([...layerIds, ...pairIds, 'token'])
+export const isThing = id => plain.includes(id) && (story() || !storyWear.has(id)) || story() && isPaper(id) || isCracker(id) || isCan(id) || isFind(id) || isFood(id)
+// Every sheet is thrown away as the same crumpled ball, and nobody else can
+// see what is on it.
+export const ball = 'paperBall'
 export const things = [...plain, ...crackerIds, ...canIds, ...findIds]
 // How brown it is, for something on a stick, goes with it as `t`.
 // What may be left of it: portions of food, puffs of a dandelion, whether a
-// bur is dry, or the seconds a sparkler still burns.
-const most = id => isFood(id) ? food(id).portions : id === 'clocks' ? puffs : id === 'burs' ? 1 : id === 'sparklers' ? sparkLife : 0
+// bur is dry, or the seconds a sparkler still burns. A helmet says which one it is.
+const most = id => id === 'helmet' ? helmets.length : isFood(id) ? food(id).portions : id === 'clocks' ? puffs : id === 'burs' ? 1 : id === 'sparklers' ? sparkLife : 0
 
 // A handoff gives its recipient the whole automatic catch window. If they
 // cannot take it, the gift becomes an ordinary pickup at their feet.
@@ -56,12 +63,18 @@ const names = {
   starterTrousers: ['брюки', 'trousers'], starterGloves: ['шерстяные перчатки', 'wool gloves'],
   starterBoots: ['коричневые ботинки', 'brown boots'], summerTee: ['летнюю футболку', 'summer T-shirt'],
   trainers: ['кеды', 'canvas trainers'],
+  teal: ['свитер', 'sweater'], hoodieOrange: ['худи', 'hoodie'], stripeKnit: ['джемпер', 'jumper'], puffer: ['пуховик', 'puffer jacket'],
+  jeans: ['джинсы', 'jeans'], trousers: ['брюки в цветочек', 'floral trousers'],
+  coat: ['брезентовую куртку', 'canvas jacket'], hands: ['рабочие перчатки', 'work gloves'], legs: ['гетры', 'gaiters'],
+  studs: ['ледоступы', 'ice grips'], rubber: ['резиновые сапоги', 'rubber boots'], felt: ['войлочные тапочки', 'felt slippers'],
+  helmet: ['каску', 'helmet'], backpack: ['рюкзак', 'backpack'], watch: ['часы', 'wristwatch'],
+  light: ['фонарик', 'flashlight'], token: ['жетон', 'token'], [ball]: ['смятый листок', 'crumpled paper'],
   rockets: ['ракету', 'rocket'], sparklers: ['бенгальский огонь', 'sparkler'], lens: ['бинокль', 'binoculars'], snowball: ['снежок', 'snowball'],
   petards: ['петарду', 'firecracker'], owls: ['петарду «Филин»', 'Eagle Owl banger'],
   berries: ['землянику', 'strawberry'], blueberries: ['чернику', 'blueberries'], raspberries: ['малину', 'raspberry'], lingonberries: ['бруснику', 'lingonberries'],
   burs: ['репей', 'bur'], clocks: ['одуванчик', 'dandelion'], sticks: ['палку', 'stick'], leaves: ['лист подорожника', 'plantain leaf'],
 }
-export const askFor = id => isFood(id) ? food(id).ask : isCan(id) ? ['баллончик', 'spray can'] : names[id] ?? names.rockets
+export const askFor = id => isFood(id) ? food(id).ask : isCan(id) ? ['баллончик', 'spray can'] : names[isPaper(id) ? ball : id] ?? names.rockets
 
 const trim = (n, scale = 100) => Math.round(n * scale) / scale
 // In all legs of a throw together, so that it fits in a message: eight arcs, or more slides.
@@ -103,7 +116,7 @@ export function validContents({ k, r, dial, t }) {
   if (!isThing(k) || dial !== undefined && (k !== dialId || !validDial(dial))) return false
   if (t !== undefined && !(isSkewer(k) && Number.isFinite(t) && t >= 0 && t <= 1)) return false
   const rest = most(k)
-  return rest ? Number.isFinite(r) && r >= (isFood(k) ? 1 : 0) && r <= rest &&
+  return rest ? Number.isFinite(r) && r >= (isFood(k) || k === 'helmet' ? 1 : 0) && r <= rest &&
     (k === 'sparklers' || Number.isInteger(r)) : r === undefined
 }
 

@@ -90,7 +90,7 @@ export function fittingRoom({ root, s, bag, slot, icon, reduced, garment, gearCh
           bag.craftGrade('ledger') === 2 ? tr(' У станции принимают тару.', ' The station grocery takes empties.') : '')
       : !room ? tr('Освободи место в карманах для снятой вещи.', 'Free a pocket for the clothes you’re taking off.')
       : s.canvas && part === 'top' ? tr('Верх виден без брезентовой куртки. Сними её в инвентаре.', 'Your canvas jacket covers this top. Take it off in Inventory.')
-      : buy ? tr('Покупка останется в твоём гардеробе.', 'A permanent addition to your wardrobe.')
+      : buy ? tr('Покупка останется у тебя и на следующий день.', 'Yours to keep, tomorrow as well.')
       : on ? tr('Выбери другую вещь, чтобы примерить её.', 'Select another piece to try it on.')
       : tr('Переодеться можно в инвентаре.', 'You can change clothes in Inventory.')
     action.disabled = on || !available || !room || !!short

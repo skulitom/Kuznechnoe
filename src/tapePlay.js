@@ -6,7 +6,7 @@ import { fitsFood } from './foodPlan.js'
 import { fits } from './lostPlan.js'
 import { stepTones } from './powerHousePlan.js'
 import { receiverSignal, signalLevel } from './receiverSignal.js'
-import { apply, beats, caseSpots, deckId, fresh, home, listening, playing, reach, reaches, readDeck, readDeed, swapping, tapeIds, wind, within, writeDeck, writeDeed } from './tapePlan.js'
+import { apply, beats, caseSpots, deckId, fresh, home, lands, listening, playing, reach, reaches, readDeck, readDeed, swapping, tapeIds, wind, within, writeDeck, writeDeed } from './tapePlan.js'
 import { isTape, tapeNumber } from './tapeList.js'
 
 const { hypot, sin, cos, abs, max, min, floor } = Math
@@ -121,18 +121,30 @@ export function tapePlay({ s, player, bag, offBy, touch, pile = () => {}, drops 
   function heard(act) {
     if (act === 'play') sound('key', deck, 1)
     else if (act === 'stop') sound('releaseKey', deck, 0.6)
-    else if (act === 'put' || act === 'left') sound('stand', deck, act === 'put' ? 1 : 0.6)
+    else if (act === 'put' || act === 'left') deck.flight || sound('stand', deck, act === 'put' ? 1 : 0.6)
     else if (act === 'take') sound('lift', deck, 0.7)
     // My own hands take their time, see browse.
     else if ((act === 'fit' || act === 'unfit') && s.tapes?.stage !== 'fit') sound('clip', deck, 1)
   }
+  // A throw is seen by everybody. Only what lies farther off than an arm can
+  // reach has flown there, and the thrower knows about a short one as well.
+  let tossed = false
+  function fly(act, from) {
+    const mine = tossed
+    if (act === 'put') tossed = false
+    if (deck.by !== null || deck.home) return void delete deck.flight
+    if (act !== 'put' || !from) return
+    const way = hypot(deck.x - from.x, deck.z - from.z)
+    if (mine || way > within) deck.flight = { x: from.x, y: from.y + 1.35, z: from.z, age: mine ? -0.1 : 0, time: min(1.7, 0.3 + way / 14) }
+  }
   function perform(act, by, what) {
-    const ran = playing(deck), old = deck.fit
+    const ran = playing(deck), old = deck.fit, from = act === 'put' && positionOf(by)
     if (!apply(deck, act, by, what)) return false
     checkStrap(act)
     if (ran && !playing(deck) && act !== 'stop') heard('stop')
     // Follow moves the deck to its carrier. Keep the handle's last position on the table.
     const origin = act === 'take' ? part(0, .26) : undefined
+    fly(act, from)
     follow()
     send(writeDeck(deck, act))
     if (by === slot()) done(act, old, origin)
@@ -385,6 +397,17 @@ export function tapePlay({ s, player, bag, offBy, touch, pile = () => {}, drops 
     back = null
     return at ? act('put', at) : 'refused'
   }
+  // It can be thrown as well. In the lake it would be lost, so from there it
+  // is back on its desk.
+  const throwable = () => mine() && !(waiting > 0) && !s.tapes && !(deck.swap > 0)
+  function fling(at) {
+    if (!throwable()) return
+    back = null
+    tossed = true
+    const done = act('put', at ? { home: false, ...at } : { home: true, ...home })
+    if (!done) tossed = false
+    return done
+  }
   function give(to) {
     return mine() && !(deck.swap > 0) && waiting <= 0 ? act('give', to) : undefined
   }
@@ -396,7 +419,7 @@ export function tapePlay({ s, player, bag, offBy, touch, pile = () => {}, drops 
     catchUp()
     follow()
     const { act, what } = deed, holds = deck.by === by
-    if (act === 'put') return holds && !(deck.swap > 0) && reaches(pose, what) && perform(act, by, what)
+    if (act === 'put') return holds && !(deck.swap > 0) && (reaches(pose, what) || lands(pose, what)) && perform(act, by, what)
     if (act === 'give') return holds && [slot(), ...friends().map(p => p.slot)].includes(what) && reaches(pose, positionOf(what) ?? { x: Infinity }) && perform(act, by, what)
     if (['swap', 'quick', 'fit', 'unfit'].includes(act)) return holds && perform(act, by, what)
     return (holds || reaches(pose, deck)) && perform(act, by, what)
@@ -431,12 +454,13 @@ export function tapePlay({ s, player, bag, offBy, touch, pile = () => {}, drops 
     // These actions always change the contents. A repeated reply must not
     // rewind the animation, eject the wrong tape or clear a newer request.
     if (was === news.deck.by && (cassette && before === news.deck.tape || attachment && old === news.deck.fit)) return true
-    const origin = act === 'take' && was === null ? part(0, .26) : undefined
+    const origin = act === 'take' && was === null ? part(0, .26) : undefined, from = was !== null && positionOf(was)
     Object.assign(deck, news.deck, { old: news.deck.swap > 0 ? act ? before : deck.old : null })
     if (!act || !mine()) installing.clear()
     else if (cassette || act === 'fit') installing.delete(insertId(act, cassette ? deck.tape : deck.fit))
     if (!act || act === 'unfit' || !mine()) clearPart()
     if (!clearing) checkStrap(act)
+    fly(act, from)
     waiting = 0
     follow()
     if (ran && !playing(deck) && act && act !== 'stop') heard('stop')
@@ -473,12 +497,17 @@ export function tapePlay({ s, player, bag, offBy, touch, pile = () => {}, drops 
   }
   // Mine is in the bag for as long as I carry it.
   function lend() {
-    if (mine() === bag?.lent?.has(deckId)) return
-    if (mine()) return void bag?.borrow(deckId)
-    if (bag?.receiver) bag.detachReceiver?.()
-    bag?.giveBack(deckId)
-    s.tapes = null
-    if (s.food === deckId) hold(null)
+    if (mine()) {
+      if (!bag?.lent?.has(deckId)) bag?.borrow(deckId)
+      return
+    }
+    if (bag?.lent?.has(deckId)) {
+      if (bag.receiver) bag.detachReceiver?.()
+      bag.giveBack(deckId)
+      s.tapes = null
+    }
+    // The arm finishes its swing first, unless something cuts it short.
+    if (s.food === deckId && !(s.fling < Infinity)) hold(null)
   }
   function step(dt, now = clock()) {
     // The game goes on slowly where a frame takes long. The tape must not, or friends would hear
@@ -516,6 +545,11 @@ export function tapePlay({ s, player, bag, offBy, touch, pile = () => {}, drops 
       }
       rests = on
     } else rests = undefined
+    const { flight } = deck
+    if (flight && (flight.age += dt) >= flight.time) {
+      delete deck.flight
+      sound('stand', deck, 1)
+    }
     // The ice under it has melted.
     if (!guest() && deck.by === null && !deck.home && s.season !== season) {
       const water = player?.waterAt?.(deck.x, deck.z)
@@ -573,7 +607,7 @@ export function tapePlay({ s, player, bag, offBy, touch, pile = () => {}, drops 
     if (s.tapes) browse(dt)
     const up = s.tapesUp
     s.tapesUp = s.food !== deckId ? 0 : reduced ? +!!s.tapes : max(0, min(1, up + (s.tapes ? dt : -dt) / 0.34))
-    return !!s.tapes || blinks || up !== s.tapesUp || deck.swap > 0 || (before || playing(deck)) && far(deck) < 9
+    return !!s.tapes || !!flight || blinks || up !== s.tapesUp || deck.swap > 0 || (before || playing(deck)) && far(deck) < 9
   }
   function browse(dt) {
     const it = s.tapes, ago = it.age
@@ -620,7 +654,7 @@ export function tapePlay({ s, player, bag, offBy, touch, pile = () => {}, drops 
     return match(writeDeck(next), !morning && !bag?.lent?.has(deckId))
   }
   return {
-    target, options, use, press, flip, more, cancel, put, give, place, requested, match, step, mine, receiver, chosen, taken, handy, toggle, change, choices, refit: piece => handy() ? refit(piece, false) : undefined,
+    target, options, use, press, flip, more, cancel, put, throwable, fling, give, place, requested, match, step, mine, receiver, chosen, taken, handy, toggle, change, choices, refit: piece => handy() ? refit(piece, false) : undefined,
     get changing() { return !!s.tapes || waiting > 0 },
     row: () => writeDeck(deck),
     // As solid as anything else that stands about. Nothing stays on its handle.

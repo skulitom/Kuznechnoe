@@ -3,7 +3,8 @@ import { food } from './foodPlan.js'
 import { mouthful } from './foragePlan.js'
 import { deckId } from './tapeList.js'
 import { dialId } from './dialPlan.js'
-import { isLooseWear } from './apparel.js'
+import { isLooseWear, outlastsNight } from './apparel.js'
+import { isPaper } from './paperPlan.js'
 import { validContents } from './tossPlan.js'
 import { withinHands } from './pals.js'
 
@@ -31,7 +32,8 @@ export function readGift(text) {
   }
   if (Object.keys(item).some(key => !['k', 'r', 'n', 't', 'dial'].includes(key))) return
   if (!Number.isInteger(n) || n < 1 || n > (mouthful[k] ?? 1)) return
-  if (k === deckId || k === 'sparklers' && item.r !== 0 || k === dialId && dial === undefined) return
+  // A sheet belongs to whoever found it.
+  if (k === deckId || isPaper(k) || k === 'sparklers' && item.r !== 0 || k === dialId && dial === undefined) return
   if (validContents(item)) return item
 }
 
@@ -234,9 +236,9 @@ export function handoffPlay({ s, player, bag, friends, tosses, pickedUp, changed
   function dawn() {
     if (incoming) expire()
     if (!outgoing) return
-    // Money and packed starter clothes survive the night. A payment already made
+    // Money and packed clothes of one's own survive the night. A payment already made
     // still needs its receipt, but the handoff animation belongs to yesterday.
-    if (outgoing.paid && (isCash(outgoing.item) || isLooseWear(outgoing.item.k))) {
+    if (outgoing.paid && (isCash(outgoing.item) || outlastsNight(outgoing.item.k))) {
       outgoing.waiting = true
       return
     }

@@ -1,7 +1,7 @@
 import { Hook, Spool } from './strandIcons.js'
 import { presents, giftNote } from './presents.js'
 import { folderName, paperNames } from './paperPlan.js'
-import { Balloon, Baby, Truck, Shapes, Footprints, Hand, HardHat, Shirt, ShieldCheck, FileText, BoomBox, CloudSun, MapPinned, Radio, CassetteTape, CircuitBoard, FishingRod, Apple, Bean, Carrot, Coffee, CookingPot, EggFried, Fish, Nut, Salad, Soup, Volleyball, Wheat, Send, NotebookText, Disc3, Bell, Tornado, Droplets, CircleDashed, Lollipop, CakeSlice, Binoculars, Bomb, Candy, Cherry, Cookie, Croissant, CupSoda, Flame, Flower, Grape, Ham, IceCreamCone, Leaf, Megaphone, Milk, PartyPopper, Rocket, Trash2, Snowflake, Sparkles, SprayCan, FlameKindling } from 'lucide'
+import { Backpack, Balloon, Baby, Ear, Flashlight, Watch, Truck, Shapes, Footprints, Hand, HardHat, Shirt, ShieldCheck, FileText, BoomBox, CloudSun, MapPinned, Radio, CassetteTape, CircuitBoard, FishingRod, Apple, Bean, Carrot, Coffee, CookingPot, EggFried, Fish, Nut, Salad, Soup, Volleyball, Wheat, Send, NotebookText, Disc3, Bell, Tornado, Droplets, CircleDashed, Lollipop, CakeSlice, Binoculars, Bomb, Candy, Cherry, Cookie, Croissant, CupSoda, Flame, Flower, Grape, Ham, IceCreamCone, Leaf, Megaphone, Milk, PartyPopper, Rocket, Trash2, Snowflake, Sparkles, SprayCan, FlameKindling } from 'lucide'
 import { crackerIds, crackerKinds } from './crackerPlan.js'
 import { treats } from './cookPlan.js'
 import { food, isDish, isRest, keeps, left } from './foodPlan.js'
@@ -243,7 +243,7 @@ export function verbOf(id, bag) {
   return way in verbs && bag.portions(id) > keeps(id) ? tr(...verbs[way]) : null
 }
 
-const apparelShape = { head: HardHat, coat: Shirt, hands: Hand, legs: ShieldCheck, feet: Footprints }
+const apparelShape = { head: HardHat, coat: Shirt, hands: Hand, legs: ShieldCheck, feet: Footprints, back: Backpack, watch: Watch, light: Flashlight, ear: Ear }
 
 // Everything on the player, in the order of the number keys. This also gives new
 // things their numbers. Whatever has none, because all ten are taken, comes last.
@@ -285,7 +285,7 @@ export function carried(s, bag, settle = true) {
   for (const item of packedApparel(bag)) {
     all.push({ ...item, name: tr(...apparelName(item.id, bag)), shape: apparelShape[item.wear], held: s.apparel === item.id })
   }
-  if (settle) bag.settle([...new Set(all.map(i => slotOf(i.id)))], s)
+  if (settle) bag.settle([...new Set(all.map(i => slotOf(i.id)))])
   const place = i => i.key ? slotKeys.indexOf(i.key) : slotKeys.length
   return all.map(i => ({ ...i, slot: slotOf(i.id), key: bag.slotFor(slotOf(i.id)) })).sort((a, b) => place(a) - place(b))
 }

@@ -10,6 +10,7 @@ import { snowPlay } from '../src/snowPlay.js'
 import { flingTime, askFor, isThing, readThing, writeThing } from '../src/tossPlan.js'
 import { tossPlay } from '../src/toss.js'
 import { installCanvas } from './pageParts.mjs'
+import { walker } from './throwFixture.mjs'
 import { collectToken } from './tokenFixture.mjs'
 
 installCanvas()
@@ -20,54 +21,6 @@ const { pocketMirror } = await import('../src/pocketMirror.js')
 
 afterEach(() => play('explore'))
 
-const flat = { surface: () => 0, wallAt: () => false, roofTop: () => -Infinity, climbing: false, onRoof: false,
-  velocity: () => ({ x: 0, z: 0 }), waterAt() {}, snowGround: () => 0, dropPoint: () => ({ x: 0, y: 0, z: -.9 }) }
-
-// A walker with a real save, bag, hand and throw. `load` reopens the game.
-function walker(data, { game = 'explore', slot = 0, rims = [] } = {}) {
-  play(game)
-  let file = data && JSON.stringify(data), full = false, write = true
-  const store = { getItem: () => file, setItem(_, value) {
-    if (!write) throw Error('quota')
-    file = value
-  } }
-  const load = () => pocket(undefined, () => store, null, undefined, () => slot)
-  const bag = load(), lying = new Map()
-  const s = { mode: 'walk', x: 0, z: 0, yaw: 0, pitch: .3, crouch: 0, jump: 0, bob: 0, season: 1, get hat() { return bag.hat } }
-  const snow = snowPlay(s, flat)
-  const hold = item => {
-    snow.takeInHand(item)
-    toss.changed()
-  }
-  let next = 0, pending
-  const toss = tossPlay({ s, bag, hold, player: flat, bins: rims, random: () => .37, drops: () => lying, fits: id => fits(s, bag, id),
-    send(item) {
-      if (full) return false
-      const thing = readThing(writeThing(item))
-      assert.ok(thing, writeThing(item))
-      pending = item
-      lying.set(++next, thing)
-      return true
-    } })
-  hold(null)
-  const run = time => { for (let t = 0; t < time; t += 1 / 60) toss.step(1 / 60) }
-  // The last thing on the ground goes back into a bag.
-  const lift = (who = { toss }) => {
-    const [id, thing] = [...lying].at(-1)
-    const got = who.toss.collect(thing)
-    if (got) lying.delete(id)
-    return got
-  }
-  return { s, bag, load, toss, lying, hold, run, lift,
-    get pending() { return pending },
-    changeSlot(next) { slot = next },
-    throwIt(held = .4) {
-      toss.press()
-      run(held)
-      return toss.release()
-    },
-    saved: () => JSON.parse(file ?? '{}'), fill(on = true) { full = on }, quota(on = true) { write = !on } }
-}
 const outfit = bag => [wornGarment(bag, 'top'), wornGarment(bag, 'bottom'), bag.wornPair('hands'), bag.wornPair('feet')]
 const undressed = [undefined, undefined, null, null]
 const original = ['starterJacket', 'starterTrousers', 'starterGloves', 'starterBoots']
@@ -162,7 +115,7 @@ test('saves from before have all their clothes, and only a change is written dow
     ['tuesday', { hat: null }, original],
     ['tuesday', morning, ['starterTrousers', 'summerTee', 'trainers']],
     ['tuesday', { ...morning, homeKit: 'both' }, [...original, 'summerTee', 'trainers']],
-    ['explore', { clothes: { starterBoots: -1, starterJacket: 'none', teal: 3, bogus: 1 } }, original],
+    ['explore', { clothes: { starterBoots: -1, starterJacket: 'none', teal: -3, coat: 2, bogus: 1 } }, original],
   ]) {
     const { bag, saved, s } = walker(data, { game })
     const has = ['starterJacket', 'starterTrousers', 'starterGloves', 'starterBoots', 'summerTee', 'trainers'].filter(id => bag.packed(id) || bag.wears(id))
@@ -214,8 +167,8 @@ test('a bought top stays on when the original jacket is thrown out of the pocket
   assert.equal(load().top, 'teal')
   assert.ok(changeWear(s, bag, 'coat', null))
   assert.equal(load().top, 'baseTop')
-  assert.equal(toss.put('teal', true), undefined, 'paid clothes stay in the wardrobe')
-  assert.ok(bag.ownsGarment('teal'))
+  assert.equal(toss.put('teal', true), 'teal', 'what was bought can go the same way')
+  assert.ok(!bag.ownsGarment('teal') && !load().ownsGarment('teal'))
 })
 
 test('nobody undresses in the water or out of a full world', () => {
@@ -492,10 +445,10 @@ test('every loose piece has words, a size and a shape of its own on the ground',
   assert.equal(new Set(ids.slice(-4).map(dye)).size, 4)
 })
 
-test('the mirror and the pockets offer to drop starter clothes and only them', () => {
+test('the mirror and the pockets offer to drop everything that is worn', () => {
   const { s, bag } = walker({ wardrobe: Object.keys(garments), outfit: { bottom: 'jeans' } })
   const view = () => pocketMirror({ s, bag, icon: () => '', slot: 0, used: 0 })
-  assert.deepEqual(Array.from(view().matchAll(/data-put="(\w+)" *>/g), m => m[1]).sort(), ['pompom', 'starterBoots', 'starterGloves', 'starterJacket'])
+  assert.deepEqual(Array.from(view().matchAll(/data-put="(\w+)" *>/g), m => m[1]).sort(), ['jeans', 'light', 'pompom', 'starterBoots', 'starterGloves', 'starterJacket', 'watch'])
   s.swimming = true
   assert.match(view(), /data-put="starterJacket" disabled/)
   s.swimming = false

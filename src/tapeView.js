@@ -18,7 +18,7 @@ export function tapeView(scene) {
     return player
   }
   function update(state, eye, time) {
-    const { deck } = state
+    const { deck } = state, { flight } = deck
     const at = deck.raised ?? (deck.by === null ? deck : null), seen = !!at && near(at, eye, deck.home ? across : far)
     if (seen && !player) prepare()
     if (player) {
@@ -26,6 +26,13 @@ export function tapeView(scene) {
       if (seen) {
         player.position.set(at.x, at.y, at.z)
         player.rotation.set(deck.raised ? -0.3 : 0, at.a, 0, 'YXZ')
+        if (flight) {
+          // It turns over once on the way and comes down on its feet.
+          const t = Math.max(0, flight.age / flight.time), left = 1 - t
+          player.visible = flight.age >= 0
+          player.position.set(flight.x + (at.x - flight.x) * t, flight.y + (at.y - flight.y) * t + 4.9 * flight.time ** 2 * t * left, flight.z + (at.z - flight.z) * t)
+          player.rotation.set(-2 * Math.PI * left, at.a + 1.2 * left, 0, 'YXZ')
+        }
       }
     }
     const inside = near(home, eye, across)

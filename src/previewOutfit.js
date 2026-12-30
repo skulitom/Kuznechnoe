@@ -21,5 +21,5 @@ export function outfit(s, bag, slot) {
     top: s.top, bottom: s.bottom, pack: bag.pack, helmet: s.helmet, hat: wornHat(s, slot),
     torch: !!(gear.light && s.flashlight), way: food(s.food)?.way, can: s.can, finds: s.finds,
   }
-  return { pose, gear, held, slot, ...previewLayers(s, bag), padded: s.padded, receiver: receiverSnapshot(s, bag) }
+  return { pose, gear, held, slot, packedHelmet: s.packedHelmet, ...previewLayers(s, bag), padded: s.padded, receiver: receiverSnapshot(s, bag) }
 }

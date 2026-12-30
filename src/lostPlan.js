@@ -62,14 +62,9 @@ export const space = bag => pocketSpace(bag) + (bag.pack ? 10 : 0)
 
 // Keep a single record per item, including any clothes on the quick bar.
 export function packedGear(s, bag, worn = bag.wornTools()) {
-  const items = []
-  const add = (id, wear = id) => items.push({ id, slot: id, wear, count: null })
-  if (heldHelmet(s) && !s.helmet) add('helmet', 'head')
-  if (bag.hasPack && !bag.pack) add('backpack', 'back')
-  if (bag.hasToken && !worn.ear) add('token', 'ear')
-  if (worn.watch !== 'watch') add('watch')
-  if (!worn.light) add('light')
-  return items.concat(packedApparel(bag))
+  const items = packedApparel(bag, worn).filter(({ id }) => id !== 'helmet')
+  // The helmet is with the walker and not in the save.
+  return heldHelmet(s) && !s.helmet ? [{ id: 'helmet', slot: 'helmet', wear: 'head', count: null }, ...items] : items
 }
 // A clip carries one actual item. Spare binoculars share a place in the bag.
 function stored(items, gear, bag) {
@@ -103,6 +98,11 @@ const covers = { top: 'coat', bottom: 'legs' }
 export function bareFor(s, bag, id, restore = false) {
   const place = wearPlace(id)
   if (place === 'head') return !s.helmet && !bag.hat
+  if (place === 'helmet') return !heldHelmet(s)
+  if (place === 'back') return !bag.hasPack
+  if (place === 'ear') return bag.linked && !bag.hasToken
+  if (place === 'watch' || place === 'light') return !bag.owned(id) && bag.wornTools([id])[place] === id
+  if (place === 'coat' || place === 'legs') return !bag.layer(place)
   if (!place) return false
   return covers[place] ? (restore || !bag.layer?.(covers[place])) && !wornGarment(bag, place) : !bag.wornPair(place)
 }
@@ -212,7 +212,7 @@ export function fits(s, bag, ...ids) {
   for (const id of ids) {
     if (bag.incoming?.has(id) && single(id)) return false
     if (light(id) || isRest(id)) continue
-    if (worn.delete(id) && !(id === 'lens' ? bag.lenses : bag.amount(id))) continue
+    if (worn.delete(id) && !(id === 'lens' ? bag.lenses : bag.owned?.(id) || bag.amount(id))) continue
     here.add(slotOf(id))
   }
   return here.size <= limit

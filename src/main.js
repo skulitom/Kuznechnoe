@@ -35,7 +35,7 @@ import { fieldLabel, fieldOffer } from './fieldActions.js'
 import { aidSign } from './aidView.js'
 import { layerNames, layerNotes, linedName, shoeOffer, shoeNames, shoeNotes, shoeRack } from './shoes.js'
 import { hatNames, hatNotes, isHat, wornHat } from './hats.js'
-import { inPocket, isApparel, isLooseWear, isStarterWear } from './apparel.js'
+import { inPocket, isApparel, isLooseWear, starterTools } from './apparel.js'
 import { receiverMeter } from './receiverSignal.js'
 import { garmentOffer } from './garmentRack.js'
 import { money } from './money.js'
@@ -627,6 +627,13 @@ const s = { ...pose(home()), ...loadPreferences(), get shoes() { return story() 
   get bottom() { return bag.bottom },
   get sheltered() { return !player?.onRoof && indoors(this.x, this.z) },
   get hasToken() { return bag.hasToken },
+  get tokenOut() { return bag.tokenOut },
+  // The pegs of helmets that lie about stay empty as well.
+  get looseHelmets() {
+    const list = []
+    for (const [, { k, r }] of friends?.drops ?? []) if (k === 'helmet') list.push(r)
+    return list
+  },
   get receiver() { return bag.receiver },
   get claimStage() { return this.feedingCopy != null ? 'tuned' : bag.claimStage },
   get hasFax() { return bag.hasPaper('fax') },
@@ -2017,6 +2024,7 @@ function keepsakes({ items, home }, away) {
   for (const { id } of cans) bag.cans.has(id) || lies.has(id) ? spray?.take(id) : spray?.bring(id)
   if (away) return
   if (!bag.lenses && !things.some(i => i.k === 'lens' && !i.by)) bag.takeLens()
+  for (const id of starterTools) if (!bag.owned(id) && !things.some(i => i.k === id && !i.by)) bag.takeWear(id)
   for (const id of bag.noted.tapes) if (!bag.portions(id) && !lies.has(id) && tapeNumber(id) !== inside) bag.buyFood(id)
   for (const id of bag.noted.devices) if (!bag.portions(id) && !lies.has(id)) bag.buyFood(id)
 }
@@ -2296,22 +2304,28 @@ function syncNozzle() {
   button.setAttribute('aria-label', tr('Толщина линии: ', 'Line width: ') + button.title.toLowerCase())
   button.style.setProperty('--paint', '#' + cans.find(c => c.id === s.can).paint.toString(16).padStart(6, '0'))
 }
+// Friends see at once what is no longer worn, and what it did stops with it.
+function gearMoved() {
+  s.pack = bag.pack
+  flashlightButton()
+  showCompass()
+  friends.moved(true)
+  phone?.refresh()
+  dirty = true
+}
 // Lay down what is in the hand, or something straight from the bag.
 function putDown(id, packed = false) {
   if (s.mode !== 'walk' || world.cats.petting) return
   if (!id && s.apparel) {
-    if (!isStarterWear(s.apparel)) return take(null)
     id = s.apparel
     packed = true
   }
-  if (isPaper(id ?? s.paper)) return s.paper && (!id || id === s.paper) && take(null)
-  if (!isStarterWear(id) && (s.tapes || (id ?? s.food) === deckId)) return putDeck()
+  if (!isApparel(id) && !isPaper(id) && (s.tapes || (id ?? s.food) === deckId)) return putDeck()
   if (!id && !heldItem(s)) return belt.show()
   if ((id ?? s.food) === 'thermos' && bag.thermosReserved) return tell(tr('Передаём чай…', 'Sending tea…'))
   const done = tosses.put(id, packed)
   if (done === 'full' || done === 'nowhere') refuse()
-  // Friends see at once what is no longer worn.
-  if (isLooseWear(done)) friends.moved(true)
+  if (isLooseWear(done)) gearMoved()
   if (done) dirty = true
   return done
 }
@@ -2423,9 +2437,7 @@ function pickedUp(thing, returned = false, required = false) {
   if (!result) return false
   const { item, gained, burning, equipped } = result
   if (isLooseWear(thing.k)) {
-    friends.moved(true)
-    phone?.refresh()
-    dirty = true
+    gearMoved()
     if (returned) return
     if (equipped) return tell((isHat(thing.k) ? tr('На голове · ', 'Wearing · ') : tr('Надето · ', 'Wearing · ')) + titleOf(thing.k))
   }
@@ -2455,7 +2467,7 @@ function tapes(done) {
 }
 // Look for another cassette, or go on to the next one.
 const leafTapes = by => tapes(music.flip(by))
-// It is far too dear to throw. It is put down.
+// A tap puts it down, and a longer press throws it like anything else.
 function putDeck() {
   tapes(s.tapes ? music.cancel() : music.put())
 }
@@ -2482,7 +2494,7 @@ function heldActions() {
   return [
     (held || on || touch) && { key: pad ? held ? 'RT' : '▸' : 'P', shape: on ? Square : Play, name: on ? tr('Остановить', 'Stop') : tr('Включить', 'Play'), run: playMusic },
     held !== touch && music.choices().length > 0 && { key: pad ? '◂ ▸' : 'K', shape: CassetteTape, name: tr('Кассета', 'Cassette'), run: () => tapes(music.change(1)) },
-    held !== touch && { key: pad ? 'LT' : tr('ПКМ', 'RMB'), shape: ArrowDownToLine, name: tr('Поставить', 'Put down'), run: putDeck },
+    held !== touch && { key: pad ? 'LT' : tr('ПКМ', 'RMB'), shape: ArrowDownToLine, name: tr('Поставить · бросить', 'Put down · throw'), run: putDeck },
   ].filter(Boolean)
 }
 function deckTip(done, back) {
@@ -2500,7 +2512,7 @@ function deckTip(done, back) {
 }
 // Draw the arm back. A painted line or a stroke of light ends first.
 function windUp(button) {
-  if (canThrow() && (s.tapes || s.food === deckId)) return putDeck()
+  if (canThrow() && s.tapes) return putDeck()
   if (!canThrow() || underMe()) return
   letGo()
   tosses.press(button)
@@ -2707,7 +2719,7 @@ const providers = [
   () => garmentOffer(s, walkEye, offBy),
   () => {
     const offer = shoeOffer(s, walkEye, offBy)
-    return offer?.what.hat && !bag.hatAvailable(offer.what.id) ? undefined : offer
+    return offer && !bag.onRack(offer.what.id) ? undefined : offer
   },
   () => hatchTarget(s, walkEye, offBy),
   () => !care?.pending && aid?.target(offBy),
@@ -2715,7 +2727,7 @@ const providers = [
   () => instrumentTarget(s, walkEye(), world, offBy),
   // The telephone and the helmets in the control house of the substation.
   () => {
-    const what = powerHouse.inside(s.x, s.z) && houseAction(s, walkEye(), friends?.others.map(heldHelmet))
+    const what = powerHouse.inside(s.x, s.z) && houseAction(s, walkEye(), [...friends?.others.map(heldHelmet) ?? [], ...s.looseHelmets])
     return what && { kind: 'duty', what, off: what.off }
   },
   () => {
@@ -6211,6 +6223,7 @@ async function start(resumeView, intent, lobby) {
     bases: () => [...heavy?.boxes() ?? [], ...fort?.boxes() ?? [], ...music ? [['deck', music.box()]] : []],
     crack: petards.hurl, prick: wild.toss, impact: reactions.landing,
     slingBusy: () => !canThrow() || !!friends?.waiting,
+    deck: { ready: () => !!music?.throwable(), fling: at => tapes(music.fling(at)), put: putDeck },
     recycled(earned, at) {
       if (!earned) return tell(tr('Касса не отвечает. Попробуй ещё раз.', 'Cashier offline. Try again.'))
       ambience.forage('coins', at)
@@ -6635,7 +6648,7 @@ async function start(resumeView, intent, lobby) {
     if (selection.temporary === rodId && s.food === rodId && fishing.line.stage === 'ready') finishTool()
     if (selection.temporary === deckId && !music.changing) selection.keep()
     if (isSled(selection.temporary) && s.food === selection.temporary && !s.ride) finishTool()
-    if (s.paper && !bag.hasPaper(s.paper) || lostApparel()) putInHand(null, 'stow')
+    if (s.paper && !bag.hasPaper(s.paper) && !(s.fling < Infinity) || lostApparel()) putInHand(null, 'stow')
     if (syncRelay && !syncRelay()) syncRelay = undefined
     if (s.lidResponse) {
       s.lidResponse = turningDay || s.mode !== 'walk' ? null :

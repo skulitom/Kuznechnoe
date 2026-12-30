@@ -1,4 +1,4 @@
-import { Hand, Lightbulb, RotateCcw, Undo2 } from 'lucide'
+import { ArrowDownToLine, Hand, Lightbulb, RotateCcw, Undo2 } from 'lucide'
 import { bagArt } from './bagArt.js'
 import { tr } from './language.js'
 import { comparisonId, loopSites } from './loopIds.js'
@@ -39,7 +39,7 @@ export function paperIndex(bag, held, icon, { current, walking } = {}) {
     const clue = light && doorPapers.includes(id)
     const bulb = clue ? `<i data-paper-bulb title="${light}" aria-hidden="true">${icon(Lightbulb, 17)}</i>` : ''
     const inHand = id === held
-    const hand = inHand ? tr('Убрать', 'Put away') : tr('Взять в руку', 'Hold')
+    const hand = inHand ? tr('Убрать', 'Put away') : tr('Взять в руку', 'Hold'), drop = tr('Смять и бросить', 'Crumple and drop')
     return `<div data-variant="${id}">
       <button type="button" data-examine="${id}" ${current === id ? 'aria-current="true"' : ''}
         aria-label="${tr('Осмотреть', 'Inspect')} · ${name}${face ? ' · ' + hint : ''}${clue ? ' · ' + light : ''}">
@@ -47,6 +47,8 @@ export function paperIndex(bag, held, icon, { current, walking } = {}) {
       </button>
       ${current ? '' : `<button type="button" data-hold="${id}" aria-pressed="${inHand}"
         title="${hand}" aria-label="${hand} · ${name}" ${walking ? '' : 'disabled'}>${icon(inHand ? Undo2 : Hand, 18)}</button>`}
+      ${current || !inHand || !walking ? '' : `<button type="button" data-put="${id}"
+        title="${drop}" aria-label="${drop} · ${name}">${icon(ArrowDownToLine, 18)}</button>`}
     </div>`
   }
   const list = groups.map(([label, members]) => `<section><h3>${tr(...label)}</h3>${members.map(row).join('')}</section>`).join('')

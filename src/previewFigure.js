@@ -374,7 +374,7 @@ export function dressedWalker(initial) {
     face(kit, [slot, pose.helmet, pose.hat])
     body(kit, [slot, kit.coat, pose.top, kit.gloves, kit.bareHands])
     legs(kit, [pose.bottom, kit.pair, kit.padded, kit.gaiters])
-    gear(kit, [slot, kit.gear, watchRadius(kit), pose.pack, pose.torch, kit.receiver, kit.held, pose.way, pose.can, pose.finds])
+    gear(kit, [slot, kit.gear, watchRadius(kit), pose.pack, pose.torch, kit.receiver, kit.held, kit.packedHelmet, pose.way, pose.can, pose.finds])
   }
   update(initial)
   return {
