@@ -281,6 +281,20 @@ class TestHitches(unittest.TestCase):
         self.assertEqual((result['index'], result['phaseReflections']), (1, 1))
         self.assertEqual(profile.at_frame(row, result['gpuIndex']), 'at frame index 2 with water reflection')
 
+    def test_shadow_refresh_is_reported_on_the_slow_draw_before_the_gap(self):
+        frame = dict(update=1, prepare=2, render=4, finish=3, gpu=None)
+        row = dict(gaps=[12, 15, 21, 1260], frames=[frame] * 4)
+        self.assertIsNone(profile.breakdown(row)['phaseShadows'])
+        row['frames'][3] = dict(frame, shadows=False)
+        self.assertEqual(profile.breakdown(row)['phaseShadows'], 0)
+        row['frames'][0] = dict(frame, shadows=True, gpu=1130)
+        result = profile.breakdown(row)
+        self.assertEqual((result['index'], result['gpuIndex'], result['phaseShadows']), (3, 0, 1))
+        self.assertEqual(profile.at_frame(row, result['gpuIndex']), 'at frame index 0 with shadow refresh')
+        self.assertEqual(profile.at_frame(row, result['index']), 'at frame index 3')
+        row['frames'][0]['reflection'] = dict(ms=2, calls=5, triangles=47)
+        self.assertEqual(profile.at_frame(row, 0), 'at frame index 0 with shadow refresh and water reflection')
+
     def test_diagnostics_follow_the_longest_interval(self):
         frame = dict(update=1, prepare=2, render=4, finish=3, gpu=None)
         row = dict(gaps=[15, 44, 19], frames=[frame, dict(frame, render=33, gpu=24), frame])

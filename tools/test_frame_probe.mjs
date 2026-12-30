@@ -191,6 +191,34 @@ test('a second town draw is counted only for the lake and stays inside one frame
   assert.equal(water.gpu, 1.23)
 })
 
+test('shadow refreshes stay on the submitted picture even without a mirror', async () => {
+  const gl = timer(), trace = probe(gl), shadowMap = { enabled: true, needsUpdate: true }
+  function draw(t) {
+    trace.begin(t)
+    trace.updated()
+    trace.submit()
+    trace.trace({ shadowMap })
+    shadowMap.needsUpdate = false
+    trace.submitted({ calls: 1, triangles: 2 }, { width: 1, height: 1 })
+    trace.end()
+    return trace.sample(t)
+  }
+  const first = draw(1)
+  assert.equal(draw(2).shadows, false)
+  shadowMap.enabled = false
+  shadowMap.needsUpdate = true
+  assert.equal(draw(3).shadows, false, 'software graphics can leave the light marked dirty')
+  trace.begin(4)
+  trace.updated()
+  trace.end()
+  assert.equal(trace.sample(4).shadows, undefined)
+  assert.equal(first.shadows, true)
+  assert.equal(first.reflection, undefined)
+  assert.deepEqual(gl.calls.map(c => c[0]), ['begin', 'end', 'begin', 'end', 'begin', 'end'])
+  gl.ready = true
+  await trace.close()
+})
+
 test('a long walk leaves timers for the return and the final turn without polling during play', async () => {
   const gl = timer(), trace = probe(gl)
   function draw(n) {

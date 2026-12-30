@@ -56,6 +56,10 @@
     // A turn can draw the town twice. Read the nested counters before
     // Three reuses them. Keep one GPU timer around the whole picture.
     trace(renderer, mirror) {
+      // Three clears this flag when it updates the map. The browser may
+      // only show the delay several callbacks after this submission.
+      const map = renderer.shadowMap
+      if (map) frame.shadows = !!(map.enabled && map.needsUpdate)
       if (!mirror) return
       const render = renderer.render
       frame.reflection = null
