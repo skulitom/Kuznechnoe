@@ -8,7 +8,8 @@ import { classicStock } from '../src/classicShelves.js'
 import { groceryShelves } from '../src/marketShelves.js'
 import { installMarket } from '../src/marketInterior.js'
 import { drawAgain } from '../src/sameAgain.js'
-import { shopPosition } from '../src/marketPlan.js'
+import { endBay, shopPosition } from '../src/marketPlan.js'
+import { batch } from '../src/shopBatch.js'
 import { installSunShop } from '../src/sunInterior.js'
 import { paintRoom, roomAtStart, roomsAhead } from '../src/warmUp.js'
 import { allStalls } from '../src/wares.js'
@@ -354,6 +355,24 @@ test('classic packages fit under the shelf above and stay inside the rack', () =
         assert.ok(min.z > -length / 2 - 0.03 && max.z < length / 2 + 0.03, `${type}, ${mesh.name}: ${min.z} ${max.z}`)
       }
     }
+  }
+})
+
+test('the uprights at either end of an aisle clear the corner packs on the shallow shelves', () => {
+  for (const [type, side] of [['juice', -1], ['sweet', 1]]) {
+    const group = new THREE.Group(), posts = []
+    const shelves = groceryShelves(group, surface, {
+      ...batch(group),
+      box(x, y, d, w, h, l) {
+        if (h > 1) posts.push(new THREE.Box3().setFromCenterAndSize(new THREE.Vector3(x, y, -d), new THREE.Vector3(w, h, l)))
+      },
+    })
+    shelves.fill(type, 0, 0, 0, side, .92, endBay.reach)
+    shelves.finish()
+    const { goods } = allStalls().find(shop => shop.parent === group)
+    assert.equal(posts.length, 2)
+    assert.ok(goods.length > 0)
+    for (const pack of goods) assert.ok(!posts.some(post => post.intersectsBox(pack.bounds)), pack.id)
   }
 })
 

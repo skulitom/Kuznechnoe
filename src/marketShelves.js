@@ -56,10 +56,12 @@ export function groceryShelves(parent, surface, parts) {
     const levels = displays[type] ?? classicDisplays[type]
     const rail = type === 'juice' || type === 'snack' ? 0x94959e : 0xe2e1de
     const bays = Math.max(1, Math.round(length / 1.22))
+    // The shallow end shelves have room for just one row in front of the posts.
+    const post = short ? 0.025 : 0.065
     for (let k = 0; k <= bays; k++) {
       const u = length * (k / bays - 0.5)
-      put(u, 1.291, 0.065, 0.042, 1.77, 0.048, 0xc3bfb5)
-      for (let j = 0; j < 24; j++) put(u, 0.56 + 0.067 * j, 0.091, 0.012, 0.031, 0.004, 0x4b4a45)
+      put(u, 1.291, post, 0.042, 1.77, 0.048, 0xc3bfb5)
+      for (let j = 0; j < 24; j++) put(u, 0.56 + 0.067 * j, post + 0.026, 0.012, 0.031, 0.004, 0x4b4a45)
     }
     function board(y) {
       put(0, y, front / 2, length, 0.033, front, 0xcccac1)
