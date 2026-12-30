@@ -4353,7 +4353,7 @@ function dock() {
       el('where').setAttribute('aria-expanded', String(bar.classList.toggle('open')))
     const button = el('copySpot')
     button.onclick = async () => {
-      const { coordinates, text } = shareWalk(location.href, s)
+      const { coordinates, text } = shareWalk(location.href, s, player)
       const offline = location.protocol === 'file:'
       try {
         await navigator.clipboard.writeText(text)

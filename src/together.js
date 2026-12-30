@@ -1180,7 +1180,7 @@ export function together({ lobby, journal, bagSaved, keepSky, watch, world, s, p
       : action('leaveWalk', LogOut, host ? tr('Завершить', 'End walk') : tr('Выйти', 'Leave'), 'quiet')
     if (privateCopy) {
       const url = new URL('Kuznechnoe-Friends.html', location.href)
-      if (s.mode === 'walk') url.hash = friendsWalk(s)
+      if (s.mode === 'walk') url.hash = friendsWalk(s, player)
       dialog(
         title +
           '<p>' +

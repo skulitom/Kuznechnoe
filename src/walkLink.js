@@ -12,16 +12,17 @@ export function walkCoordinates({ x, z }, precision = 6) {
   return [(north - z / metresLat).toFixed(precision), (east + x / metresLon).toFixed(precision)]
 }
 
-// Rounding to six decimals can put a walker just outside a lane. Try the
-// nearest millimetre and its neighbours before sharing an unusable point.
-function linkCoordinates(s) {
+// Rounding can put a walker outside a lane or inside a wall. Check the
+// arrival without a search radius so the visitor won't jump to another room.
+function linkCoordinates(s, player) {
   const stairs = inStairs(s.x, s.z)
   const tread = stairs && stairStep(s.x, s.z, s.stairStep)
   const pair = walkCoordinates(s, stairs ? 8 : 6)
   function fits(point) {
     const [x, z] = metres(...point)
     return openGround(x, z) && (!s.sunUpper || inSunShop(x, z)) &&
-      (!stairs || inStairs(x, z) && stairStep(x, z, s.stairStep) === tread)
+      (!stairs || inStairs(x, z) && stairStep(x, z, s.stairStep) === tread) &&
+      !player?.start?.(x, z, 0, s.sunUpper, true, s.stairStep).error
   }
   if (fits(pair) || !openGround(s.x, s.z)) return pair
   const [lat, lon] = walkCoordinates(s, 8).map(Number)
@@ -42,12 +43,12 @@ function viewFields(s, pair, short = false) {
 }
 
 // In the Friends edition use the short form unless the floor matters.
-export function friendsWalk(s) {
-  return '#walk=' + viewFields(s, linkCoordinates(s), true)
+export function friendsWalk(s, player) {
+  return '#walk=' + viewFields(s, linkCoordinates(s, player), true)
 }
 
-export function shareWalk(href, s) {
-  const pair = linkCoordinates(s)
+export function shareWalk(href, s, player) {
+  const pair = linkCoordinates(s, player)
   const coordinates = pair.join(', '), url = new URL(href)
   if (url.protocol === 'file:') return { coordinates, text: coordinates }
 

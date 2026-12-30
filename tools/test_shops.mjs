@@ -4,6 +4,7 @@ import * as THREE from 'three'
 import { readHeights, readTown } from './townData.mjs'
 import { sampler } from '../src/paving.js'
 import { walker } from '../src/walk.js'
+import { friendsWalk, readWalkLink, shareWalk } from '../src/walkLink.js'
 import { indoors } from '../src/ambience.js'
 import { footing } from '../src/footing.js'
 import { footpaths } from '../src/footpaths.js'
@@ -341,6 +342,22 @@ test('the shop at Yubileynaya 1 stands behind its own windows, at the head of th
   const heights = entrances.map(([j]) => H(...ring[j])).sort((a, b) => a - b), median = heights[Math.floor(heights.length / 2)]
   assert.ok(Math.abs(median - ground) < 0.02, `${median} ${ground}`)
   for (let a = room.left; a <= room.right; a += 0.3) for (let d = room.front; d <= room.back; d += 0.3) assert.ok(H(...sweetShop.point(a, d)) < sweetShop.level - 0.04)
+})
+
+test('sharing a view against a shop wall keeps the visitor on the same side of it', () => {
+  const s = { mode: 'walk', yaw: 0, pitch: 0, fov: 60, season: 1, timeOfDay: 'daytime', weather: 'clear', ...standingOpen }
+  const player = walker(town, s, true, steps, H)
+  for (const [shop, u, d] of [[milka, .705, .556], [apteka, 1.993, .464]]) {
+    ;[s.x, s.z] = shop.point(u, d)
+    assert.ok(shop.inside(s.x, s.z) && !player.start(s.x, s.z, 0).error)
+    const link = shareWalk('https://example.test/', s, player)
+    for (const hash of [new URL(link.text).hash, friendsWalk(s, player)]) {
+      const { x, z } = readWalkLink(hash)
+      const at = player.start(x, z, 25, false, true)
+      assert.ok(shop.inside(at.x, at.z), hash)
+      assert.ok(Math.hypot(at.x - s.x, at.z - s.z) < .002, hash)
+    }
+  }
 })
 
 test('both shops in house 7 stand on its own level, clear of the soil', () => {
