@@ -2205,7 +2205,11 @@ function paperAction(id, back) {
   return claimPaperAction(id) ?? travelPaperAction(id, back) ?? worksPaperAction(id)
 }
 
+// One control holds the current action. A different button can come up
+// over the canvas without casting the rod or stopping a meal.
+let usingButton
 function letGo() {
+  usingButton = undefined
   nibbling = false
   meals?.release()
   campfire?.release()
@@ -2217,12 +2221,13 @@ function letGo() {
 // The button or finger is up. A ball flies then, and everything else stops.
 function endPress(button) {
   throwIt(button)
+  if (usingButton !== button) return
   if (fishing?.release()) dirty = true
   letGo()
 }
 function cancelPress(button) {
   tosses?.cancel(button)
-  letGo()
+  if (usingButton === button) letGo()
 }
 // Only an exact item ever reaches the hand. A shortcut, the wheel and
 // the belt all start at the same picture, including for a mixed slot.
@@ -4701,7 +4706,7 @@ function point(aim) {
 // `aim` is the spot under a finger. It is null while the click may turn into
 // a drag, and nothing at all in the middle of the view.
 function primaryAction(button, aim) {
-  if (!canThrow() || s.fling < Infinity) return
+  if (usingButton || !canThrow() || s.fling < Infinity) return
   if (s.paper || s.apparel) return examine()
   if (s.seat?.play) return playground.press()
   if (s.seat?.cycle) {
@@ -4712,6 +4717,7 @@ function primaryAction(button, aim) {
     return
   }
   if (tosses.charging) return tosses.cancel()
+  usingButton = button
   if (s.tapes) return tapes(music.press())
   if (s.lens) return useLens(true)
   if (s.can) {
@@ -4842,7 +4848,7 @@ function navigate(groundStep, preview) {
   const touch = touchWalk({ el, modal, keys, s, paddling, grasp, interact, jumpOrStand,
     windUp: () => windUp('touch'), throwIt: () => throwIt('touch'), cancelThrow: () => tosses?.cancel('touch') })
   window.addEventListener('resize', () => touch.release(true))
-  let sparkPointer
+  let sparkPointer, sparkButton
   // A held thumb or drag belongs to the view where it started.
   releaseControls = (keepWalk = false) => {
     shortcut.cancel()
@@ -5146,16 +5152,24 @@ function navigate(groundStep, preview) {
   })
   // The same mouse can press a menu button before its last click points.
   window.addEventListener('pointerdown', gestures.cancel, true)
+  // For a mouse chord, pointerup comes only when the last button is up.
+  // The left mouseup can finish the stroke while the middle is still held.
+  function startSpark(id, button = 'finger') {
+    if (usingButton) return
+    sparkPointer = id
+    sparkButton = button
+    primaryAction(button)
+  }
   function cancelSpark() {
     if (sparkPointer == null) return
     sparkPointer = undefined
-    cancelPress('finger')
+    cancelPress(sparkButton)
   }
   window.addEventListener('pointerup', e => {
     gestures.checkCapture()
     if (sparkPointer !== e.pointerId) return
     sparkPointer = undefined
-    endPress('finger')
+    endPress(sparkButton)
   }, true)
   // On a walk the wheel goes along the bar with your things.
   const count = notches()
@@ -5225,10 +5239,7 @@ function navigate(groundStep, preview) {
       const viewTouch = walking && !mouse
       const draw = s.sparkler || s.can
       const spark = walking && !gestures.active && (fishing.urgent || mouse && draw) && e.button === 0
-      if (spark) {
-        sparkPointer = e.pointerId
-        primaryAction('finger')
-      }
+      if (spark) startSpark(e.pointerId, mouse ? 'left' : 'finger')
       let points = false
       if (s.mode === 'walk' && mouse && e.button === 0) {
         const empty = !heldItem(s), locked = document.pointerLockElement === canvas
@@ -5244,10 +5255,7 @@ function navigate(groundStep, preview) {
       const many = gestures.down(e, {
         capture: layer, viewTouch, spark, points, searching, draw, pin: layer === map && e.target.closest('.pin'),
         focus: viewTouch && !spark && !gestures.active && touchFocus(e),
-        hold: chews && (id => {
-          sparkPointer = id
-          primaryAction('finger')
-        }),
+        hold: chews && startSpark,
       })
       if (many && viewTouch) cancelSpark()
       if (layer === map && !searching) sketch.down(e, many)
