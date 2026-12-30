@@ -43,6 +43,12 @@ import { angle as milkaAngle, corner as milkaCorner, ground as milkaGround, milk
 import { shopInside } from '../src/shopKit.js'
 import { umkaShop } from '../src/umka.js'
 import { umka } from '../src/umkaPlan.js'
+import { surfaces } from '../src/surfaces.js'
+import { drawnRooms } from '../src/rooms.js'
+import { clearLine } from '../src/clearLine.js'
+import { walker } from '../src/walk.js'
+import { tossPlay } from '../src/toss.js'
+import { readTown } from './townData.mjs'
 import { sweetShopFront } from '../src/sweetShop.js'
 import { sweetShop } from '../src/sweetShopPlan.js'
 import { position, readPosition } from '../src/walkParty.js'
@@ -104,6 +110,33 @@ const shops = {
   grocer: { ...open(scene => grocer({ shop: { local, box() {} }, scene, surface, Batch })), inside: inGrocer, blocked: (x, z) => grocerBlocked(x, z, all) },
 }
 const world = (shop, g) => new T.Vector3(g.x, g.y, g.z).applyMatrix4(shop.parent.matrixWorld)
+
+test('at Umka a player can retrieve a rocket from the toy shelf, but not through the shelf or the keeper', () => {
+  const index = surfaces(shops.umka.scene)
+  index.prepare(Infinity)
+  const rooms = drawnRooms(index)
+  const s = { ...all, jump: 0, crouch: 0, bob: 0, season: 1 }
+  const player = walker(readTown(), s, true, () => umka.level)
+  const bag = pocket(() => {}, () => ({ getItem: () => null, setItem() {} }), null)
+  function target([u, d], [a, b, h]) {
+    ;[s.x, s.z] = umka.point(u, d)
+    const [x, z] = umka.point(a, b), y = umka.level + h
+    const eye = umka.level + 1.77, dx = x - s.x, dy = y + .044 - eye, dz = z - s.z
+    const distance = Math.hypot(dx, dy, dz)
+    s.yaw = Math.atan2(-dx, -dz)
+    s.pitch = Math.atan2(-dy, Math.hypot(dx, dz))
+    const items = new Map([[1, { k: 'rockets', x, y, z, a: 0 }]])
+    const toss = tossPlay({ s, bag, player, rooms, drops: () => items, hold() {} })
+    toss.step(.02)
+    assert.ok(toss.solid.seen(s.x, eye, s.z, dx / distance, dy / distance, dz / distance, 2.6))
+    assert.ok(!clearLine(player.wallAt, s, { x, z }, eye, y))
+    return toss.aimed()
+  }
+  const aisle = [1.095, 2.006]
+  assert.equal(target(aisle, [.38, 1.726, .52]), 1)
+  assert.equal(target(aisle, [.15, 1.726, .07]), undefined)
+  assert.equal(target([3.89, 5.78], [5.32, 5.85, 1.12]), undefined)
+})
 
 test('a soda machine pours another glass after a short wait', t => {
   t.mock.timers.enable({ apis: ['setTimeout'] })

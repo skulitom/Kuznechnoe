@@ -831,8 +831,11 @@ export function tossPlay({ s, player, bag, rooms, basketball, hold, recycled = (
     const hit = solid.seen(s.x, y, s.z, ...way, 2.6)
     if (!hit || !(hit.box.id > 0) || drops().get(hit.box.id) !== hit.box.of || !canPickUp(hit.box.of, self()) || !withinReach(hit.box.of, { x: s.x, y: feet, z: s.z })) return
     const point = { x: s.x + way[0] * hit.distance, z: s.z + way[2] * hit.distance }
-    if (player.wallAt && !clearLine(player.wallAt, s, point, y, y + way[1] * hit.distance)) return
-    return rooms?.touch?.(feeler, s.x, y, s.z, ...way, hit.distance)?.distance < hit.distance - .05 ? undefined : hit.box.id
+    const face = rooms?.touch?.(feeler, s.x, y, s.z, ...way, hit.distance), end = y + way[1] * hit.distance
+    if (face?.distance < hit.distance - .05) return
+    if (player.wallAt && !clearLine(player.wallAt, s, point, y, end) &&
+        (face === undefined || !player.shelfReach?.(point, y, end))) return
+    return hit.box.id
   }
 
   const spot = {}, alone = p => hypot(p.x - s.x, p.z - s.z) > 45 && !friends().some(q => hypot(p.x - q.x, p.z - q.z) < 45)

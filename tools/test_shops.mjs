@@ -76,6 +76,25 @@ function visitor(shop, at, more = {}) {
   return { s, p, here, go, free: (a, b) => !p.start(...shop.point(a, b), 0).error }
 }
 
+test('aiming at a shelf clears the walking margin but still respects partitions, walls and floor levels', () => {
+  const point = (shop, u, d) => {
+    const [x, z] = shop.point(u, d)
+    return { x, z }
+  }
+  const { p, free } = visitor(umka, [3.3, 1.55])
+  const shelf = point(umka, 3.3, 2.23), eye = umka.level + 1.77, hand = umka.level + 1
+  assert.ok(free(3.3, 1.55))
+  assert.ok(!free(3.3, 2.23))
+  assert.ok(p.wallAt(shelf.x, hand, shelf.z))
+  assert.ok(p.shelfReach(shelf, eye, hand))
+  assert.ok(!p.shelfReach(point(umka, 3.3, -.1), eye, hand))
+  assert.ok(!p.shelfReach(shelf, eye, hand + 4))
+  const aisle = visitor(pharmacy, [3, 3]).p
+  const reach = d => aisle.shelfReach(point(pharmacy, 3, d), pharmacy.level + 1.77, pharmacy.level + .4)
+  assert.ok(reach(3.85))
+  assert.ok(!reach(4.65))
+})
+
 // Where a customer walks in each shop, starting out on the street.
 const visits = [
   { shop: pharmacy, name: 'pharmacy', start: [4.34, -6], stop: [4.34, 0], path: [[4.34, 1.2], [3, 2], [2.8, 3], [5, 2.9], [4.2, 2.1]] },

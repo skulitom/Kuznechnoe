@@ -87,15 +87,15 @@ export const grocerDoor = swingDoor({ ...entry, level: grocerLevel }, (x, z) => 
 
 const within = (r, x, d, room) => x > r.left - room && x < r.right + room && d > r.front - room && d < r.back + room
 // Something small at `height` flies over the litter bin, or into it.
-export function grocerBlocked(x, z, state, height = -Infinity) {
+export function grocerBlocked(x, z, state, height = -Infinity, measured = false) {
   const p = grocerCoords(x, z)
   if (!p) return false
   const [u, d] = p, { width, depth, wall } = shell
   if (u < -0.4 || u > width + 1.6 || d < -2 || d > depth + 0.4) return false
   if (grocerDoor.blocked(u, -d, state) || height < lot.level + 0.6 && within(bin, u, d, 0.24)) return true
   if (!within({ left: 0, right: width, front: 0, back: depth }, u, d, 0.38)) return false
-  const room = 0.3
-  if (d < wall + room) return Math.abs(u - entry.x) > entry.width / 2 - 0.265
+  const room = measured ? .03 : .3
+  if (d < wall + room) return Math.abs(u - entry.x) > entry.width / 2 - (measured ? room : .265)
   if (u < wall + room || u > width - wall - room || d > depth - wall - room) return true
-  return fittings.some(r => nearFitting(r, u, d))
+  return !measured && fittings.some(r => nearFitting(r, u, d))
 }

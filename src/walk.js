@@ -1,5 +1,6 @@
 import { schoolId, exerciseRails, field, sportLift, stadiumLid, stadiumObstacles } from './stadiumPlan.js'
 import { yardGate } from './yardGate.js'
+import { clearLine } from './clearLine.js'
 import { mast, galleryRails } from './mastPlan.js'
 import { schoolFrontObstacles } from './schoolFrontPlan.js'
 import { lostSeat, partySize, roundPose, seatTaken, walkers } from './partyPlayers.js'
@@ -147,6 +148,7 @@ function halve(good, bad, passes, times) {
 // and it comes that much closer to a trunk. Once the drawn faces are measured, those tell where the
 // walls end that have no height of their own, and until then nothing flies over such a wall.
 const body = { wall: 0.42, bark: 0 }, small = { wall: 0.03, bark: 0.2 }, seen = { ...small, faces: true }
+const shelfRay = { ...small, measured: true }
 
 // The soles stay on the same surface as the view and collision height lower.
 const standingHeight = 1.87
@@ -572,11 +574,11 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     // small things fly over a train and a shop.
     const under = (ceiling, low) => !(moving && (size === body ? roof && clearance > ceiling : clearance >= low))
     if (hasStation && (under(datum + 4.7, datum + deck + 2.65) && trainBlocked(x, z) || under(datum + 4.7, hallLevel + 4.8) && ticketBlocked(x, z, s))) return 'wall'
-    if (hasSun && under(sunSill + sunLid, sunSill + 7.2) && sunBlocked(x, z, s, upper, moving ? clearance : undefined, size === body ? undefined : size.wall)) return 'wall'
-    if (hasGrocer && !(moving && roof && onGrocerRoof(clearance)) && grocerBlocked(x, z, s, size === body ? -Infinity : clearance)) return 'wall'
+    if (hasSun && under(sunSill + sunLid, sunSill + 7.2) && sunBlocked(x, z, s, upper, moving ? clearance : undefined, size === body ? undefined : size.wall, size.measured)) return 'wall'
+    if (hasGrocer && !(moving && roof && onGrocerRoof(clearance)) && grocerBlocked(x, z, s, size === body ? -Infinity : clearance, size.measured)) return 'wall'
     const below = shop => !(moving && roof && shop.over(clearance))
-    if (shops.some(shop => below(shop) && shop.blocked(x, z, s, clearance))) return 'wall'
-    if (hasMarket && shopBlocked(x, z, s) && under(marketLid, baseSurface(x, z) + 5.5)) return 'wall'
+    if (shops.some(shop => below(shop) && shop.blocked(x, z, s, clearance, size.measured))) return 'wall'
+    if (hasMarket && shopBlocked(x, z, s, size.measured) && under(marketLid, baseSurface(x, z) + 5.5)) return 'wall'
     if (size === body && (surveyBlocks(x, z) || quarryBlocks(x, z))) return 'wall'
     if (foldBlocked(x, z, s, clearance, size.wall)) return 'wall'
     if (powerFence && powerDoorBlocked(x, z, s) && under(baseSurface(x, z) + 3, baseSurface(x, z) + 3)) return 'wall'
@@ -597,7 +599,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       if (x < b.west || x > b.east || z < b.north || z > b.south) continue
       // Feet use the rise to the top, and measured throws use the mesh.
       // Other projectiles still need the sides up to the actual rim.
-      if ((moving || returning) && b.top && size !== small) continue
+      if ((moving || returning) && b.top && size !== small && size !== shelfRay) continue
       // Rails of a landing high up, with free ground below.
       if (b.from != null && !(clearance >= b.from && clearance <= (b.to ?? Infinity))) continue
       if (b.stairWall && !aboveBay) {
@@ -2823,6 +2825,16 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       if (hasStairs && throughWindow(x, y, z, s)) return false
       const inside = room(x, y, z)
       return !!obstacle(x, z, true, y, inside?.upper, inside?.step, faces && !inside ? seen : small)
+    },
+    // The line of sight already cleared the actual shelves. Still check the
+    // room, doors, partitions and walls, including those made of glass.
+    shelfReach(point, eye, y) {
+      const a = room(s.x, eye, s.z), b = room(point.x, y, point.z)
+      if (!a || !b || a.name !== b.name) return false
+      if (a.name !== 'market' && a.name !== 'sun' && a.name !== 'grocer' && !shops.some(shop => shop.name === a.name)) return false
+      // The supermarket entrance rises gently to the sales floor.
+      return (a.floor === b.floor || a.name === 'market') &&
+        clearLine((x, h, z) => obstacle(x, z, true, h, a.upper, a.step, shelfRay), s, point, eye, y)
     },
     roofTop: (x, z) => roof?.height(x, z, true) ?? -Infinity,
     velocity: () => ({ x: vx, z: vz, up: vy }),

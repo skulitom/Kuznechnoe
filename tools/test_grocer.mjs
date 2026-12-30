@@ -58,6 +58,13 @@ test('the plan sits inside the mapped outline and turns points into coordinates 
   assert.equal(grocerFloor(...grocerPoint(entry.x, -doorstep.out - 0.1)), undefined)
 })
 
+test('from the grocer doorstep a player can reach around the open jamb to the deli, but not through the wall', () => {
+  const { p } = customer(2.83, .198, openAllDay)
+  const reach = (x, d) => p.shelfReach(place(x, d), grocerLevel + 1.77, grocerLevel + .83)
+  assert.ok(reach(2.425, .3))
+  assert.ok(!reach(2.425, .09))
+})
+
 test('the green door stands open in the daytime, so anyone can walk straight in and out', () => {
   const { s, p, walk } = customer(entry.x, -3, openAllDay)
   assert.ok(!inGrocer(s.x, s.z))

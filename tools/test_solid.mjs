@@ -370,6 +370,23 @@ test('a closed door blocks a direct look at a dropped item until it opens', () =
   assert.equal(toss.aimed(), 1)
 })
 
+test('only an unobstructed measured shelf lets a player aim past the walking clearance', () => {
+  let face, sameAisle = true
+  const ground = { ...flat, wallAt: () => true, shelfReach: () => sameAisle }
+  const { lay, look, toss, run } = thrower({ ground, more: { rooms: { touch: () => face, ready: true } } })
+  lay({ k: 'kirpich', x: 0, y: 1, z: -.9, s: 4, r: 5 })
+  run(.03)
+  look(0, -.9, 1.06)
+  assert.equal(toss.aimed(), undefined, 'not measured yet')
+  face = null
+  assert.equal(toss.aimed(), 1)
+  face = { distance: .5 }
+  assert.equal(toss.aimed(), undefined, 'behind the shelf back')
+  face = null
+  sameAisle = false
+  assert.equal(toss.aimed(), undefined, 'a partition is still in the way')
+})
+
 test('the eyes pick from a pile, and a friend sees nothing of it as a throw', () => {
   const { put, look, items, toss, run, s } = thrower()
   look(0, -.9)

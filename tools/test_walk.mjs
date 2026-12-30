@@ -6646,6 +6646,23 @@ test('Pyaterochka doors block a run, slide clear, protect both tracks and reopen
   assert.equal(useDoor(s), false)
 })
 
+test('a measured pickup may cross the rising supermarket entrance, but not a closed sliding door', () => {
+  const [x, z] = market.point(axis, -.85)
+  const s = { x, z, doorSlide: 1, doorOpen: true }
+  const player = walker(town, s, true, (x, z) => localFloor(x, z, 20))
+  const reach = d => {
+    const [u, v] = market.point(axis, -d)
+    const foot = player.surface(x, z), to = player.surface(u, v)
+    assert.notEqual(foot, to)
+    return player.shelfReach({ x: u, z: v }, foot + 1.77, to + .5)
+  }
+  assert.ok(reach(2.1))
+  assert.ok(reach(-.6))
+  s.doorSlide = 0
+  s.doorOpen = false
+  assert.ok(!reach(-.6))
+})
+
 test('Retail fixtures have solid footprints with through routes along both sides of each row', () => {
   const player = walker(town, { doorSlide: 1, doorOpen: true }, true)
   function clear(u, d) {

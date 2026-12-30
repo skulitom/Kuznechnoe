@@ -104,7 +104,7 @@ export function shopFloor({
     const p = coords(x, z)
     return !!p && p[0] > shell.left - round.left && p[0] < shell.right + round.right && p[1] > shell.front - 0.6 && p[1] < shell.back + round.back
   }
-  function blocked(x, z, state) {
+  function blocked(x, z, state, _height, measured = false) {
     const p = coords(x, z)
     if (!p) return false
     const [u, d] = p
@@ -118,9 +118,13 @@ export function shopFloor({
       const [a, w] = from(wall, u, d)
       if (w < skin && w > -deep - skin && Math.abs(a - middle) <= half - 0.255) return false
     }
-    if (u < room.left + skin || u > room.right - skin || d < room.front + skin || d > room.back - skin) return true
-    return partitions.some(r => within(r, u, d, 0.27)) || posts.some(([a, b, r]) => Math.hypot(u - a, d - b) < r) ||
-      fittings.some(r => nearFitting(r, u, d))
+    // The drawn faces already account for fittings, posts and shopkeepers.
+    // Still stop at walls and partitions, even when made of glass.
+    const edge = measured ? .03 : skin
+    if (u < room.left + edge || u > room.right - edge || d < room.front + edge || d > room.back - edge) return true
+    if (partitions.some(r => within(r, u, d, measured ? .03 : .27))) return true
+    return !measured && (posts.some(([a, b, r]) => Math.hypot(u - a, d - b) < r) ||
+      fittings.some(r => nearFitting(r, u, d)))
   }
   // The ground under its porches and in front of its doors, as lines with a
   // width. Nothing grows there. See keepClear in footpaths.js.

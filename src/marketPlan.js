@@ -141,7 +141,7 @@ const bounds = fixtures.map(({ kind, x, d, width, depth }) => {
   return { left: x - w, right: x + w, front: d - l, back: d + l, round }
 })
 
-export function shopBlocked(x, z, state) {
+export function shopBlocked(x, z, state, measured = false) {
   const p = shopCoords(x, z)
   if (!p) return false
   const [u, d] = p
@@ -155,6 +155,7 @@ export function shopBlocked(x, z, state) {
     if (state.jump > 0.26 + (state.crouch ?? 0)) return true
   }
   if (d <= 0.4) return offset > 2 * halfDoor - pad
-  if (u < 0.2 + pad || u > salesEnd - pad || d > rear - pad) return true
-  return bounds.some(f => nearFitting(f, u, d, pad))
+  const edge = measured ? .03 : pad
+  if (u < 0.2 + edge || u > salesEnd - edge || d > rear - edge) return true
+  return !measured && bounds.some(f => nearFitting(f, u, d, pad))
 }

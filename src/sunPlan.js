@@ -154,7 +154,7 @@ const displays = [
   freezer,
 ]
 // `height` is how high somebody or something gets over what is in the way.
-export function sunBlocked(x, z, state, upper, height = -Infinity, space = .27) {
+export function sunBlocked(x, z, state, upper, height = -Infinity, space = .27, measured = false) {
   const p = sunCoords(x, z)
   if (!p) return false
   const [u, d] = p
@@ -166,15 +166,16 @@ export function sunBlocked(x, z, state, upper, height = -Infinity, space = .27) 
   if (d < edge && d > -r && (!door || offset > leaf - r)) return true
   if (door && offset < leaf + 0.33 && leafTouches(leaf - offset, state.sunOut ? -d : d, leaf, 0.33, opening(state.sunSwing))) return true
   if (d < 0) return false
-  if (d > stair.start - 0.31 && u > stair.wall - 0.34) {
-    if (u < stair.wall + 0.34) return true
-    if (d < stair.end + 0.31 && Math.abs(u - stair.divider) < 0.31) return true
+  const wall = measured ? .1 : .34, rail = measured ? .07 : .31
+  if (d > stair.start - rail && u > stair.wall - wall) {
+    if (u < stair.wall + wall) return true
+    if (d < stair.end + rail && Math.abs(u - stair.divider) < rail) return true
     // Closed underside at the foot, guardrail over the opening at the top.
     if (d < stair.start + 0.1 && u < stair.divider !== !!upper) return true
   }
   // A hand can reach into the gap between a walker's feet and a display.
   // The freezer and the toy chest upstairs both have an 82 cm top.
-  for (const display of displays) {
+  if (!measured) for (const display of displays) {
     if (display === freezer && space < r && height > sill + (upper ? rise : 0) + .82 + space) continue
     const [l, h, front, back] = display
     if (nearDisplay(u, d, l, h, front, back, space)) return true
