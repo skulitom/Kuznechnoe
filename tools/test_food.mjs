@@ -575,6 +575,27 @@ test('buy the exact toy or bunch on display, keep its colour and leave its neigh
   assert.deepEqual(seen, new Set(Object.keys(presents)))
 })
 
+test('both labelled sides of the Vulkan forest table sell the jar in sight', () => {
+  const { stalls: [shop], inside, blocked } = shops.volcano
+  const jars = id => shop.goods.filter(g => g.id === id)
+  const honey = jars('honey'), jam = jars('jam')
+  assert.equal(honey.length, 9)
+  assert.equal(jam.length, 9)
+  function check(from, g) {
+    const eye = world(shop, new T.Vector3(...from))
+    assert.ok(inside(eye.x, eye.z) && !blocked(eye.x, eye.z, shop))
+    const hit = aimAt(shop, from, [g.x, g.y, g.z])
+    assert.equal(hit?.id, g.id)
+    assert.equal(hit, g)
+  }
+  // From behind the table the ice cream case is in the same line of sight.
+  check([9.206, 1.10, -3.623], honey[6])
+  check([9.54, 1.10, -3.7], jam[6])
+  // From the end, look past the curve of the next jar.
+  check([10.787, 1.77, -2.729], honey[2])
+  check([10.564, 1.77, -1.765], honey[0])
+})
+
 test('a shopper can aim past the rounded side of one balloon to the colour in view', () => {
   const { stalls, inside, blocked } = shops.sweetShop
   const shop = stalls.find(s => s.goods.some(g => g.id === 'balloon-red'))

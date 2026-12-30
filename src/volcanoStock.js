@@ -292,14 +292,15 @@ function forestTable(kit) {
     sheet(check.map, [[[a, top + 0.003, v], [b, top + 0.003, v]], [[a, top - 0.2, v + s * 0.012], [b, top - 0.2, v + s * 0.012]]].map(row => s < 0 ? row : row.map(([, y, z], k) => [k ? a : b, y, z])), { uv: check.uv, color: bright(1.1) })
     sheet(check.map, [[[a, top, d + deep / 2], [b, top, d + deep / 2]], [[a, top, d - deep / 2], [b, top, d - deep / 2]]], { uv: check.uv, color: bright(1.05) })
   }
-  // Honey and lingonberry jam, two jars high.
+  // Honey and lingonberry jam, two jars high. Both sides of this table
+  // have labels and prices, and the gaps between the jars stay open.
   const jar = (u, y, v, r, h, inside, lid) => { cylinder(u, y + h / 2, v, r, h, inside); cylinder(u, y + h + 0.008, v, r * 0.9, 0.022, lid) }
   for (const [id, inside, lid, at] of [['honey', 0xe0962a, 0xf4efe2, left + 0.24], ['jam', 0x9c2430, 0xc8a24a, left + 0.66]]) for (let k = 0; k < 9; k++) {
     const high = k > 5, u = at + ((high ? k - 6 : k % 3) - 1) * 0.115, v = d + (high ? 0 : k < 3 ? -0.06 : 0.06), y = top + (high ? 0.142 : 0)
     offered(kit, id, [u, y, v], [0.092, 0.142, 0.092], () => {
       jar(u, y, v, 0.046, 0.12, inside, lid)
       for (const s of [-1, 1]) print(id, u, y + 0.055, v + s * 0.0475, 0.066, 0.05, 0, s)
-    })
+    }, { open: true, loose: true })
     if (!k) for (const s of [-1, 1]) print('tag_' + id, at, top - 0.05, d + s * (deep / 2 + 0.03), 0.22, 0.077, 0, s)
   }
   // A basket of ceps and one of apples from the garden.
