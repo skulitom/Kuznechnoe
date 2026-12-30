@@ -253,11 +253,30 @@ test('pointing marks what is seen, the sky and the top of the water', () => {
   assert.deepEqual(lake.sent, [{ x: 5, y: 17, z: 3 }])
 })
 
-test('depth reads return the renderer to the walk immediately and keep independent pixels', async () => {
+function depthView() {
   const scene = new T.Scene(), camera = new T.PerspectiveCamera(), mirror = new T.Mesh()
-  const pending = [], original = {}
-  let target = original
+  const pending = [], original = {}, calls = []
+  let target = original, bound = null
+  const gl = {
+    canvas: new EventTarget(), isContextLost: () => false,
+    ALREADY_SIGNALED: 1, TIMEOUT_EXPIRED: 2, WAIT_FAILED: 3,
+    createBuffer: () => ({}),
+    bindBuffer(type, buffer) { bound = buffer },
+    bufferData(type, size) { bound.bytes = new Uint8Array(size) },
+    readPixels(x, y, w, h, format, type, offset) {
+      assert.notEqual(target, original)
+      assert.deepEqual([x, y, w, h, offset], [0, 0, 1, 1, 0])
+      pending.push(bound)
+    },
+    fenceSync: () => pending.at(-1),
+    flush() {},
+    clientWaitSync(mark) { calls.push('wait'); return mark.state ?? gl.TIMEOUT_EXPIRED },
+    getBufferSubData(type, offset, data) { calls.push('read'); data.set(bound.bytes) },
+    deleteSync() { calls.push('delete sync') },
+    deleteBuffer() { calls.push('delete buffer') },
+  }
   const renderer = {
+    getContext: () => gl,
     shadowMap: { needsUpdate: true },
     getRenderTarget: () => target,
     setRenderTarget: next => { target = next },
@@ -266,27 +285,54 @@ test('depth reads return the renderer to the walk immediately and keep independe
       assert.ok(!camera.visible && !mirror.visible)
       assert.equal(renderer.shadowMap.needsUpdate, false)
     },
-    readRenderTargetPixelsAsync(what, x, y, width, height, bytes) {
-      assert.equal(what, target)
-      return new Promise(resolve => pending.push(pixel => {
-        bytes.set(pixel)
-        resolve(bytes)
-      }))
-    },
   }
   const read = sightline(renderer, scene, camera, { hidden: [mirror] })
+  const restored = () => {
+    assert.equal(bound, null)
+    assert.equal(target, original)
+    assert.ok(camera.visible && mirror.visible && renderer.shadowMap.needsUpdate)
+  }
+  return { gl, pending, calls, read, camera, restored }
+}
+
+test('depth reads return the renderer to the walk immediately and keep independent pixels', async () => {
+  const { gl, pending, calls, read, camera, restored } = depthView()
   read.prepare(new T.PerspectiveCamera())
   assert.equal(pending.length, 0, 'preparing a view never asks for its depth')
-  assert.equal(target, original)
-  assert.ok(camera.visible && mirror.visible && renderer.shadowMap.needsUpdate)
+  restored()
   const first = read(camera.position, new T.Vector3(0, 1, 0))
-  assert.equal(target, original)
-  assert.ok(camera.visible && mirror.visible && renderer.shadowMap.needsUpdate)
+  restored()
   const second = read(camera.position, new T.Vector3(0, 0, -1))
-  pending[1]([128, 0, 0])
-  pending[0]([0, 0, 0])
-  close(await first, .12)
+  restored()
+  pending[1].bytes.set([128, 0, 0])
+  pending[1].state = gl.ALREADY_SIGNALED
   close(await second, .24)
+  pending[0].state = gl.ALREADY_SIGNALED
+  close(await first, .12)
+  restored()
+  assert.equal(calls.filter(c => c === 'delete buffer').length, 2)
+})
+
+test('a reset cancels outstanding sightlines without reading or deleting old pixels', async () => {
+  const { gl, pending, calls, read, camera, restored } = depthView()
+  const click = () => read(camera.position, new T.Vector3(0, 0, -1))
+  const first = click(), next = click()
+  gl.isContextLost = () => true
+  gl.canvas.dispatchEvent(new Event('webglcontextlost'))
+  const lost = click()
+  gl.isContextLost = () => false
+  gl.canvas.dispatchEvent(new Event('webglcontextrestored'))
+  assert.deepEqual(await Promise.all([first, next, lost]), [null, null, null])
+  assert.equal(pending.length, 2)
+  assert.deepEqual(calls, [])
+  const failed = click()
+  pending[2].state = gl.WAIT_FAILED
+  assert.equal(await failed, null)
+  assert.deepEqual(calls, ['wait', 'delete sync', 'delete buffer'])
+  const fresh = click()
+  pending[3].state = gl.ALREADY_SIGNALED
+  close(await fresh, .12)
+  restored()
 })
 
 test('a click is accepted while depth is pending and shared once the spot is known', async () => {

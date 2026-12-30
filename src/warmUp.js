@@ -40,13 +40,17 @@ export function laterShape() {
 
 // The first picture brings along everything in view, more than the graphics card
 // can take in one frame. The loading screen stays until that picture is finished,
-// so that the walk does not begin with a stop.
+// so that the walk does not begin with a stop. A readback needs to know
+// whether the card actually finished, even when a timeout ends the wait.
 export async function drawn(gl, patience = 3000, rest = pause) {
   // A job can start after the loss event. Chromium may still hand out a
   // placeholder fence then, which the restored context cannot use.
-  if (gl.isContextLost?.()) return rest()
-  const mark = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0), late = performance.now() + patience
-  if (!mark) return rest()
+  const mark = !gl.isContextLost?.() && gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)
+  if (!mark) {
+    await rest()
+    return false
+  }
+  const late = performance.now() + patience
   // The canvas can lose and regain its context during a single pause.
   // The old fence is invalid even if the card is already drawing again.
   let lost = false
@@ -54,11 +58,16 @@ export async function drawn(gl, patience = 3000, rest = pause) {
   gl.canvas?.addEventListener('webglcontextlost', forget)
   try {
     gl.flush()
-    do await rest()
-    while (!lost && gl.clientWaitSync(mark, 0, 0) === gl.TIMEOUT_EXPIRED && performance.now() < late)
+    do {
+      await rest()
+      if (lost || gl.isContextLost?.()) return false
+      const state = gl.clientWaitSync(mark, 0, 0)
+      if (state !== gl.TIMEOUT_EXPIRED) return state === gl.ALREADY_SIGNALED || state === gl.CONDITION_SATISFIED
+    } while (performance.now() < late)
+    return false
   } finally {
     gl.canvas?.removeEventListener('webglcontextlost', forget)
-    if (!lost) gl.deleteSync(mark)
+    if (!lost && !gl.isContextLost?.()) gl.deleteSync(mark)
   }
 }
 

@@ -1,9 +1,15 @@
 import * as T from 'three'
+import { drawn } from './warmUp.js'
+
+const poll = () => new Promise(resolve => setTimeout(resolve, 4))
 
 // How far it is to whatever can be seen in some direction: a wall, a branch, a
 // cat, a friend. Draw one pixel the way the walk is drawn and read its depth.
 // Only the last pass, packing the depth into bytes, needs its own program.
 export function sightline(renderer, scene, camera, { hidden = [] } = {}) {
+  const gl = renderer.getContext()
+  let generation = 0
+  gl.canvas.addEventListener('webglcontextlost', () => { generation++ })
   const eye = new T.PerspectiveCamera(.06, 1, .12, camera.far)
   const seen = new T.WebGLRenderTarget(1, 1, { minFilter: T.NearestFilter, magFilter: T.NearestFilter })
   seen.depthTexture = new T.DepthTexture(1, 1, T.UnsignedIntType)
@@ -36,6 +42,7 @@ export function sightline(renderer, scene, camera, { hidden = [] } = {}) {
   const horizon = 3000
 
   function distance(from, to) {
+    if (gl.isContextLost()) return Promise.resolve(null)
     eye.position.copy(from)
     eye.lookAt(to)
     return draw(eye, true)
@@ -54,13 +61,33 @@ export function sightline(renderer, scene, camera, { hidden = [] } = {}) {
       if (!read) return
       renderer.setRenderTarget(packed)
       renderer.render(page, flat)
-      // Each request owns its four bytes. Let the GPU finish the queued
-      // scene in the background, restoring the walk before the next frame.
-      return renderer.readRenderTargetPixelsAsync(packed, 0, 0, 1, 1, new Uint8Array(4)).then(unpack, () => null)
+      return pixel().then(unpack, () => null)
     } finally {
       renderer.setRenderTarget(target)
       shadowMap.needsUpdate = stale
       for (const object of away) object.visible = true
+    }
+  }
+  // The packed target is bound only until draw returns. Start the copy
+  // now, then wait on a cancellable fence. A restored context owns neither
+  // the previous request's fence nor its four-byte buffer.
+  async function pixel() {
+    const at = generation, target = gl.PIXEL_PACK_BUFFER
+    const buffer = gl.createBuffer()
+    if (!buffer) return null
+    try {
+      gl.bindBuffer(target, buffer)
+      gl.bufferData(target, 4, gl.STREAM_READ)
+      gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, 0)
+      gl.bindBuffer(target, null)
+      if (!await drawn(gl, 3000, poll) || generation !== at || gl.isContextLost()) return null
+      const bytes = new Uint8Array(4)
+      gl.bindBuffer(target, buffer)
+      gl.getBufferSubData(target, 0, bytes)
+      gl.bindBuffer(target, null)
+      return bytes
+    } finally {
+      if (generation === at && !gl.isContextLost()) gl.deleteBuffer(buffer)
     }
   }
   function unpack(bytes) {
