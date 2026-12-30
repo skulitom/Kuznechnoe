@@ -388,12 +388,19 @@ def validate(scenario, data, conditions=None):
         metres = distance(start, rows['sprint']['end'])
         require(metres > 25, f'Sprint advanced only {metres:.1f} m')
     elif scenario == 'shop':
+        require(list(rows) == ['arrival', 'entry'], 'Incomplete shop visit')
         outside, inside = rows['arrival']['end'], rows['entry']['end']
         check_view(outside, entrance)
         require(outside['shop']['action'] == 'open' and not outside['shop']['inside']
                 and outside['shop']['door'] == 0, f'Expected closed shop door: {outside}')
         require(inside['shop']['door'] == 1 and inside['shop']['inside'] and distance(outside, inside) > 5,
                 f'Did not walk through the shop door: {inside}')
+        for name, row in rows.items():
+            if 'frames' in row:
+                # A final draw at the old location cannot satisfy arrival.
+                first = next((i for i, frame in enumerate(row['frames']) if frame['calls'] and (
+                    name == 'entry' or frame.get('pose') and distance(frame['pose'], outside) < 2)), None)
+                check_redraw(row, first, row.get('submitMs', -1), row.get('redrawMs', -1), name)
     elif scenario == 'storm-shop':
         require(list(rows) == ['storm', 'entry', 'light-on', 'light-off', 'clear'], 'Incomplete storm shop visit')
         require(start['weather'] == 'clear' and not start['flashlight'] and start['shop']['action'] == 'open'

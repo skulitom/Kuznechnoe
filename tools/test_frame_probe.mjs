@@ -343,6 +343,18 @@ test('an arrival ignores the old street and waits for the new view even after fo
       assert.equal(row.redrawMs, 380)
       assert.equal(row.gaps.length, 19)
     }
+    // Shop entry keeps the same input timing with or without diagnostics.
+    if (diagnostics) browser.walkProfiler = probe(gl, now)
+    browser.dispatchEvent = () => {}
+    const { results: shop } = await play({ scenario: 'shop', entrance: 'door' })
+    assert.equal(links.at(-1), 'walk=door')
+    assert.equal(shop.arrival.gaps.length, 60)
+    assert.equal(shop.entry.gaps.length, 156)
+    assert.equal(shop.arrival.submitMs, diagnostics ? 60 : undefined)
+    assert.equal(shop.arrival.redrawMs, diagnostics ? 380 : undefined)
+    assert.equal(shop.entry.submitMs, diagnostics ? 20 : undefined)
+    assert.equal(shop.entry.redrawMs, diagnostics ? 340 : undefined)
+    assert.equal(released, diagnostics ? 6 : 4)
   }
 })
 

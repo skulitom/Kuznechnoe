@@ -44,7 +44,7 @@ async ({scenario, entrance, finger, courtyard, upstairs, arrivals}) => {
     key(name, false)
   }
   const start = state(), results = {}, profile = window.walkProfiler
-  const action = profile && (gestures || snacks || returning || roadTurn || ['stairs', 'night', 'storm-shop', 'swim', 'quarry'].includes(scenario))
+  const action = profile && (gestures || snacks || returning || roadTurn || ['stairs', 'night', 'shop', 'storm-shop', 'swim', 'quarry'].includes(scenario))
   const completions = []
   async function measure(name, play, delay = 0, response = action && firstDraw(name)) {
     const gaps = [], origin = state(), frames = profile && []
@@ -366,10 +366,14 @@ async ({scenario, entrance, finger, courtyard, upstairs, arrivals}) => {
       key('Shift', false)
     })
   } else if (scenario === 'shop') {
+    // The old street can still draw before the hash change takes effect.
+    // Keep the same time at the door, even if that first picture is late.
+    let arrived = false
     await measure('arrival', async (_, hold) => {
-      location.hash = 'walk=' + entrance
+      if (profile) window.addEventListener('hashchange', () => { arrived = true }, { once: true })
+      window.location.hash = 'walk=' + entrance
       await hold(1200)
-    })
+    }, 0, profile && firstDraw('arrival', () => arrived))
     await measure('entry', (_, hold) => enterShop(hold))
   } else if (scenario === 'storm-shop') {
     document.querySelector('#season').click()

@@ -656,6 +656,21 @@ class TestHitches(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'shop door'):
                 profile.validate('shop', data)
 
+    def test_shop_diagnostics_wait_for_the_destination_and_check_entry_separately(self):
+        start = walk(profile.starts['shop'])
+        outside = dict(walk(profile.entrance), shop={'action': 'open', 'inside': False, 'door': 0})
+        inside = dict(outside, z=outside['z'] - 6, shop={'inside': True, 'door': 1})
+        first, skipped, street = {'calls': 1, 'pose': outside}, {'calls': 0}, {'calls': 1, 'pose': start}
+        arrival = dict(sample(outside), frames=[street, skipped] + [first] * 58, submitMs=40, redrawMs=1100)
+        entry = dict(sample(inside), frames=[skipped] + [first] * 59, submitMs=20, redrawMs=810)
+        data = {'start': start, 'results': {'arrival': arrival, 'entry': entry}}
+        profile.validate('shop', data)
+        for name, field, bad in [('arrival', 'submitMs', 10), ('arrival', 'redrawMs', 33),
+                                 ('entry', 'submitMs', 8), ('entry', 'redrawMs', float('inf'))]:
+            with self.subTest(name=name, field=field), patch.dict(data['results'][name], {field: bad}):
+                with self.assertRaisesRegex(ValueError, f'Invalid {name} redraw'):
+                    profile.validate('shop', data)
+
     def test_sprint_must_cover_new_ground(self):
         start = walk(profile.starts['sprint'])
         with self.assertRaisesRegex(ValueError, 'Sprint'):
