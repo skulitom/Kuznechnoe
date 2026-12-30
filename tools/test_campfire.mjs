@@ -6,7 +6,7 @@ import { campfirePlay, stokeTime } from '../src/campfire.js'
 import { fireLabel, fireOffer } from '../src/fireActions.js'
 import { readTown } from './townData.mjs'
 import {
-  addStick, aimsAt, bakeTime, burn, camps, campFires, canAdd, coalTime, done, glow, golden, hot, light, log, logsAt, makeFire, most, need, onStick, readDeed, readFire,
+  addStick, aimsAt, bakeTime, burn, camps, campFires, canAdd, clearOfCamps, coalTime, done, glow, golden, hot, light, log, logsAt, makeFire, most, need, onStick, readDeed, readFire,
   skewers, sticksIn, stickTime, toasted, toastTime, wetness, writeDeed, writeFire,
 } from '../src/firePlan.js'
 import { food, foodCount, foodIds, fromFire, isFood, roomFor } from '../src/foodPlan.js'
@@ -125,6 +125,15 @@ test('messages about fires are checked', () => {
   assert.deepEqual(readDeed(writeDeed({ act: 'lay', x: 10.123, z: -5 })), { act: 'lay', x: 10.12, z: -5 })
   assert.deepEqual(readDeed(writeDeed({ act: 'light', fire: f })), { act: 'light', id: f.id })
   for (const bad of ['', '{"o":"burn","i":1}', '{"o":"add"}', '{"o":"add","i":-1}', '{"o":"lay","x":1}', '{"o":"lay","x":99999,"z":1}']) assert.equal(readDeed(bad), undefined, bad)
+})
+
+test('woodland planting keeps the full clearing around each fire ring', () => {
+  for (const [x, z] of camps) {
+    for (const [dx, dz] of [[0, 0], [6, 0], [-6, 0], [0, 6], [0, -6], [4, 4], [5, 5], [6.001, 0]]) {
+      const u = x + dx, v = z + dz
+      assert.equal(clearOfCamps(u, v, 6), camps.every(([a, b]) => Math.hypot(a - u, b - v) > 6))
+    }
+  }
 })
 
 const town = readTown()

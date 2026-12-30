@@ -25,6 +25,17 @@ export const camps = [
   [1398.2, -480, 2.2], [631.7, -140, 1.2], [1158, 926.3, 3], [1262.5, -1000.3, 0], [-806.7, -1252.1, 0],
   [-1184.7, -634.7, 1.5], [-1462.3, -1331.9, 2.5], [1635.2, -398.2, 0], [-1292.3, 1300, .6],
 ]
+
+// A new plot tests every root against every fire ring. Only measure
+// the full distance when the ring is close enough along the first axis.
+export function clearOfCamps(x, z, radius) {
+  for (const camp of camps) {
+    const dx = camp[0] - x
+    if (Math.abs(dx) <= radius && Math.hypot(dx, camp[1] - z) <= radius) return false
+  }
+  return true
+}
+
 export const log = { length: 1.9, thick: .17, away: 1.62, seat: .33 }
 // Two logs at an angle to one another, facing the fire.
 export const logsAt = ([x, z, turn]) => [-.95, .95].map(side => {

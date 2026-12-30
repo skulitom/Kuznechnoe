@@ -75,6 +75,20 @@ function choose(x, z, { trees, pine, spruce, birch, aspen, alder }, damp) {
   return found.sort((a, b) => b[0] - a[0]).slice(0, 2).map(([, name]) => name)
 }
 
+// A root goes at the height just checked for clearance. Remember only
+// the last spot, so walking through the whole forest costs no extra space.
+export function plantingHeight(soil) {
+  let lastX, lastZ, height
+  return (x, z) => {
+    if (x !== lastX || z !== lastZ) {
+      height = soil(x, z)
+      lastX = x
+      lastZ = z
+    }
+    return height
+  }
+}
+
 // `patches` holds the rows of the plants already set out, by corners of 16 m. Its
 // own `get` adds those of the forest the first time a corner is asked for. `knolls` is the
 // granite of knollField, and `ledges(i, j)` lists what grows on boulders and shaped rock.

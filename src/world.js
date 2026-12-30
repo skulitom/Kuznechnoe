@@ -94,7 +94,7 @@ import { drawStretches } from './stretches.js'
 import { breathe, inSlices, inTurns, stepwise } from './frameBudget.js'
 import { keepOnCard } from './onCard.js'
 import { ruinsLocal, ruinsZone, trackMargin, trail as ruinsTrail, wallDistance } from './forestPlan.js'
-import { camps } from './firePlan.js'
+import { camps, clearOfCamps } from './firePlan.js'
 import { meadow } from './meadow.js'
 import { onArrival, partPlants, plantPatches, wildPlants } from './wildPlants.js'
 import { wildSpots } from './foragePlan.js'
@@ -108,7 +108,7 @@ import { appleView } from './appleTree.js'
 import { partGeometry } from './partModel.js'
 import { lyingPack } from './litterModel.js'
 import { emptySpots, partField, partSpots } from './partField.js'
-import { woodPlants } from './woodPlants.js'
+import { plantingHeight, woodPlants } from './woodPlants.js'
 import { boulderPlants, knollField } from './knollPlants.js'
 import { birdCherries } from './birdCherry.js'
 import { fieldPlan, planted } from './fieldPlan.js'
@@ -552,15 +552,16 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
   const brush = thickets(bushes), everyTree = surveyWoods(new Uint16Array(trees))
   // Nothing wild comes up through the paving of a yard or a bus stop. A wide spot is tried all round.
   const offPads = (x, z, r) => !onPad(x, z) && (r < 1 || [.5, 1].every(t => [0, 1, 2, 3, 4, 5, 6, 7].every(k => !onPad(x + t * r * Math.cos(k * Math.PI / 4), z + t * r * Math.sin(k * Math.PI / 4)))))
+  const plantSoil = plantingHeight(soil)
   // The road index doesn't include shortcuts laid by the neighbourhoods.
   // Keep later drifts of woodland plants off those treads as well.
   const openWood = (x, z, r, rock) => !trodden.blocked(x, z, null, r + .35) && !walks.onTread(x, z, r + .12) &&
     !onBackyard(x, z, r) && !onShkolnayaFloor(x, z, r) && trackMargin(x, z) > r + .3 && !railLines.blocked(x, z, null, r + 2) && !streams.inside(x, z, r + .1) &&
-    !lakeAt(x, z) && !exposed(x, z, rock) && Math.abs(soil(x, z) - H(x, z)) < .3 && !brush(x, z) && camps.every(([a, b]) => Math.hypot(a - x, b - z) > 6) && offPads(x, z, r) &&
+    !lakeAt(x, z) && !exposed(x, z, rock) && Math.abs(plantSoil(x, z) - H(x, z)) < .3 && !brush(x, z) && clearOfCamps(x, z, 6) && offPads(x, z, r) &&
     houses(x - 12, z, x + 12, z) && houses(x, z - 12, x, z + 12)
   const onStones = boulderPlants(strewn, H, (x, z) => rockFloor(x, z, H(x, z)), 16, (x, z, r) => openWood(x, z, r, false)), shoreGreen = shoreGrowth(growth.shore, rockFloor)
   await rest()
-  forestPlants = woodPlants(patches, everyTree, soil, (x, z, r) => openWood(x, z, r, false) && !lying.covers(x, z, .15), (x, z) => {
+  forestPlants = woodPlants(patches, everyTree, plantSoil, (x, z, r) => openWood(x, z, r, false) && !lying.covers(x, z, .15), (x, z) => {
     const brook = streams.nearest(x, z, 3)
     return !!brook && brook.dist < 11 + 3 * Math.sin(.31 * x + .17 * z)
   }, knolls, (i, j) => [...onStones(i, j), ...lovers.grown(i, j), ...shoreGreen.grown(i, j)])

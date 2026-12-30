@@ -6,7 +6,7 @@ import * as T from 'three'
 import { surveyWoods } from '../src/mushroomPlan.js'
 import { atlasRows, tile } from '../src/plantAtlas.js'
 import { kinds, onArrival, partPlants, plantShape, wildPlants } from '../src/wildPlants.js'
-import { drift, habits, woodPlants } from '../src/woodPlants.js'
+import { drift, habits, plantingHeight, woodPlants } from '../src/woodPlants.js'
 import { treeKinds } from '../src/treeKinds.js'
 import { floraRecords } from '../src/floraRecords.js'
 
@@ -180,6 +180,26 @@ test('the drifts run smoothly from one side of the forest to the other', () => {
     const a = drift(x, 40, 9, 13), b = drift(x + .25, 40, 9, 13)
     assert.ok(a >= 0 && a <= 1 && Math.abs(a - b) < .08)
   }
+})
+
+test('checking a spot and planting its roots share one height, only at that spot', () => {
+  let surveys = 0, checks = 0
+  const soil = (x, z) => x * .2 - z * .3
+  const height = plantingHeight((x, z) => { surveys++; return soil(x, z) })
+  for (const [x, z] of [[0, 0], [1, 0], [1, -.01], [0, 0]]) {
+    assert.equal(height(x, z), soil(x, z))
+    assert.equal(height(x, z), soil(x, z))
+  }
+  assert.equal(surveys, 4)
+  surveys = 0
+  const at = key(1500, 300)
+  const roots = woodPlants(new Map(), woods, height, (x, z) => {
+    checks++
+    return height(x, z) === soil(x, z)
+  }).get(at)
+  assert.ok(roots?.length && checks > 0)
+  assert.deepEqual(roots, woodPlants(new Map(), woods, soil, () => true).get(at))
+  assert.ok(surveys <= checks)
 })
 
 test('tentative forest growth shares unfinished work and commits rows only on arrival', () => {
