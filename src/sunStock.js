@@ -541,8 +541,8 @@ export function stockRoom(parts, sign, glass, upper, classics, shop) {
           offered({ ...parts, shop }, kind, [u, y + 0.03, 8.08], [0.24, 0.37, 0.3],
             () => standingLoaf(parts, kind, u, y + .024, j * 8 + k))
         }
-        // Slatted bins with brass corner straps.
-        box(x, y + .289, 8.235, 2.38, .095, .122, wood, 0, -.45)
+        // The inclined rail fits between the tilted loaves and the back panel.
+        box(x, y + .289, 8.289, 2.38, .095, .036, wood, 0, -.45)
         for (const h of [.055, .115]) box(x, y + h, 7.87, 2.356, .046, .035, h < .1 ? oak : 0xcc8c53)
         for (let k = -2; k <= 2; k++) {
           const u = x + k * .576

@@ -131,6 +131,24 @@ for (const [name, counter, count] of [['grocer', bonnet, 5], ['volcano', volcano
   })
 }
 
+test('the slanted rails at Solnyshko clear the tilted heels of both kinds of bread', t => {
+  const { scene, stalls } = shops.sun
+  const shop = stalls.find(s => s.goods.some(g => g.id === 'nareznoy'))
+  const loaves = shop.goods.filter(g => g.bounds && (g.id === 'nareznoy' || g.id === 'darnitsky'))
+  assert.equal(loaves.length, 48)
+  const index = surfaces(scene)
+  index.prepare(Infinity)
+  const rooms = drawnRooms(index), back = new T.Vector3(0, 0, -1).transformDirection(shop.parent.matrixWorld)
+  // Empty the bins to measure the rails behind the loaves.
+  t.after(() => { for (const g of loaves) g.take(false) })
+  for (const g of loaves) g.take(true)
+  for (const g of loaves) {
+    const from = new T.Vector3(g.x, g.y + .074, g.z + .17)
+    const rail = rooms.touch({}, ...world(shop, from).toArray(), ...back.toArray(), .5)
+    assert.ok(rail?.distance > from.z - g.bounds.min.z, `${g.id} at ${g.x} overlaps its rail`)
+  }
+})
+
 test('the supermarket bread rack shows every loaf and ring in front of the wood', () => {
   const { scene, stalls: [shop] } = shops.market
   const rack = fixtures.find(f => f.kind === 'bakery'), index = surfaces(scene)
