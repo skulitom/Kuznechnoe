@@ -296,6 +296,7 @@ export function makePhone({ modal, dialog, icon: drawIcon, inspectItem, turnStam
   const isOpen = () => modal.open && modal.classList.contains('phone')
   const text = (pair) => tr(pair[0], pair[1])
   const amount = n => n.toLocaleString(english ? 'en-US' : 'ru-RU')
+  const appCount = (count, total) => total ? `${count}<small> / ${total}</small>` : count
   // Where a cat is just now, for those who have met it. Nyusha never leaves her flat, nor does a
   // hidden cat its hiding place.
   const spotOf = (name, out) => {
@@ -323,6 +324,14 @@ export function makePhone({ modal, dialog, icon: drawIcon, inspectItem, turnStam
   let lastMirror, cardSize, fitting
   const detail = node => node?.dataset.wear ? '[data-wear="' + node.dataset.wear + '"]' : '.mirrorStatus'
   function reflect(items = carried(s, bag), used = usedPockets(s, bag, items)) {
+    // A refused pickup can free a pocket without changing any tile.
+    // Leave the grid and the player's focus in place during a drag.
+    const bar = modal.querySelector('.packMeter progress')
+    if (bar && bar.getAttribute('value') !== String(used)) {
+      bar.setAttribute('value', used)
+      bar.nextElementSibling.textContent = used + ' / ' + space(bag)
+      lastBag.meter = null
+    }
     const panel = modal.querySelector('.inventoryMirror')
     if (!panel) return
     const html = pocketMirror({ s, aid, bag, icon, slot: slot(), used, items, portraitReady: preview.ready })
@@ -384,6 +393,14 @@ export function makePhone({ modal, dialog, icon: drawIcon, inspectItem, turnStam
       return
     }
     showWatch(modal, s, bag)
+    if (page === 'home' && !items) {
+      const tile = modal.querySelector('[data-app="inventory"] span')
+      if (tile) {
+        const count = appCount(usedPockets(s, bag, carried(s, bag, false)), space(bag))
+        if (tile.innerHTML !== count) tile.innerHTML = count
+      }
+      return
+    }
     if (page === 'inventory') {
       const slip = modal.querySelector('.daySlip')
       if (slip) {
@@ -874,7 +891,7 @@ export function makePhone({ modal, dialog, icon: drawIcon, inspectItem, turnStam
         .map(
           ([id, [name, shape, count, total]]) =>
             `<button data-app="${id}"${id === 'achievements' && fresh.size ? ' class="fresh"' : ''}><i>${icon(shape, 26)}</i>
-          <span>${count}${total ? `<small> / ${total}</small>` : ''}</span><b>${name}</b></button>`,
+          <span>${appCount(count, total)}</span><b>${name}</b></button>`,
         )
         .join('')}
       </div>

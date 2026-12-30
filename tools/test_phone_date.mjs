@@ -36,8 +36,32 @@ async function handset(t) {
     delete globalThis.document
     delete globalThis.matchMedia
   })
-  return { bag, phone, screen, s, close }
+  return { bag, phone, screen, s, close, modal }
 }
+
+test('a refused pickup releases the pocket on an open phone without rebuilding the page', async t => {
+  const { bag, phone, screen, modal } = await handset(t)
+  for (const page of ['inventory', 'home']) {
+    const release = bag.reserve('alenka')
+    phone.open(page)
+    const markup = screen.innerHTML, tile = { innerHTML: '1<small> / 20</small>' }
+    const bar = {
+      value: '1', nextElementSibling: { textContent: '1 / 20' },
+      getAttribute(key) { return this[key] },
+      setAttribute(key, value) { this[key] = String(value) },
+    }
+    const find = modal.querySelector
+    modal.querySelector = key => key === '.packMeter progress' ? bar : key === '[data-app="inventory"] span' ? tile : find(key)
+    release()
+    t.mock.timers.tick(1000)
+    if (page === 'inventory') {
+      assert.equal(bar.value, '0')
+      assert.equal(bar.nextElementSibling.textContent, '0 / 20')
+    } else assert.equal(tile.innerHTML, '0<small> / 20</small>')
+    assert.equal(screen.innerHTML, markup)
+    modal.querySelector = find
+  }
+})
 
 test('the phone counts pending pockets separately from clothes going straight on', async t => {
   const { bag, phone, screen } = await handset(t)
