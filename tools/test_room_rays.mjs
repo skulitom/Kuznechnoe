@@ -7,17 +7,20 @@ import { shopPoint } from '../src/shopPlan.js'
 import { halfWidth, rise, stairBay, stairPoint } from '../src/stairPlan.js'
 import { stairwell } from '../src/stairwell.js'
 import { installSunShop } from '../src/sunInterior.js'
-import { freezer, rise as shopRise, sill } from '../src/sunPlan.js'
+import { clerk, freezer, rise as shopRise, sill } from '../src/sunPlan.js'
 import { surfaces } from '../src/surfaces.js'
 import { flight, thick } from '../src/toss.js'
 
-test('rolling items stop in front of both Solnishko displays, clear of the lip', () => {
+test('Solnishko rays hit the clerk and stop rolling items in front of both displays', () => {
   const scene = new T.Scene(), update = installSunShop(scene, () => new T.Texture())
   update(scene.children[0].position.clone(), { mode: 'walk', sunSwing: 0, sunLift: 0 })
   scene.updateMatrixWorld(true)
   const index = surfaces(scene)
   index.prepare(Infinity)
   const { touch } = drawnRooms(index)
+  const [u, d] = clerk, [left, near] = shopPoint(u - .6, -d), [right, far] = shopPoint(u + .4, -d)
+  const keeper = touch({}, left, sill + 1.1, near, right - left, 0, far - near, 1)
+  assert.ok(keeper && keeper.distance > .2 && keeper.distance < .6)
   for (const floor of [sill, sill + shopRise]) for (const u of [3.1, 4.8, 5.48]) {
     const [x, z] = shopPoint(u, -2), [a, b] = shopPoint(u, -1)
     const hit = touch({}, x, floor + thick, z, a - x, 0, b - z, 1)

@@ -158,7 +158,7 @@ export function sunBlocked(x, z, state, upper, height = -Infinity, space = .27, 
   const p = sunCoords(x, z)
   if (!p) return false
   const [u, d] = p
-  const r = 0.27,
+  const r = measured ? .03 : .27,
     edge = r + 0.15
   if (u < -r || u > width + r || d < -1.18 || d > depth + r) return false
   const offset = Math.abs(u - doorX), door = !upper && height < sill + lintel
@@ -189,7 +189,8 @@ export function sunBlocked(x, z, state, upper, height = -Infinity, space = .27, 
     (state.sunLift || 0) < 0.94
   )
     return true
-  return !upper && (u - clerk[0]) ** 2 + (d - clerk[1]) ** 2 < 0.57 ** 2
+  // A measured sight line already tested the clerk's actual shape.
+  return !measured && !upper && (u - clerk[0]) ** 2 + (d - clerk[1]) ** 2 < 0.57 ** 2
 }
 export function sunCeiling(x, z, upper, feet = -Infinity) {
   const p = sunCoords(x, z)

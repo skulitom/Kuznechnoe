@@ -7665,6 +7665,21 @@ test('a rocket by the Solnishko display or on its top stays in reach from the ai
   }
 })
 
+test('a clear view beside the Solnishko clerk or at the window reaches the floor, without crossing the wall or hatch', () => {
+  const { s, player } = solnishko()
+  const reach = (u, d, a, b) => {
+    ;[s.x, s.z] = shopPoint(u, -d)
+    const [x, z] = shopPoint(a, -b)
+    return player.shelfReach({ x, z }, sill + 1.1, sill + .03)
+  }
+  assert.ok(reach(5.088, 6.924, 5.355, 6.448))
+  assert.ok(reach(2.232, .624, 2.405, .291))
+  assert.ok(!reach(2.232, .624, 2.405, .07))
+  assert.ok(!reach(6.65, 4.36, 6.65, 6.15))
+  s.sunLift = 1
+  assert.ok(reach(6.65, 4.36, 6.65, 6.15))
+})
+
 test('Solnishko has a separate door, a clear threshold and a safe swing in either direction', () => {
   const { s, move, here, press } = solnishko()
   move(0, 3.5)
