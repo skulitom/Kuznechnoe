@@ -969,6 +969,36 @@ test('a host tells everybody about the power, and whoever joins in the dark', t 
   assert.deepEqual(back.out.filter(m => m.startsWith('dark')), ['dark 0 0'])
 })
 
+test('taking and parking a bicycle keep their riding pose on a backed-up connection', t => {
+  t.mock.timers.enable({ apis: ['setInterval'] })
+  const peer = new EventEmitter(), c = connection()
+  peer.connect = () => c
+  peer.destroy = () => peer.emit('close')
+  const s = { ...pose, jump: 0 }
+  const party = walkParty({ makePeer: () => peer, sample: () => position(s, player), receive() {}, changed() {} })
+  t.after(() => party.leave())
+  party.start(code)
+  peer.emit('open')
+  c.emit('open')
+  c.emit('data', 'welcome')
+  c.emit('data', JSON.stringify(position(pose, player)))
+  c.out.length = 0
+  c.dataChannel = { bufferedAmount: 4097 }
+  assert.equal(party.askHome('water flush'), false)
+  const cycle = { id: 3, pitch: 0, lean: 0, steer: 0, wheel: 0, crank: 0 }
+  s.seat = { cycle, yaw: .3, y: 10 }
+  assert.ok(party.askHome('bikes take'))
+  s.x += 4.123456
+  cycle.parked = true
+  assert.ok(party.askHome('bikes 3'))
+  s.seat = null
+  assert.equal(c.out.length, 4)
+  assert.equal(readPosition(c.out[0]).cycle.id, 3)
+  assert.equal(c.out[1], 'home bikes take')
+  assert.equal(readPosition(c.out[2]).x, s.x)
+  assert.equal(c.out[3], 'home bikes 3')
+})
+
 test('guests adopt the host sky before spawning and send only local edits, even under backpressure', t => {
   t.mock.timers.enable({ apis: ['setInterval'] })
   const peer = new EventEmitter(), c = connection()

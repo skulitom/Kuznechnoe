@@ -2274,7 +2274,9 @@ export function walkParty(game) {
     tellHome(text) {
       if (room?.host) broadcast('home ' + text, 0, true)
     },
-    askHome: text => !!room && !room.host && request('home ' + text),
+    // Taking the roadster and parking have already happened here. Queue
+    // the request with the riding pose before the next step is on foot.
+    askHome: text => !!room && !room.host && request('home ' + text, text.startsWith('bikes ')),
     askAngel: text => !!room && !room.host && request('angel ' + text, true),
     get drops() { return room?.items ?? local },
     dropRocket(point) {
