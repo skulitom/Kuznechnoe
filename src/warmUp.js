@@ -44,12 +44,18 @@ export function laterShape() {
 export async function drawn(gl, patience = 3000, rest = pause) {
   const mark = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0), late = performance.now() + patience
   if (!mark) return rest()
+  // The canvas can lose and regain its context during a single pause.
+  // The old fence is invalid even if the card is already drawing again.
+  let lost = false
+  const forget = () => { lost = true }
+  gl.canvas?.addEventListener('webglcontextlost', forget)
   try {
     gl.flush()
     do await rest()
-    while (gl.clientWaitSync(mark, 0, 0) === gl.TIMEOUT_EXPIRED && performance.now() < late)
+    while (!lost && gl.clientWaitSync(mark, 0, 0) === gl.TIMEOUT_EXPIRED && performance.now() < late)
   } finally {
-    gl.deleteSync(mark)
+    gl.canvas?.removeEventListener('webglcontextlost', forget)
+    if (!lost) gl.deleteSync(mark)
   }
 }
 
@@ -455,6 +461,9 @@ export async function changePrograms(renderer, scene, camera, change, frame = ()
     }
   })
   const asked = [], gl = renderer.getContext?.()
+  // Three replaces its program list on restoration. Let it compile the
+  // new materials as it draws, without querying a discarded program.
+  const stale = () => renderer.info.programs !== programs || gl?.isContextLost?.()
   let began = now()
   async function rest() {
     if (now() - began < 2) return
@@ -470,6 +479,7 @@ export async function changePrograms(renderer, scene, camera, change, frame = ()
         await calm(gl, pause, now, 100)
         began = now()
       }
+      if (stale()) return
       do {
         const program = asked[0]
         if (program.usedTimes !== 0) {
@@ -486,6 +496,7 @@ export async function changePrograms(renderer, scene, camera, change, frame = ()
   }
   for (const model of models) {
     await finish(most - 1)
+    if (stale()) break
     const start = programs.length
     const compile = () => renderer.compile(alone(model), camera, lit)
     if (submit) submit(compile)

@@ -539,6 +539,33 @@ test('night programs wait for queued draws and leave concurrent room programs al
   assert.deepEqual(night.map(program => program.looked), [1, 1, 1])
 })
 
+test('mist can finish after a context reset without asking the old programs for uniforms', async () => {
+  for (const restored of [true, false]) {
+    const card = pretendCard(), street = new T.Scene(), materials = outdoorMaterials(atmosphere(), false)
+    const brick = thing('brick'), sign = thing('sign')
+    street.add(brick, sign)
+    for (const m of [brick.material, sign.material]) materials.prepare(m)
+    let lost = false
+    const gl = card.getContext()
+    gl.isContextLost = () => lost
+    card.getContext = () => gl
+    card.compile = () => {
+      const old = card.make('mist', 0)
+      old.isReady = () => assert.fail('stale program')
+    }
+    let clock = 0
+    await changePrograms(card, street, new T.PerspectiveCamera(), materials.mistPrograms(), async () => {
+      if (restored) card.lose()
+      else lost = true
+    }, () => clock += 3, 2)
+    assert.deepEqual(card.asked, ['mist'])
+    for (const m of [brick.material, sign.material]) {
+      assert.equal(materials.variant(m), '-mist')
+      assert.equal(m.version, 1)
+    }
+  }
+})
+
 test('a material arriving while the new programs are in flight keeps its first key', () => {
   const street = new T.Scene(), materials = outdoorMaterials(atmosphere(), false)
   sceneOutput({}, materials.prepare, materials.variant).attach(street)

@@ -352,6 +352,24 @@ test('the loading screen waits for the first picture, but not for ever', async (
   assert.equal(interrupted.gone, 'mark')
 })
 
+test('a restored canvas never polls or deletes work from the lost context', async () => {
+  const canvas = new EventTarget(), calls = []
+  let last = 0, resume
+  const wait = new Promise(resolve => { resume = resolve })
+  const gl = {
+    canvas, flush() {}, fenceSync: () => ++last,
+    clientWaitSync(mark) { calls.push(['wait', mark]); return 'done' },
+    deleteSync(mark) { calls.push(['delete', mark]) },
+  }
+  const pending = [drawn(gl, 1000, () => wait), drawn(gl, 1000, () => wait)]
+  canvas.dispatchEvent(new Event('webglcontextlost'))
+  canvas.dispatchEvent(new Event('webglcontextrestored'))
+  await drawn(gl, 1000, async () => {})
+  resume()
+  await Promise.all(pending)
+  assert.deepEqual(calls, [['wait', 3], ['delete', 3]])
+})
+
 test('the opening walk measures nearby ground only while waiting for the graphics card', async () => {
   for (const polls of [1, 5]) {
     const events = []
