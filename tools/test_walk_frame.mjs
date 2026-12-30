@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { walkFrame } from '../src/walkFrame.js'
+import { flatDepth, flatStep } from '../src/flatPlan.js'
+import { halfWidth, stairBlocked, stairPoint } from '../src/stairPlan.js'
 import { phoneAt } from '../src/powerHousePlan.js'
 import { powerPoint } from '../src/substationPlan.js'
 import { express, railPoint } from '../src/stationPlan.js'
@@ -34,6 +36,26 @@ test('doors, windows and lights all settle before a stationary walker checks for
   })
   assert.equal(walk(dt, 0, 0, false, false), true)
   assert.equal(walk(dt, 0, 0, false, false), false)
+})
+
+test('a door opened from the other side stops before its corner passes a stationary walker', () => {
+  for (const [name, step, point] of [
+    ['stair', 0, stairPoint(-.05, .45)],
+    ['apartment', flatStep, stairPoint(halfWidth - .6, -flatDepth - .65)],
+  ]) for (const reduced of [false, true]) {
+    const [x, z] = point, swing = name + 'Swing'
+    const s = { x, z, stairStep: step, [name + 'Open']: true, [name + 'Out']: true, [swing]: 0 }
+    // Both end positions are clear. The tip grazes the walker in between.
+    assert.ok(!stairBlocked(x, z, s))
+    assert.ok(!stairBlocked(x, z, { ...s, [swing]: 1 }))
+    const walk = frame(s, { reduced })
+    for (let i = 0; i < 12; i++) walk(dt, 0, 0, false, false)
+    assert.ok(s[swing] < 1, name)
+    assert.ok(!stairBlocked(x, z, s))
+    s.x = s.z = 0
+    for (let i = 0; i < 12; i++) walk(dt, 0, 0, false, false)
+    assert.equal(s[swing], 1)
+  }
 })
 
 test('carrying takes priority over rolling, then the belay steers the remaining movement', () => {

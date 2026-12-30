@@ -9,14 +9,19 @@ export function swingDoor(entry, coords, facing, name, active = () => true, near
     const angle = s[out] ? entry.outwardAngle ?? Math.PI / 2 : -Math.PI / 2
     return angle * t * t * (3 - 2 * t)
   }
-  function blocked(u, w, s) {
+  function blocked(u, w, s, from) {
     const dx = u - entry.x,
       dz = w - entry.w
     if (Math.abs(dx) > entry.width * 1.5 + 0.31 || Math.abs(dz) > entry.width + 0.31) return false
-    const angle = rotation(s),
-      c = Math.cos(angle),
-      sn = Math.sin(angle)
-    const hinge = entry.width / 2 - dx
+    const angle = rotation(s), hinge = entry.width / 2 - dx
+    // Between two clear positions the leaf can still sweep through a
+    // walker. Its closest approach is when it points straight at them.
+    if (from != null) {
+      const aim = Math.atan2(dz, hinge)
+      if (aim > Math.min(from, angle) && aim < Math.max(from, angle))
+        return Math.hypot(hinge, dz) < entry.width + 0.31
+    }
+    const c = Math.cos(angle), sn = Math.sin(angle)
     const along = Math.max(0, Math.min(entry.width, hinge * c + dz * sn))
     return Math.hypot(hinge - along * c, dz - along * sn) < 0.31
   }
@@ -54,13 +59,13 @@ export function swingDoor(entry, coords, facing, name, active = () => true, near
   }
   function advance(s, dt, reduced) {
     const old = s[swing] || 0
-    if (!s[open] && !old) return false
+    if (s[open] ? old === 1 : !old) return false
     const p = nearSwing(s) && coords(s.x, s.z), clear = p && !blocked(...p, s)
     if (!s[open] && p && inSwing(...p, s[out])) s[open] = true
-    const target = s[open] ? 1 : 0
+    const target = s[open] ? 1 : 0, from = clear && rotation(s)
     s[swing] = reduced ? target : old + Math.sign(target - old) * Math.min(dt * 2.1, Math.abs(target - old))
     // It stops at whoever stands in its way, and goes on when they have left.
-    if (clear && blocked(...p, s)) s[swing] = old
+    if (clear && blocked(...p, s, from)) s[swing] = old
     return old !== s[swing]
   }
   return { rotation, blocked, action, use, advance }
