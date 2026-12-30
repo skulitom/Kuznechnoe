@@ -2,7 +2,9 @@
 // draw (or stow) first: changing hands can stop a task or change Q.
 export function stackPress({ delay = 250, schedule = setTimeout, clear = clearTimeout } = {}) {
   let pending
-  function cancel() {
+  function cancel(key) {
+    // A pointer can be cancelled after a key or bumper has taken over.
+    if (key !== undefined && pending?.key !== key) return
     if (pending?.timer != null) clear(pending.timer)
     pending = null
   }

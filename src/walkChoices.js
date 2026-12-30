@@ -98,7 +98,7 @@ export function walkChoices({ button, modal, show, icon, device, shortcut, promp
   function cancel(e) {
     if (down?.id !== e.pointerId || down.tap || down.cancelled) return
     down.cancelled = true
-    shortcut.cancel()
+    shortcut.cancel(e.pointerId)
   }
   button.onpointermove = e => {
     // Capture can send a click back to the button after even a short

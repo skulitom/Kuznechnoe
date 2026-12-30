@@ -5369,7 +5369,7 @@ function navigate(groundStep, preview) {
   })
   const directions = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }
   window.addEventListener('keyup', e => shortcut.release(e.code || e.key))
-  window.addEventListener('pointerdown', shortcut.cancel, true)
+  window.addEventListener('pointerdown', () => shortcut.cancel(), true)
   keyboard.listen((e, k) => {
     if (s.seat?.woken && el('loading') && !modal.open) return
     if (k === 'escape' && (e.repeat || e.defaultPrevented)) return

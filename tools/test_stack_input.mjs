@@ -28,6 +28,26 @@ test('a grouped shortcut is either a tap or a hold, never both, including on a s
   assert.deepEqual(actions, ['tap Digit2', 'hold lb'])
 })
 
+test('a cancelled finger cannot interrupt a newer key, bumper or second finger', () => {
+  for (const key of ['KeyE', 'Digit3', 'lb', 22]) {
+    const keys = stackPress(), events = []
+    const press = id => keys.start(id, () => events.push('tap'), () => events.push('hold'), 0)
+    press(11)
+    press(key)
+    keys.cancel(11)
+    keys.release(key)
+    press(key)
+    keys.cancel(11)
+    keys.frame(300)
+    keys.release(key)
+    press(key)
+    keys.cancel(key)
+    keys.frame(300)
+    keys.release(key)
+    assert.deepEqual(events, ['tap', 'hold'])
+  }
+})
+
 test('a missed frame cannot turn a released bumper into a hold', () => {
   const keys = stackPress(), events = []
   const press = at => keys.start('rb', () => events.push('tap'), () => events.push('picker'), at)
