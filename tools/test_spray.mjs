@@ -567,6 +567,28 @@ test('finding and using a can leaves distant geometry on the card until a throw 
   assert.ok(surfacesHere.ready && reads > 0)
 })
 
+test('a can on its way from a friend cannot also be taken from its hiding place', () => {
+  const { s, view, player, found } = painter()
+  const bag = pocket(undefined, () => null, null)
+  const spray = sprayPaint({ s, player, view, surfaces: townOf(ground()).index, found, bag })
+  const id = 'sprayBlue', { x, y, z } = view.place(id)
+  Object.assign(s, { x, z: z + 1.4, pitch: Math.atan2(1.77 - y - canTall / 2, 1.4) })
+  assert.equal(spray.target(), id)
+  const release = bag.reserve(id, 1)
+  assert.equal(spray.target(), undefined)
+  assert.equal(spray.find(id), false, 'a prompt from before the request')
+  assert.ok(!bag.cans.has(id) && !found.has(id))
+  release()
+  assert.equal(spray.target(), id)
+  bag.cans.add(id)
+  assert.equal(spray.target(), undefined)
+  assert.equal(spray.find(id), false)
+  bag.cans.delete(id)
+  assert.equal(spray.find(id), true)
+  assert.ok(bag.cans.has(id) && found.has(id))
+  assert.equal(spray.find(id), false)
+})
+
 test('each hidden can is taken once, and not through a wall', () => {
   const [x, z] = cans[1].spot
   const board = new T.Mesh(new T.PlaneGeometry(2, 3).translate(x, 1, z + .5), solid())

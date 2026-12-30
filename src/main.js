@@ -2437,6 +2437,7 @@ function pickedUp(thing, returned = false, required = false) {
   const result = tosses.collect(thing, returned, required)
   if (!result) return false
   const { item, gained, burning, equipped } = result
+  if (isCan(item)) spray?.take(item)
   if (isLooseWear(thing.k)) {
     gearMoved()
     if (returned) return
@@ -3493,8 +3494,7 @@ function interact(expected, picked) {
     if (what === 'can') {
       if (!fits(s, bag, id)) return refuse()
       const origin = ground(world.spray.place(id), canTall / 2)
-      spray.take(id)
-      bag.cans.add(id)
+      if (!spray.find(id)) return
       return holdCan(id, 'reach', origin)
     }
     if (sunPacks.includes(what)) return takePack(what)
@@ -5959,7 +5959,7 @@ async function start(resumeView, intent, lobby) {
   const reactions = itemReactions(world, () => friends.slot, ambience.splashInPool, (kind, at) => friends?.notice(kind, at))
   snow = snowPlay(s, player, ambience.snowEffect, reduced, rooms, reactions.snow)
   if (world) spray = sprayPaint({
-    s, player, view: world.spray, surfaces: world.surfaces, found: new Set(),
+    s, player, bag, view: world.spray, surfaces: world.surfaces, found: new Set(),
     blocked: () => modal.open || !!world.cats.petting,
     // Anything thrown indoors has to land on the shelves and counters you see.
     needed: () => petards.live.length > 0 || snow.balls.length > 0 || tosses.needed || friends.others.some(p => p.cracker || p.food === popperId) || s.food === popperId || s.food === deckId ||

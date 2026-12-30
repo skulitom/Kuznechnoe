@@ -20,7 +20,7 @@ const apart = (a, b) => hypot(a.x - b.x, a.y - b.y, a.z - b.z)
 
 // Holding the button paints along the line of sight. The paint is not stored and
 // lasts until the page is reloaded.
-export function sprayPaint({ s, player, view, surfaces, found, blocked = () => false, needed = () => false }) {
+export function sprayPaint({ s, player, view, surfaces, found, bag, blocked = () => false, needed = () => false }) {
   const log = paintLog()
   let set, centre, age = 0
   let stroke = null, tokens = 0, soaked = 0, pressed = false
@@ -52,11 +52,14 @@ export function sprayPaint({ s, player, view, surfaces, found, blocked = () => f
     if (hit && player.waterAt(hit.x, hit.z)?.level > hit.y + .02) return
     return hit
   }
+  // Only one can of each colour fits. A pickup or a refused gift can
+  // arrive between seeing the prompt and reaching for the can.
+  const available = id => !found.has(id) && !bag?.cans.has(id) && !bag?.incoming.has(id)
   function target() {
     if (!free() || !ready()) return
     const y = eye()
     for (const { id } of cans) {
-      if (found.has(id)) continue
+      if (!available(id)) continue
       const p = view.place(id)
       if (!aimedAt(s, y, p)) continue
       const dx = p.x - s.x, dy = p.y + canTall / 2 - y, dz = p.z - s.z, d = hypot(dx, dy, dz)
@@ -66,6 +69,13 @@ export function sprayPaint({ s, player, view, surfaces, found, blocked = () => f
   function take(id) {
     found.add(id)
     view.take(id)
+  }
+
+  function find(id) {
+    if (!available(id)) return false
+    bag.cans.add(id)
+    take(id)
+    return true
   }
 
   // Back in its hiding place.
@@ -246,7 +256,7 @@ export function sprayPaint({ s, player, view, surfaces, found, blocked = () => f
     return waiting.length && surfaces.ready && catchUp() || changed
   }
   return {
-    target, take, bring, step, release, receive,
+    target, find, take, bring, step, release, receive,
     next: (link, own) => log.next(link, own),
     // A quick tap still leaves one dab.
     press() {
