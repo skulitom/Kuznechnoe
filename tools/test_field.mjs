@@ -6,6 +6,9 @@ import { blooming, fieldPlan, flowers, houseDistance, landCover, openFlowers, pl
 import { fieldView, flowerShape, mostWalkers } from '../src/fieldView.js'
 import { vergeVisibility } from '../src/verges.js'
 import { grassTrail } from '../src/grassTrail.js'
+import { stairPoint } from '../src/stairPlan.js'
+import { flatDepth, flatStep } from '../src/flatPlan.js'
+import { shopPosition } from '../src/marketPlan.js'
 import { spareView } from '../src/waterVisibility.js'
 import { flowerHeads } from '../src/flowerHeads.js'
 import { insects } from '../src/insects.js'
@@ -409,6 +412,41 @@ test('grass checks for pressure only around grounded walkers and their fading st
   draw(.05)
   draw(.05, true)
   assert.deepEqual(bounds.toArray(), [-2299.79, 1699.21, -2298.21, 1700.79])
+})
+
+test('indoor footsteps leave no grass to spring back, including for a visiting friend', () => {
+  for (const path of [d => stairPoint(.7, -.3 - d), d => stairPoint(1.82 + d, -flatDepth), d => shopPosition(4 + d, 3)]) {
+    const trail = grassTrail(new T.Scene())
+    const s = { mode: 'walk', season: 1, stairStep: flatStep }, friend = {}
+    for (const d of [0, .6, 1.2]) {
+      const [x, z] = path(d)
+      Object.assign(s, { x, z })
+      Object.assign(friend, { x, z })
+      assert.ok(!trail.step(.1, s, {}, [friend], false))
+      trail.draw([s, friend])
+      assert.equal(trail.uniforms.walkers.value[0].z, 0)
+      assert.equal(trail.uniforms.bends.value[0].z, 0)
+    }
+    assert.ok(!trail.step(.1, s, {}, [friend], false))
+  }
+})
+
+test('a step out of the stairwell starts a fresh trail without pressing grass through the door', () => {
+  const trail = grassTrail(new T.Scene())
+  const s = { mode: 'walk', season: 1 }
+  function walk(w) {
+    const [x, z] = stairPoint(.7, w)
+    Object.assign(s, { x, z })
+    trail.step(.1, s, {}, [], false)
+    trail.draw([s])
+  }
+  walk(-.3)
+  walk(.3)
+  assert.equal(trail.uniforms.walkers.value[0].z, 1)
+  assert.equal(trail.uniforms.bends.value[0].z, 0)
+  walk(.9)
+  assert.equal(trail.uniforms.bends.value[0].z, 1)
+  assert.ok(trail.step(.1, s, {}, [], false))
 })
 
 test('nearby walkers bend the grass behind them briefly without uprooting the meadow', () => {

@@ -1,12 +1,15 @@
 import { Box2, Vector3, Vector4 } from 'three'
+import { flooring } from './footing.js'
 import { pathGLSL, wornPaths } from './wornPaths.js'
 
 export const mostWalkers = 6
 const steps = 12
 const pressRadius = .78
 const byScene = new WeakMap()
+// Pressure uses only the two map coordinates. A walk upstairs or
+// across a shop floor must not bend the grass below the building.
 const grounded = p => p && !p.jump && !p.jumping && !p.roof && !p.swimming && !p.climbing &&
-  !p.seat && p.seatYaw == null && !p.onShoulders && p.busy !== 'away'
+  !p.seat && p.seatYaw == null && !p.onShoulders && p.busy !== 'away' && !flooring(p)
 
 // All the grasses in the scene share a few temporary bends. Leave the
 // planted roots alone so nothing gets baked into a plot as it is loaded.
