@@ -551,6 +551,9 @@ export function tossPlay({ s, player, bag, rooms, basketball, hold, recycled = (
     const thing = quiet() && !eating() && inHand()
     if (!thing) return
     if (thing.k === deckId) return flingDeck(force)
+    // A snowball needs the force as it leaves the hand. Keep the last
+    // successful throw in case there's no room to send this one.
+    const previous = s.flung
     thrown++
     s.flung = force
     const { k, lit } = thing
@@ -567,7 +570,11 @@ export function tossPlay({ s, player, bag, rooms, basketball, hold, recycled = (
     const pay = end.bin !== undefined && isRest(k) && bag.binCapacity(0, active)
       ? () => recycled(bag.recycle(1, active, k), end) : undefined
     const local = hosting()
-    if (!send({ ...landed(thing, end, a), ...fromCell(k) }, local ? undefined : pay)) return 'full'
+    if (!send({ ...landed(thing, end, a), ...fromCell(k) }, local ? undefined : pay)) {
+      thrown--
+      s.flung = previous
+      return 'full'
+    }
     after = part(thing)
     if (local) pay?.()
     s.fling = 0

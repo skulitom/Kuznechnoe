@@ -429,11 +429,19 @@ test('laying something down from the bag leaves the hand alone', () => {
 })
 
 test('with no room for it the thing stays in the hand', () => {
-  const { s, bag, hold, go, fill } = thrower()
-  bag.takeRockets(1)
+  const { s, bag, hold, go, run, fill, toss, lying } = thrower()
+  bag.takeRockets(2)
   hold('rocket')
+  assert.equal(go(.7), 'rockets')
+  run(2)
+  const force = s.flung
+  assert.ok(force > 0)
+  assert.equal(toss.status().thrown, 1)
   fill()
   assert.equal(go(.05), 'full')
+  assert.equal(toss.status().thrown, 1)
+  assert.equal(s.flung, force)
+  assert.equal(lying.size, 1)
   assert.equal(bag.rockets, 1)
   assert.ok(s.rocket && s.fling === Infinity)
 })
