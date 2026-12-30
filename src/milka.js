@@ -275,31 +275,11 @@ export function milkaFarm({ data, frame, H, scene, rod, cable, solid, tops, plan
     rod(at(-0.06, sill + 1.5, -u), at(-0.085, sill + 1.5, -u), 0.13, 0x9db0b4)
   }
 
-  // Bicycles by the granite, a green tarpaulin, old window frames and the
-  // white rope along the front.
+  // Leave an opening in the rope to wheel the bicycles out past the
+  // tarpaulin. The bikes themselves are placed with the other stands.
   function roadSide() {
     const base = (x, d) => { const p = at(x, 0, d); return H(p.x, p.z) }
     const lay = (x, y, d) => { const p = at(x, 0, d); return V(p.x, H(p.x, p.z) + y, p.z) }
-    function bicycle(x, d, color, lean) {
-      const y0 = base(x, d) - ground, q = (u, y) => at(x + u, y0 + y, d + lean * y)
-      for (const u of [-0.52, 0.52]) {
-        for (let k = 0; k < 14; k++) { const a = k * PI / 7, b = (k + 1) * PI / 7; rod(q(u + 0.33 * cos(a), 0.34 + 0.33 * sin(a)), q(u + 0.33 * cos(b), 0.34 + 0.33 * sin(b)), 0.016, 0x1d1d1f) }
-        for (let k = 0; k < 5; k++) { const a = k * PI / 5; rod(q(u - 0.32 * cos(a), 0.34 - 0.32 * sin(a)), q(u + 0.32 * cos(a), 0.34 + 0.32 * sin(a)), 0.003, 0xb5b9bb) }
-      }
-      const tube = (a, b, c = color, r = 0.017) => rod(q(...a), q(...b), r, c)
-      tube([-0.06, 0.3], [-0.2, 0.82])
-      tube([-0.06, 0.3], [0.38, 0.78])
-      tube([-0.17, 0.72], [0.36, 0.84])
-      tube([-0.52, 0.34], [-0.06, 0.3], color, 0.012)
-      tube([-0.52, 0.34], [-0.17, 0.72], color, 0.012)
-      tube([0.52, 0.34], [0.35, 0.95])
-      tube([0.35, 0.95], [0.44, 1.0], 0x2a2b2d)
-      tube([-0.32, 0.86], [-0.08, 0.86], 0x1d1d1f, 0.035)
-      const bar = (s) => at(x + 0.4, y0 + 1.0, d + lean + s)
-      rod(bar(-0.27), bar(0.27), 0.013, 0x2a2b2d)
-    }
-    bicycle(-1.3, -0.55, 0x2f6fae, 0.16)
-    bicycle(-0.5, -0.9, 0x7a2f45, 0.14)
     for (const s of [-1, 1]) solid.face([lay(-1.9, 0.02, -0.15), lay(-0.3, 0.02, -0.15), lay(-0.5, 0.5, 0.06 * s + 0.02), lay(-1.7, 0.56, 0.05 * s + 0.02)], s > 0 ? 0x3f8f78 : 0x35806b)
     for (const [x, tilt] of [[-3.1, 0.12], [-2.72, 0.16]]) {
       const p = (u, y) => { const q = at(x + u, 0, -0.32 + tilt * y); return V(q.x, base(x, -0.3) + y, q.z) }
@@ -310,7 +290,7 @@ export function milkaFarm({ data, frame, H, scene, rod, cable, solid, tops, plan
     const line = [[-8.2, -2.1], [-5.6, -2.2], [-3.0, -2.2], [-0.4, -2.3], [2.2, -2.3], [4.8, -2.3], [7.3, -2.2]]
     line.forEach(([x, d], i) => {
       rod(lay(x, -0.1, d), lay(x, 0.62, d), 0.022, 0x8d877c)
-      if (i) { const [X, D] = line[i - 1], m = lay((x + X) / 2, 0.46, (d + D) / 2); rod(lay(X, 0.58, D), m, 0.008, 0xf1efe8); rod(m, lay(x, 0.58, d), 0.008, 0xf1efe8) }
+      if (i && i !== 3) { const [X, D] = line[i - 1], m = lay((x + X) / 2, 0.46, (d + D) / 2); rod(lay(X, 0.58, D), m, 0.008, 0xf1efe8); rod(m, lay(x, 0.58, d), 0.008, 0xf1efe8) }
     })
     const sign = (place, id, w, h, y, frameColor) => {
       const f = spot(place.x, place.z, place.angle)

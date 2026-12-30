@@ -6,7 +6,7 @@ import { parked, racks } from '../src/neighbourhood.js'
 import { shopLocal, curb } from '../src/shopPlan.js'
 import { passOn, position, readPosition } from '../src/walkParty.js'
 import { walkFrame } from '../src/walkFrame.js'
-import { cycleAt, footingAt } from '../src/cyclePlan.js'
+import { cycleAt, cycleStands, footingAt } from '../src/cyclePlan.js'
 import { footing } from '../src/footing.js'
 import { woodSpot } from '../src/lakeWoods.js'
 import { terrain, town, visitor } from './land.mjs'
@@ -23,7 +23,7 @@ function rider(slot = 0, extra = {}) {
   })
   const draw = () => show(s, 0, play)
   function approach(id, side = -1) {
-    const [x, z, angle] = racks[id]
+    const [x, z, angle] = cycleStands[id]
     s.x = x - side * 1.3 * Math.sin(angle)
     s.z = z + side * 1.3 * Math.cos(angle)
     s.yaw = Math.atan2(s.x - x, s.z - z)
@@ -179,7 +179,7 @@ test('a guest parks from the last riding pose and only a complete valid row repl
   assert.equal(distance(at, pose), 0)
   assert.equal(at.yaw, pose.seatYaw)
   const [row] = JSON.parse(host.sent[0])
-  for (const bad of ['?', '{}', '[[4,1,1,1]]', '[[0,1,1,7]]', '[[0,8000,1,0]]', JSON.stringify([row, row])]) {
+  for (const bad of ['?', '{}', '[[6,1,1,1]]', '[[0,1,1,7]]', '[[0,8000,1,0]]', JSON.stringify([row, row])]) {
     assert.equal(guest.play.match(bad), false)
     assert.equal(guest.play.left(1), at)
   }
@@ -416,5 +416,25 @@ test('walk a bike out of every stand, back up, pivot, ride and switch back to pu
     assert.ok(play.park())
     draw()
     assert.equal(play.target()?.id, id)
+  }
+})
+
+test('both bicycles by the Milka terrace can be picked out, walked through the rope opening and ridden', () => {
+  const { s, play, approach, draw, player } = rider()
+  for (const id of [4, 5]) {
+    play.fresh()
+    approach(id, 1)
+    assert.ok(!player.start(s.x, s.z, 0).error)
+    assert.equal(play.target()?.id, id)
+    assert.ok(play.mount(id, true))
+    const from = { x: s.x, z: s.z }
+    play.drive(.55, 0, -1, false)
+    assert.ok(distance(s, from) > .8)
+    assert.ok(play.push(false))
+    assert.ok(play.park())
+    draw()
+    assert.equal(play.target()?.id, id)
+    assert.ok(play.mount(id))
+    assert.ok(play.park())
   }
 })

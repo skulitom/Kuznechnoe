@@ -3,7 +3,7 @@ import { washingLines } from './stationGardens.js'
 import { gust } from './soundStage.js'
 import { raining } from './conditions.js'
 import { pieces } from './pickerModel.js'
-import { cycleTints, racks } from './cyclePlan.js'
+import { cycleStands, cycleTints, racks, roadsterId } from './cyclePlan.js'
 import { bicycle, cycleModel } from './cycleModel.js'
 import { trailWalker, walkerClothes } from './trailWalker.js'
 
@@ -84,12 +84,12 @@ export function parked(scene, H) {
     return bike
   }
   const bikes = cycleTints.map((tint, i) => {
-    const rack = racks[i], bike = rack && stand(rack, i)
+    const rack = cycleStands[i], bike = rack && stand(rack, i)
     let present, moving
     return (s, time, play) => {
       const d = rack ? hypot(s.x - rack[0], s.z - rack[1]) : Infinity
       if (d > 90) present = undefined
-      else if (present == null) present = s.timeOfDay !== 'night' && s.season !== 3 && s.weather !== 'snow' &&
+      else if (present == null) present = i > roadsterId || s.timeOfDay !== 'night' && s.season !== 3 && s.weather !== 'snow' &&
         !raining(s.weather) && (i !== 0 || Math.floor(time / 73) % 3 !== 2)
       const left = play?.left(i), busy = play?.occupied(i)
       const mine = s.mode === 'walk' && s.seat?.cycle?.id === i && s.seat.cycle

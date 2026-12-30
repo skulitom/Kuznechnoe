@@ -11,7 +11,8 @@ export function writeCycle({ id, pitch, lean, steer, wheel, crank, push }) {
 }
 
 export function readCycle(row) {
-  if (!Array.isArray(row) || (row.length !== 6 && (row.length !== 7 || Math.abs(row[6]) !== 1)) || !row.every(Number.isInteger)) return
+  if (!Array.isArray(row) || !row.every(Number.isInteger)) return
+  if (row.length !== 6 && (row.length !== 7 || Math.abs(row[6]) !== 1)) return
   const [id, pitch, lean, steer, wheel, crank, push] = row
   if (!cycleTints[id] || Math.abs(pitch) > (push ? 700 : 600) || Math.abs(lean) > 240 || Math.abs(steer) > 650 ||
       wheel < 0 || wheel > 32767 || crank < 0 || crank > 32767) return

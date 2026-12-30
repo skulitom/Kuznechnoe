@@ -1,5 +1,5 @@
 import { clearLine } from './clearLine.js'
-import { racks } from './cyclePlan.js'
+import { cycleStands } from './cyclePlan.js'
 import { logLength } from './heavyPlan.js'
 import { loadHomes } from './loadPlan.js'
 import { openGround } from './outskirts.js'
@@ -108,8 +108,10 @@ export function pushLoads({ s, player, friends, guest, sound, reduced, send = ()
       cycles.push({ x: q.x, z: q.z, s: sin(yaw), c: cos(yaw), u: .93, v: .31 })
     }
     if (fleet) {
-      for (const [id, [x, z, turn]] of racks.entries()) {
-        if (!fleet.occupied?.(id) && !fleet.left?.(id)) bicycle({ x, z, yaw: PI / 2 - turn })
+      for (const [id, stand] of cycleStands.entries()) {
+        if (!stand || fleet.visible && !fleet.visible[id] || fleet.occupied?.(id) || fleet.left?.(id)) continue
+        const [x, z, turn] = stand
+        bicycle({ x, z, yaw: PI / 2 - turn })
       }
       for (const q of status.parked) bicycle(q)
       bicycle(status.riding)

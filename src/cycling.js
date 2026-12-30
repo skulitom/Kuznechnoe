@@ -1,4 +1,4 @@
-import { cycleAt, cycleTints, footingAt, freeSpot, fromRack, pedal, racks, roadsterId, rolls, swing } from './cyclePlan.js'
+import { cycleAt, cycleStands, cycleTints, footingAt, freeSpot, fromRack, pedal, roadsterId, rolls, swing } from './cyclePlan.js'
 import { onRidePath } from './anglerPath.js'
 import { clearLine } from './clearLine.js'
 import { openGround } from './outskirts.js'
@@ -11,7 +11,9 @@ const wrap = a => atan2(sin(a), cos(a))
 // How far up or down somebody still reaches for a bike, and the seconds it takes to lift one out.
 const arm = .7, carry = .7
 
-// The three stands share one inventory with the bikes left around town.
+const parkedBikes = cycleStands.map(stand => stand && { x: stand[0], z: stand[1], yaw: Math.PI / 2 - stand[2] })
+
+// The stands share one inventory with the bikes left around town.
 // A moving bike belongs to the pose of the person riding it.
 export function cyclePlay({ s, player, friends = () => [], slot = () => 0, indoors = () => false,
   underfoot = () => 'asphalt', drawn = () => {}, empty = () => {}, sound = () => {},
@@ -34,20 +36,27 @@ export function cyclePlay({ s, player, friends = () => [], slot = () => 0, indoo
     if (s.mode !== 'walk' || s.target || s.seat || s.ride || s.hold || s.offer || s.tied || s.hang ||
         s.fling < Infinity || s.swimming || s.wading || s.jump || s.onShoulders || s.binoculars ||
         s.climb || player.onRoof || player.climbing || player.reeling || s.pitch < -.38) return
+    let best, score = Infinity
     for (let id = 0; id < cycleTints.length; id++) {
       if (occupied(id)) continue
       const steal = id === roadsterId && !left.has(id)
       const rider = steal && npcBike()
       if (steal ? !rider : !visible[id]) continue
-      const { x, z } = rider || left.get(id) || { x: racks[id][0], z: racks[id][1] }
+      const { x, z } = rider || left.get(id) || parkedBikes[id]
       const dx = x - s.x, dz = z - s.z, far = hypot(dx, dz)
-      if (far > 2.4 || far > .85 && -dx * sin(s.yaw) - dz * cos(s.yaw) < .66 * far) continue
+      if (far > 2.4) continue
+      // Several bikes can be parked together. Favour the one in view.
+      const facing = far ? (-dx * sin(s.yaw) - dz * cos(s.yaw)) / far : 1
+      const off = 1 - facing + .12 * far
+      if (far > .85 && facing < .66 || off >= score) continue
       const y = ground.level(x, z)
       if (abs(y - player.surface(s.x, s.z)) > arm || indoors(s.x, s.z)) continue
       // Reach over the low tubes at the shop, never through a wall.
       if (!clearLine(player.wallAt, s, { x, z }, y + 1.22)) continue
-      return { id, x, y: y + .77, z, ...(steal && { steal, yaw: rider.yaw, speed: rider.speed }) }
+      score = off
+      best = { id, x, y: y + .77, z, ...(steal && { steal, yaw: rider.yaw, speed: rider.speed }) }
     }
+    return best
   }
   // Over a kerb or a low rail, but never through a wall, onto somebody or indoors.
   const clearing = (p, side) => freeSpot(ground, p, at => !player.start(at.x, at.z, 0).error &&
@@ -108,6 +117,16 @@ export function cyclePlay({ s, player, friends = () => [], slot = () => 0, indoo
     return true
   }
 
+  function besideAnother(x, z) {
+    for (let id = 0; id < cycleStands.length; id++) {
+      if (!visible[id] || occupied(id)) continue
+      const other = left.get(id) ?? parkedBikes[id]
+      if (!other) continue
+      const dx = x - other.x, dz = z - other.z, { yaw } = other
+      if (abs(dx * sin(yaw) + dz * cos(yaw)) < 1.05 && abs(dx * cos(yaw) - dz * sin(yaw)) < .47) return true
+    }
+    return false
+  }
   // Check the whole step to the side, so the rider never gets off on
   // the other side of a rail. In a tight gap put both feet straight down.
   function beside(p) {
@@ -116,7 +135,7 @@ export function cyclePlay({ s, player, friends = () => [], slot = () => 0, indoo
       const x = p.x + dx, z = p.z + dz
       if (player.start(x, z, 0, false, true).error || player.start(p.x + dx / 2, p.z + dz / 2, 0, false, true).error ||
           path.stops(x, z, p.level) || path.stops(p.x + dx / 2, p.z + dz / 2, p.level) ||
-          abs(path.level(x, z) - p.level) > .24 ||
+          abs(path.level(x, z) - p.level) > .24 || besideAnother(x, z) ||
           friends().some(q => hypot(q.x - x, q.z - z) < .6)) continue
       return { x, z, yaw: atan2(dx, dz), pitch: .75 }
     }

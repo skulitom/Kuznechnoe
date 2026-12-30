@@ -1,3 +1,4 @@
+import { milka, angle as cafeAngle } from './milkaPlan.js'
 import { roadsterTint } from './anglerPath.js'
 import { shopPoint, shopAngle, curb } from './shopPlan.js'
 import { grocerPoint, grocerAngle } from './grocerPlan.js'
@@ -14,14 +15,20 @@ export const racks = [
   [...grocerPoint(7.4, -.4), grocerAngle, 0x53735a],
 ]
 export const roadsterId = racks.length
-export const cycleTints = [...racks.map(r => r[3]), roadsterTint]
+// The first three stands and Kolya's roadster have stable save and party
+// numbers. His bike comes from the resident, never from a stand.
+export const cycleStands = [...racks, null,
+  [...milka.point(-1.45, -.65), cafeAngle, 0x2f6fae],
+  [...milka.point(-.38, -1.13), cafeAngle, 0x7a2f45],
+]
+export const cycleTints = cycleStands.map(rack => rack?.[3] ?? roadsterTint)
 
 // Pull the bicycle clear on the side where the walker stands, and point
 // both shop bikes towards the opening in the rail. The grocer has a wall.
 export function fromRack(id, walker) {
-  const [x, z, angle] = racks[id], nx = -sin(angle), nz = cos(angle)
+  const [x, z, angle] = cycleStands[id], nx = -sin(angle), nz = cos(angle)
   const side = (walker.x - x) * nx + (walker.z - z) * nz
-  const out = id === 2 || side > .36 ? 1.2 : -.65
+  const out = id > roadsterId ? 1.35 : id === 2 || side > .36 ? 1.2 : -.65
   return { x: x + nx * out, z: z + nz * out, yaw: (id === 1 ? PI / 2 : -PI / 2) - angle }
 }
 
