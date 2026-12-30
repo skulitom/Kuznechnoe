@@ -214,6 +214,23 @@ test('the open space above a triangular milk carton leaves the bottle behind it 
   assert.ok(Math.abs(milk.x - .39151) < .001)
 })
 
+test('a milk bottle, a tub and a row of tins leave their neighbours visible at the edges', () => {
+  const [market] = shops.market.stalls
+  const triangle = aimAt(market, [1.928119, 1.77, -15.506373], [.600991, 1.19826, -16.444014])
+  assert.equal(triangle?.id, 'treugolnik')
+  const tub = aimAt(market, [7.971582, 1.1, -15.298785], [7.643599, 1.006, -16.613494])
+  assert.equal(tub?.id, 'chudo')
+  assert.ok(Math.abs(tub.z + 16.57242) < .001)
+
+  const [sun] = shops.sun.stalls
+  const kvass = aimAt(sun, [.839381, 1.1, -6.77188], [1.26692, .322551, -7.916996])
+  assert.equal(kvass?.id, 'nikola')
+  assert.ok(Math.abs(kvass.x - 1.28281) < .001)
+  const tin = aimAt(sun, [3.043279, 1.77, -6.181813], [2.929374, 1.19982, -7.819332])
+  assert.equal(tin?.id, 'sgush')
+  assert.ok(Math.abs(tin.y - 1.1585) < .001)
+})
+
 test('the supermarket bread rack shows every loaf and ring in front of the wood', () => {
   const { scene, stalls: [shop] } = shops.market
   const rack = fixtures.find(f => f.kind === 'bakery'), index = surfaces(scene)
