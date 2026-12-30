@@ -223,7 +223,7 @@ export function solidThings() {
     // ---- When something is taken away ----
     // Friends can take several things out of one pile between steps. Work upwards
     // through the old pile, including the missing boxes, so each thing falls once.
-    falling(gone, floor) {
+    falling(gone, floor, afloat) {
       // Normally the car or log moves without anything on top.
       if (gone.length === 1) {
         let loaded = false
@@ -257,7 +257,9 @@ export function solidThings() {
           // Stop on whatever is still underneath, at its new height if it fell too.
           for (const o of near(x, z)) if (!o.base && o.y < from && o.top < from + hair && over(o, b)) y = max(y, moved.get(o.id)?.top ?? o.top)
           if (!sliding && b.startY === undefined && abs(from - y) < .003) continue
-          moved.set(id, { id, item, from, y, top: y + b.top - from, sliding })
+          // An item landing in water cannot hold up the next one.
+          const floats = !sliding && afloat?.(x, y, z)
+          moved.set(id, { id, item, from, y, top: floats ? y : y + b.top - from, sliding, floats })
         }
         gaps.push({ under: b, low: y })
       }

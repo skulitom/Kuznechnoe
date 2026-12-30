@@ -801,20 +801,37 @@ export function tossPlay({ s, player, bag, rooms, basketball, hold, recycled = (
       const b = solid.get(id)
       if (b.of && list.get(id) !== b.of) was.push(solid.remove(id))
     }
-    adopt(list)
+    adopt(list, was)
     if (was.length && hosting()) letDown(was)
   }
-  const adopt = list => {
-    for (const [id, item] of list) if (item.k && item.b === undefined && !item.w && !item.g && !solid.has(id)) solid.add(id, { ...solid.box(item.k, item), of: item })
+  const frozen = new WeakMap()
+  const afloat = (x, y, z) => s.season !== 3 && abs(player.waterAt?.(x, z)?.level - y) <= .01
+  const adopt = (list, was) => {
+    const winter = s.season === 3
+    for (const [id, item] of list) {
+      if (item.b !== undefined || item.g) continue
+      // An item can outlast the ice it was placed on. Check once on
+      // arrival (including a save or late join), then only at a freeze or thaw.
+      if (frozen.get(item) !== winter) {
+        frozen.set(item, winter)
+        if (winter && item.w) delete item.w
+        else if (!item.w && afloat(item.x, item.y, item.z)) {
+          item.w = 1
+          // A saved winter pile may not have any colliders yet.
+          if (item.k) was?.push(solid.remove(id) ?? { ...solid.box(item.k, item), id, of: item })
+        }
+      }
+      if (item.k && !item.w && !solid.has(id)) solid.add(id, { ...solid.box(item.k, item), of: item })
+    }
   }
   function letDown(was) {
-    const moved = solid.falling(was, (x, z) => player.stand?.(x, z).level ?? player.snowGround?.(x, z))
-    for (const { id, item, from, y } of moved) {
+    const moved = solid.falling(was, (x, z) => player.stand?.(x, z).level ?? player.snowGround?.(x, z), afloat)
+    for (const { id, item, from, y, floats } of moved) {
       const { to, held, asked, swish, ...rest } = item
       const legs = from > y ? [[0, from - y, 0, 0, 0, 0, sqrt(2 * (from - y) / gravity)]] : undefined
       remove(id)
       solid.remove(id)
-      send({ ...rest, y, ...(item.k === 'sparklers' && { r: max(0, item.r - item.age) }), legs })
+      send({ ...rest, y, ...(floats && { w: 1 }), ...(item.k === 'sparklers' && { r: max(0, item.r - item.age) }), legs })
     }
     if (moved.length) adopt(drops())
   }

@@ -7,6 +7,7 @@ import { readThing, writeThing } from '../src/tossPlan.js'
 import { pocket } from '../src/pocket.js'
 import { food, isFood } from '../src/foodPlan.js'
 import { walker } from '../src/walk.js'
+import { nearbyThing } from '../src/fireworks.js'
 
 test('sliding boxes check the whole path and leave parallel diagonal lanes clear', () => {
   const box = (x, z, r = .05) => ({ x, z, s: 1, c: 0, u: r, v: r })
@@ -197,6 +198,48 @@ test('when the lowest is taken the others come down, for everybody', () => {
   run(1)
   assert.equal(items().length, 0)
   assert.equal([...toss.solid.ids()].length, 0)
+})
+
+test('things on lake ice become reachable to swimmers after a thaw and solid again when it freezes', () => {
+  const lake = { ...flat, waterAt: x => x < 1 ? { level: 0, depth: 1 } : null }
+  for (const hosting of [true, false]) {
+    const { s, lying, lay, toss, run } = thrower({ ground: lake, state: { season: 3 }, hosting })
+    const bread = { k: 'kirpich', x: 0, y: 0, z: -.9, s: 41, r: 5 }
+    lay(bread)
+    lay({ ...bread, x: 2, s: 42 })
+    lay({ ...bread, z: -2, y: .65, s: 43 })
+    run(.02)
+    for (const season of [0, 1, 2, 3, 0]) {
+      s.season = season
+      s.swimming = season !== 3
+      run(.02)
+      assert.equal(nearbyThing(lying, s, lake), 1)
+      assert.equal(!!lying.get(1).w, s.swimming)
+      assert.equal(toss.solid.has(1), !s.swimming)
+      assert.ok(toss.solid.has(2) && toss.solid.has(3), 'dry land and the jetty')
+      assert.equal(lying.size, 3)
+    }
+    const saved = thrower({ ground: lake, state: { season: 3 }, hosting })
+    saved.lay(lying.get(1))
+    saved.run(.02)
+    assert.ok(saved.toss.solid.has(1) && !saved.lying.get(1).w)
+  }
+})
+
+test('a whole stack on melting ice floats in one update, including a winter save opened in spring', () => {
+  for (const season of [3, 0]) {
+    const { s, lay, items, toss, run } = thrower({ ground: { ...flat, waterAt: () => ({ level: 0 }) }, state: { season } })
+    for (const i of [2, 0, 3, 1]) lay({ k: 'kirpich', x: 0, y: i * .125, z: -.9, s: 95 + i, r: 5 })
+    if (season === 3) run(.02)
+    s.season = 0
+    run(.02)
+    assert.deepEqual(items().map(o => o.y), [0, 0, 0, 0])
+    assert.ok(items().every(o => o.w))
+    assert.deepEqual([...toss.solid.ids()], [])
+    const settled = items()
+    run(2)
+    assert.ok(items().every((o, i) => o === settled[i]), 'no repeated drops')
+  }
 })
 
 test('friends picking up several supports in one step leave no gaps in the pile', () => {
