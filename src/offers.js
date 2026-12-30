@@ -99,6 +99,9 @@ export function actionPrompt(s, find, shelf, missing) {
     if (picked && !sameButton(picked, current)) return
     if (expected && !sameOffer(expected, current)) return
     if ((shown?.intent || current?.intent) && !sameIntent(shown, current)) return
+    // A friend can take the displayed item between frames. E and the
+    // controller must not pick up its neighbour or use a nearby switch.
+    if (shown && (shown.kind === 'action' || current?.kind === 'action') && !sameButton(shown, current)) return
     if ((shown?.kind === 'ware' || current?.kind === 'ware') && shown?.what !== current?.what) return
     // Boarding clears the prompt before the next frame offers to step
     // down. That seated action has no ring, so compare the ride directly.

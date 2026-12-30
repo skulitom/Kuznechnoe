@@ -295,6 +295,23 @@ test('a vanished pickup, a stale tap and a map visit cannot carry a target forwa
   assert.equal(prompt.update(3), drop)
 })
 
+test('losing a pickup between frames cannot spend the E press on a second item or a window', () => {
+  const drop = { kind: 'action', what: 'pickup', id: 7, at: spot }
+  const other = { ...drop, id: 8 }
+  const can = { kind: 'action', what: 'can', id: 'sprayRed' }
+  const window = { kind: 'action', what: 'openWindow' }
+  for (const [first, next] of [[drop, other], [drop, can], [drop, window], [window, other], [can, { ...can, id: 'sprayBlue' }]]) {
+    let target = first
+    const prompt = actionPrompt(walker(), () => target, undefined, id => target.id !== id)
+    prompt.update(0)
+    target = next
+    assert.equal(prompt.action(), undefined)
+    assert.equal(prompt.update(1), next)
+    target = { ...next }
+    assert.equal(prompt.action(), target)
+  }
+})
+
 test('a rope prompt cannot turn into a descent or spend a rope at another tree', () => {
   const tie = x => ({ kind: 'rope', what: { act: 'tie', rope: { x, z: 2 } } })
   const edge = { kind: 'edge', what: true }
