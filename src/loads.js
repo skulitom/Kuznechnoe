@@ -100,7 +100,13 @@ export function pushLoads({ s, player, friends, guest, sound, reduced, send = ()
     }
     if (abs(dx * b.s + dz * b.c) > .001) line(Math.sign(along) * b.u, -b.v, Math.sign(along) * b.u, b.v)
     if (abs(across) > .001) line(-b.u, Math.sign(across) * b.v, b.u, Math.sign(across) * b.v)
-    const people = [s, ...friends().map(q => q.told ?? q)].filter(q => q !== p && close(b, q))
+    // A friend may still be walking or wheeling a bike towards the last
+    // position we heard. Leave space at both ends, on this floor.
+    const people = [s, ...friends().flatMap(q => q.told ? [q, q.told] : [q])].filter(q => {
+      if (q === p || !close(b, q)) return false
+      const y = q === s ? player.surface(s.x, s.z) : q.y
+      return y == null || abs(b.y - y) < 2
+    })
     const fleet = bikes(), status = fleet?.status(), cycles = []
     function bicycle(q) {
       if (!q || !close(b, q)) return
