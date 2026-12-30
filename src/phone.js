@@ -167,7 +167,7 @@ import { socketRows } from './dialMenu.js'
 import { mapperId } from './mapperPlan.js'
 import { isPart } from './partPlan.js'
 import { cassettes, deckId, isTape, tapeNumber } from './tapeList.js'
-import { changeGarment, changeWear, inPockets, space } from './lostPlan.js'
+import { changeGarment, changeWear, space, usedPockets } from './lostPlan.js'
 import { secrets } from './secrets.js'
 import { tr, english } from './language.js'
 import { money } from './money.js'
@@ -322,7 +322,7 @@ export function makePhone({ modal, dialog, icon: drawIcon, inspectItem, turnStam
   // Only replace the readout when it changes. Leave numbered pockets and any drag in progress alone.
   let lastMirror, cardSize, fitting
   const detail = node => node?.dataset.wear ? '[data-wear="' + node.dataset.wear + '"]' : '.mirrorStatus'
-  function reflect(items = carried(s, bag), used = inPockets(s, bag, items).length) {
+  function reflect(items = carried(s, bag), used = usedPockets(s, bag, items)) {
     const panel = modal.querySelector('.inventoryMirror')
     if (!panel) return
     const html = pocketMirror({ s, aid, bag, icon, slot: slot(), used, items, portraitReady: preview.ready })
@@ -815,7 +815,7 @@ export function makePhone({ modal, dialog, icon: drawIcon, inspectItem, turnStam
 
     const root = modal.querySelector('.screen')
     const items = view === 'inventory' || view === 'home' ? carried(s, bag) : null
-    const kinds = items ? inPockets(s, bag, items).length : 0
+    const kinds = items ? usedPockets(s, bag, items) : 0
     const before = lastBag
     lastBag = view === 'inventory' ? inventory(kinds, items) : undefined
     if (previous && updateGrid(root, before, lastBag, landed)) {

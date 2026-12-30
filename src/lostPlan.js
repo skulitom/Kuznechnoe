@@ -114,6 +114,19 @@ function reserved(s, bag, place) {
 }
 export const placeReserved = (s, bag, id) => reserved(s, bag, wearPlace(id))
 export const headReserved = (s, bag) => reserved(s, bag, 'head')
+
+// Count reservations on the phone, but not the pieces which will have
+// to go straight on. Older saves can really have more than the limit.
+export function usedPockets(s, bag, items) {
+  const used = inPockets(s, bag, items).length, limit = space(bag)
+  if (used <= limit || !bag.incoming?.size) return used
+  const places = new Set()
+  for (const id of bag.incoming.keys()) {
+    if (bareFor(s, bag, id) && !bag.packed(id)) places.add(wearPlace(id))
+  }
+  return Math.max(limit, used - places.size)
+}
+
 // The last copy only frees its pocket once a throw or gift is confirmed.
 // A refusal would put the other copy straight back into that stack.
 const stackStays = (bag, id) => bag.packed?.(id) > 1 || bag.incoming?.has(id)

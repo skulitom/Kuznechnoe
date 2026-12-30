@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { badges, chapters } from '../src/badges.js'
+import { foodIds } from '../src/foodPlan.js'
 import { play } from '../src/gameMode.js'
 import { toggleLanguage } from '../src/language.js'
 import { pocket } from '../src/pocket.js'
@@ -37,6 +38,34 @@ async function handset(t) {
   })
   return { bag, phone, screen, s, close }
 }
+
+test('the phone counts pending pockets separately from clothes going straight on', async t => {
+  const { bag, phone, screen } = await handset(t)
+  const check = used => {
+    phone.open('home')
+    assert.equal(screen.innerHTML.match(/data-app="inventory">[^]*?<span>(\d+)<small>/)?.[1], String(used))
+    phone.open('inventory')
+    assert.ok(screen.innerHTML.includes(`<progress value="${used}" max="20"`))
+    assert.ok(screen.innerHTML.includes(`<span>${used} / 20</span>`))
+  }
+  for (const id of foodIds.slice(0, 19)) bag.buyFood(id)
+  assert.ok(bag.dropWear('summerTee', false))
+  assert.ok(bag.dropWear('trainers', false))
+  check(19)
+  const shirt = bag.reserve('summerTee')
+  check(20)
+  const shoes = bag.reserve('trainers')
+  check(20)
+  shirt()
+  shoes()
+  check(19)
+  // Older saves can have more than twenty stacks. Keep that visible.
+  for (const id of foodIds.slice(19, 22)) bag.buyFood(id)
+  check(22)
+  const release = bag.reserve('trainers')
+  check(22)
+  release()
+})
 
 test('only opening Phone home counts as checking its calendar', async t => {
   const { bag, phone, screen, s, close } = await handset(t)
