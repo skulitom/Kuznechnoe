@@ -82,7 +82,7 @@ test('the opening view stands on the measured road without an extra step or came
 
 test('following a walk link on a live frame settles on the ground without replaying a step', () => {
   const { s, p, feet, go } = yard([box(20, 0, 0, 6, .078, 4)], [])
-  for (const dt of [1 / 60, .05, 1 / 120]) {
+  for (const dt of [1 / 60, .05, 1 / 120, .0004]) {
     p.reset()
     Object.assign(s, { x: 20, z: 1, jump: 0, arms: 1 })
     p.step(dt, 0, 0, false)
@@ -97,6 +97,25 @@ test('following a walk link on a live frame settles on the ground without replay
   go(.6, 0, -1, () => feet() > .05)
   near(feet(), .078, 1e-6)
   assert.ok(s.bob < -.01, 'smoothing on the actual step')
+})
+
+test('arriving with a stick tilted or crouch held starts on the paving before the first move', () => {
+  const { s, p, feet } = yard([box(20, 0, 0, 6, .31, 4)], [])
+  function arrive(prime, dt, z, back, crouch) {
+    p.reset()
+    Object.assign(s, { x: 20, z })
+    if (prime) p.step(0, 0, 0, false)
+    p.step(dt, 0, back, false, undefined, crouch)
+    return [feet(), s.z, s.bob, s.crouch]
+  }
+  for (const dt of [0, .0004, .05]) {
+    for (const z of [1, 2.02]) {
+      for (const [back, crouch] of [[-1, false], [0, true], [-.5, true]]) {
+        const fresh = arrive(true, dt, z, back, crouch)
+        assert.deepEqual(arrive(false, dt, z, back, crouch), fresh)
+      }
+    }
+  }
 })
 
 test('landing on another pavement after a step starts with a fresh footing', () => {

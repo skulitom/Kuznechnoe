@@ -2041,16 +2041,17 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       sx = Math.sin(s.yaw)
     const axisX = (cx * right + sx * back) / norm,
       axisZ = (-sx * right + cx * back) / norm
-    // A new location has no previous step to ease up from. At startup
-    // no time has elapsed. Following a link can land on a live tick.
-    const placing = (dt === 0 || laid.x == null) && put && tops && !right && !back && !vx && !vz && !vy && !s.jump &&
-      !s.bob && !grip && !s.swimming && !s.wading && !s.crouch && !duck
+    // Settle at the exact arrival point before taking a step. A visitor
+    // can follow a link with a stick already tilted, even between ticks.
+    const placing = (laid.x == null || dt === 0 && !right && !back && !duck) && put && tops &&
+      !vx && !vz && !vy && !s.jump && !s.bob && !grip && !s.swimming && !s.wading && !s.crouch
     // Even ticks: a sliver left over at the end would cost as much as a whole one.
-    const ticks = placing && dt === 0 ? 1 : Math.ceil(dt * 120 - 0.1), t = ticks ? dt / ticks : 0
+    const ticks = Math.ceil(dt * 120 - 0.1), duration = ticks ? dt / ticks : 0
     // A pause or the last fraction of a background update can have no ticks.
     // Leave a changed support for the next frame that actually checks it.
-    if (ticks) shifted = changes
-    for (let i = 0; i < ticks; i++) {
+    if (placing || ticks) shifted = changes
+    for (let i = placing ? -1 : 0; i < ticks; i++) {
+      const t = i < 0 ? 0 : duration
       grace = Math.max(0, grace - t)
       queued = Math.max(0, queued - t)
       plunge = Math.max(0, plunge - t)
@@ -2058,7 +2059,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       buckled = Math.max(0, buckled - t)
       stuck -= t
       stretch = Math.min(stepHeight, stretch + 4.5 * t)
-      const target = crouch || plunge || buckled ? crouchDrop : 0
+      const target = i >= 0 && (crouch || plunge || buckled) ? crouchDrop : 0
       const low = target > 0 || s.crouch > 0
       const stairs = hasStairs && !Number.isFinite(roofY) && inStairs(s.x, s.z)
       if (earlyJump) {
@@ -2392,7 +2393,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       // Over the edge of a rock the boots lose it at once, at any pace. Steps beside it are steps.
       const off = drop > .06 && laid.y < next && rock?.near(s.x, s.z) && drop > .03 + 1.7 * Math.hypot(s.x - fromX, s.z - fromZ)
       if (!airborne && !off && drop <= stretch) {
-        if (!placing || i > 0) {
+        if (i >= 0) {
           stretch -= Math.abs(drop)
           // Any sudden edge is eased, however low. An even slope is no edge.
           if (Math.abs(drop) > Math.abs(lastDrop) + 0.012) stepOffset = clamp(stepOffset + drop - lastDrop, -0.36, 0.36)
