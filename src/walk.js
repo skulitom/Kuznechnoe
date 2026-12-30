@@ -384,6 +384,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
   // step that the feet have come to, at that very place.
   let roofY = -Infinity, grip = null
   const laid = { x: 0, z: 0, y: -Infinity }
+  let awaitingPaving = false
   function iceAt(x, z) {
     if (s.season !== 3) return -Infinity
     return waterAt(x, z)?.level ?? (hasStation && onRink(x, z) ? iceLevel : frozen(x, z))
@@ -967,6 +968,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     // A seat or a return to the walk can reuse the same coordinates
     // after the support under the last pair of footprints has moved.
     Object.assign(laid, { x: undefined, z: undefined, y: -Infinity })
+    awaitingPaving = false
     stretch = stepHeight
     lastDrop = 0
     grip = null
@@ -2022,9 +2024,15 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     const duck = crouch || plunge > 0 || buckled > 0
     // Whoever has just been put down here has yet to stand on what is drawn here.
     const changes = movable?.changes, put = (tops || movable) && (laid.x !== s.x || laid.z !== s.z) || shifted !== changes
-    if (!grip && !right && !back && !vx && !vz && !vy && !s.jump && !s.bob && !stepOffset && !snowOffset && !put && settled() && !soft?.working(crouch) &&
+    if (!grip && !right && !back && !vx && !vz && !vy && !s.jump && !s.bob && !stepOffset && !snowOffset && (!put || awaitingPaving) && settled() && !soft?.working(crouch) &&
         (reduced || (!s.immersion && !s.swimming && !s.wading)) &&
-        (s.crouch === (duck ? crouchDrop : 0) || (!duck && !canStand(surface(s.x, s.z))))) return changed
+        (s.crouch === (duck ? crouchDrop : 0) || (!duck && !canStand(surface(s.x, s.z))))) {
+      if (!put) return changed
+      // Measuring a new street can take several updates. Retry the
+      // footing without reporting another step while nothing has moved.
+      if (!changed && shifted === changes && tops.under(s.x, s.z, surface(s.x, s.z), stepHeight) === undefined) return false
+    }
+    awaitingPaving = false
     let ground = surface(s.x, s.z)
     const startX = s.x, startZ = s.z
     const shoes = s.shoes, cleats = s.cleatsGrade
@@ -2369,7 +2377,10 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
           vx *= part
           vz *= part
         }
-      } else if (put && !go(s.x, s.z)) Object.assign(laid, { x: s.x, z: s.z, y: -Infinity })
+      } else if (put) {
+        if (!go(s.x, s.z)) Object.assign(laid, { x: s.x, z: s.z, y: -Infinity })
+        else awaitingPaving = placing && paved === undefined
+      }
 
       if (hands) {
         incline += (slope - incline) * (1 - Math.exp(-10 * t))

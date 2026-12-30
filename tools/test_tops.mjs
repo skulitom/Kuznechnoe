@@ -12,7 +12,7 @@ import { walker } from '../src/walk.js'
 const ground = 10, H = () => ground, material = new T.MeshLambertMaterial()
 const box = (x, y, z, w, h, d) => new T.BoxGeometry(w, h, d).translate(x, ground + y + h / 2, z)
 const outline = (x, z, w, d) => ({ ring: [[x - w / 2, z - d / 2], [x + w / 2, z - d / 2], [x + w / 2, z + d / 2], [x - w / 2, z + d / 2]] })
-function yard(parts, rings, { closed = () => false, more = [], towers } = {}) {
+function yard(parts, rings, { closed = () => false, more = [], towers, movable } = {}) {
   const scene = new T.Scene()
   for (const g of parts) scene.add(new T.Mesh(g, material))
   for (const o of more) scene.add(o)
@@ -22,7 +22,7 @@ function yard(parts, rings, { closed = () => false, more = [], towers } = {}) {
   const tops = drawnTops(seen, H, closed, () => time), said = []
   const s = { x: 0, z: 0, yaw: 0, pitch: 0, season: 0, mode: 'walk', event: 'none' }
   const p = walker({ buildings: [], roads: [], rails: [], areas: [], lakes: [], streams: [], lines: [] }, s, true, H, H, rings, roofField(H),
-    { rock: { ...climbable([], seen, closed, towers), tops, wet: () => 0, tell: kind => said.push(kind) }, chance: () => 1 })
+    { movable, rock: { ...climbable([], seen, closed, towers), tops, wet: () => 0, tell: kind => said.push(kind) }, chance: () => 1 })
   const feet = () => p.surface(s.x, s.z) + s.jump - ground
   const go = (seconds, right, back, until = () => false) => { for (let t = 0; t < seconds && !until(); t += 1 / 60) { p.step(1 / 60, right, back, false); time += 1000 / 60 } }
   const put = (x, z, yaw = 0) => { p.reset(); Object.assign(s, { x, z, yaw, jump: 0, climb: null, seat: null, hang: null, arms: 1 }); go(.1, 0, 0) }
@@ -112,6 +112,56 @@ test('landing on another pavement after a step starts with a fresh footing', () 
   p.step(1 / 120, 0, 0, false)
   near(feet(), .19, 1e-6)
   assert.equal(s.bob, 0)
+})
+
+test('an unmeasured street settles once without sending or drawing idle steps', () => {
+  const { s, p, feet, tops } = yard([box(20, 0, 0, 6, .078, 4)], [])
+  const { under } = tops
+  let ready = false
+  tops.under = (...args) => ready ? under(...args) : undefined
+  const step = (back = 0, duck = false) => p.step(1 / 60, 0, back, false, undefined, duck)
+  p.reset()
+  Object.assign(s, { x: 20, z: 1 })
+  assert.ok(step())
+  for (let i = 0; i < 6; i++) assert.equal(step(), false)
+  assert.equal(feet(), 0)
+  ready = true
+  assert.ok(step(), 'the new elevation needs a picture')
+  near(feet(), .078, 1e-6)
+  assert.equal(s.bob, 0)
+  assert.equal(step(), false)
+  ready = false
+  p.reset()
+  step()
+  assert.equal(step(), false)
+  assert.ok(step(-1))
+  assert.ok(s.z < 1, 'input never waits for measurement')
+  p.reset()
+  step()
+  assert.equal(step(), false)
+  assert.ok(step(0, true))
+  assert.ok(s.crouch > 0)
+})
+
+test('jumping and moved supports still take effect while the street is measured', () => {
+  let at = -Infinity
+  const movable = { changes: 0, stops() {}, car() {}, beside() {}, footing: () => at }
+  const { p, s, feet, tops } = yard([], [], { movable })
+  tops.under = () => undefined
+  const step = () => p.step(1 / 60, 0, 0, false)
+  p.reset()
+  step()
+  assert.equal(step(), false)
+  p.jump()
+  assert.ok(step())
+  assert.ok(s.jump > 0)
+  p.reset()
+  step()
+  assert.equal(step(), false)
+  at = ground + .18
+  movable.changes++
+  assert.ok(step())
+  near(feet(), .18, 1e-6)
 })
 
 test('things put down by hand rest on the same paving as the walker', () => {
