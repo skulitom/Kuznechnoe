@@ -2,6 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
 import { batch } from '../src/shopBatch.js'
+import { drawnRooms } from '../src/rooms.js'
+import { surfaces } from '../src/surfaces.js'
 import { offered } from '../src/wares.js'
 
 test('picking up a shelf model takes its print and shaped parts, leaving tickets and neighbours', () => {
@@ -37,4 +39,48 @@ test('picking up a shelf model takes its print and shaped parts, leaving tickets
     sales[i](false)
     assert.deepEqual([solid, labels, sheets].map(g => g.index.array), original)
   }
+  sales[0](true)
+  sales[1](true)
+  sales[0](false)
+  assert.deepEqual(solid.index.array, original[0].slice().fill(0, n))
+  sales[1](false)
+  assert.deepEqual([solid, labels, sheets].map(g => g.index.array), original)
 })
+
+for (const when of ['while building', 'before measuring', 'before the first throw', 'after a throw']) {
+  test(`buying ${when} leaves both kinds of shelf goods solid again on return`, () => {
+    const scene = new T.Scene(), room = new T.Group(), parts = batch(room)
+    room.position.z = 1
+    scene.add(room)
+    const cube = new T.BoxGeometry(1, 1, 1, 4, 4, 4)
+    function pack(x) {
+      parts.shape(cube, x, 1, 3, .25, .25, .25, 0xffffff)
+      parts.box(x, 1, 4, .25, .25, .25, 0xffffff)
+    }
+    pack(-8)
+    const mark = parts.mark()
+    pack(5)
+    const sale = parts.since(mark)
+    const buy = time => { if (when === time) parts.hide(sale, true) }
+    buy('while building')
+    parts.finish()
+    buy('before measuring')
+    const index = surfaces(scene)
+    index.prepare(Infinity)
+    const rooms = drawnRooms(index), area = rooms.columns(0, 2), items = [{}, {}]
+    function check(full) {
+      for (const [i, z] of [-2, -3].entries()) {
+        const top = full ? 1.125 : undefined
+        assert.equal(rooms.touch(items[i], 5, 2, z, 0, -1, 0, 2)?.y, top)
+        assert.equal(area.down(5, 2, z), top)
+        assert.equal(area.down(-8, 2, z), 1.125)
+      }
+    }
+    buy('before the first throw')
+    if (when === 'after a throw') check(true)
+    buy('after a throw')
+    check(false)
+    parts.hide(sale, false)
+    check(true)
+  })
+}

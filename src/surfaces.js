@@ -1,4 +1,5 @@
 import { DoubleSide, Matrix4, Sphere, Vector3 } from 'three'
+import { shelfIndices, shelfPlaces, stockRevision } from './putAway.js'
 
 // Paint has to land on the wall you see, not on the simplified outline used
 // for walking. Search the triangles of everything that is fixed in place.
@@ -58,7 +59,7 @@ const crate = ({ min, max }) => ({ attributes: { position: { count: 36, array: n
 // The box around some corners, from `i` up to `end`. Keep the six limits
 // local until the whole block is measured, then write them just once.
 function bound(box, b, { array: p }, index, e, i, end) {
-  const list = index?.array
+  const list = shelfIndices(index)
   let west = Infinity, low = Infinity, north = Infinity, east = -Infinity, high = -Infinity, south = -Infinity
   for (; i < end; i++) {
     const v = 3 * (list ? list[i] : i), a = p[v], h = p[v + 1], c = p[v + 2]
@@ -159,8 +160,11 @@ export function surfaces(scene, root = scene) {
   // Keep the arithmetic inside a batch independent of the generator.
   function boundCopies(box, mesh, place, i, end) {
     const { min, max } = mesh.geometry.boundingBox, e = m.elements
+    const saved = shelfPlaces(mesh)
     for (; i < end; i++) {
-      m.fromArray(mesh.instanceMatrix.array, i * 16)
+      const original = saved?.get(i)
+      if (original) m.copy(original)
+      else m.fromArray(mesh.instanceMatrix.array, i * 16)
       if (place) m.premultiply(place)
       for (let k = 0; k < 3; k++) {
         const x = e[k], y = e[4 + k], z = e[8 + k], c = e[12 + k]
@@ -452,7 +456,7 @@ export function surfaces(scene, root = scene) {
       work = ready ? { steps: measure(), refresh: true } : null
       revision++
     },
-    get revision() { return revision },
+    get revision() { return revision + stockRevision },
     // Whether everything around a point has been found.
     measured: (x, z, room = 4) => ready || !!round && Math.hypot(x - round.x, z - round.z) < round.r - room,
     get ready() { return ready },

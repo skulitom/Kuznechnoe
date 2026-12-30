@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { shelfShapes } from './shelfShapes.js'
-import { putAway } from './putAway.js'
+import { putAway, putPrintAway } from './putAway.js'
 import { floorShade } from './shopFloorShade.js'
 import { atOnce } from './frameBudget.js'
 
@@ -20,6 +20,8 @@ export function batch(group, { sides = 10, ball = [9, 7] } = {}) {
   // The silhouette and print belong to the same sale as the solid
   // pieces. A price ticket laid outside the mark stays on the shelf.
   const printed = new WeakMap(), move = putAway(meshes)
+  // A sale can arrive while the individual meshes are still being built.
+  let pending = new Set()
   const mark = () => ({ counts: lists.map(list => list.length),
     start: shapes.count, first: Array.from(faces.values(), f => f.indices.length) })
   function since(from) {
@@ -36,22 +38,14 @@ export function batch(group, { sides = 10, ball = [9, 7] } = {}) {
     return pieces
   }
   function hide(pieces, gone) {
+    if (pending) {
+      if (gone) pending.add(pieces)
+      else pending.delete(pieces)
+      return
+    }
     move(pieces, gone)
     const prints = printed.get(pieces)
-    if (!prints) return
-    for (const part of prints) {
-      const { page: { index }, start, end } = part
-      if (!index || !!part.saved === gone) continue
-      if (gone) {
-        part.saved = index.array.slice(start, end)
-        index.array.fill(0, start, end)
-      } else {
-        index.array.set(part.saved, start)
-        part.saved = null
-      }
-      index.addUpdateRange(start, end - start)
-      index.needsUpdate = true
-    }
+    if (prints) for (const part of prints) putPrintAway(part, gone)
   }
   function box(x, y, d, w, h, l, color, angle = 0, tilt = 0, roll = 0) {
     cubes.push([x, y, -d, w, h, l, color, angle, tilt, roll])
@@ -213,6 +207,11 @@ export function batch(group, { sides = 10, ball = [9, 7] } = {}) {
         : new T.MeshBasicMaterial({ map, vertexColors: true, side: T.DoubleSide, alphaTest: 0.4 })
       if (f.floor) mat.aoMap = floorShade(f.floor, cubes)
       group.add(new T.Mesh(g, mat))
+    }
+    if (pending) {
+      const waiting = pending
+      pending = null
+      for (const pieces of waiting) hide(pieces, true)
     }
   }
   return {
