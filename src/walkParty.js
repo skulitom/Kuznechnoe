@@ -1220,6 +1220,7 @@ export function walkParty(game) {
             const use = (text, pose, slot, tell) => game.onHome?.('snow ' + text, pose, slot, tell)
             if (answer('home snow ', data.slice(10), allowed, use)) link.played--
           } else if (allowed && game.onHome?.(data.slice(5), JSON.parse(link.pose), number(link.id))) link.played--
+          else if (data.startsWith('home bikes ')) link.sendBikes = true
           else if (data === 'home tape unfit') conn.send('home tape no')
           else if (/^home tape (?:fit|quick|swap) \d{1,2}$/.test(data)) conn.send('home tape no ' + data.slice(10))
           return
@@ -1923,6 +1924,13 @@ export function walkParty(game) {
         }
         if (loading || link.loading || !host && !link.ready) continue
         if (host) sendSky(r, link)
+        // A guest gets off before hearing back. After a refused handover
+        // or a burst of parking requests, send just the latest positions.
+        if (host && link.sendBikes) {
+          link.sendBikes = false
+          const bikes = game.homeNow?.().find(row => row.startsWith('bikes '))
+          if (bikes) conn.send('home ' + bikes)
+        }
         if (host && game.tvTime && (link.sendTV.size || now >= link.nextSync)) {
           for (const [channel, set] of Object.entries(channels)) {
             const elapsed = game.tvTime(set)

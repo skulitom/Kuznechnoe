@@ -969,6 +969,40 @@ test('a host tells everybody about the power, and whoever joins in the dark', t 
   assert.deepEqual(back.out.filter(m => m.startsWith('dark')), ['dark 0 0'])
 })
 
+test('a burst of refused bicycle actions gets one fresh host row once the link clears', t => {
+  t.mock.timers.enable({ apis: ['setInterval', 'Date'], now: 1000 })
+  const peer = new EventEmitter(), c = connection()
+  peer.destroy = () => peer.emit('close')
+  let pass, accepted = 0, row = '[]'
+  const host = walkParty({
+    makePeer: () => peer, sample: () => position(pose, player), receive() {},
+    changed: (_, ticket) => { pass = ticket },
+    onHome: text => text === 'bikes 2' && ++accepted,
+    homeNow: () => ['water off', 'bikes ' + row],
+  })
+  t.after(() => host.leave())
+  host.start()
+  peer.emit('open')
+  peer.emit('connection', c)
+  c.emit('data', 'join ' + invitation(pass).key)
+  c.emit('data', JSON.stringify(position(pose, player)))
+  c.out.length = 0
+  c.dataChannel = { bufferedAmount: 5000 }
+  for (let i = 0; i < 40; i++) c.emit('data', 'home bikes 2')
+  assert.equal(accepted, 8)
+  t.mock.timers.tick(160)
+  assert.deepEqual(c.out, [])
+  row = '[[2,16,17,0]]'
+  c.dataChannel.bufferedAmount = 0
+  t.mock.timers.tick(320)
+  assert.deepEqual(c.out.filter(m => m.startsWith('home ')), ['home bikes ' + row])
+  c.emit('data', 'home bikes 2')
+  assert.equal(accepted, 9)
+  c.emit('data', 'home bikes take')
+  t.mock.timers.tick(160)
+  assert.equal(c.out.filter(m => m === 'home bikes ' + row).length, 2)
+})
+
 test('taking and parking a bicycle keep their riding pose on a backed-up connection', t => {
   t.mock.timers.enable({ apis: ['setInterval'] })
   const peer = new EventEmitter(), c = connection()
