@@ -13,6 +13,11 @@ def exercise(p):
         p.keyboard.press(number)
         until(p, f"s.phone.heldId === '{item}'")
 
+    def cancel(pointer='mouse'):
+        p.evaluate("""pointer => document.querySelector('#world').dispatchEvent(
+          new PointerEvent('pointercancel', {bubbles:true, pointerId:pointer === 'mouse' ? 1 : 7, pointerType:pointer})
+        )""", pointer)
+
     until(p, "s.mode === 'walk' && s.phone.shortcuts[0] === 'udochka'")
     p.mouse.click(560, 348)
     p.wait_for_function("document.pointerLockElement?.id === 'world'")
@@ -20,6 +25,17 @@ def exercise(p):
     # Releasing a different button must not spend a ball. The opposite
     # chord (left while aiming with right) deliberately cancels the throw.
     hold('2', 'myach')
+    # The browser may interrupt the gesture without a mouseup. Even if a
+    # release follows it later, the ball must stay in the bag.
+    for button in ('left', 'right'):
+        p.mouse.down(button=button)
+        until(p, 's.toss.charging')
+        cancel('touch')
+        assert state(p)['toss']['charging']
+        cancel()
+        assert not state(p)['toss']['charging']
+        p.mouse.up(button=button)
+        assert state(p)['toss']['thrown'] == 0
     p.mouse.down()
     until(p, 's.toss.charging')
     p.mouse.click(560, 348, button='right')
@@ -41,11 +57,19 @@ def exercise(p):
     # the trigger is down. Only the trigger can cast or end the meal.
     pad(7, True)
     until(p, 's.food.holding')
+    cancel()
+    assert state(p)['food']['holding']
     p.evaluate("window.dispatchEvent(new MouseEvent('mouseup', {button: 0}))")
     assert state(p)['food']['holding']
     pad(7, False)
     assert not state(p)['food']['holding']
     hold('1', 'udochka')
+    p.mouse.down()
+    until(p, "s.fishing.stage === 'swing'")
+    cancel()
+    assert state(p)['fishing']['stage'] == 'ready'
+    p.mouse.up()
+    assert state(p)['fishing']['casts'] == 0
     pad(7, True)
     until(p, "s.fishing.stage === 'swing'")
     p.mouse.click(560, 348)

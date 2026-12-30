@@ -5205,8 +5205,16 @@ function navigate(groundStep, preview) {
     } else if (e.button === 0 && tosses.charging && tosses.button !== 'left') tosses.cancel()
   }
   window.addEventListener('mouseup', (e) => {
+    // The primary pointer can have changed to touch since mousedown.
     if (e.button === 2) throwIt('right')
-    else if (e.button === 0 && finePointer()) endPress('left')
+    else if (e.button === 0) endPress('left')
+  }, true)
+  // An interrupted mouse gesture may have no mouseup at all. Discard
+  // either chord without casting or throwing, leaving other controls alone.
+  window.addEventListener('pointercancel', e => {
+    if (e.pointerType !== 'mouse') return
+    cancelPress('left')
+    cancelPress('right')
   }, true)
   // The right button draws or moves the view, and may be let go over a label or a button.
   window.addEventListener('contextmenu', e => {
