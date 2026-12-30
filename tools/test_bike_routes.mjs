@@ -2,6 +2,8 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { creekFloor, reach, span } from '../src/creekPlan.js'
 import { cyclePlay } from '../src/cycling.js'
+import { wheelFooting } from '../src/cycleWalk.js'
+import { passOn, position } from '../src/walkParty.js'
 import { bankStairs, footStairs, localFloor, stairways, wing } from '../src/novostroyekPlan.js'
 import { approaches } from '../src/okunovka.js'
 import { sampler } from '../src/paving.js'
@@ -59,6 +61,30 @@ test('push, park on the deck, pick up and ride again on the far bank of both foo
 test('an off-centre bike can continue with the walker on the clear side of the frame', () => {
   crossing(marsh(-1.5, -.28), marsh(bridge.length + 1.5, -.28), true)
   crossing(wing.point(footStairs.top + .16, bankStairs.v), wing.point(bankStairs.top - 1, bankStairs.v), true)
+})
+
+test('the host can park a guest’s bike when rounding puts one wheel just inside the bridge rail', () => {
+  // End of a left turn on the creek bridge. Both the centre and the angle
+  // lose precision in the guest's position message.
+  const x = 340.23697, z = 10.38139, yaw = -.5166
+  const s = { mode: 'walk', season: 1, stairStep: 0, x, z, yaw, pitch: .5, crouch: 0 }
+  const player = walker(town, s, true, floor, H, handrails)
+  const host = cyclePlay({ s: {}, player })
+  let pose
+  const guest = cyclePlay({ s, player, guest: () => true, ask: () => {
+    pose = JSON.parse(passOn(JSON.stringify(position(s, player))))
+  } })
+  guest.visible[0] = true
+  assert.ok(guest.match(JSON.stringify([[0, x, z, yaw]])))
+  assert.ok(guest.mount(0, true))
+  assert.ok(guest.park())
+  assert.ok(!wheelFooting(player.bike, { ...pose, yaw: pose.seatYaw }))
+  assert.ok(host.requested('0', pose))
+  const parked = host.left(0)
+  assert.ok(wheelFooting(player.bike, parked))
+  assert.ok(Math.hypot(parked.x - x, parked.z - z) < .002)
+  assert.ok(!host.requested('0', { ...pose, z: pose.z - .01 }))
+  assert.equal(host.left(0), parked)
 })
 
 test('pedalling into a flight of steps switches to pushing and a bike parked on a tread can continue', () => {

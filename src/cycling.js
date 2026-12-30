@@ -287,12 +287,28 @@ export function cyclePlay({ s, player, friends = () => [], slot = () => 0, indoo
     const id = readCycle(pose?.cycle)?.id
     if (id == null || s.seat?.cycle?.id === id) return false
     const { x, z, seatYaw: yaw } = pose
-    if (text === 'take') {
-      if (id !== roadsterId || left.has(id) || !onRidePath(x, z)) return false
-    } else if (text !== String(id) || id === roadsterId && !left.has(id) && !onRidePath(x, z)) return false
+    const handover = id === roadsterId && !left.has(id)
+    if (text === 'take' ? !handover : text !== String(id)) return false
     if (![x, z, yaw].every(Number.isFinite) || abs(yaw) > 3.142) return false
-    if (!openGround(x, z) || !wheelFooting(path, { x, z, yaw })) return false
-    left.set(id, parkedAt({ id, x, z, yaw }))
+    const allowed = (x, z) => openGround(x, z) && (!handover || onRidePath(x, z))
+    if (!allowed(x, z)) return false
+    const spot = { id, x, z, yaw }
+    // The pose rounds the centre to millimetres and the angle to
+    // milliradians. Together they can put a tyre just under 1 mm into a
+    // rail. Only accept a correction if both wheels still have footing.
+    if (!wheelFooting(path, spot)) {
+      let clear = false
+      for (let i = 0; i < 16; i++) {
+        const angle = i * Math.PI / 8
+        spot.x = x + .001 * cos(angle)
+        spot.z = z + .001 * sin(angle)
+        if (!allowed(spot.x, spot.z) || !wheelFooting(path, spot)) continue
+        clear = true
+        break
+      }
+      if (!clear) return false
+    }
+    left.set(id, parkedAt(spot))
     send(row())
     return true
   }
