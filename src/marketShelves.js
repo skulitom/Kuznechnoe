@@ -15,9 +15,8 @@ export const sizes = {
 }
 
 function shelfShapes() {
-  const bag = packet()
   return {
-    carton: wrappedBox(), box: wrappedBox(), pouch: bag.clone(), bag, hook: bag.clone(),
+    carton: wrappedBox(), box: wrappedBox(), bag: packet(),
     jar: turned([[.75, .506, .4], [.13, .506, 1]]),
     preserve: turned(jar), cap: lid(12, true),
     can: turned([[1, 0.44], [0.952, 0.44], [0.9, 0.5], [0.09, 0.5], [0.02, 0.43], [0, 0.43]], 12),
@@ -39,7 +38,10 @@ export function groceryShelves(parent, surface, parts) {
   let seed = 474
   const noise = () => (seed = seed * 16807 % 2147483647) / 2147483647
   function add(shape, key, x, y, d, angle, scale, gain, tint = 0xffffff) {
-    return packs.add(shape, { x, y, d, angle, scale, tint, gain, gloss: shine[shape] ?? 0.078, uv: slots.get(key).wrap })
+    // All three packets have the same seams. Size, gloss and print
+    // belong to each instance, so they can share one draw.
+    const batch = shape === 'pouch' || shape === 'hook' ? 'bag' : shape
+    return packs.add(batch, { x, y, d, angle, scale, tint, gain, gloss: shine[shape] ?? 0.078, uv: slots.get(key).wrap })
   }
 
   // Shop coordinates use depth into the shop. u runs along the shelf from

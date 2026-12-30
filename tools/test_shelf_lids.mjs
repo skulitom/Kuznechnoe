@@ -4,7 +4,7 @@ import * as T from 'three'
 import { classicPrint } from '../src/classicPrint.js'
 import { classicStock } from '../src/classicShelves.js'
 import { groceryPrint } from '../src/marketPrint.js'
-import { groceryShelves } from '../src/marketShelves.js'
+import { groceryShelves, sizes } from '../src/marketShelves.js'
 import { batch } from '../src/shopBatch.js'
 import { stall } from '../src/wares.js'
 
@@ -52,6 +52,30 @@ test('each tub and tin stays sealed when the one above it sells', () => {
     upper.take(true)
     assert.deepEqual(visible(), remaining)
     upper.take(false)
+    assert.deepEqual(m.array, before)
+  }
+})
+
+test('hooked snacks, biscuit pouches and crisp bags share a draw but sell independently', () => {
+  const room = new T.Group(), parts = batch(room), shelves = groceryShelves(room, surface, parts)
+  for (const [i, type] of ['beer', 'sweet', 'snack'].entries()) shelves.fill(type, i * 4, .48, 0, -1, 2.6, .45)
+  shelves.finish()
+  parts.finish()
+  const packets = room.getObjectByName('Пятёрочка · bag')
+  const m = packets.instanceMatrix, before = m.array.slice()
+  const indices = Array.from({ length: packets.count }, (_, i) => i)
+  for (const shape of ['hook', 'pouch', 'bag']) {
+    const [w, h] = sizes[shape]
+    const item = stall(room).goods.find(g => g.id && g.w === w / 2 && g.h === h / 2)
+    assert.ok(item, shape)
+    item.take(true)
+    const gone = indices.filter(i => !m.getComponent(i, 5))
+    assert.equal(gone.length, 1, shape)
+    const start = gone[0] * 16
+    close(before[start + 12], item.x)
+    close(before[start + 13], item.y - item.h)
+    close(before[start + 14], item.z)
+    item.take(false)
     assert.deepEqual(m.array, before)
   }
 })
