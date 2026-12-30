@@ -642,7 +642,6 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       (!allowWater && waterAt(a, b) ? 'water' : open(a, b) ? undefined : 'wall')
     const hit = blocked(x, z)
     if (!hit) return { x, z }
-    if (hit === 'edge') return { error: 'Choose a spot inside the outlined area' }
     const around = (r, room) => {
       for (let i = 0; i < 32; i++) {
         const a = (i * Math.PI) / 16,
@@ -654,6 +653,14 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     // A moved chair or an old save can put someone inside the furniture.
     // Look for a small step in this room before searching across walls.
     const room = hasStairs && step === flatStep && flatRoom(x, z)
+    // Older links can round up to 6.2 cm past a lane or into a wall.
+    // A full metre in the first clear direction can exit a shop.
+    for (const r of [.03, .065]) {
+      if (r > max) break
+      const at = around(r, room)
+      if (at) return at
+    }
+    if (hit === 'edge') return { error: 'Choose a spot inside the outlined area' }
     if (room) for (let i = 1; i <= 30 && i / 10 <= max; i++) {
       const at = around(i / 10, room)
       if (at) return at

@@ -360,6 +360,16 @@ test('sharing a view against a shop wall keeps the visitor on the same side of i
   }
 })
 
+test('an old six-decimal walk link just inside a wall lands a few centimetres away in the shop', () => {
+  const player = walker(town, { ...standingOpen }, true, steps, H)
+  const { x, z } = readWalkLink('#walk=61.115840,29.864753,0,0.00,60.00')
+  assert.ok(player.start(x, z, 0).error)
+  const at = player.start(x, z, 25, false, true)
+  assert.ok(milka.inside(at.x, at.z))
+  assert.ok(at.offset < .1)
+  assert.ok(!player.start(at.x, at.z, 0).error)
+})
+
 test('both shops in house 7 stand on its own level, clear of the soil', () => {
   const [, ring] = town.buildings.find(([id]) => id === apteka.id), { entrances } = town.architecture[apteka.id]
   assert.equal(apteka.id, krasnoe.id)

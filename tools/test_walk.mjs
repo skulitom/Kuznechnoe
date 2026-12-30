@@ -1851,6 +1851,17 @@ test('beach path drops to the water with clear access through all four fence ope
 
 import { yardObstacles, cornerId, lot } from '../src/stationYard.js'
 import { oldHouses, historicBays, panelHouse } from '../src/pionerskaya.js'
+import { readWalkLink } from '../src/walkLink.js'
+
+test('an old link rounded just beyond the walking boundary can step back onto it', () => {
+  const player = walker({ buildings: [], lakes: [] }, {}, true)
+  const { x, z } = readWalkLink('#walk=61.145210,29.899711,0')
+  assert.ok(player.start(x, z, 0).error)
+  const near = player.start(x, z, 25, false, true)
+  assert.ok(near.offset > 0 && near.offset < .07)
+  assert.ok(!player.start(near.x, near.z, 0).error)
+  assert.ok(player.start(x + .1, z, 25, false, true).error)
+})
 
 test('the four historical houses and the garden buildings have walk boundaries', () => {
   const player = walker(town, {}, true)
