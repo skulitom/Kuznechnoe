@@ -101,8 +101,9 @@ export function walkChoices({ button, modal, show, icon, device, shortcut, promp
     shortcut.cancel()
   }
   button.onpointermove = e => {
-    // Touch retains pointer capture even when sliding off the prompt.
-    if (down?.id !== e.pointerId || !down.origin?.more || down.cancelled || e.pointerType === 'mouse') return
+    // Capture can send a click back to the button after even a short
+    // slide off its edge, including when there's only one action.
+    if (down?.id !== e.pointerId || down.cancelled || e.pointerType === 'mouse') return
     const r = button.getBoundingClientRect()
     if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) cancel(e)
   }
@@ -111,17 +112,17 @@ export function walkChoices({ button, modal, show, icon, device, shortcut, promp
   button.onpointerup = e => {
     // A mouse click across the divider goes to the parent. Touch can
     // keep the original target even with a finger now over Hold.
-    if (down?.id === e.pointerId && down.origin?.more && !down.cancelled) {
+    if (down?.id === e.pointerId && !down.cancelled) {
       const end = e.pointerType === 'mouse' ? e.target : document.elementFromPoint(e.clientX, e.clientY)
       if (!button.contains(end)) cancel(e)
-      else if (extra.contains(end)) down.badge = true
+      else if (down.origin?.more && extra.contains(end)) down.badge = true
     }
     shortcut.release(e.pointerId)
   }
   // A touch click is hit-tested again on release. After a hold it could
   // select a row underneath the finger or dismiss the new dialog.
   button.ontouchend = e => {
-    if (e.cancelable && down?.origin?.more && !down.tap) e.preventDefault()
+    if (e.cancelable && (down?.cancelled || down?.origin?.more && !down.tap)) e.preventDefault()
   }
   button.onclick = e => {
     const press = e.detail && down

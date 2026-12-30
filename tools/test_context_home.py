@@ -25,6 +25,24 @@ def choose(p):
     return p.locator('.walkOptions')
 
 
+def slide_off_tap(p):
+    button = p.locator('#shopDoor').filter(has_text='Turn on the tap')
+    button.wait_for()
+    assert not button.locator('small').is_visible()
+    rect = button.bounding_box()
+    x, y = rect['x'] + rect['width'] / 2, rect['y']
+    finger = p.context.new_cdp_session(p)
+    try:
+        # A small drift can still produce a click on the captured button.
+        for event, dy in [('touchStart', 2), ('touchMove', -4)]:
+            finger.send('Input.dispatchTouchEvent', {'type': event, 'touchPoints': [{'x': x, 'y': y + dy}]})
+        finger.send('Input.dispatchTouchEvent', {'type': 'touchEnd', 'touchPoints': []})
+    finally:
+        finger.detach()
+    p.evaluate('advanceTime(100)')
+    assert not state(p)['water']['sink']
+
+
 def hold_touch(p):
     p.locator('#shopDoor > small:visible').wait_for()
     rect = p.locator('#shopDoor > span').bounding_box()
@@ -88,6 +106,8 @@ def exercise(p):
     at(p, approach, sink)
     p.keyboard.press('7')
     until(p, "s.phone.held==='alenka'")
+    if '--touch' in sys.argv:
+        slide_off_tap(p)
     take(p, 'turn on the tap')
     if '--touch' in sys.argv:
         hold_touch(p)
