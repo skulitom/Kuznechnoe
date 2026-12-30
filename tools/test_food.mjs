@@ -183,6 +183,10 @@ test('aiming through a bread ring or a wooden shelf cannot buy a hidden loaf', (
   assert.equal(aim([22.38, 1.1, -8.643], [23.51, .523, -8.869]), 'nareznoy')
   // At this angle the hole in a ring lines up with a different bin.
   assert.notEqual(aim([22.63325, 1.1, -10.71467], [23.66073, .89667, -11.98022]), 'nareznoy')
+  // Aim assistance can reach the exposed edge below when standing, but
+  // the same spot on the floor gives no view of the higher bin from below.
+  assert.equal(aim([23, 1.77, -9.128], [23.51, .549, -9.128]), 'kirpich')
+  assert.equal(aim([23, 1.1, -9.128], [23.51, 2.081, -9.128]), undefined)
 })
 
 test('a crouching shopper buys the visible handful across the sloping sweet trays', () => {

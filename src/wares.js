@@ -92,6 +92,33 @@ function meet(g, e, v) {
 
 const eye = new T.Vector3(), look = new T.Vector3(), inverse = new T.Matrix4()
 const sight = new T.Ray(eye, look)
+// The solid fittings are axis-aligned in the shop's frame. For a ray
+// return the first wall distance, for a segment the fraction travelled.
+function toWall(walls, dx, dy, dz, end = Infinity) {
+  for (const wall of walls) {
+    box.near = 0
+    box.far = end
+    clip(eye.x - wall.x, dx, wall.w)
+    clip(eye.y - wall.y, dy, wall.h)
+    clip(eye.z - wall.z, dz, wall.l)
+    if (box.near <= box.far) end = box.near
+  }
+  return end
+}
+
+// A near miss can graze empty space in a shaped item's box. Check the
+// center and corners before offering it across a shelf or counter.
+function inView(walls, bounds) {
+  if (!bounds || !walls.length) return true
+  const { min: a, max: b } = bounds
+  if (toWall(walls, (a.x + b.x) / 2 - eye.x, (a.y + b.y) / 2 - eye.y, (a.z + b.z) / 2 - eye.z, 1) === 1) return true
+  for (let i = 0; i < 8; i++) {
+    const x = (i & 1 ? a : b).x, y = (i & 2 ? a : b).y, z = (i & 4 ? a : b).z
+    if (toWall(walls, x - eye.x, y - eye.y, z - eye.z, 1) === 1) return true
+  }
+  return false
+}
+
 // The pack in the line of sight, or the closest one beside it.
 export function aimedWare(from, yaw, pitch, slack = .035) {
   let best
@@ -101,11 +128,7 @@ export function aimedWare(from, yaw, pitch, slack = .035) {
     eye.set(from.x, from.y, from.z).applyMatrix4(inverse)
     if (!goods.length || abs(eye.y - 1.6) > 1.2 || hypot(eye.x, eye.z) > 40) continue
     look.set(-sin(yaw) * cos(pitch), -sin(pitch), -cos(yaw) * cos(pitch)).transformDirection(inverse)
-    let end = Infinity, hit, close, closeAt, least = slack
-    for (const wall of walls) {
-      const { near, gap } = meet(wall, eye, look)
-      if (!gap) end = min(end, near)
-    }
+    let end = toWall(walls, look.x, look.y, look.z), hit, close, closeAt, least = slack
     // Both direct hits and near misses have to fall along this segment.
     // Allow for the near-parallel threshold in clip, even with zero slack.
     const pad = max(0, slack) + 2 * parallel * shop.reach
@@ -144,7 +167,7 @@ export function aimedWare(from, yaw, pitch, slack = .035) {
         }
       }
     }
-    const g = hit ?? (close && closeAt < end + .06 ? close : undefined)
+    const g = hit ?? (close && closeAt < end + .06 && inView(walls, close.bounds) ? close : undefined)
     if (g) best = { ware: g, shop }
   }
   return best?.ware.id ? best : undefined
