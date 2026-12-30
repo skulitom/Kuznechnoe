@@ -112,7 +112,7 @@ function boxedGift(w, { kind, title, color }, t, y, v, width, height, depth, fla
 }
 // Everything laid by `lay` can be taken off its shelf, from the side it faces.
 // The size is given along the shelf, up, and out into the room.
-const sell = (kit, w, id, t, y, v, size, lay) => offered(kit, id, w.at(t, y, v), size, lay, { angle: faces(w) })
+const sell = (kit, w, id, t, y, v, size, lay, options) => offered(kit, id, w.at(t, y, v), size, lay, { angle: faces(w), ...options })
 
 // Display scale and the space allotted to each toy on this set of shelves.
 const toysOnWall = {
@@ -393,7 +393,7 @@ function counterTop(kit) {
     sell(kit, w, 'ledenets', x, y - 0.045, v, [0.045, 0.07, 0.045], () => {
       w.rod(2.78 + r * Math.sin(a), 1.06, 0.4 + r * Math.cos(a), 0.0025, 0.12, 0xf6f2e6, 0.2 * Math.cos(a), -0.2 * Math.sin(a))
       w.ball(x, y, v, 0.0175, 0.0175, 0.0175, cycle([0xe0457f, 0xf0c23a, 0x4f9a63, 0xe58b3a, 0xd8443c], i))
-    })
+    }, { loose: true })
   }
   // Soap bubbles, for the walk home.
   w.box(3.0, 0.932, 0.38, 0.17, 0.018, 0.14, 0xb98f62)

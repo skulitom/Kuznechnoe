@@ -168,7 +168,7 @@ function sweetsCounter(kit) {
       produce(u - 0.011, y + 0.031, v, 0.0085, 0.012, 0.005, tone)
       for (const [p, q, r] of [[0.017, 0.028, 0.55], [0.022, 0.02, 1.0]]) produce(u + p, y + q, v, 0.006, 0.014, 0.0045, tone, 0, -r)
       produce(u - 0.012, y + 0.043, v, 0.006, 0.0035, 0.004, tone)
-    }, { open: true })
+    }, { open: true, loose: true })
   }
   print('petushok', u0 + 0.02, top + 0.022, v0 - 0.0815, 0.15, 0.05)
   // Boxes tied up as presents on the corner.

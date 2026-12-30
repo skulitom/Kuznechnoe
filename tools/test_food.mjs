@@ -111,6 +111,12 @@ const shops = {
 }
 const world = (shop, g) => new T.Vector3(g.x, g.y, g.z).applyMatrix4(shop.parent.matrixWorld)
 
+function aimAt(shop, from, to) {
+  const eye = world(shop, new T.Vector3(...from)), at = world(shop, new T.Vector3(...to))
+  const dx = eye.x - at.x, dz = eye.z - at.z
+  return aimedWare(eye, Math.atan2(dx, dz), Math.atan2(eye.y - at.y, Math.hypot(dx, dz)))?.ware
+}
+
 for (const [name, counter, count] of [['grocer', bonnet, 5], ['volcano', volcanoCounter, 4]]) {
   test(`the ${name} counter leaves the top of each pastry stack clear`, () => {
     const { scene, stalls: [shop] } = shops[name]
@@ -188,11 +194,7 @@ test('the supermarket bread rack shows every loaf and ring in front of the wood'
 
 test('aiming through a bread ring or a wooden shelf cannot buy a hidden loaf', () => {
   const [shop] = shops.market.stalls
-  const aim = (from, to) => {
-    const eye = world(shop, new T.Vector3(...from)), at = world(shop, new T.Vector3(...to))
-    const dx = eye.x - at.x, dz = eye.z - at.z
-    return aimedWare(eye, Math.atan2(dx, dz), Math.atan2(eye.y - at.y, Math.hypot(dx, dz)))?.ware.id
-  }
+  const aim = (from, to) => aimAt(shop, from, to)?.id
   // The first bin is visible when crouched. Standing, the next shelf
   // cuts across the same loaf. A slanting view clips the side divider.
   const loaf = [23.51, .549, -8.923]
@@ -208,13 +210,24 @@ test('aiming through a bread ring or a wooden shelf cannot buy a hidden loaf', (
   assert.equal(aim([23, 1.1, -9.128], [23.51, 2.081, -9.128]), undefined)
 })
 
+test('aiming between sugar roosters reaches the vitamin pack behind them', () => {
+  const [shop] = shops.sweetShop.stalls
+  const pack = aimAt(shop, [7.34793, 1.1, -5.05873], [6.30401, 1.14834, -5.94937])
+  assert.equal(pack?.id, 'askorbinka')
+})
+
+test('the lollipop sticks at Umka select their own sweet and leave gaps to the bubbles', () => {
+  const [shop] = shops.umka.stalls
+  const bottle = aimAt(shop, [3.97225, 1.77, -4.37035], [5.89374, 1.00614, -4.98296])
+  assert.equal(bottle?.id, 'puzyri')
+  const stick = aimAt(shop, [4.23706, 1.77, -4.28869], [5.69648, 1.09025, -4.98033])
+  assert.equal(stick?.id, 'ledenets')
+  assert.ok(Math.abs(stick.x - 5.71904) < .001)
+})
+
 test('a crouching shopper buys the visible handful across the sloping sweet trays', () => {
   const [shop] = shops.sweetShop.stalls
-  const aim = (x, z, u, y, v) => {
-    const eye = world(shop, { x, y: 1.1, z }), at = world(shop, { x: u, y, z: v })
-    const dx = eye.x - at.x, dz = eye.z - at.z
-    return aimedWare(eye, Math.atan2(dx, dz), Math.atan2(eye.y - at.y, Math.hypot(dx, dz)))?.ware
-  }
+  const aim = (x, z, u, y, v) => aimAt(shop, [x, 1.1, z], [u, y, v])
   // Below the front lip, through a gap in the next pile, then across two
   // handfuls of the same gingerbread. Only the back one is under the pointer.
   assert.equal(aim(3.15527, -4.12493, 3.61813, .89665, -3.63201)?.id, 'pastila')
