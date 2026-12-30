@@ -178,7 +178,8 @@ export function unreadShift(stage, bag) {
   if (stage === 'rim' && bag.hasPaper?.('workOrder')) return 'workOrder'
   if (stage === 'printer' && bag.hasPaper?.('waybill')) return 'waybill'
   const id = stage === 'meter' ? 'rubbing' : stage === 'printer' ? 'meterStrip' : null
-  if (id && bag.hasPaper?.(id) && !bag.paperSeen(id)) return id
+  // Losing the strip cannot teach the phone what was stamped on it.
+  if (id && (bag.hasPaper?.(id) || bag.crumpled?.(id)) && !bag.paperSeen(id)) return id
 }
 
 const unreadPapers = {

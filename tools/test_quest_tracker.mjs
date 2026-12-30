@@ -10,6 +10,7 @@ import { english, toggleLanguage } from '../src/language.js'
 import { mapperId } from '../src/mapperPlan.js'
 import { readPaper } from '../src/paperReading.js'
 import { pocket } from '../src/pocket.js'
+import { shiftRecord } from '../src/quarryShift.js'
 import { clues, dayContext, dayPlan, knowsWorkshop, morningCups, mountQuest, questBits, questMask, questRows } from '../src/questTracker.js'
 import { hookId, wireId } from '../src/strandTools.js'
 
@@ -562,6 +563,27 @@ test('coming back to the lids with a signature follows the pass even on a live l
   assert.equal(walkList()[0], 'Try express delivery')
   assert.ok(bag.focusOn(''))
   assert.equal(walkList()[0], 'Check the transfer')
+})
+
+test('throwing away an unread quarry strip does not show the next destination', t => {
+  const bag = walk(t, { issued: true, neural: true, delivered: true, signed: ['school'], stamped: ['school'] })
+  const bits = 1 | 512 | 1024 | clues.receipt | clues.copy | clues.dispatch | clues.left | clues.right | clues.developed | clues.weighed
+  const s = { x: 573, z: -1481, watch: { day: 4 }, discoveries: bits }
+  const lead = () => dayPlan(bits, s, bag, Infinity).find(row => row.task === 'quarry')
+  for (const [stage, id] of [[1, 'rubbing'], [2, 'meterStrip']]) {
+    assert.ok(bag.fileWeighing(stage))
+    const before = lead()
+    assert.equal(before.paper, id)
+    assert.ok(bag.crumple(id))
+    assert.deepEqual(lead(), before)
+    assert.equal(shiftRecord(s, bag), '')
+    assert.ok(bag.unfold(id) && readPaper(id, bag, 4))
+    const after = lead()
+    assert.notDeepEqual(after, before)
+    assert.ok(bag.crumple(id))
+    assert.deepEqual(lead(), after)
+    assert.ok(shiftRecord(s, bag))
+  }
 })
 
 test('the scale, the meter and the phones follow the side of the strip I saw', t => {
