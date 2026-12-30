@@ -3,6 +3,17 @@
 export class WalkKeys extends Set {
   fresh = new Map()
 
+  get fast() {
+    return this.has('shift') || this.has('stride') || this.has('stickRun') || this.has('padRun')
+      || this.has('touchSwim') || this.has('padSwim')
+  }
+
+  // On shore both holds end. In the water each control ends only its own.
+  stopSwimming() {
+    this.delete('touchSwim')
+    this.delete('padSwim')
+  }
+
   press(key, time) {
     // Several taps can finish in one slow frame. Keep their combined
     // duration until sample() caps it at one held step.

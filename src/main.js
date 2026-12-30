@@ -1423,7 +1423,7 @@ function syncJump() {
   thumbAction(low, posture)
   low.classList.toggle('held', down)
   syncJump.shown = thumbs()
-  if (!s.swimming) keys.delete('swimFast')
+  if (!s.swimming) keys.stopSwimming()
 }
 function sync() {
   keyboard.sync()
@@ -5654,7 +5654,7 @@ function navigate(groundStep, preview) {
     if ((b === 'left' || b === 'right') && (s.food === deckId || isTape(s.food))) return leafTapes(b === 'left' ? -1 : 1)
     if (b === 'left') return putDown()
     if (b === 'right') return playMusic()
-    if (b === 'a') paddling() ? keys.add('swimFast') : jumpOrStand()
+    if (b === 'a') paddling() ? keys.add('padSwim') : jumpOrStand()
     else if (b === 'b') keys.add('padDuck')
     else if (b === 'x') context.start(b, performance.now())
     else if (b === 'ls') keys.has('padRun') ? keys.delete('padRun') : keys.add('padRun')
@@ -5680,7 +5680,7 @@ function navigate(groundStep, preview) {
   function lift(b) {
     if (b === 'lb' || b === 'rb' || b === 'x') shortcut.release(b)
     if (b === 'rt' || b === 'lt') sketch.lift(b === 'rt' ? 'pen' : 'rubber', !pad.on || pad.switched)
-    if (b === 'a') keys.delete('swimFast')
+    if (b === 'a') keys.delete('padSwim')
     else if (b === 'b') keys.delete('padDuck')
     // A disconnected or replaced pad releases its buttons for cleanup.
     // Only a release on the same controller can throw or cast.
@@ -5755,9 +5755,8 @@ function navigate(groundStep, preview) {
     }
     if (s.mode === 'walk') {
       if ((x || z) && paused()) strolled += dt
-      const fast = keys.has('shift') || keys.has('swimFast') || keys.has('stickRun') || keys.has('padRun') || keys.has('stride')
       const duck = keyboard.ctrlHeld() || keys.has('c') || keys.has('padDuck') || keys.has('touchCrouch')
-      if (walk(dt, x, z, fast, duck)) dirty = true
+      if (walk(dt, x, z, keys.fast, duck)) dirty = true
       return
     }
     if (s.offer === 'hand') helping.cancel()

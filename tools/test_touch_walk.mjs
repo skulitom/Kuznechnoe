@@ -81,7 +81,7 @@ test('losing a pending capture needs no later event to release the thumb', () =>
   jump.down(2)
   hurl.down(3)
   touch.stepped()
-  assert.ok(keys.has('stickRun') && keys.has('touchCrouch') && keys.has('swimFast'))
+  assert.ok(keys.has('stickRun') && keys.has('touchCrouch') && keys.has('touchSwim'))
   // Capture can move away before gotpointercapture. The old control
   // then gets neither lostpointercapture nor the final pointerup.
   stick.releasePointerCapture(0)
@@ -250,9 +250,30 @@ test('entering water clears a crouch, then a tap dives and holding jump swims fa
   touch.stepped()
   assert.ok(keys.has('touchCrouch'))
   jump.down(2)
-  assert.ok(keys.has('swimFast'))
+  assert.ok(keys.fast)
   jump.up(2)
-  assert.ok(!keys.has('swimFast'))
+  assert.ok(!keys.fast)
+})
+
+test('a finger and a controller can take turns keeping up a fast swim', () => {
+  const { jump, keys, s, touch } = controls()
+  s.swimming = true
+  keys.add('padSwim')
+  jump.down(0)
+  jump.lose(0)
+  assert.ok(keys.fast)
+  touch.release(true) // resizing also releases touch controls
+  assert.ok(keys.fast)
+  jump.down(1)
+  keys.delete('padSwim')
+  assert.ok(keys.fast)
+  jump.up(1)
+  assert.ok(!keys.fast)
+
+  jump.down(2)
+  keys.add('padSwim')
+  keys.stopSwimming()
+  assert.ok(!keys.fast)
 })
 
 test('jump stands the walker, waits on a wall, and pulls up while hanging', () => {
@@ -291,7 +312,7 @@ test('leaving releases every captured thumb and delayed releases cannot cancel n
   jump.onlostpointercapture({ pointerId: 3 })
   touch.stepped()
   assert.deepEqual(touch.move, [-1, 0])
-  assert.ok(keys.has('stickRun') && keys.has('touchCrouch') && keys.has('swimFast'))
+  assert.ok(keys.has('stickRun') && keys.has('touchCrouch') && keys.has('touchSwim'))
 })
 
 test('the map preserves a latched crouch but releases an active thumb and movement', () => {

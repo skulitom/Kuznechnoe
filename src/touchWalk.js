@@ -104,11 +104,11 @@ export function touchWalk({ el, modal, keys, s, paddling, grasp, interact, jumpO
     if (swimId != null) return
     swimId = e.pointerId
     jump.setPointerCapture(swimId)
-    keys.add('swimFast')
+    keys.add('touchSwim')
   }
   function stopSwim() {
     swimId = undefined
-    keys.delete('swimFast')
+    keys.delete('touchSwim')
   }
   jump.onpointercancel = jump.onlostpointercapture = e => {
     if (e.pointerId === swimId) stopSwim()
