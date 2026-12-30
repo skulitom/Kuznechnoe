@@ -65,7 +65,7 @@ import { onRink } from './centralPlan.js'
 import { actionPrompt, choose, focusPosition, sameOffer, tappedOffer } from './offers.js'
 import { warePosition } from './wares.js'
 import { adjustField, gamepad, plugged } from './gamepad.js'
-import { WalkKeys } from './walkKeys.js'
+import { WalkKeys, walkControls } from './walkKeys.js'
 import { walkKeyboard } from './walkKeyboard.js'
 import { wristGlance } from './wristGlance.js'
 import './wristGlance.css'
@@ -757,7 +757,7 @@ let route = null,
   stripScroll = 0
 const keys = new WalkKeys()
 const keyboard = walkKeyboard({ s, modal, canvas, keys, tuning, hint })
-const { standStill } = keyboard
+let standStill = keyboard.standStill
 const wrist = wristGlance(el('app'), s, bag)
 
 const slots = () => quickItems(s, bag)
@@ -5551,6 +5551,8 @@ function navigate(groundStep, preview) {
   })
   const poll = gamepad()
   let focused = document.hasFocus(), pad = poll(focused && !document.hidden)
+  const controls = walkControls(keyboard, keys, touch, () => pad)
+  standStill = controls.standStill
   function suspendControls() {
     pad = poll(false)
     releaseControls()
@@ -5716,9 +5718,7 @@ function navigate(groundStep, preview) {
     if (gestures.active) gestures.checkCapture()
     readPad(dt)
     if (route || modal.open) return
-    const { x: across, z: along, turn } = keys.sample(dt)
-    const x = across + touch.move[0] + pad.move[0]
-    const z = along + touch.move[1] + pad.move[1]
+    const { x, z, turn } = controls.sample(dt)
     const speed = dt * (keys.has('shift') ? 3 : 1) * (s.mode === 'map' ? 405 : s.r * 0.56)
     if (turn && s.mode !== 'map') {
       s.yaw += turn * dt

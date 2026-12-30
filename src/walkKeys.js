@@ -51,3 +51,23 @@ export class WalkKeys extends Set {
     return { x, z, turn }
   }
 }
+
+export function walkControls(keyboard, keys, touch, currentPad) {
+  let held
+  function standStill() {
+    keyboard.standStill()
+    touch.stopMoving()
+    keys.delete('padRun')
+    const pad = currentPad()
+    held = pad.move[0] || pad.move[1] ? pad : null
+  }
+  function sample(dt) {
+    const motion = keys.sample(dt), pad = currentPad()
+    // Ignore only the old tilt. Other controls can still start a step.
+    if (held && ((!pad.move[0] && !pad.move[1]) || (pad.switched && pad !== held))) held = null
+    motion.x += touch.move[0] + (held ? 0 : pad.move[0])
+    motion.z += touch.move[1] + (held ? 0 : pad.move[1])
+    return motion
+  }
+  return { standStill, sample }
+}

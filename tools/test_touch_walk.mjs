@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { touchWalk } from '../src/touchWalk.js'
-import { WalkKeys } from '../src/walkKeys.js'
+import { WalkKeys, walkControls } from '../src/walkKeys.js'
+import { walkKeyboard } from '../src/walkKeyboard.js'
 import { element } from './pageParts.mjs'
 
 function button() {
@@ -109,6 +110,42 @@ test('an interrupted tap cannot latch crouch or throw even if it ends on the but
   hurl.onpointerup({ pointerId: 1 })
   touch.stepped()
   assert.deepEqual(actions, ['aim', 'cancel'])
+})
+
+test('sitting stops held sticks and keys independently until each starts a new step', () => {
+  const { stick, touch, keys, modal, s } = controls()
+  const keyboard = walkKeyboard({ keys, modal, s, browser: {} })
+  let pad = { move: [0, -1] }
+  const input = walkControls(keyboard, keys, touch, () => pad)
+  const step = (x, z) => assert.deepEqual(input.sample(.05), { x, z, turn: 0 })
+  stick.down(0)
+  stick.drag(0, 0, -70)
+  keys.add('padRun')
+  keys.press('d', 0)
+  input.standStill()
+  assert.ok(!keys.has('padRun') && !keys.has('stickRun'))
+  stick.drag(0, 0, -64)
+  step(0, 0)
+  keys.press('a', 10)
+  step(-1, 0)
+  keys.release('a', 80)
+  stick.drag(0, 0, 0)
+  stick.drag(0, 19.5, 0)
+  step(.5, 0)
+  input.standStill()
+  stick.up(0)
+  stick.down(1)
+  stick.drag(1, -19.5, 0)
+  step(-.5, 0)
+  stick.up(1)
+  pad.move = [0, 0]
+  step(0, 0)
+  pad.move = [0, .8]
+  step(0, .8)
+  input.standStill()
+  step(0, 0)
+  pad = { switched: true, move: [.25, 0] }
+  step(.25, 0)
 })
 
 test('only the steering thumb moves the stick, and the rim holds a run until it comes back inside', () => {

@@ -5,13 +5,15 @@ import { touchStick } from './touch.js'
 export function touchWalk({ el, modal, keys, s, paddling, grasp, interact, jumpOrStand, windUp, throwIt, cancelThrow }) {
   const stick = el('joystick'), duck = el('duck'), jump = el('jump'), hurl = el('throw')
   const move = [0, 0]
-  let stickId, stickBounds, nearest, duckId, swimId, throwId
+  let stickId, stickBounds, nearest, waiting, duckId, swimId, throwId
   let stay = false, tapped, swam = false
 
   function steer(e) {
     const b = stickBounds, rim = b.width / 2
     const { move: [x, y], runs, reach } = touchStick(e.clientX - b.x - rim, e.clientY - b.y - b.height / 2, rim, keys.has('stickRun'), nearest)
     nearest = Math.min(nearest, reach)
+    if (waiting && (x || y)) return
+    waiting = false
     move[0] = x
     move[1] = y
     keys[runs ? 'add' : 'delete']('stickRun')
@@ -20,13 +22,19 @@ export function touchWalk({ el, modal, keys, s, paddling, grasp, interact, jumpO
     const out = rim * (runs ? .86 : .6)
     stick.firstChild.style.transform = 'translate(' + move[0] * out + 'px,' + move[1] * out + 'px)'
   }
-  function centre() {
-    stickId = undefined
+  function stopMoving() {
+    // Keep capture so the same thumb can come back to centre and move again.
+    if (move[0] || move[1]) waiting = true
     move[0] = move[1] = 0
     keys.delete('stickRun')
     stick.classList.remove('run')
     stick.classList.remove('moving')
     stick.firstChild.style.transform = ''
+  }
+  function centre() {
+    stopMoving()
+    stickId = undefined
+    waiting = false
   }
   stick.onpointerdown = e => {
     if (stickId != null || modal.open || e.button > 0) return
@@ -155,5 +163,5 @@ export function touchWalk({ el, modal, keys, s, paddling, grasp, interact, jumpO
     duckId = undefined
     stopSwim()
   }
-  return { move, release, stepped }
+  return { move, release, stepped, stopMoving }
 }
