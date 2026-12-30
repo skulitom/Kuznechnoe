@@ -3,10 +3,9 @@ import * as T from 'three'
 // An offer keeps its slots even when the batch is sorted for drawing.
 // Raycast those instances alone using the same matrices as the display.
 const cast = new T.Raycaster(), hits = [], probes = new WeakMap()
-export function hitInstances(meshes, slots, eye, look, only) {
+export function hitInstances(meshes, slots, eye, look) {
   cast.set(eye, look)
   for (const [key, index] of slots) {
-    if (only !== undefined && key !== only) continue
     const mesh = meshes.get(key)
     if (!mesh) continue
     let probe = probes.get(mesh)

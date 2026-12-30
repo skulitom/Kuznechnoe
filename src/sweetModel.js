@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
 import { block, merge, oval, part, round, solid } from './foodParts.js'
 import { late } from './liquid.js'
 
@@ -298,7 +299,7 @@ function fruitIce([w, h]) {
 }
 
 const stick = (length, y) => part(new T.CylinderGeometry(.0021, .0021, length, 9).translate(0, y, 0), 0xf3e9d1)
-function rooster() {
+function roosterCast(shelf = false) {
   // A shallow double-sided sugar mould, in millimetres.
   const shape = new T.Shape()
   shape.moveTo(-23.8, 44)
@@ -321,18 +322,27 @@ function rooster() {
   shape.lineTo(-13, 39)
   shape.quadraticCurveTo(-20, 31, -18, 42)
   shape.closePath()
-  const cast = new T.ExtrudeGeometry(shape, { depth: 3.5, bevelSegments: 2, bevelSize: 1.1, bevelThickness: 1.3, curveSegments: 5 })
+  const cast = new T.ExtrudeGeometry(shape, { depth: 3.5, bevelSegments: shelf ? 1 : 2, bevelSize: 1.1, bevelThickness: 1.3, curveSegments: shelf ? 2 : 5 })
   cast.scale(.001, .001, .001).translate(0, 0, -.00175)
   const parts = [stick(.072, -.026), part(cast, (x, y, z) => mix(0x9d2108, 0xec5718, abs(z) * 269))]
   for (const side of [-1, 1]) {
-    const drop = (x, y, a, b, r, shade) => parts.push(oval(x, y, side * .003, a, b, .0016, shade, [0, 0, r], .38))
+    const drop = (x, y, a, b, r, shade) => parts.push(oval(x, y, side * .003, a, b, .0016, shade, [0, 0, r], shelf ? .18 : .38))
     drop(-.013, .045, .002, .002, 0, 0x891b0c)
     drop(-.006, .033, .0045, .009, .32, 0xe35316)
     for (let i = 0; i < 3; i++) drop(.001 + i * .002, .016 + .0036 * i, .0105, .0027, .27, i === 1 ? 0xe95313 : 0xf47722)
     drop(.016, .034, .0019, .007, .31, 0xf66f1a)
     drop(.022, .029, .002, .0085, -.78, 0xe94910)
   }
-  return { skin: merge(parts), flesh: 0xe95419, material: sugar(), size: [.018, .118, .018] }
+  return merge(parts)
+}
+
+let counterCast
+export function sugarRooster() {
+  return counterCast ??= mergeVertices(roosterCast(true).deleteAttribute('uv'))
+}
+
+function rooster() {
+  return { skin: roosterCast(), flesh: 0xe95419, material: sugar(), size: [.018, .118, .018] }
 }
 
 function lollipop() {

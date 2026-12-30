@@ -81,9 +81,7 @@ export function batch(group, { sides = 10, ball = [9, 7] } = {}) {
   function produce(x, y, d, w, h, l, color, tilt = 0, roll = 0) {
     fruit.push([x, y, -d, w, h, l, color, 0, tilt, roll])
   }
-  // Check one sale without casting through the whole batch. For balloons
-  // only the round body counts. Its string can hang over other goods.
-  const hitFruit = (pieces, eye, look) => hitInstances(meshes, pieces, eye, look, lists.indexOf(fruit))
+  // Check one sale without casting through the whole batch.
   function hitPieces(pieces, eye, look) {
     let near = hitInstances(meshes, pieces, eye, look)
     const prints = printed.get(pieces)
@@ -239,7 +237,7 @@ export function batch(group, { sides = 10, ball = [9, 7] } = {}) {
     }
   }
   return {
-    box, cylinder, produce, shape: shapes.shape, hitFruit, panel, floorPanel, sheet, label, steps, finish: () => atOnce(steps()), mark, since, hide, pickShape,
+    box, cylinder, produce, shape: shapes.shape, panel, floorPanel, sheet, label, steps, finish: () => atOnce(steps()), mark, since, hide, pickShape,
     get boxMesh() { return meshes.get(lists.indexOf(cubes)) },
   }
 }

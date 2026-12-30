@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
 import { block, gloss, merge, oval, part, plain, solid, speckle } from './foodParts.js'
 import { bow, giftShapes } from './giftShapes.js'
 import { presents } from './presents.js'
@@ -12,22 +13,31 @@ const { PI, sin, cos } = Math
 const scarlet = 0xc93126
 const gem = (x, y, z, a, b, d, color, twist = 0, fine = .32) =>
   oval(x, y, z, a, b, d, color, [0, 0, twist], fine)
-const hoop = (x, y, z, r, wire, c) =>
-  part(new T.TorusGeometry(r, wire, 6, 24).rotateX(PI / 2).translate(x, y, z), c)
+const hoop = (x, y, z, r, wire, c, sides = 24) =>
+  part(new T.TorusGeometry(r, wire, 6, sides).rotateX(PI / 2).translate(x, y, z), c)
 const thread = (pts, r, c) =>
   part(new T.TubeGeometry(new T.CatmullRomCurve3(pts.map(p => new T.Vector3(...p))), pts.length * 3, r, 5), c)
 // The tied end sits between thumb and forefinger. The thinner rubber at
 // the crown picks up more skylight. Fold the thick rim back under the knot.
-function balloon({ color }) {
-  const shade = new T.Color(color), light = shade.clone().lerp(new T.Color(0xfffaf0), .19)
+function balloon({ color }, shelf = false) {
+  const shade = new T.Color(color), cream = new T.Color(0xfffaf0), light = shade.clone().lerp(cream, .19)
   const tint = new T.Color()
-  const paint = (_, y) => tint.lerpColors(shade, light, Math.max(0, y - .11) * 4.6)
+  const paint = (x, y, z) => {
+    tint.lerpColors(shade, light, Math.max(0, y - .11) * 4.6)
+    // The unlit shop batch needs the bright reflection of the window
+    // baked into the rubber. In hand the glossy material catches it.
+    if (shelf) {
+      const gleam = Math.max(0, 1 - ((y - .248) / .046) ** 2 - ((x + .05) / .04) ** 2)
+      tint.lerp(cream, (z < 0 ? .64 : .34) * gleam ** 2)
+    }
+    return tint
+  }
   return merge([
     solid([[-.02, .005], [-.017, .013], [-.012, .01], [-.004, .005], [.006, .005],
       [.019, .011], [.035, .036], [.055, .059], [.083, .082], [.114, .102],
       [.146, .116], [.18, .123], [.209, .122], [.237, .115], [.264, .101],
-      [.288, .079], [.305, .052], [.314, .025], [.316, 0]], paint, 28),
-    hoop(0, -.017, 0, .012, .002, color),
+      [.288, .079], [.305, .052], [.314, .025], [.316, 0]], paint, shelf ? 20 : 28),
+    hoop(0, -.017, 0, .012, .002, color, shelf ? 12 : 24),
     gem(0, .002, 0, .012, .008, .009, color, .36),
   ])
 }
@@ -60,22 +70,25 @@ function toy(gift) {
   return gift.kind === 'truck' ? model.translate(-.105, 0, .024) : model
 }
 
-function flowers({ color }) {
-  const bits = []
+function flowers({ color }, shelf = false) {
+  const bits = [], fine = shelf ? .18 : .32
+  // Darker within the bud, lighter at the turned edges of the petals.
+  const tint = new T.Color(), rose = new T.Color(color)
+  const petals = shelf ? (_, y) => tint.copy(rose).multiplyScalar(.84 + 14 * y) : color
   for (let i = 0; i < 9; i++) {
     const a = i * 2.4, r = .024 * Math.sqrt(i), x = r * cos(a), z = r * sin(a), y = .185 - r * .55
     bits.push(thread([[x * .26, -.087, z * .26], [x * .15, .014, z * .15], [x, y, z]], .0028, 0x3a763e),
-      oval(0, 0, 0, .014, .034, .005, 0x478f43, [.72, PI / 2 - a, 0], .32)
+      oval(0, 0, 0, .014, .034, .005, 0x478f43, [.72, PI / 2 - a, 0], fine)
         .translate(x * .87, y - .036, z * .87),
-      gem(x, y, z, .016, .023, .016, color))
+      gem(x, y, z, .016, .023, .016, petals, 0, fine))
     for (let p = 0; p < 6; p++) {
       const t = a + p * 2.4, out = .009 + p * .002
-      bits.push(oval(0, 0, 0, .0145, .019, .0056, color, [.26 + p * .075, t, .23], .25)
+      bits.push(oval(0, 0, 0, .0145, .019, .0056, petals, [.26 + p * .075, t, .23], shelf ? .18 : .25)
         .translate(x + out * sin(t), y + .006 - p * .003, z + out * cos(t)))
     }
   }
-  bits.push(solid([[-.003, .017], [.036, .028], [.08, .064], [.105, .082]], 0xe2bd82),
-    hoop(0, .023, 0, .026, .004, scarlet))
+  bits.push(solid([[-.003, .017], [.036, .028], [.08, .064], [.105, .082]], 0xe2bd82, shelf ? 16 : 36),
+    hoop(0, .023, 0, .026, .004, scarlet, shelf ? 16 : 24))
   bow((...args) => bits.push(gem(...args)), 0, .022, .027, scarlet)
   return merge(bits)
 }
@@ -126,6 +139,17 @@ function printed(gift) {
 }
 
 const build = { balloon, flowers }
+const windowStock = new Map()
+// The window has one of each colour. Keep their folded paper, bows and
+// knots, while sharing the vertices that the close-up models split.
+export function floristDisplay(id) {
+  if (!windowStock.has(id)) {
+    const gift = presents[id], geometry = build[gift.kind](gift, true)
+    windowStock.set(id, mergeVertices(geometry.deleteAttribute('uv')))
+  }
+  return windowStock.get(id)
+}
+
 const reach = { balloon: .012, bear: .052, rings: .056, doll: .035, nest: .055, pail: .056, flowers: .019, block: .036 }
 const made = new Map()
 export function presentModel(id) {

@@ -3,7 +3,9 @@ import { wrappers, trayPiece } from './snackPieces.js'
 import { displayCrop } from './shelfProduce.js'
 import * as T from 'three'
 import { abacus, board, iceChests, register, saucer, scales, showcase } from './everestStock.js'
-import { balloons, presents } from './presents.js'
+import { balloons } from './presents.js'
+import { floristDisplay } from './presentModel.js'
+import { sugarRooster } from './sweetModel.js'
 import { geranium, offered } from './grocerStock.js'
 import { bakedDisplay, loafSize } from './loaves.js'
 import { blade, bright, coatedWalls, facing, side as against, spread } from './shopKit.js'
@@ -11,7 +13,7 @@ import { shopkeeper } from './sunStock.js'
 import { boards, breadRack, drinkWall, flowers, freezers, glass as panesAt, height, meatCase, opening, packing, panes, plant, room, sellers, staffDoor, stand, stone, sweetCounter, sweetWall, windowShelf } from './sweetShopPlan.js'
 import { glassFridges } from './volcanoStock.js'
 
-const { PI, sin, cos, floor, sqrt } = Math
+const { PI, sin, cos, floor } = Math
 // Upright faces lose a quarter of their light, so paint starts brighter than
 // it should look.
 const lit = (color, k = 1.28) => new T.Color(color).multiplyScalar(k)
@@ -161,14 +163,11 @@ function sweetsCounter(kit) {
   const u0 = x - 0.86, v0 = front + 0.17
   box(u0 + 0.02, top + 0.02, v0, 0.3, 0.04, 0.16, oak)
   for (let i = 0; i < 10; i++) {
-    const u = u0 - 0.1 + (i % 5) * 0.06, v = v0 + (floor(i / 5) - 0.5) * 0.08, y = top + 0.1, tone = i % 4 === 2 ? 0xe8962a : 0xd8361c
-    offered(kit, 'petushok', [u, top + 0.04, v], [0.055, 0.11, 0.05], () => {
-      cylinder(u, top + 0.065, v, 0.0025, 0.075, 0xe9d3a4)
-      produce(u, y + 0.012, v, 0.02, 0.015, 0.005, tone)
-      produce(u - 0.011, y + 0.031, v, 0.0085, 0.012, 0.005, tone)
-      for (const [p, q, r] of [[0.017, 0.028, 0.55], [0.022, 0.02, 1.0]]) produce(u + p, y + q, v, 0.006, 0.014, 0.0045, tone, 0, -r)
-      produce(u - 0.012, y + 0.043, v, 0.006, 0.0035, 0.004, tone)
-    }, { open: true, loose: true })
+    const u = u0 - .1 + (i % 5) * .06, v = v0 + (floor(i / 5) - .5) * .08
+    cylinder(u, top + .04, v, .0045, .001, 0x694526)
+    const warmth = i % 4 === 2 ? bright(1.3, 1.75, 1.16) : bright(1.08, .94, .92)
+    offered(kit, 'petushok', [u, top + .04, v], [.055, .11, .05], () =>
+      kit.shape(sugarRooster(), u, top + .096, v, .93, .93, .93, warmth, .25 * sin(i * 4)), { open: true })
   }
   print('petushok', u0 + 0.02, top + 0.022, v0 - 0.0815, 0.15, 0.05)
   // Boxes tied up as presents on the corner.
@@ -423,19 +422,13 @@ function iceCream(kit) {
 
 const bouquets = ['flowers-red', 'flowers-pink', 'flowers-white', 'flowers-yellow']
 function bouquet(kit, x, y, d, seed) {
-  const { produce, cylinder } = kit
-  cylinder(x, y + 0.13, d, 0.105, 0.26, [0xdfe5e6, 0x4f8fb0, 0xe0c05a, 0x5fa08a][seed % 4])
-  cylinder(x, y + 0.262, d, 0.098, 0.006, 0x2f4a3a)
-  const id = bouquets[seed], tone = presents[id].color, heart = lit(tone, 0.72)
-  offered(kit, id, [x, y + .264, d], [.344, .32, .312], () => {
-    for (let i = 0; i < 13; i++) {
-      const a = i * 2.4, r = 0.043 * sqrt(i), u = x + r * cos(a), v = d + 0.85 * r * sin(a), h = y + 0.54 - 0.5 * r + 0.03 * sin(i * 5)
-      cylinder((u + x) / 2, (h + y + 0.24) / 2, (v + d) / 2, 0.0045, h - y - 0.22, 0x4f8a3f, 0.5 * (d - v) / 0.3, 0.5 * (x - u) / 0.3)
-      produce(u, h, v, 0.035, 0.03, 0.035, tone)
-      produce(u, h + 0.013, v, 0.02, 0.019, 0.02, heart)
-      if (i % 2) produce(u * 0.6 + x * 0.4, h - 0.12, v * 0.6 + d * 0.4, 0.045, 0.008, 0.022, 0x5a8f46, 0.5 * sin(a), 0.5 * cos(a))
-    }
-  }, { open: true })
+  const { cylinder } = kit, id = bouquets[seed]
+  cylinder(x, y + .13, d, .105, .26, [0xdfe5e6, 0x4f8fb0, 0xe0c05a, 0x5fa08a][seed])
+  cylinder(x, y + .258, d, .109, .012, chrome)
+  cylinder(x, y + .262, d, .098, .006, 0x2f4a3a)
+  // Leave the pot behind and keep the bow just above the rim, facing the aisle.
+  offered(kit, id, [x, y + .264, d], [.344, .32, .312], () =>
+    kit.shape(floristDisplay(id), x, y + .276, d, 1.45, 1.45, 1.45, bright(1.12), PI + .21 * sin(seed * 4)), { open: true })
 }
 
 // Pots, cut flowers, seeds and balloons in the light by the door.
@@ -471,15 +464,21 @@ function flowerCorner(kit) {
   const knot = [r - 0.42, 0.34, 0.95]
   produce(...knot, 0.06, 0.045, 0.06, 0x8a8782)
   const bunch = [[-0.2, 2.02, 0.05], [0.09, 2.2, -0.1], [0.26, 1.94, 0.08], [-0.07, 1.8, 0.14], [0.02, 2.42, 0.08]]
+  const { mark, since, pickShape, hide, shop } = kit
   for (const [i, id] of Object.keys(balloons).entries()) {
-    const [u, y, v] = bunch[i], { color } = balloons[id]
-    const a = knot[0] + u, b = knot[2] + v, rise = y - 0.17 - knot[1]
-    // The string belongs to its balloon but doesn't obscure the seed packets.
-    offered(kit, id, [a, y - .17, b], [.25, .34, .25], () => {
-      produce(a, y, b, .125, .15, .125, color)
-      produce(a, y - .155, b, .016, .014, .016, color)
-      cylinder(knot[0] + u / 2, knot[1] + rise / 2, knot[2] + v / 2, .0022, Math.hypot(rise, u, v), 0xf2efe6, -v / rise, -u / rise)
-    }, { open: true, pick: kit.hitFruit })
+    const [u, y, v] = bunch[i], a = knot[0] + u, b = knot[2] + v
+    const rise = y - .166 - knot[1], length = Math.hypot(rise, u, v)
+    // Take the string too, but aim only at the rubber and its knot.
+    // This leaves the seed packets behind the strings unobstructed.
+    const start = mark()
+    cylinder(knot[0] + u / 2, knot[1] + rise / 2, knot[2] + v / 2, .0015, length,
+      0xf2efe6, -Math.atan2(v, rise), -Math.asin(u / length))
+    const body = mark()
+    kit.shape(floristDisplay(id), a, y - .149, b)
+    const all = since(start)
+    shop.offer(id, a, y - .17, b, [.25, .34, .25], {
+      open: true, ...pickShape(since(body)), take: gone => hide(all, gone),
+    })
   }
   box(x - 0.2, 2.74, 0.98, 1.66, 0.38, 0.024, 0x2f5a2c)
   for (const s of [-1, 1]) { print('flowers', x - 0.2, 2.74, 0.98 + s * 0.015, 1.6, 0.343, 0, s, bright(1.12)); cylinder(x - 0.2 + s * 0.7, (2.93 + height) / 2, 0.98, 0.005, height - 2.93, chrome) }
