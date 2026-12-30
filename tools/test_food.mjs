@@ -193,6 +193,18 @@ test('the slanted rails at Solnyshko clear the tilted heels of both kinds of bre
   }
 })
 
+test('a shopper can reach a tomato past the curved side of an onion', () => {
+  const [shop] = shops.market.stalls
+  for (const shift of [-.04, 0, .04]) {
+    const tomato = aimAt(shop, [4.471582 + shift, 1.77, -2.396256], [6.099749, .920246, -2.631518])
+    assert.equal(tomato?.id, 'tomato')
+  }
+  // From a crouch the closest box covers the tomato one place along.
+  const beside = aimAt(shop, [4.81047, 1.1, -2.589217], [6.271419, .945989, -2.640809])
+  assert.equal(beside?.id, 'tomato')
+  assert.ok(Math.abs(beside.x - 6.271419) < beside.w)
+})
+
 test('a glancing view of a supermarket carton picks its own flavor, row and cap', () => {
   const [shop] = shops.market.stalls
   const carton = aimAt(shop, [15.230276, 1.77, -6.134003], [14.619434, .842988, -6.320654])

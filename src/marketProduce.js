@@ -101,8 +101,10 @@ export function produceIsland({ x, d, width, depth }, parts, classics, offered, 
           const h = r * (long ? 0.57 : 0.83)
           const size = long ? [4 * r, 2 * h, 2 * h]
             : [2 * r, id === 'onion' ? 2.3 * r : 2 * r, id === 'lemon' ? 2.4 * r : 2 * r]
+          // Aim between rounded sides and stems without hitting the
+          // empty corner of the next fruit's box.
           offered(id, [px, bottom, pd], size,
-            () => piece(parts, id, px, bottom + h, pd, r, skin, tilt, roll), { open: true })
+            () => piece(parts, id, px, bottom + h, pd, r, skin, tilt, roll), { open: true, loose: true })
         }
       // Clip a double-sided card to the outer lip.
       rail(0, 0.884, 0.704, 0.028, 0.097, 0.023, 0x303732)
