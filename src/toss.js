@@ -5,7 +5,7 @@ import { isPart } from './partPlan.js'
 import { fitsFood, food, isDevice, isFood, isRest, left, remainder, single, softPacket } from './foodPlan.js'
 import { balloons, blocks, boxes } from './presents.js'
 import { dialId } from './dialPlan.js'
-import { deckId } from './tapeList.js'
+import { deckId, tapeIds } from './tapeList.js'
 import { handful, isFind, mouthful } from './foragePlan.js'
 import { heldItem } from './pocket.js'
 import { isHat } from './hats.js'
@@ -384,9 +384,12 @@ export function tossPlay({ s, player, bag, rooms, basketball, hold, recycled = (
   }
   // A jacket lies there in its colour, and a helmet remembers its number.
   const loose = id => ({ k: bag.looseWear(id), ...(id === 'helmet' && { r: heldHelmet(s) }) })
+  // While the host decides a swap, keep the outgoing cassette's place
+  // free. Even giving a spare away can need that place on refusal.
+  const ejecting = k => k === tapeIds[s.deck?.tape] && tapeIds.some(id => bag.installing?.has(id))
   // The next one of a kind, in the hand or in the bag.
   function one(k) {
-    if (bag.lastForDeck?.(k)) return
+    if (bag.lastForDeck?.(k) || ejecting(k)) return
     if (k === 'thermos' && bag.thermosReserved) return
     if (isApparel(k)) return bag.packed(k) > 0 ? loose(k) : undefined
     if (isPaper(k)) return bag.hasPaper(k) ? { k } : undefined
@@ -1050,7 +1053,7 @@ export function tossPlay({ s, player, bag, rooms, basketball, hold, recycled = (
     // Only whoever crumpled a sheet knows what it was.
     if (isPaper(k)) return !bag.crumpled(k) && 'hand'
     // One of each on a stick at a time.
-    if ((isSkewer(k) || single(k)) && (bag.portions(k) || bag.incoming?.has(k))) return 'hand'
+    if ((isSkewer(k) || single(k)) && (bag.portions(k) || bag.incoming?.has(k) || ejecting(k))) return 'hand'
     if (story() && isDevice(k) && !bag.neural) return 'unlinked'
     if (!fits(k)) return 'bag'
     if (isFind(k)) return s[k] + n + (bag.incoming?.get(k) ?? 0) > handful[k] && 'hand'

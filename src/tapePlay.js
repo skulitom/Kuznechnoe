@@ -226,6 +226,9 @@ export function tapePlay({ s, player, bag, offBy, touch, pile = () => {}, drops 
   function act(what, more) {
     const id = insertId(what, more)
     if (id && (!owned(id) || installing.has(id))) return
+    // A pickup or a refused gift can still put this cassette in the bag.
+    // Wait for its receipt before ejecting the same one into that place.
+    if (isTape(id) && bag.incoming?.has(tapeIds[deck.tape])) return
     if (!guest()) return perform(what, slot(), more) && what
     if (!ask(writeDeed(what, more))) return
     if (what === 'unfit') releasePart ??= bag.reserve(fitIds[deck.fit])

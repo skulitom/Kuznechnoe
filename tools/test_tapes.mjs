@@ -357,6 +357,49 @@ test('after a slow reply the bag follows the tape and part actually installed', 
   }
 })
 
+test('a pickup or a returning gift must settle before the same tape comes out of the player', () => {
+  for (const slot of [0, 1]) {
+    const { people, run } = walk(2)
+    const { s, bag, play, player, hold, look } = people[slot]
+    const toss = tossPlay({ s, player, bag, hold, drops: () => new Map() })
+    look(handle(home))
+    play.use()
+    run(.1)
+    const item = { k: tapeIds[s.deck.tape], r: 1 }
+    bag.buyFood('tape-waltz')
+    const release = toss.reserve(item)
+    assert.equal(play.change(1), undefined)
+    release()
+    assert.ok(toss.collect(item, true, true))
+    assert.equal(play.change(1), 'quick')
+    run(.1)
+    assert.equal(tapeIds[s.deck.tape], 'tape-waltz')
+    assert.equal(bag.portions(item.k), 1)
+  }
+})
+
+test('while a guest waits for the old cassette, a second transfer cannot claim its place', () => {
+  for (const spare of [false, true]) {
+    const { people: [, guest], run } = walk(2)
+    const { s, bag, play, player, hold, look } = guest
+    const toss = tossPlay({ s, player, bag, hold, drops: () => new Map() })
+    look(handle(home))
+    play.use()
+    run(.1)
+    const item = { k: tapeIds[s.deck.tape], r: 1 }
+    if (spare) bag.buyFood(item.k)
+    bag.buyFood('tape-waltz')
+    assert.equal(play.change(1), 'quick')
+    guest.run(1.6)
+    assert.equal(toss.refuses(item), 'hand')
+    assert.ok(!toss.gift(item.k))
+    assert.ok(!toss.refuses({ k: 'tape-dance', r: 1 }))
+    assert.ok(play.match('no quick 1'))
+    if (spare) assert.ok(toss.gift(item.k))
+    else assert.ok(!toss.refuses(item))
+  }
+})
+
 test('a pending cassette or speaker cannot be given away too, even after the controls unlock', () => {
   for (const id of ['tape-waltz', 'dinamik']) {
     const { people: [, guest], run } = walk(2)
