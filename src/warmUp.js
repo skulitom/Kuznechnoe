@@ -328,20 +328,23 @@ export function queueRoomAtStart(room, queue, { near, mode, small, flat }) {
   if (near && mode === 'walk' && (small || room.make === flat)) room.sent?.()
 }
 
-// At a shop door the first step can demand a whole sheet of goods,
-// even if drawLater has already sent a few strips. Send nearby stock
-// while loading. Leave the geometry and the decision to show it to
-// the usual queues. The flat gets its own first draw.
+// The first step inside can demand a whole sheet, even if drawLater
+// has sent a few strips. Send nearby stock while loading. A jump across
+// town can also beat the painters, so finish the deferred artwork for
+// those shops too. Leave their other pictures and geometry in the queue.
 export function* stockAtStart(renderer, rooms, home, start) {
+  if (start.mode !== 'walk') return
   const sent = new Set()
   for (const room of rooms) {
-    if (room === home || !room.sent || !roomAtStart(room.make, start)) continue
+    if (room === home || !room.sent) continue
+    const near = roomAtStart(room.make, start)
     for (const { material } of room.surfaces) for (const item of [material].flat()) {
       for (const map of sheetsOf(renderer, item)) {
         if (!uploadable(map) || sent.has(map)) continue
+        const strokes = strokesFor(map)
+        if (!near && !strokes) continue
         sent.add(map)
         if (renderer.properties?.get(map)?.__version === map.version) continue
-        const strokes = strokesFor(map)
         if (strokes) yield* strokes
         yield* sendSheet(renderer, map)
         yield

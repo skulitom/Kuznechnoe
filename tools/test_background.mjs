@@ -253,11 +253,10 @@ test('a walk at a shop door can enter on its first frame without rushing a singl
   assert.equal(strips.length, 8)
 })
 
-test('opening stock covers only nearby shops and sends shared paint once, after it dries', () => {
+test('opening stock covers nearby shops and finishes deferred paint once even across town', () => {
   const make = { at: new T.Group(), reach: 60 }, start = { mode: 'walk', x: 0, z: 59 }
   const sent = () => assert.fail('too early to show the shelves')
   const home = { make, sent, get surfaces() { assert.fail('flat') } }
-  const away = { make: { ...make, reach: 58 }, sent, get surfaces() { assert.fail('outside reach') } }
   const visitor = { make, get surfaces() { assert.fail('no stock') } }
   const sheet = () => {
     const map = new T.Texture(new Sheet(true))
@@ -265,8 +264,13 @@ test('opening stock covers only nearby shops and sends shared paint once, after 
     return map
   }
   const map = sheet(), ready = sheet(), extra = sheet(), material = { map, emissiveMap: ready }
+  const distant = sheet()
+  const away = { make: { ...make, reach: 58 }, sent, surfaces: [
+    { material: { map: sheet(), emissiveMap: distant } }, { material: { map: extra } },
+  ] }
   const order = []
   paintLater(map, (function* () { order.push('begin'); yield; order.push('dry') })())
+  paintLater(distant, (function* () { order.push('far'); yield; order.push('finished') })())
   const properties = { get(item) {
     if (item === ready) return { __version: ready.version }
     if (item === material) return { uniforms: { extra: { value: extra } } }
@@ -276,11 +280,13 @@ test('opening stock covers only nearby shops and sends shared paint once, after 
   const skip = [new T.Texture(), Object.assign(sheet(), { isVideoTexture: true }), Object.assign(sheet(), { isRenderTargetTexture: true })]
   const shop = { make, sent, surfaces: [{ material: [material, ...skip.map(map => ({ map }))] }, { material: { map } }] }
   for (const mode of ['map', 'aerial']) assert.deepEqual([...stockAtStart(renderer, [home], null, { ...start, mode })], [])
-  const steps = stockAtStart(renderer, [home, away, visitor, shop, shop], home, start)
+  const steps = stockAtStart(renderer, [home, away, visitor, shop, away, shop], home, start)
   steps.next()
-  assert.deepEqual(order, ['begin'])
+  assert.deepEqual(order, ['far'])
+  steps.next()
+  assert.deepEqual(order, ['far', 'finished', distant])
   for (const _ of steps);
-  assert.deepEqual(order, ['begin', 'dry', map, extra])
+  assert.deepEqual(order, ['far', 'finished', distant, 'begin', 'dry', map, extra])
 })
 
 test('a turn from the flat never interrupts the nearby shop’s stock upload', async t => {
