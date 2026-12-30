@@ -247,6 +247,21 @@ test('a milk bottle, a tub and a row of tins leave their neighbours visible at t
   assert.ok(Math.abs(tin.y - 1.1585) < .001)
 })
 
+test('the pharmacy glass shoulders leave the other mineral water in reach from either side', () => {
+  const [shop] = shops.apteka.stalls
+  const left = aimAt(shop, [1.971929, 1.77, -2.448558], [.335688, .795191, -1.704513])
+  const right = aimAt(shop, [1.926681, 1.1, -.911597], [.340386, .781992, -1.757555])
+  assert.deepEqual([left?.id, right?.id], ['ess4', 'narzan'])
+})
+
+test('empty corners of round tins and crimped snack packets do not cover the next product', () => {
+  const [shop] = shops.krasnoe.stalls
+  const corn = aimAt(shop, [1.245813, 1.1, -6.754252], [.923326, .97567, -7.465612])
+  const squid = aimAt(shop, [3.492826, 1.77, -4.183912], [2.941505, 1.025653, -5.027456])
+  const seeds = aimAt(shop, [3.504206, 1.1, -4.617003], [2.903147, .67213, -4.972053])
+  assert.deepEqual([corn?.id, squid?.id, seeds?.id], ['kukuruza', 'kalmar', 'semechki'])
+})
+
 test('the supermarket bread rack shows every loaf and ring in front of the wood', () => {
   const { scene, stalls: [shop] } = shops.market
   const rack = fixtures.find(f => f.kind === 'bakery'), index = surfaces(scene)

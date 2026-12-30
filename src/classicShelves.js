@@ -140,9 +140,6 @@ const gloss = { sleeve: 0.24, rim: 0.5, top: 0.3, cap: 0.16, disc: 0.4, pillow: 
 export const labelled = { tin: 0.05, jar: 0.17, glass: 0.153, pet: 0.385, milk: 0.19, drum: 0.06, roll: 0 }
 export const body = { tin: 'rim', jar: 'jar', glass: 'bottle', pet: 'pet', milk: 'milk', drum: 'rim' }
 const distant = new Set(['pillow', 'sleeve', 'jar', 'pet', 'milk', 'bottle'])
-// Neighbours show between the shoulders of bottles, above sloping cartons
-// and around the rims of stacked tins and tubs.
-const shaped = new Set(['pyramid', 'milk', 'pet', 'tin', 'tub'])
 
 // Keep only the parts that belong to this copy when the shelves are finished.
 const takePack = (hide, parts) => gone => hide(parts, gone)
@@ -211,7 +208,9 @@ export function classicStock(parent, surface, { label }, name) {
       at.y += depth / 2
     }
     for (let i = 0; i < pieces.length; i++) parts[i] = packs.add(pieces[i].shape, at, pieces[i])
-    const target = shaped.has(shape) ? packs.target(parts) : null
+    // Only bricks fill their box. A neighbour can show through the corners
+    // of a round tin, beside a bottle neck or past the seams of a packet.
+    const target = shape === 'block' ? null : packs.target(parts)
     shop.offer(key, x, y, d, flat ? [w, depth, h] : size, {
       ...target, angle, open: flat, behind: back || under, take: takePack(packs.hide, parts),
     })
