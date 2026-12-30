@@ -4,7 +4,7 @@ import { readUse, writeUse } from '../src/busyPlan.js'
 import { discoveryList, fieldNotes } from '../src/fieldNotes.js'
 import { play } from '../src/gameMode.js'
 import { english, toggleLanguage } from '../src/language.js'
-import { sameOffer } from '../src/offers.js'
+import { actionPrompt, sameOffer } from '../src/offers.js'
 import { pocket } from '../src/pocket.js'
 import { sidingLanding, sidingPlay, sidingLabel } from '../src/pressSiding.js'
 import { pressBoard, pressLandings, pressMachine, pressPoint } from '../src/pressSidingPlan.js'
@@ -71,6 +71,30 @@ test('ring and board are separate choices. A stale tap or an occupied seat canno
   step()
   assert.ok(!s.seat && bag.knows('granite-run') && !bag.knows('day-press'))
   assert.equal(target().act, 'print')
+})
+
+test('pressing E between siding prompts cannot board, step down or board again', () => {
+  const { s, target, step, use } = visit()
+  const prompt = actionPrompt(s, target)
+  // The button is cleared after every move, even when the train is
+  // still waiting and the opposite action is immediately available.
+  function press(now, act) {
+    assert.equal(target().act, act)
+    assert.equal(prompt.action(), undefined)
+    assert.equal(prompt.update(now).act, act)
+    const choice = prompt.action()
+    assert.equal(choice.act, act)
+    assert.ok(use(choice))
+    prompt.clear()
+  }
+  press(0, 'ring')
+  s.shunt.phase = 'boarding'
+  step()
+  press(100, 'board')
+  assert.ok(s.seat.wagon)
+  press(200, 'down')
+  assert.ok(!s.seat)
+  press(300, 'board')
 })
 
 test('ringing for a friend shares one train, with no automatic boarding or discoveries', () => {

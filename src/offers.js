@@ -100,6 +100,11 @@ export function actionPrompt(s, find, shelf, missing) {
     if (expected && !sameOffer(expected, current)) return
     if ((shown?.intent || current?.intent) && !sameIntent(shown, current)) return
     if ((shown?.kind === 'ware' || current?.kind === 'ware') && shown?.what !== current?.what) return
+    // Boarding clears the prompt before the next frame offers to step
+    // down. That seated action has no ring, so compare the ride directly.
+    if (shown?.kind === 'siding' || current?.kind === 'siding') {
+      if (shown?.kind !== current?.kind || shown.what !== current.what || shown.act !== current.act) return
+    }
     // A small step at a cliff can change "Tie" into "Climb down". Never
     // spend the rope or go over the edge on a press meant for the other.
     if ((shown?.kind === 'rope' || current?.kind === 'rope') && !sameRope(shown, current)) return
