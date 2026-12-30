@@ -447,6 +447,30 @@ test('a hidden hare prepares the coat of the first animal to come out at dusk', 
   assert.ok(hare.visible)
 })
 
+test('a jump can show several animals of one shape even if the first is out of view', () => {
+  const camera = new T.PerspectiveCamera(60, 1, .1, 200), scene = new T.Scene()
+  const draw = animalView(scene, () => {}, false), [group] = scene.children
+  const bodies = () => group.children.filter(o => o.isSkinnedMesh && o.visible)
+  draw({ list: [] }, camera, 0)
+  const list = Array.from({ length: 6 }, (_, i) => ({
+    id: i, kind: 'hedgehog', x: 0, y: 0, z: i ? 10 - i : 30,
+    size: 1, yaw: 0, pitch: 0, seed: i, seen: 1, pose: stillness(),
+  }))
+  camera.position.z = 20
+  draw({ list }, camera, 1)
+  const visible = bodies()
+  assert.equal(visible.length, 3, 'reuse is bounded even on a jump')
+  assert.equal(new Set(visible.map(o => o.geometry)).size, 1)
+  assert.equal(new Set(visible.map(o => o.skeleton)).size, 3)
+  draw({ list }, camera, 2)
+  assert.equal(bodies().length, 5)
+  // While walking, keep the ordinary limit of one new body per frame.
+  const next = [...list, ...list.slice(1).map(c => ({ ...c, id: c.id + 10 }))]
+  camera.position.z++
+  draw({ list: next }, camera, 3)
+  assert.equal(bodies().length, 6)
+})
+
 test('on the way to an animal its body is shaped a little in every frame, and at once after a jump', t => {
   let clock = 0, time = 0
   t.mock.method(performance, 'now', () => ++clock)

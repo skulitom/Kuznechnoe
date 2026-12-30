@@ -54,11 +54,12 @@ function skin(kind) {
 }
 
 const geometries = new Map(), begun = new Map()
+const shapeKey = (kind, variant) => kind + (variant || '')
 let bellShape
 // Shaping one takes longer than a frame has. What is not ready at the time `until` is carried on
 // with at the next call.
 function body(kind, variant, until = Infinity) {
-  const key = kind + (variant || '')
+  const key = shapeKey(kind, variant)
   if (!geometries.has(key) && !begun.has(key)) begun.set(key, shapes[kind](variant || undefined))
   while (begun.has(key) && performance.now() < until) {
     const { done, value } = begun.get(key).next()
@@ -110,9 +111,9 @@ export function creature(kind, { variant = false, coat = kind === 'cow' ? 'black
   }
 }
 
-// Bodies are made as the animals come near, one at a time, and used again for others. The shape
-// of a new kind or coat is worked out on the way there, in an eighth of the time. Only after a
-// jump is it wanted at once.
+// On the walk, bodies are made one at a time and used again for others.
+// A new kind or coat takes an eighth of the time on the way there.
+// After a jump the shape is needed at once and several can share it.
 export function animalView(scene, prepare, reduced) {
   const group = new T.Group(), worn = new Map(), spare = {}
   group.name = 'animals'
@@ -139,12 +140,19 @@ export function animalView(scene, prepare, reduced) {
   first.mesh.visible = first.fresh = false
   spare.hare = [first]
   const was = new T.Vector3(Infinity)
-  let jumped, until
+  let jumped, until, copiesLeft
   function bodyFor(c, mayMake) {
     let b = worn.get(c.id)
     if (!b) {
       const used = spare[c.kind]?.length
-      if (!used && !mayMake || !body(c.kind, c.variant, until)) return
+      // The first hedgehog after a jump may be behind the walker.
+      // Fit a few more to existing shapes without starting a second
+      // shape or fitting a whole herd in the same picture.
+      if (!used && !mayMake) {
+        if (!copiesLeft || !geometries.has(shapeKey(c.kind, c.variant))) return
+        copiesLeft--
+      }
+      if (!body(c.kind, c.variant, until)) return
       b = used ? spare[c.kind].pop() : make(c.kind, c.variant)
       worn.set(c.id, b)
       b.wear(c.variant, c.coat, c.seed / 40)
@@ -186,6 +194,7 @@ export function animalView(scene, prepare, reduced) {
     let mayMake = true, waiting = false
     if (!(was.distanceTo(eye) < 8)) jumped = true
     was.copy(eye)
+    copiesLeft = jumped ? 3 : 0
     until = jumped ? Infinity : performance.now() + max(2, 120 * dt)
     shadows.count = 0
     tied.length = 0
