@@ -1,19 +1,24 @@
+// A friend's feet can reach the door before their picture. Leave both
+// positions clear until the next update catches up.
+export function friendInWay(others, near) {
+  return others.some(p => near(p) || p.told && near(p.told))
+}
+
 // A right-hinged door viewed from outside. The local w axis points out.
 // Use the animated segment for collision and keep the swing clear when closing.
 export function swingDoor(entry, coords, facing, name, active = () => true, nearSwing = active) {
   const open = name + 'Open',
     swing = name + 'Swing',
     out = name + 'Out'
-  function rotation(s) {
-    const t = s[swing] || 0
+  function rotation(s, t = s[swing] || 0) {
     const angle = s[out] ? entry.outwardAngle ?? Math.PI / 2 : -Math.PI / 2
     return angle * t * t * (3 - 2 * t)
   }
-  function blocked(u, w, s, from) {
+  function touches(u, w, angle, from) {
     const dx = u - entry.x,
       dz = w - entry.w
     if (Math.abs(dx) > entry.width * 1.5 + 0.31 || Math.abs(dz) > entry.width + 0.31) return false
-    const angle = rotation(s), hinge = entry.width / 2 - dx
+    const hinge = entry.width / 2 - dx
     // Between two clear positions the leaf can still sweep through a
     // walker. Its closest approach is when it points straight at them.
     if (from != null) {
@@ -24,6 +29,9 @@ export function swingDoor(entry, coords, facing, name, active = () => true, near
     const c = Math.cos(angle), sn = Math.sin(angle)
     const along = Math.max(0, Math.min(entry.width, hinge * c + dz * sn))
     return Math.hypot(hinge - along * c, dz - along * sn) < 0.31
+  }
+  function blocked(u, w, s) {
+    return touches(u, w, rotation(s))
   }
 
   function inSwing(u, w, out) {
@@ -57,16 +65,21 @@ export function swingDoor(entry, coords, facing, name, active = () => true, near
     if (s[open] && !s[swing]) s[out] = coords(s.x, s.z)[1] < entry.w
     return true
   }
-  function advance(s, dt, reduced) {
+  function advance(s, dt, reduced, others = []) {
     const old = s[swing] || 0
     if (s[open] ? old === 1 : !old) return false
-    const p = nearSwing(s) && coords(s.x, s.z), clear = p && !blocked(...p, s)
+    const p = nearSwing(s) && coords(s.x, s.z)
     if (!s[open] && p && inSwing(...p, s[out])) s[open] = true
-    const target = s[open] ? 1 : 0, from = clear && rotation(s)
-    s[swing] = reduced ? target : old + Math.sign(target - old) * Math.min(dt * 2.1, Math.abs(target - old))
-    // It stops at whoever stands in its way, and goes on when they have left.
-    if (clear && blocked(...p, s, from)) s[swing] = old
-    return old !== s[swing]
+    const target = s[open] ? 1 : 0
+    const next = reduced ? target : old + Math.sign(target - old) * Math.min(dt * 2.1, Math.abs(target - old))
+    if (old === next) return false
+    const from = rotation(s, old), to = rotation(s, next)
+    const crosses = point => point && !touches(...point, from) && touches(...point, to, from)
+    const stops = pose => (entry.level == null || pose.y == null || Math.abs(pose.y - entry.level) <= 1.2) &&
+      crosses(coords(pose.x, pose.z))
+    if (crosses(p) || friendInWay(others, stops)) return false
+    s[swing] = next
+    return true
   }
   return { rotation, blocked, action, use, advance }
 }

@@ -52,7 +52,7 @@ export function ticketCeiling(x, z, feet = -Infinity) {
   return Infinity
 }
 
-const door = swingDoor(entry, coords, depot.angle, 'ticket')
+const door = swingDoor({ ...entry, level: hallLevel }, coords, depot.angle, 'ticket')
 export const { rotation: ticketAngle, action: ticketAction, use: useTicketDoor, advance: swingTicketDoor } = door
 export function ticketBlocked(x, z, s) {
   const p = coords(x, z)

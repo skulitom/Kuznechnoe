@@ -47,7 +47,7 @@ export function shopFloor({
     // doorway is its reflection.
     const left = entry.hinge === 'left', middle = entry.x - (entry.pair ? entry.width / 2 : 0)
     const flip = u => entry.pair ? middle + Math.abs(u - middle) : left ? 2 * entry.x - u : u
-    const door = swingDoor(entry, (x, z) => {
+    const door = swingDoor({ ...entry, level }, (x, z) => {
       const p = coords(x, z)
       if (!p) return
       const [u, w] = from(wall, ...p)

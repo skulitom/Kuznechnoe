@@ -53,6 +53,8 @@ test('the clear opening follows the moving leaves, keeping the sides solid', () 
   assert.ok(!powerDoorBlocked(x + 1.2, z, s))
   for (const side of [-1, 1]) assert.ok(powerDoorBlocked(x + 2.2 * side, z, s))
   s.timeOfDay = 'daytime'
+  step(s, [{ ...start(), told: junction }])
+  assert.ok(!blocked(s))
   step(s, [junction])
   assert.ok(!blocked(s))
   Object.assign(s, junction)

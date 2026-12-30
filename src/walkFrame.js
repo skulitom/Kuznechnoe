@@ -17,18 +17,19 @@ export function walkFrame({
 }) {
   // Even while standing still, every door needs its turn before the walker tests the gaps.
   function surroundings(dt, moving) {
+    const others = friends.others
     let changed = widen(s, dt, moving, reduced)
     if (slideDoor(s, dt, reduced)) changed = true
     if (swingSunDoors(s, dt, reduced)) changed = true
-    if (swingTicketDoor(s, dt, reduced)) changed = true
-    if (grocerDoor.advance(s, dt, reduced)) changed = true
-    if (shopDoors.advance(s, dt, reduced)) changed = true
-    if (advancePowerDoor(s, dt, reduced, friends.others)) changed = true
-    if (stairDoor.advance(s, dt, reduced)) changed = true
-    if (apartmentDoor.advance(s, dt, reduced)) changed = true
+    if (swingTicketDoor(s, dt, reduced, others)) changed = true
+    if (grocerDoor.advance(s, dt, reduced, others)) changed = true
+    if (shopDoors.advance(s, dt, reduced, others)) changed = true
+    if (advancePowerDoor(s, dt, reduced, others)) changed = true
+    if (stairDoor.advance(s, dt, reduced, others)) changed = true
+    if (apartmentDoor.advance(s, dt, reduced, others)) changed = true
     if (advanceWindows(s, dt, reduced)) changed = true
     if (settleLamps(s)) changed = true
-    if (advanceHouse(s, dt, reduced, friends.others, ambience.forage, dialLevel?.())) changed = true
+    if (advanceHouse(s, dt, reduced, others, ambience.forage, dialLevel?.())) changed = true
     return changed
   }
 

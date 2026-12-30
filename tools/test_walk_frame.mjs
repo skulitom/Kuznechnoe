@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { walkFrame } from '../src/walkFrame.js'
 import { flatDepth, flatStep } from '../src/flatPlan.js'
-import { halfWidth, stairBlocked, stairPoint } from '../src/stairPlan.js'
+import { halfWidth, rise, stairBay, stairBlocked, stairPoint } from '../src/stairPlan.js'
 import { phoneAt } from '../src/powerHousePlan.js'
 import { powerPoint } from '../src/substationPlan.js'
 import { express, railPoint } from '../src/stationPlan.js'
@@ -38,6 +38,18 @@ test('doors, windows and lights all settle before a stationary walker checks for
   assert.equal(walk(dt, 0, 0, false, false), false)
 })
 
+test('the power gate stays open for a friend reaching the threshold between updates', () => {
+  const [x, z] = powerPoint(0, 2)
+  const s = { x: 0, z: 0, powerOpen: true, powerSwing: 1 }
+  const friend = { x: 0, z: 0, told: { x, z } }
+  const walk = frame(s, { reduced: true, friends: { others: [friend] } })
+  walk(dt, 0, 0, false, false)
+  assert.ok(s.powerOpen && s.powerSwing === 1)
+  friend.told = null
+  walk(dt, 0, 0, false, false)
+  assert.ok(!s.powerOpen && s.powerSwing === 0)
+})
+
 test('a door opened from the other side stops before its corner passes a stationary walker', () => {
   for (const [name, step, point] of [
     ['stair', 0, stairPoint(-.05, .45)],
@@ -55,6 +67,28 @@ test('a door opened from the other side stops before its corner passes a station
     s.x = s.z = 0
     for (let i = 0; i < 12; i++) walk(dt, 0, 0, false, false)
     assert.equal(s[swing], 1)
+  }
+})
+
+test('a shared door waits for both the visible and reported positions, only on the same floor', () => {
+  for (const [name, step, point] of [
+    ['stair', 0, stairPoint(-.05, .45)],
+    ['apartment', flatStep, stairPoint(halfWidth - .6, -flatDepth - .65)],
+  ]) for (const reduced of [false, true]) {
+    const [x, z] = point, y = stairBay.sill + step * rise, swing = name + 'Swing'
+    const friend = { x, y, z }
+    const s = { x: 0, z: 0, [name + 'Open']: true, [name + 'Out']: true, [swing]: 0 }
+    const walk = frame(s, { reduced, friends: { others: [friend] } })
+    const settle = () => { for (let i = 0; i < 12; i++) walk(dt, 0, 0, false, false) }
+    settle()
+    assert.ok(s[swing] < 1, name)
+    friend.told = { x, y, z }
+    friend.x = 0
+    settle()
+    assert.ok(s[swing] < 1, name)
+    friend.told.y += 16 * rise
+    settle()
+    assert.equal(s[swing], 1, name)
   }
 })
 

@@ -83,7 +83,7 @@ export function inStairs(x, z) {
   const [u, w] = p
   return (u > -halfWidth && u < halfWidth && w <= 0 && w > -back) || inFlatFootprint(u, w)
 }
-export const stairDoor = swingDoor(stairEntry, stairLocal, stairBay.angle, 'stair', (s) => !s.stairStep)
+export const stairDoor = swingDoor({ ...stairEntry, level: stairBay.sill }, stairLocal, stairBay.angle, 'stair', (s) => !s.stairStep)
 
 // Ease into the indoor viewpoint and pace over the first few steps.
 export function flatInterior(s) {
@@ -106,7 +106,7 @@ function doorCoords(x, z) {
 // The open leaf reaches over the last two treads. Keep its collision and
 // closing guard active there, but only offer the handle on the landing.
 const byFlat = step => step >= flatStep - 2 && step <= flatStep
-export const apartmentDoor = swingDoor(flatEntry, doorCoords, stairBay.angle + Math.PI / 2, 'apartment',
+export const apartmentDoor = swingDoor({ ...flatEntry, level: stairBay.sill + flatStep * rise }, doorCoords, stairBay.angle + Math.PI / 2, 'apartment',
   s => s.stairStep === flatStep && Math.abs(doorCoords(s.x, s.z)?.[0]) < 0.76,
   s => byFlat(s.stairStep))
 

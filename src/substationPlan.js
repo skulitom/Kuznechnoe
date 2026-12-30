@@ -1,4 +1,4 @@
-import { swingDoor } from './swingDoor.js'
+import { friendInWay, swingDoor } from './swingDoor.js'
 import { story } from './gameMode.js'
 import { powered } from './powerCut.js'
 
@@ -102,9 +102,9 @@ export function advancePowerDoor(s, dt, reduced, friends = []) {
       const p = doorCoords(x, z)
       return !!p && Math.hypot(...p) <= 3.5
     }
-    if (!near(s) && !friends.some(near)) s.powerOpen = false
+    if (!near(s) && !friendInWay(friends, near)) s.powerOpen = false
   }
-  const moved = gate.advance(s, dt, reduced)
+  const moved = gate.advance(s, dt, reduced, friends)
   return (story() && advanceDrive(s, dt, reduced, friends)) || moved
 }
 export function powerDoorBlocked(x, z, state) {
@@ -148,7 +148,7 @@ export function crossedDrive(s, [x, z]) {
 }
 function advanceDrive(s, dt, reduced, friends) {
   const target = +driveOpen(s), old = s.driveSlide ?? target
-  if (!target && old && (inDrive(s) || friends.some(inDrive))) return false
+  if (!target && old && (inDrive(s) || friendInWay(friends, inDrive))) return false
   s.driveSlide = reduced ? target : old + Math.sign(target - old) * Math.min(dt, Math.abs(target - old))
   return old !== s.driveSlide
 }

@@ -29,5 +29,5 @@ export const shopDoors = {
     }
   },
   use: s => doors.some(door => door.use(s)),
-  advance: (s, dt, reduced) => doors.reduce((moved, door) => door.advance(s, dt, reduced) || moved, false),
+  advance: (s, dt, reduced, others) => doors.reduce((moved, door) => door.advance(s, dt, reduced, others) || moved, false),
 }

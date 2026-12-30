@@ -80,7 +80,7 @@ export function grocerCeiling(x, z, feet = grocerLevel) {
   return inGrocer(x, z) ? grocerLevel + shell.height : Infinity
 }
 
-export const grocerDoor = swingDoor(entry, (x, z) => {
+export const grocerDoor = swingDoor({ ...entry, level: grocerLevel }, (x, z) => {
   const p = grocerCoords(x, z)
   return p && [p[0], -p[1]]
 }, grocerAngle, 'grocer')
