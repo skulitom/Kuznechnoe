@@ -14,6 +14,7 @@ out.mkdir(exist_ok=True, parents=True)
 errors = []
 # On the grass of a yard, looking east at the ground a step ahead.
 yard, down = '61.124382,29.88147,90', ',64'
+loaf_height = .133  # Full white tin loaf, five portions.
 bag = {'food': {'kirpich': 40, 'sanki': 1}}
 
 
@@ -89,7 +90,7 @@ def alone(pw):
     look(p, yard + down)
     for _ in range(6):
         put_down(p, 'kirpich')
-    assert all(abs(d - .125) < .002 for d in rises(p)), heights(p)
+    assert all(abs(d - loaf_height) < .002 for d in rises(p)), heights(p)
     p.wait_for_timeout(400)
     shot(p, 'tower')
     # Taken with E where one looks at it, those above it come down.
@@ -97,7 +98,7 @@ def alone(pw):
     p.keyboard.press('e')
     until(p, 'L.length===5')
     p.wait_for_timeout(700)
-    assert all(abs(d - .125) < .002 for d in rises(p)), heights(p)
+    assert all(abs(d - loaf_height) < .002 for d in rises(p)), heights(p)
     assert abs(heights(p)[0] - min(t['y'] for t in before['toss']['lying'])) < .002, heights(p)
     # The tower is higher than a step. Whoever walks into it goes round it with their feet on the ground.
     ground, x = before['elevation'], before['x']
@@ -207,14 +208,14 @@ def friends(pw):
     put_down(guest, 'kirpich')
     until(host, 'L.length===5')
     host.wait_for_timeout(500)
-    assert heights(guest) == heights(host) and all(abs(d - .125) < .002 for d in rises(host)), (heights(host), heights(guest))
+    assert heights(guest) == heights(host) and all(abs(d - loaf_height) < .002 for d in rises(host)), (heights(host), heights(guest))
     low = heights(host)[0]
     shot(host, 'host-five')
     guest.keyboard.press('e')
     for p in (host, guest):
         until(p, 'L.length===4&&!L.some(i=>i.flying)')
     guest.wait_for_timeout(600)
-    assert heights(guest) == heights(host) and abs(heights(host)[0] - low) < .002 and all(abs(d - .125) < .002 for d in rises(guest)), (heights(host), heights(guest))
+    assert heights(guest) == heights(host) and abs(heights(host)[0] - low) < .002 and all(abs(d - loaf_height) < .002 for d in rises(guest)), (heights(host), heights(guest))
     shot(guest, 'guest-four')
     b1.close()
     b2.close()

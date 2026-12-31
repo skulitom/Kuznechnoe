@@ -13,8 +13,9 @@ const known = new Map(sizes.trim().split('\n').flatMap(line => {
 }))
 // Berries are too small to measure. `u` is half the length and `v` half the width.
 const least = .02
-export function sizeOf(k) {
-  const { high = 0, u = 0, v = 0 } = known.get(isPaper(k) ? 'paperBall' : k) ?? {}
+export function sizeOf(k, r) {
+  const portion = r > 1 ? known.get(`${k}/${r}`) : undefined
+  const { high = 0, u = 0, v = 0 } = portion ?? known.get(isPaper(k) ? 'paperBall' : k) ?? {}
   return { high: high || least, u: max(least, u), v: max(least, v) }
 }
 // Nothing stays on top of these.
@@ -72,7 +73,15 @@ const hair = .006, brim = .012
 // A shove can put the middle of a sled past the edge while its runners still
 // overlap the crate. Don't let either end fall through the side.
 const over = (b, at) => away(b, at.x, at.z) < brim || b.solid && at.of && out(at, b)
-const on = (b, at) => (b.base ? at.y > b.y + .08 && at.y < b.top + .06 : abs(at.y - b.top) < hair) && over(b, at)
+// Saves made before portion sizes used the last slice for every loaf.
+// Recognise that exact height and footprint when its support moves.
+function oldSupport(b, at) {
+  if (!(b.of?.r > 1)) return false
+  const size = sizeOf(b.k)
+  return abs(at.y - b.y - size.high) < .0005 && over({ ...b, ...size }, at)
+}
+const on = (b, at) => b.base ? at.y > b.y + .08 && at.y < b.top + .06 && over(b, at) :
+  abs(at.y - b.top) < hair && over(b, at) || oldSupport(b, at)
 const cell = v => floor(v / 1.5), key = (i, j) => i * 65536 + j
 
 export function solidThings() {
@@ -114,8 +123,8 @@ export function solidThings() {
   }
   const squareAt = (x, z) => squares.get(key(cell(x), cell(z)))
   const near = (x, z) => squareAt(x, z)?.boxes ?? []
-  function box(k, { x, y, z, a = 0 }) {
-    const { high, u, v } = sizeOf(k)
+  function box(k, { x, y, z, a = 0, r }) {
+    const { high, u, v } = sizeOf(k, r)
     return { x, y, z, top: y + high, u, v, s: sin(a), c: cos(a), a, round: round.has(k), k }
   }
   // Where a thing of the kind `k` comes to lie, once it is over `at` with its underside at `at.y`:
@@ -123,7 +132,9 @@ export function solidThings() {
   // floor there, so that nothing is pushed into a wall, and nothing further down than `drop`.
   function rest(k, at, level = () => at.y, drop = .05) {
     const b = box(k, at), pushed = new Set()
-    for (let n = 0; n < 12; n++) {
+    // At most six sideways steps. Between them every step clears at least
+    // one more box, even if the pile is taller than a dozen things.
+    for (;;) {
       let met, way
       for (const o of near(b.x, b.z)) {
         if (o.base || b.y >= o.top - .004 || b.top <= o.y + .004) continue
@@ -138,14 +149,14 @@ export function solidThings() {
         const low = level(x, z)
         if (low < b.y + .05 && low > b.y - drop) {
           if (abs(low - b.y) > .02) b.y = low
-          b.top = b.y + sizeOf(k).high
+          b.top = b.y + sizeOf(k, at.r).high
           b.x = x
           b.z = z
           continue
         }
       }
       b.y = met.top
-      b.top = met.top + sizeOf(k).high
+      b.top = met.top + sizeOf(k, at.r).high
     }
     return { x: b.x, y: b.y, z: b.z }
   }
@@ -256,7 +267,7 @@ export function solidThings() {
         if (item) {
           if (y === Infinity) continue
           // Stop on whatever is still underneath, at its new height if it fell too.
-          for (const o of near(x, z)) if (!o.base && o.y < from && o.top < from + hair && over(o, b)) y = max(y, moved.get(o.id)?.top ?? o.top)
+          for (const o of near(x, z)) if (!o.base && o.y < from && (o.top < from + hair && over(o, b) || oldSupport(o, b))) y = max(y, moved.get(o.id)?.top ?? o.top)
           if (!sliding && b.startY === undefined && abs(from - y) < .003) continue
           // An item landing in water cannot hold up the next one.
           const floats = !sliding && afloat?.(x, y, z)

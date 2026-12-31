@@ -53,8 +53,10 @@ function thrower({ state = {}, ground = flat, random = () => .37, hosting = true
     throwOne(k, held) { take(k); toss.press(); run(held); assert.equal(toss.release(), k); run(6) } }
 }
 const eatable = kinds.filter(isFood)
+// Full white tin loaves are 133 mm tall. The last slice lies differently.
+const loafTop = count => count * 133 / 1000
 
-const corners = ({ x, z, a, k }) => { const { u, v } = sizeOf(k); return [[u, v], [u, -v], [-u, -v], [-u, v]].map(([p, q]) => [x + p * Math.sin(a) + q * Math.cos(a), z + p * Math.cos(a) - q * Math.sin(a)]) }
+const corners = ({ x, z, a, k, r }) => { const { u, v } = sizeOf(k, r); return [[u, v], [u, -v], [-u, -v], [-u, v]].map(([p, q]) => [x + p * Math.sin(a) + q * Math.cos(a), z + p * Math.cos(a) - q * Math.sin(a)]) }
 // How far two of them go into each other, seen from above, by the way out of the smaller overlap.
 function overlap(a, b) {
   const A = corners(a), B = corners(b)
@@ -69,18 +71,58 @@ function overlap(a, b) {
 function through(items) {
   const bad = []
   items.forEach((a, i) => items.slice(0, i).forEach(b => {
-    const high = Math.min(a.y + sizeOf(a.k).high, b.y + sizeOf(b.k).high) - Math.max(a.y, b.y), flat = overlap(a, b)
+    const high = Math.min(a.y + sizeOf(a.k, a.r).high, b.y + sizeOf(b.k, b.r).high) - Math.max(a.y, b.y), flat = overlap(a, b)
     if (high > .006 && flat > .02) bad.push([a.k, b.k, +high.toFixed(3), +flat.toFixed(3)])
   }))
   return bad
 }
 
 test('the sizes are those of the models', () => {
-  for (const k of kinds) {
-    const [high, long, wide] = measure(k), { high: h, u, v } = sizeOf(k)
+  for (const k of kinds) for (let r = 1; r <= (food(k)?.portions ?? 1); r++) {
+    const [high, long, wide] = measure(k, r), { high: h, u, v } = sizeOf(k, r)
     if (!high) continue
-    assert.ok(Math.abs(h * 1000 - high) <= 1 && Math.abs(u * 2000 - Math.max(40, long)) <= 1 && Math.abs(v * 2000 - Math.max(40, wide)) <= 1, `${k}: run node tools/measure_things.mjs`)
+    assert.ok(Math.abs(h * 1000 - high) <= 1 && Math.abs(u * 2000 - Math.max(40, long)) <= 1 && Math.abs(v * 2000 - Math.max(40, wide)) <= 1, `${k}/${r}: run node tools/measure_things.mjs`)
   }
+})
+
+test('whole and partly eaten food support the next item at the height seen by both players', () => {
+  for (const k of ['aport', 'tomato', 'stakan', 'nareznoy', 'doktor']) {
+    for (let r = 1; r <= food(k).portions; r++) {
+      const [high, long, wide] = measure(k, r)
+      const { lay, run, put, items, toss } = thrower({ random: () => .5 })
+      lay({ k, r, x: 0, y: 0, z: -.85, a: 0, s: 41 })
+      run(.2)
+      assert.equal(put('jockey'), 'jockey')
+      const [base, top] = items()
+      assert.equal(top.y, high / 1000, `${k} with ${r} left`)
+      const guest = thrower({ hosting: false })
+      guest.lay(base)
+      guest.lay(top)
+      guest.run(.2)
+      for (const who of [toss, guest.toss]) {
+        const box = who.solid.get(1)
+        assert.equal(box.top, top.y)
+        assert.equal(box.u, Math.max(40, long) / 2000)
+        assert.equal(box.v, Math.max(40, wide) / 2000)
+      }
+    }
+  }
+})
+
+test('a second full loaf cannot slide into the first one past its last slice', () => {
+  const { s, put, items } = thrower({ random: () => .5 })
+  put('nareznoy')
+  s.x = .21
+  put('nareznoy')
+  const [a, b] = items(), [, long, wide] = measure(a.k, a.r)
+  assert.equal(b.y, 0)
+  assert.ok(Math.abs(b.x - a.x) >= wide / 1000 || Math.abs(b.z - a.z) >= long / 1000)
+})
+
+test('a throw settling at the foot of a tall pile clears every layer', () => {
+  const solid = solidThings(), at = { x: 0, y: 0, z: 0, r: 1 }
+  for (let i = 0; i < 15; i++) solid.add(i, solid.box('kirpich', { ...at, y: i * .125 }))
+  assert.equal(solid.rest('jockey', at).y, 15 * .125)
 })
 
 test('things thrown on one place come to rest on or beside each other, never in each other', () => {
@@ -93,7 +135,7 @@ test('things thrown on one place come to rest on or beside each other, never in 
   assert.ok(items().some(i => i.y > .05), 'some lie on others')
   for (const a of items()) {
     assert.ok(a.y > -.001 && a.y < 1.2, String(a.y))
-    assert.ok(a.y < .001 || items().some(b => b !== a && Math.abs(b.y + sizeOf(b.k).high - a.y) < .006 && overlap(a, b) > 0), a.k + ' hangs in the air')
+    assert.ok(a.y < .001 || items().some(b => b !== a && Math.abs(b.y + sizeOf(b.k, b.r).high - a.y) < .006 && overlap(a, b) > 0), a.k + ' hangs in the air')
   }
 })
 
@@ -140,12 +182,12 @@ test('what is put on a thing that you look at stands on it, up to a tower', () =
   assert.equal(put('kirpich'), 'kirpich')
   const [first] = items()
   for (let i = 1; i < 11; i++) {
-    look(first.x, first.z, .125 * i - .03)
+    look(first.x, first.z, loafTop(i) - .03)
     assert.equal(put('kirpich'), 'kirpich')
   }
   const tower = items()
   tower.forEach((b, i) => {
-    assert.ok(Math.abs(b.y - .125 * i) < .002, `${i}: ${b.y}`)
+    assert.ok(Math.abs(b.y - loafTop(i)) < .002, `${i}: ${b.y}`)
     assert.ok(Math.hypot(b.x - first.x, b.z - first.z) < .02)
   })
   assert.deepEqual(through(tower), [])
@@ -182,18 +224,18 @@ test('when the lowest is taken the others come down, for everybody', () => {
   look(0, -.9)
   put('kirpich')
   const [first] = items()
-  for (let i = 1; i < 5; i++) { look(first.x, first.z, .125 * i - .03); put('kirpich') }
+  for (let i = 1; i < 5; i++) { look(first.x, first.z, loafTop(i) - .03); put('kirpich') }
   lying.delete(1)
   run(.02)
-  assert.deepEqual(items().map(i => i.y).sort((a, b) => a - b), [0, .125, .25, .375])
+  assert.deepEqual(items().map(i => i.y).sort((a, b) => a - b), [0, 1, 2, 3].map(loafTop))
   assert.ok(items().every(i => i.legs?.length === 1 && i.time > .1 && i.time < .3), 'they are seen to fall')
   run(1)
-  assert.deepEqual(items().map(i => i.y).sort((a, b) => a - b), [0, .125, .25, .375], 'and only once')
+  assert.deepEqual(items().map(i => i.y).sort((a, b) => a - b), [0, 1, 2, 3].map(loafTop), 'and only once')
   // From the middle only those above it.
-  const [id] = [...lying].find(([, i]) => i.y === .125)
+  const [id] = [...lying].find(([, i]) => i.y === loafTop(1))
   lying.delete(id)
   run(1)
-  assert.deepEqual(items().map(i => i.y).sort((a, b) => a - b), [0, .125, .25])
+  assert.deepEqual(items().map(i => i.y).sort((a, b) => a - b), [0, 1, 2].map(loafTop))
   lying.clear()
   run(1)
   assert.equal(items().length, 0)
@@ -227,9 +269,9 @@ test('things on lake ice become reachable to swimmers after a thaw and solid aga
 })
 
 test('a whole stack on melting ice floats in one update, including a winter save opened in spring', () => {
-  for (const season of [3, 0]) {
+  for (const rise of [.125, loafTop(1)]) for (const season of [3, 0]) {
     const { s, lay, items, toss, run } = thrower({ ground: { ...flat, waterAt: () => ({ level: 0 }) }, state: { season } })
-    for (const i of [2, 0, 3, 1]) lay({ k: 'kirpich', x: 0, y: i * .125, z: -.9, s: 95 + i, r: 5 })
+    for (const i of [2, 0, 3, 1]) lay({ k: 'kirpich', x: 0, y: i * rise, z: -.9, s: 95 + i, r: 5 })
     if (season === 3) run(.02)
     s.season = 0
     run(.02)
@@ -242,21 +284,34 @@ test('a whole stack on melting ice floats in one update, including a winter save
   }
 })
 
+test('a pile saved when full loaves used the last slice height settles in order', () => {
+  for (const hosting of [true, false]) {
+    const { lay, items, lying, run } = thrower({ hosting })
+    for (const i of [2, 0, 3, 1]) lay({ k: 'kirpich', x: 0, y: i * .125, z: -.9, s: 95 + i, r: 5 })
+    run(.02)
+    lying.delete(2)
+    run(1)
+    const pile = items().sort((a, b) => a.s - b.s)
+    assert.deepEqual(pile.map(o => o.y), hosting ? [0, .133, .266] : [.125, .25, .375])
+    assert.deepEqual(pile.map(o => o.r), [5, 5, 5])
+  }
+})
+
 test('friends picking up several supports in one step leave no gaps in the pile', () => {
   for (const order of [[0, 1, 2, 3, 4], [4, 3, 2, 1, 0], [1, 4, 2, 0, 3]]) {
     for (const take of [[0, 1], [1, 2], [0, 2], [0, 1, 3]]) {
       const { lay, items, lying, toss, run } = thrower()
-      for (const i of order) lay({ k: 'kirpich', x: 0, y: .125 * i, z: -.9, a: 0, s: 70 + i, r: 5 })
+      for (const i of order) lay({ k: 'kirpich', x: 0, y: loafTop(i), z: -.9, a: 0, s: 70 + i, r: 5 })
       run(.02)
       for (const i of take) lying.delete(order.indexOf(i) + 1)
       run(.02)
       const kept = order.filter(i => !take.includes(i)).sort()
       const pile = () => items().sort((a, b) => a.y - b.y).map(o => [o.s, o.y])
-      const expected = kept.map((i, j) => [70 + i, .125 * j])
+      const expected = kept.map((i, j) => [70 + i, loafTop(j)])
       assert.deepEqual(pile(), expected, JSON.stringify({ order, take }))
       assert.deepEqual([...toss.solid.ids()], [...lying.keys()], 'no old supports for a frame')
       for (const o of items()) {
-        const drop = .125 * (o.s - 70) - o.y
+        const drop = loafTop(o.s - 70) - o.y
         assert.equal(o.legs?.length ?? 0, drop ? 1 : 0)
         assert.equal(o.legs?.[0][1] ?? 0, Math.round(drop * 100) / 100, 'one fall over the full distance')
       }
@@ -269,52 +324,52 @@ test('friends picking up several supports in one step leave no gaps in the pile'
 test('a pickup just as the car moves leaves the rest of the pile on the ground', () => {
   const car = { x: 0, z: -.9, a: 0, y: .5, top: 1.5, low: 0, u: 2.1, v: .85 }
   const { lay, items, lying, run } = thrower({ more: { bases: () => [['car', car]] } })
-  for (let i = 0; i < 3; i++) lay({ k: 'kirpich', x: 0, y: 1.5 + i * .125, z: -.9, a: 0, s: 80 + i, r: 5 })
+  for (let i = 0; i < 3; i++) lay({ k: 'kirpich', x: 0, y: 1.5 + loafTop(i), z: -.9, a: 0, s: 80 + i, r: 5 })
   run(.02)
   car.x = 4
   lying.delete(1)
   run(1)
-  assert.deepEqual(items().map(o => o.y).sort(), [0, .125])
+  assert.deepEqual(items().map(o => o.y).sort(), [0, loafTop(1)])
 })
 
 test('shoving a crate uphill lifts the whole pile and leaves it on the ground where it slips off', () => {
   const crate = { x: 0, z: -.9, a: 0, y: 0, top: .98, low: 0, u: .65, v: .55, solid: true }
   const ground = { ...flat, stand: () => ({ level: .04 }) }
   const { lay, items, run } = thrower({ ground, more: { bases: () => [['crate1', crate]] } })
-  for (let i = 0; i < 3; i++) lay({ k: 'kirpich', x: 0, y: .98 + i * .125, z: -.9, a: 0, s: 80 + i, r: 5 })
+  for (let i = 0; i < 3; i++) lay({ k: 'kirpich', x: 0, y: .98 + loafTop(i), z: -.9, a: 0, s: 80 + i, r: 5 })
   const pile = () => items().sort((a, b) => a.s - b.s).map(o => o.y)
   run(.03)
   Object.assign(crate, { x: .2, y: .01, low: .01, top: .99 })
   run(.1)
-  assert.deepEqual(pile(), [.99, 1.115, 1.24])
+  assert.deepEqual(pile(), [.99, 1.123, 1.256])
   assert.ok(items().every(o => !o.time))
   Object.assign(crate, { x: 1.3, y: .08, low: .08, top: 1.06 })
   run(1)
-  assert.deepEqual(pile(), [.04, .165, .29])
+  assert.deepEqual(pile(), [.04, .173, .306])
   assert.ok(items().every(o => o.time > 0))
 })
 
 test('a pile on a sliding crate gets one correction per brick, even with a stationary last frame', () => {
   const crate = { x: 0, z: -.9, a: 0, y: 0, top: 1, low: 0, u: .65, v: .55, solid: true }
   const { lay, items, lying, run } = thrower({ more: { bases: () => [['crate1', crate]] } })
-  for (let i = 0; i < 3; i++) lay({ k: 'kirpich', x: 0, y: 1 + i * .125, z: -.9, a: 0, s: 80 + i, r: 5 })
+  for (let i = 0; i < 3; i++) lay({ k: 'kirpich', x: 0, y: 1 + loafTop(i), z: -.9, a: 0, s: 80 + i, r: 5 })
   run(.03)
   for (let i = 1; i <= 5; i++) {
     Object.assign(crate, { sliding: true, x: .04 * i, y: .01 * i, low: .01 * i, top: 1 + .01 * i })
     run(.03)
     assert.deepEqual([...lying.keys()], [1, 2, 3])
-    for (const [j, item] of items().entries()) assert.ok(Math.abs(item.y - crate.top - j * .125) < .001)
+    for (const [j, item] of items().entries()) assert.ok(Math.abs(item.y - crate.top - loafTop(j)) < .001)
   }
   crate.sliding = false
   run(.03)
   assert.deepEqual([...lying.keys()], [4, 5, 6])
-  assert.deepEqual(items().map(o => o.y), [1.05, 1.175, 1.3])
+  assert.deepEqual(items().map(o => o.y), [1.05, 1.183, 1.316])
 })
 
 test('a pickup between two downhill steps leaves the top brick on the moving crate', () => {
   const crate = { x: 0, z: -.9, a: 0, y: 0, top: 1, low: 0, u: .65, v: .55, solid: true }
   const { lay, items, lying, run } = thrower({ more: { bases: () => [['crate1', crate]] } })
-  for (let i = 0; i < 2; i++) lay({ k: 'kirpich', x: 0, y: 1 + i * .125, z: -.9, a: 0, s: 80 + i, r: 5 })
+  for (let i = 0; i < 2; i++) lay({ k: 'kirpich', x: 0, y: 1 + loafTop(i), z: -.9, a: 0, s: 80 + i, r: 5 })
   run(.03)
   Object.assign(crate, { sliding: true, x: .3, y: -.04, low: -.04, top: .96 })
   run(.1)
@@ -329,7 +384,7 @@ test('a pickup between two downhill steps leaves the top brick on the moving cra
 test('a shove must clear the ends of a brick and the wider sled above it', () => {
   const crate = { x: 0, z: -.9, a: 0, y: 0, top: 1, low: 0, u: .65, v: .55, solid: true }
   const { lay, items, run } = thrower({ more: { bases: () => [['crate1', crate]] } })
-  lay({ k: 'kirpich', x: 0, y: 1, z: -.9, a: 0, s: 4, r: 5 })
+  lay({ k: 'kirpich', x: 0, y: 1, z: -.9, a: 0, s: 4, r: 1 })
   lay({ k: 'sanki', x: 0, y: 1.125, z: -.9, a: Math.PI / 2, s: 5, r: 1 })
   const pile = () => items().sort((a, b) => a.s - b.s).map(o => o.y)
   run(.03)
@@ -348,8 +403,8 @@ test('taking the only brick still over the rim drops a narrower brick to the gro
   for (const together of [false, true]) {
     const crate = { x: 0, z: -.9, a: 0, y: 0, top: 1, low: 0, u: .65, v: .55, solid: true }
     const { lay, items, lying, run } = thrower({ more: { bases: () => [['crate1', crate]] } })
-    lay({ k: 'kirpich', x: 0, y: 1, z: -.9, a: Math.PI / 2, s: 4, r: 5 })
-    lay({ k: 'kirpich', x: 0, y: 1.125, z: -.9, a: 0, s: 5, r: 5 })
+    lay({ k: 'kirpich', x: 0, y: 1, z: -.9, a: Math.PI / 2, s: 4, r: 1 })
+    lay({ k: 'kirpich', x: 0, y: 1.125, z: -.9, a: 0, s: 5, r: 1 })
     run(.03)
     crate.x = .6
     if (!together) run(.03)
@@ -362,7 +417,7 @@ test('taking the only brick still over the rim drops a narrower brick to the gro
 test('a ball that went through a hoop can fall again when its support is picked up', () => {
   const { lay, lying, items, run } = thrower()
   lay({ k: 'kirpich', x: 0, y: 0, z: -.9, s: 4, r: 5 })
-  lay({ k: 'myach', x: 0, y: .125, z: -.9, s: 5, r: 1, swish: 1,
+  lay({ k: 'myach', x: 0, y: loafTop(1), z: -.9, s: 5, r: 1, swish: 1,
     legs: [[0, 1, 2, 0, 6, -2, 1], [0, 2.1, 0, 0, -2, 0, .48]] })
   lying.get(2).age = 4
   run(.03)
@@ -384,7 +439,7 @@ test('only one of a group lets things down, and the town of somebody else leaves
   put('kirpich')
   lying.delete(1)
   run(1)
-  assert.deepEqual(items().map(i => i.y), [.125])
+  assert.deepEqual(items().map(i => i.y), [loafTop(1)])
   // The same things under other numbers, as after taking over a walk.
   const other = thrower()
   other.look(0, -.9)
@@ -395,7 +450,7 @@ test('only one of a group lets things down, and the town of somebody else leaves
   other.lying.clear()
   kept.forEach((item, i) => other.lying.set(70 + i, item))
   other.run(1)
-  assert.deepEqual(other.items().map(i => i.y), [0, .125])
+  assert.deepEqual(other.items().map(i => i.y), [0, loafTop(1)])
 })
 
 test('a closed door blocks a direct look at a dropped item until it opens', () => {
@@ -435,9 +490,9 @@ test('the eyes pick from a pile, and a friend sees nothing of it as a throw', ()
   look(0, -.9)
   put('kirpich')
   const [first] = items()
-  for (let i = 1; i < 4; i++) { look(first.x, first.z, .125 * i - .03); put('kirpich') }
+  for (let i = 1; i < 4; i++) { look(first.x, first.z, loafTop(i) - .03); put('kirpich') }
   for (let i = 0; i < 4; i++) {
-    look(first.x, first.z + .06, .125 * i + .05)
+    look(first.x, first.z + .06, loafTop(i) + .05)
     assert.equal(toss.aimed(), i + 1)
   }
   look(first.x + 1, first.z)
