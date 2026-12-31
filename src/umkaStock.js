@@ -2,7 +2,7 @@ import { springWater } from './shelfVessels.js'
 import { packs } from './classicRange.js'
 import { sugarPop, waferCup } from './sweetModel.js'
 import * as T from 'three'
-import { pair } from './clothesStock.js'
+import { pair } from './shelfShoes.js'
 import { offered } from './wares.js'
 import { bakedDisplay } from './loaves.js'
 import { blocks, boxes, presents } from './presents.js'
@@ -261,9 +261,9 @@ function* footwear(kit) {
     }
     spread(0.06, long - 0.06, 9, (t, i) => {
       if (nd < 0) pair(w, t, 0.28, 0.26, [0xd8443c, 0x2f66a8, 0xf0c23a, 0xe07fae, 0xf6f2e6, 0x4f9a63, 0x7d5234, 0xd8443c, 0x5c9fd0][i], i % 3 ? 0xf1f1ec : 0x6a4a2c, { out: true, k: 0.6, open: i % 3 === 0 })
-      else pair(w, t, 0.28, 0.26, [0x8f8d88, 0xf0ece0, 0x6b6a68][i % 3], 0x3a3a3c, { out: true, k: 0.72, boot: 0.15 })
+      else pair(w, t, 0.28, 0.26, [0x8f8d88, 0xf0ece0, 0x6b6a68][i % 3], 0x3a3a3c, { out: true, k: 0.72, boot: .185 })
       if (nd < 0) pair(w, t, 0.6, 0.1, [0x7d5234, 0x24262c, 0xa52a34, 0x7a4f86][i % 4], 0x3a2a1c, { out: true, k: 0.62 })
-      else pair(w, t, 0.6, 0.1, [0xf0c23a, 0xd8443c, 0x4f9a63, 0x2f75b8, 0xe07fae][i % 5], 0xf6f2e6, { out: true, k: 0.62, boot: 0.13 })
+      else pair(w, t, 0.6, 0.1, [0xf0c23a, 0xd8443c, 0x4f9a63, 0x2f75b8, 0xe07fae][i % 5], 0xf6f2e6, { out: true, k: 0.62, boot: .16 })
     })
     for (let i = 0; i < 4; i++) w.art('price', 0.25 + i * 0.46, 0.262, 0.375, 0.05, 0.026)
     yield
@@ -272,7 +272,7 @@ function* footwear(kit) {
   const w = against(kit, left, mid, 0, -1)
   w.box(long / 2, 0.8, 0, long - 0.3, 0.022, 0.19, birchTop)
   for (const t of [0.3, long - 0.3]) w.box(t, 0.7, 0, 0.04, 0.18, 0.12, white)
-  spread(0.22, long - 0.22, 8, (t, i) => pair(w, t, 0.81, 0, [0xf4b6c4, 0xf6f2e6, 0xbfe0ee, 0xf6e2a0][i % 4], 0xf6f2e6, { out: true, k: 0.36, boot: 0.03 }))
+  spread(0.22, long - 0.22, 8, (t, i) => pair(w, t, 0.81, 0, [0xf4b6c4, 0xf6f2e6, 0xbfe0ee, 0xf6e2a0][i % 4], 0xf6f2e6, { out: true, k: 0.36, boot: .048 }))
 }
 function rockingHorse({ box, cylinder, produce }) {
   const x = (horse.left + horse.right) / 2, d = (horse.front + horse.back) / 2, coat = 0xe7c79a, red = 0xc23a34

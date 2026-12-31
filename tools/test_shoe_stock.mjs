@@ -5,11 +5,47 @@ import { clothesShop } from '../src/clothes.js'
 import { along, clothesBlocked, clothesCoords, clothesLevel, clothesPoint, entry, sill } from '../src/clothesPlan.js'
 import { clothesPrint, porchPrint } from '../src/clothesPrint.js'
 import { backRoom } from '../src/clothesStock.js'
+import { pair, slipperRise } from '../src/shelfShoes.js'
 import { play } from '../src/gameMode.js'
 import { hatNames } from '../src/hats.js'
 import { fittingRack, hatRack, layerNames, shoeNames, shoeOffer } from '../src/shoes.js'
 import { batch } from '../src/shopBatch.js'
 import { batchesFor } from '../src/townBatch.js'
+
+test('the pairs fit their shelves from the smallest booties to the tall rubber boots', () => {
+  for (const [options, clearance] of [
+    [{}, .11], [{ sport: true }, .11], [{ boot: .32 }, .33],
+    [{ open: true }, .075], [{ open: true, out: true, k: .88 }, .066],
+    [{ out: true, k: .72, boot: .185 }, .30], [{ out: true, k: .36, boot: .048 }, .1],
+  ]) {
+    const { out, k = 1 } = options
+    const feet = [new T.Box3(), new T.Box3()]
+    let triangles = 0
+    const shelf = {
+      plain: {},
+      cloth(image, rows) {
+        assert.equal(image, this.plain)
+        triangles += (rows.length - 1) * (rows[0].length - 1) * 2
+        const left = rows[0][0][out ? 0 : 2] < 0
+        for (const row of rows) for (const point of row) {
+          assert.ok(point.every(Number.isFinite))
+          assert.equal(point[out ? 0 : 2] < 0, left, 'the two shoes touch')
+          feet[Number(left)].expandByPoint(new T.Vector3(...point))
+        }
+      },
+    }
+    pair(shelf, 0, 0, 0, 0x7b2334, 0x15161a, options)
+    assert.ok(triangles < 1100)
+    for (const foot of feet) {
+      assert.equal(foot.min.y, 0)
+      assert.ok(foot.max.y < clearance)
+      if (options.open) assert.ok(foot.max.y >= k * slipperRise, 'a stacked slipper would float')
+      const size = foot.getSize(new T.Vector3())
+      assert.ok(Math.abs(size[out ? 'z' : 'x'] - .27 * k) < .002)
+      assert.ok(size[out ? 'x' : 'z'] < .10 * k)
+    }
+  }
+})
 
 function stock(game) {
   play(game)

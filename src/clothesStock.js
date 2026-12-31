@@ -3,6 +3,7 @@ import {
   bags, blouses, boots, boxes, caps, chairs, cubicle, desk, dresses, entry, gowns, jackets, jeans, leather,
   linen, officeChair, opening, partition, pouffe, room, seller, slippers, socks, stand, sweaters, trainers,
 } from './clothesPlan.js'
+import { pair, slipperRise } from './shelfShoes.js'
 import { shopkeeper } from './sunStock.js'
 import { bright, cycle, side, spread } from './shopKit.js'
 import { garmentTickets, shoeTickets } from './clothesPrint.js'
@@ -307,37 +308,6 @@ function woodwork({ box, print }) {
 }
 
 const leatherTones = [0x1c1d22, 0x24262c, 0x3a2a24, 0x1f2230, 0x54331f, 0x2b2b2e]
-// The upper of a shoe as arches along its length: how far along, half the
-// width and the height, all as fractions of the length.
-const last = [[-0.5, 0.05, 0.2], [-0.47, 0.13, 0.3], [-0.34, 0.165, 0.35], [-0.16, 0.155, 0.35], [-0.02, 0.16, 0.33], [0.13, 0.185, 0.24], [0.28, 0.19, 0.18], [0.41, 0.15, 0.145], [0.5, 0.03, 0.07]]
-// It lies along the shelf with its toe to the left, or points into the room.
-function shoe(w, t, y, v, color, sole, { out = false, boot = 0, open = false, k: scale = 1 } = {}) {
-  const l = 0.27 * scale, wide = 0.047 * scale
-  const at = (a, b, h) => out ? [t + b, y + h, v + a] : [t - a, y + h, v + b]
-  if (out) w.box(t, y + 0.013, v, wide * 1.95, 0.026, l, sole)
-  else w.box(t, y + 0.013, v, l, 0.026, wide * 1.95, sole)
-  // Mules and clogs cover only the front of the foot, in one low arch.
-  const from = open ? 4 : 0, trainer = sole === 0xf1f1ec
-  w.cloth(w.plain, last.slice(from).map(([a, b, h], i) => [a, b, open && !i ? 0.22 : h]).map(([a, b, h]) => Array.from({ length: 7 }, (_, j) => {
-    const turn = Math.PI * j / 6
-    return at(a * l, -b * l * Math.cos(turn), 0.024 + (h * l - 0.02) * Math.sin(turn) ** 0.7)
-  })), new T.Color(color).multiplyScalar(1.12), (i, j) => {
-    const top = j > 1 && j < 5, k = i + from
-    if (top && (open ? i === 0 : k === 2 || k === 3)) return 0.16
-    return trainer && top && (k === 5 || k === 4) ? 1.7 : 1
-  })
-  if (boot) {
-    const [a, , b] = at(-l * 0.24, 0, 0)
-    w.rod(a, y + 0.05 + boot / 2, b, wide * 0.98, boot, color)
-    w.rod(a, y + 0.05 + boot, b, wide * 1.03, 0.016, sole)
-    w.rod(a, y + 0.0585 + boot, b, wide * 0.9, 0.002, 0x17171a)
-  }
-}
-export const pair = (w, t, y, v, color, sole, more = {}) => {
-  const { out, k = 1 } = more
-  for (const s of [-1, 1]) shoe(w, t + s * k * (out ? 0.05 : 0.014), y, v + s * k * (out ? 0 : 0.055), color, sole, more)
-}
-
 function ticket(w, t, card, edge = .389) {
   w.box(t, card.y - .053, edge, .244, .109, .013, wine)
   w.art(card, t, card.y - .053, edge + .009, .24, .105)
@@ -421,12 +391,12 @@ function* shoeWall(w, long, rack, ...cards) {
       if (cards.some(card => fittingPair(w, t, y, card))) return
       if ((i * 5 + j * 3) % 13 === 7) return
       const k = i * 3 + j
-      if (kind === 'boots') pair(w, t, y, 0.2, cycle([0x1b1c20, 0x24262c, 0x25427c, 0x6d1f33, 0x1f2126, 0xc99b3e], k), 0x17181b, { boot: 0.24 })
-      else if (kind === 'rubber') pair(w, t, y, 0.2, cycle([0x33402f, 0x1f211f, 0x3c4a36, 0x23262c], k), 0x4e4636, { boot: 0.27 })
+      if (kind === 'boots') pair(w, t, y, 0.2, cycle([0x1b1c20, 0x24262c, 0x25427c, 0x6d1f33, 0x1f2126, 0xc99b3e], k), 0x17181b, { boot: .29 })
+      else if (kind === 'rubber') pair(w, t, y, 0.2, cycle([0x33402f, 0x1f211f, 0x3c4a36, 0x23262c], k), 0x4e4636, { boot: .32 })
       else if (kind === 'summer') pair(w, t, y, 0.2, cycle([0xf0ede2, 0xf2c53b, 0xc7702c, 0xf5f5f1, 0xc23a34, 0x4aa0c0], k), 0xd8c8a4, { open: i % 3 === 0 })
       else if (kind === 'office') pair(w, t, y, 0.2, cycle(leatherTones, k), 0x15161a)
-      else if (kind === 'sport') pair(w, t, y, 0.2, cycle([0x24262c, 0xf0efe9, 0x7b2334, 0x5c636e, 0x2a3f77, 0xd99aae, 0x31343b], k), i % 4 ? 0xf1f1ec : 0x2a2b30)
-      else for (const s of [0, 1]) pair(w, t, y + s * 0.075, 0.2, cycle([0xf4f4f0, 0x9ad05c, 0x8fd9cf, 0x6b3fa0, 0xe0559b, 0x2d8fc4], k + s), 0xf1f1ec, { open: true })
+      else if (kind === 'sport') pair(w, t, y, 0.2, cycle([0x24262c, 0xf0efe9, 0x7b2334, 0x5c636e, 0x2a3f77, 0xd99aae, 0x31343b], k), i % 4 ? 0xf1f1ec : 0x2a2b30, { sport: true })
+      else for (const s of [0, 1]) pair(w, t, y + s * slipperRise, 0.2, cycle([0xf4f4f0, 0x9ad05c, 0x8fd9cf, 0x6b3fa0, 0xe0559b, 0x2d8fc4], k + s), 0xf1f1ec, { open: true })
     })
   }
 }
@@ -463,17 +433,15 @@ export function* backRoom(kit, surface) {
     const felt = [0x6b7079, 0x7a2632, 0x2f5ba6, 0xe3a9ae, 0x8b6b4f, 0xc23a4d, 0xd98d3c, 0x4b4e57, 0xe9d8c6, 0x51407c, 0x2c2e35]
     for (const [j, y] of [0.36, 0.72, 1.06, 1.4, 1.74].entries()) {
       w.box(long / 2, y - 0.01, 0.19, long, 0.02, 0.38, white)
-      const layers = [3, 4, 4, 4, 1][j], plush = j === 4
+      const layers = [3, 4, 4, 4, 1][j], plush = j === 4, size = .88
       spread(0.02, long - 0.02, 8, (t, i) => {
         if (fittingPair(w, t, y, cards.felt)) return
         for (let k = 0; k < layers - (i * 3 + j) % 2 * (layers > 1 ? 1 : 0); k++) {
           const color = cycle(felt, i * 2 + j * 3 + (k % 2) * 5)
-          for (const s of [-1, 1]) {
-            w.box(t + s * 0.045, y + 0.008 + k * 0.066, 0.2, 0.078, 0.014, 0.25, k % 2 ? 0xe9e2d2 : 0x35363c)
-            w.ball(t + s * 0.045, y + 0.038 + k * 0.066, 0.26, 0.04, plush ? 0.045 : 0.029, 0.075, color)
-          }
+          pair(w, t, y + k * slipperRise * size, .2, color, k % 2 ? 0xe9e2d2 : 0x35363c, {
+            out: true, open: true, k: size, plush: plush ? cycle([0xf3e7e1, 0x35363c, 0xe9cfd3], i) : undefined,
+          })
         }
-        if (plush) for (const s of [-1, 1]) w.ball(t + s * 0.045, y + 0.075, 0.21, 0.042, 0.026, 0.045, cycle([0xf3e7e1, 0x35363c, 0xe9cfd3], i))
       })
     }
     for (const [l, r] of [[0, long / 2 - 0.01], [long / 2 + 0.01, long]]) {
