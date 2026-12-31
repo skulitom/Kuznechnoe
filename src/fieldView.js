@@ -626,6 +626,11 @@ export function fieldView(scene, plan, season, overcast, breeze, small) {
         for (let c = 0; c < 4; c++) root.array[4 * n + c] = rows[shown[n] + c]
         rank.array[n] = rows[shown[n] + 4]
       }
+      // Keep the room for turning back. Send just the flowers in view.
+      root.clearUpdateRanges()
+      rank.clearUpdateRanges()
+      root.addUpdateRange(0, 4 * count)
+      rank.addUpdateRange(0, count)
       root.needsUpdate = rank.needsUpdate = true
     }
   }

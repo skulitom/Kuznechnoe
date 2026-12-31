@@ -910,6 +910,9 @@ export function wildPlants(scene, patches, season, overcast, breeze, small, atla
       }
       geo.instanceCount = roots.length / 4
       buffer.array.set(roots)
+      // A sparse patch can reuse the space of a whole thicket.
+      buffer.clearUpdateRanges()
+      buffer.addUpdateRange(0, roots.length)
       buffer.needsUpdate = true
     }
     return stampPlants

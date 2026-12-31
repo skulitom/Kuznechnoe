@@ -131,7 +131,16 @@ test('the outer patches show trees without growing distant herbs, then add the h
       if (k === patch) return [...pine, ...grass]
     }, k => k === patch ? pine : undefined)
     const stream = wildPlants(scene, plants, { value: new T.Vector3() }, { value: 0 }, { value: 0 }, small, null)
-    const see = name => scene.getObjectByName(name).visible
+    const see = name => {
+      const { visible, geometry } = scene.getObjectByName(name)
+      if (visible) {
+        const { root } = geometry.attributes
+        const count = geometry.instanceCount * root.itemSize
+        assert.ok(count > 0 && count < root.array.length)
+        assert.deepEqual(root.updateRanges, [{ start: 0, count }])
+      }
+      return visible
+    }
     stream({ position: new T.Vector3(.1, 1, .1) })
     assert.equal(full.length, small ? 21 : 25)
     assert.ok(!full.includes(patch) && see('pine') && !see('grass'))

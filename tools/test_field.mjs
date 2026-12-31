@@ -209,6 +209,7 @@ test('flowers behind the walker stay off the card until a turn brings them into 
   const beds = scene.children.filter(m => m.name === 'daisy')
   assert.ok(beds.every(m => !m.castShadow))
   const versions = () => beds.map(m => m.geometry.attributes.root.version)
+  const sentToCard = new Map()
   const frustum = eye => new T.Frustum().setFromProjectionMatrix(new T.Matrix4().multiplyMatrices(eye.projectionMatrix, eye.matrixWorldInverse))
   function look(yaw, pitch = 0, zoom = 1, roll = 0) {
     camera.rotation.set(pitch, yaw, roll, 'YXZ')
@@ -223,7 +224,20 @@ test('flowers behind the walker stay off the card until a turn brings them into 
     lake.updateMatrixWorld()
     const direct = frustum(camera), reflected = frustum(lake), shown = new Set()
     for (const { geometry, visible } of beds) if (visible) {
-      const { root } = geometry.attributes
+      const { root, rank } = geometry.attributes
+      for (const attr of [root, rank]) {
+        const count = attr.itemSize * geometry.instanceCount
+        const prior = sentToCard.get(attr)
+        if (prior?.version === attr.version) {
+          // A narrower view can reuse the beginning of the last upload.
+          assert.ok(count <= prior.count)
+          assert.deepEqual(attr.updateRanges, [])
+        } else {
+          assert.deepEqual(attr.updateRanges, [{ start: 0, count }])
+          sentToCard.set(attr, { version: attr.version, count })
+          attr.clearUpdateRanges()
+        }
+      }
       for (let i = 0; i < geometry.instanceCount; i++) shown.add(root.getX(i) + ',' + root.getZ(i))
     }
     for (const at of circle) {
