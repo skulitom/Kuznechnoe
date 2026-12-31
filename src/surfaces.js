@@ -253,6 +253,17 @@ export function surfaces(scene, root = scene) {
       local = []
     }
   }
+  // Use spare loading time after the first street. A later room or
+  // a new search takes priority. Keep each completed box, without
+  // starting a whole-town search that the first step would have to finish.
+  function* ahead() {
+    if (!listed || work || ready) return
+    const start = revision
+    for (const _ of measure()) {
+      yield
+      if (revision !== start || work || ready) return
+    }
+  }
   // Measure the town a few milliseconds at a time for throws and shared
   // paint. Finish any nearby search first so hands can already use it.
   function prepare(ms = preparationMs) {
@@ -447,7 +458,7 @@ export function surfaces(scene, root = scene) {
     return { data: out.slice(0, n * fields), count: n }
   }
   return {
-    prepare, prepareNear, limitPreparation, collect,
+    prepare, prepareNear, ahead, limitPreparation, collect,
     // Look for furniture added since the last pass.
     refresh() {
       listed = false

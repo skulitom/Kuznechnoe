@@ -1071,6 +1071,8 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     const doors = rooms.filter(make => make.at && make.sent).map(make => make.at.getWorldPosition(new T.Vector3()))
     const stops = landmarks.map(({ walk: [x, z] }) => ({ x, z }))
     yield* arrival.streets(start, forestPlants, doors, stops)
+    while (!seen.prepareNear(start.x, start.z, 32, 1)) yield
+    yield* seen.ahead()
   }
   shelter(await ground.groves(), ...stand, landKind.cover, fromAbove)
   await progress.stage('lights')
