@@ -153,7 +153,7 @@ export function thingView(scene, reduced, snowDepth, flashlight) {
   const objects = new Map(), spare = new Map(), at = { x: 0, y: 0, z: 0, rest: 0 }, ahead = {}, nose = new T.Quaternion(), euler = new T.Euler(0, 0, 0, 'YXZ')
   const lie = new T.Quaternion(), tumble = new T.Quaternion(), axis = new T.Vector3(), up = new T.Vector3(0, 1, 0), side = new T.Vector3(1, 0, 0), front = new T.Vector3(0, 0, 1)
   // Models are kept for the next one of the same kind.
-  const kind = ({ k, n, r, t, dial }) => k === 'sparklers' ? k : [k, n, r, t, dial].join()
+  const kind = ({ k, n, r, t, dial }, cold) => k === 'sparklers' ? k : [k, n, r, t, dial, k === rodId && cold ? 'winter' : ''].join()
   const marks = []
   let glints
   function ripple() {
@@ -204,16 +204,17 @@ export function thingView(scene, reduced, snowDepth, flashlight) {
       if (here.has(item) && !other) continue
       scene.remove(mesh)
       objects.delete(item)
-      if (other) continue
-      const pile = spare.get(kind(item)) ?? []
-      spare.set(kind(item), pile)
+      // A rod picked up before the freeze goes back with the long rods.
+      const key = kind(item, mesh.userData.cold)
+      const pile = spare.get(key) ?? []
+      spare.set(key, pile)
       pile.push(mesh)
     }
     if (!items?.size) return
     for (const [id, item] of items) {
       let mesh = objects.get(item)
       if (!mesh) {
-        mesh = spare.get(kind(item))?.pop()
+        mesh = spare.get(kind(item, cold))?.pop()
         if (mesh) mesh.rotation.set(0, 0, 0)
         else if (item.k) mesh = thingModel(item, cold)
         else {

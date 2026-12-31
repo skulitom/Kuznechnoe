@@ -565,6 +565,15 @@ test('a rod left on the ground is the short one in winter', () => {
   const summer = long(false), winter = long(true)
   assert.ok(winter > .5 && winter < .8 && summer > winter + .1, `${summer} ${winter}`)
   assert.equal(long(false), summer)
+  // Pick up the last rod before the season changes. Another rod can
+  // reuse it from the spare models on the very first frame.
+  const rod = items.get(1)
+  for (const cold of [true, false, true]) {
+    items.clear()
+    draw(items, null, 0, !cold)
+    items.set(1, { ...rod })
+    assert.equal(long(cold), cold ? winter : summer)
+  }
 })
 
 test('a friend who joins an angler arrives in front of them, not on the hole', () => {
