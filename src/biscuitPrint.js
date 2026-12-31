@@ -66,8 +66,7 @@ export function biscuitFace(c, key, name, flavour, color) {
   c.scale(1, 260 / 129)
   const t = pen(c, 129), { rect, oval, path, lin, say, at, gold } = t
   const cream = '#fff7df', glazed = name === 'Choco·Pie', sandwich = name === 'OREO'
-  const base = key === 'tea' ? '#23735e' : color
-  rect(0, 0, 200, 129, lin(16, 0, 163, 130, base, base, '#ffe2ad'))
+  rect(0, 0, 200, 129, lin(16, 0, 163, 130, color, color, '#ffe2ad'))
   path('M0 84 Q55 114 127 44 Q160 10 200 10 V129 H0 Z', sandwich ? '#dff6ff' : '#fff3d2')
   if (glazed) {
     say('ORION', 58, 22, 11, cream)

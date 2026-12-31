@@ -100,10 +100,10 @@ for (const { id, shell, color } of cassettes) {
     shape(steel, 'M12 36 15 31H35L38 36Z') + dot(18, 34, 1, ink) + dot(32, 34, 1, ink)))
 }
 
-add('thermos', turn(14, box(14, 5, 20, 37, 5, steel) + box(13, 13, 22, 26, 4, pine) +
-  box(14, 3, 20, 10, 3, '#a3aea9') + paint('#dce8d8', 'M16 5H27V12H16Z') +
-  line(mint, 'M18 16V36', 3.5) + line(ivory, 'M16 7V10M18 17V22M18 40H25') +
-  shape(ivory, 'M25 17 32 26 25 35 18 26Z') + paint(red, 'M25 20 29 27H26L25 31 24 27H21Z')))
+add('thermos', turn(14, shape(steel, 'M16 6H32V12L35 17V40Q35 46 24 46Q13 46 13 40V17L16 12Z') +
+  box(13, 16, 22, 25, 2, '#235b4b') + box(15, 2, 18, 9, 2, '#94a5a6') +
+  line(light, 'M19 5V9M18 13L17 15M17 43H25', 2.5) + line('#ffffff40', 'M16 20V38', 2) +
+  dot(26, 26, 4.5, '#ea9238') + line(ivory, 'M17 28H31M20 33H29M20 25V23', 2.2)))
 add('whistle', turn(-25, dot(8, 22, 5, steel, ink) + dot(8, 22, 2.5, ink) +
   shape('#be4932', 'M11 17Q15 10 24 13L43 15V24L33 26Q29 38 17 36Z') +
   dot(19, 25, 11, red, ink) + dot(19, 25, 7.5, '#b44131') +
@@ -182,9 +182,10 @@ add('nareznoy', turn(-28,
   line('#9e552f', 'M13 16 17 23M22 14 26 21M31 14 35 20', 3) +
   line('#ffe998', 'M10 18 13 23M19 15 22 21M28 14 31 19', 2.5)))
 add('stakan', turn(15,
-  shape('#e6a953', 'M11 18H37L32 43H17Z') + line('#935733', 'M16 20 32 37M14 30 24 41M25 21 34 30M33 23 18 37M25 21 16 29M33 32 24 42') +
-  shape(ivory, 'M9 21Q6 17 11 14C10 1 35 0 37 13Q44 22 35 23L29 22Q23 27 20 22Q14 25 9 21Z') +
-  line(light, 'M13 14Q15 8 23 7', 3)))
+  shape('#ecaa48', 'M11 17H37L33 43Q24 46 15 43Z') + line('#a4642b', 'M14 28Q24 30 34 28M15 36Q24 38 33 36') +
+  line('#ffd27d', 'M17 21L19 42M24 21V43M31 21L29 42', 2.5) +
+  shape(ivory, 'M10 18C10 -3 38 -3 38 18Z') + line(light, 'M15 13Q16 8 22 7', 3) +
+  box(9, 16, 30, 6, 2, '#ffd17b')))
 add('alenka', turn(22,
   box(12, 4, 24, 40, 2, '#843f30') + line('#d27a46', 'M15 8H33M15 16H33M20 6V18M28 6V18', 2) +
   shape(red, 'M10 15 19 19 35 13 37 43H11Z') + shape(ivory, 'M11 15 19 19 35 13 33 19 20 23Z') +
