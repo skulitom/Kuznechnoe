@@ -446,6 +446,29 @@ test('New Year decorations are built in small steps and reuse the prepared winte
   assert.equal(leaves.map, winter)
 })
 
+test('a New Year switch can finish the snowy needles without repainting them', t => {
+  let lines = 0
+  const pen = { beginPath() {}, moveTo() {}, lineTo() {}, stroke() { lines++ } }
+  globalThis.document = { createElement: () => ({ getContext() { return this.width === 384 ? pen : canvas } }) }
+  t.after(() => { delete globalThis.document })
+  const scene = new T.Scene(), show = newYear(scene, () => 20, false)
+  const paint = show.snowyNeedles()
+  assert.equal(paint.next().done, false)
+  assert.equal(scene.children.length, 0, 'no tree for the weather menu')
+  const first = lines
+  assert.ok(first > 0)
+  show({ season: 3, event: 'new-year' }, 1)
+  let map
+  scene.traverse(o => { if (o.material?.alphaTest) map = o.material.map })
+  assert.equal(map.image.height, 512)
+  const total = lines
+  assert.ok(total > first && paint.next().done)
+  show({ season: 1, event: 'new-year' }, 2)
+  show({ season: 3, event: 'new-year' }, 3)
+  assert.ok(show.snowyNeedles().next().done)
+  assert.equal(lines, total)
+})
+
 test('building waits for warm workers, though never for long', async () => {
   const { work, workers } = shop()
   let ready = 0

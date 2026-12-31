@@ -11,7 +11,8 @@ import { fish, fishIds, lasts, lineOut, openWater, readLine, rodId, stages, writ
 import { fishView } from '../src/fishView.js'
 import { forageSounds } from '../src/forageSound.js'
 import { bareIce, byHoles, flapping, holeAt, iceHoles, iceLasts, iceLeash, icePlaces, iceReach, iceRodPose, iceSeats, jigging, layOn, nearHole, nodOf, quiet, seatBack, taken } from '../src/icePlan.js'
-import { iceSample, iceView } from '../src/iceView.js'
+import { stepwise } from '../src/frameBudget.js'
+import { iceSample, iceSpots, iceView } from '../src/iceView.js'
 import { programKind } from '../src/warmUp.js'
 import { sampler } from '../src/paving.js'
 import { roadIndex } from '../src/roads.js'
@@ -547,6 +548,23 @@ test('the summer loading sample matches the fading edges at the winter fishing s
     assert.equal(programKind(mesh), programKind(sample))
     for (const key of ['type', 'vertexColors', 'transparent', 'depthWrite', 'side', 'userData']) {
       assert.deepEqual(mesh.material[key], sample.material[key])
+    }
+  }
+})
+
+test('switching to winter can finish a partly prepared set of fishing spots', () => {
+  const drill = stepwise(iceSpots), ahead = drill.ahead()
+  for (let i = 0; i < iceHoles.length; i++) assert.equal(ahead.next().done, false)
+  const group = drill(), immediate = iceView()
+  assert.ok(ahead.next().done)
+  assert.equal(drill(), group)
+  assert.equal(group.children.length, 2 * icePlaces.length)
+  for (const [i, mesh] of group.children.entries()) {
+    const other = immediate.children[i]
+    assert.deepEqual(mesh.position, other.position)
+    assert.deepEqual(mesh.geometry.index?.array, other.geometry.index?.array)
+    for (const key of ['position', 'color']) {
+      assert.deepEqual(mesh.geometry.attributes[key].array, other.geometry.attributes[key].array)
     }
   }
 })

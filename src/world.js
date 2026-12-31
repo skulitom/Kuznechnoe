@@ -722,6 +722,13 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
   const showAngels = angelView(scene, { reduced, snowDepth, ready: model => addVisitor(model) })
   const showFireworks = fireworkView(scene, reduced)
   const showNewYear = newYear(scene, H, reduced)
+  // The first winter can arrive while the previous season is still
+  // drawing. Start these two jobs in idle slices on opening the menu.
+  let preparingWinter
+  function* beforeWinter() {
+    if (updateBeach) yield* updateBeach.prepareIce()
+    yield* showNewYear.snowyNeedles()
+  }
   const showGlass = glassView(scene, reduced, (x, y, z) => impactGround(paving, x, y, z))
   const showThings = thingView(scene, reduced, snowDepth, climate.flashlight), showCooking = cookView(scene, reduced)
   const showCrackers = crackerView(scene, reduced), showConfetti = popperView(scene, reduced), showStones = looseRockView(scene)
@@ -1448,7 +1455,10 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     sight,
     renderer,
     season,
-    prepareSeasons: () => prepareSeasons(renderer),
+    prepareSeasons() {
+      prepareSeasons(renderer)
+      preparingWinter ??= inSlices(beforeWinter())
+    },
     prepare,
   }
 }

@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { atOnce } from './frameBudget.js'
 import { merge, part } from './foodParts.js'
 import { late } from './liquid.js'
 import { holeWide, icePlaces, seatBack, seatHigh } from './icePlan.js'
@@ -148,23 +149,29 @@ const slush = () => new T.MeshBasicMaterial({ userData: late, vertexColors: true
 // the right program without building every fishing spot on a summer walk.
 export const iceSample = () => new T.Mesh(hole(0), slush())
 
-export function iceView() {
+export const iceView = () => atOnce(iceSpots())
+
+// Pause between holes. The same group can be finished immediately
+// when a winter walk starts before the last spot is ready.
+export function* iceSpots() {
   const group = new T.Group(), made = {}
   group.name = 'ice-fishing'
   const paint = new T.MeshLambertMaterial({ userData: late, vertexColors: true, side: T.DoubleSide })
   const powder = slush()
   const seat = { log, box }
-  icePlaces.forEach(({ level, holes, twig: [tx, tz] }, n) => {
+  for (const [n, { level, holes, twig: [tx, tz] }] of icePlaces.entries()) {
     const [ox, oz] = holes[0], parts = [], snow = [], set = (g, x, z, yaw = 0, to = parts) => to.push(g.clone().rotateY(yaw).translate(x - ox, 0, z - oz))
-    holes.forEach(([x, z, kind, yaw], i) => {
+    for (const [i, [x, z, kind, yaw]] of holes.entries()) {
       const seed = 1.7 * i + 3.1 * n
       set(hole(seed), x, z, 0, snow)
       set(crumbs(seed), x, z, 0, snow)
-      if (!kind) return
+      yield
+      if (!kind) continue
       const sx = x + seatBack * sin(yaw), sz = z + seatBack * cos(yaw)
       set(made[kind] ??= seat[kind](), sx, sz, yaw)
       set(drift(kind === 'log' ? .17 : .21, seed), sx, sz, 0, snow)
-    })
+      yield
+    }
     set(twig(n), tx, tz)
     set(drift(.07, n), tx, tz, 0, snow)
     const things = new T.Mesh(merge(parts), paint), loose = new T.Mesh(merge(snow), powder)
@@ -173,6 +180,7 @@ export function iceView() {
       mesh.position.set(ox, level, oz)
       group.add(mesh)
     }
-  })
+    yield
+  }
   return group
 }

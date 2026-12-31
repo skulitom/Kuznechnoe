@@ -1,7 +1,7 @@
 import { lightLevel } from './daylight.js'
 import * as T from 'three'
 import { atOnce, stepwise } from './frameBudget.js'
-import { paintLater } from './latePaint.js'
+import { paintLater, strokesFor } from './latePaint.js'
 import { indexedNormals } from './meshNormals.js'
 import { mains, unlit } from './powerCut.js'
 import { club, depot, firSite, terraceLevel } from './plazas.js'
@@ -452,7 +452,7 @@ export function newYear(scene, H, reduced) {
     display.add(yield* shop.finish())
     yield
     display.traverse(({ material }) => { if (material?.isMeshBasicMaterial && material !== pool) shining.push(material) })
-    leaves.map = textures[+winter] = spray(winter)
+    leaves.map = textures[+winter] ??= spray(winter)
     scene.add(display)
     return display
   })
@@ -471,5 +471,10 @@ export function newYear(scene, H, reduced) {
     const level = T.MathUtils.lerp(.02 + 2 * unlit(state), 1, mains(state))
     for (const { color } of shining) color.setScalar(level)
   }
-  return Object.assign(update, { furnish, samples })
+  // Preparing the snowy needles doesn't need the full tree or a draw.
+  function* snowyNeedles() {
+    const strokes = strokesFor(textures[1] ??= spray(true))
+    if (strokes) yield* strokes
+  }
+  return Object.assign(update, { furnish, samples, snowyNeedles })
 }

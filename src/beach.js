@@ -11,7 +11,8 @@ import { slabs } from './beachStone.js'
 import { unshaped } from './unshaped.js'
 import { barPoint, barPost, beachBar } from './pullUpBar.js'
 import { detailObstacles, iceHoleView, sandpitView, westWood } from './beachDetails.js'
-import { iceView } from './iceView.js'
+import { iceSpots } from './iceView.js'
+import { stepwise } from './frameBudget.js'
 import { onTrim } from './spatialBatches.js'
 
 // The fence, entrances, seats, cabins, picnic and court centres come
@@ -505,13 +506,14 @@ export function lakeBeach({
       }`,
     })
   }
+  const drill = stepwise(iceSpots)
   let ice
-  return () => {
+  function update() {
     cold.visible = !!season.value.z
     warm.visible = !cold.visible
-    // The anglers' holes are drilled when the first winter comes.
-    if (cold.visible && !ice) cold.add(ice = iceView())
+    if (cold.visible && !ice) cold.add(ice = drill())
   }
+  return Object.assign(update, { prepareIce: drill.ahead })
 }
 
 // Three steel pipes just west of the court, painted pale yellow, carry two exercise
