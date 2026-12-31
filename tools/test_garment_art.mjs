@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { equipmentPortrait, garmentArt, seatPortrait } from '../src/equipmentPortrait.js'
+import { boot, gaiter, grip, leather } from '../src/fittingMaterials.js'
 import { garments, summerTee, trainers } from '../src/garments.js'
+import { canvasColor, jacketColor } from '../src/partyPlayers.js'
 
 test('starter tiles match the blue gloves and laced boots in the portrait', () => {
   const gloves = garmentArt('starterGloves'), boots = garmentArt('starterBoots')
@@ -49,4 +51,25 @@ test('canvas covers the shirt while the chosen trousers remain visible', () => {
   assert.notEqual(portrait('puffer', 'jeans', true), portrait('puffer', undefined, true))
   assert.equal(portrait('trousers', 'teal'), portrait())
   assert.equal(portrait('constructor', '__proto__'), portrait())
+})
+
+test('shop fittings have their own pictures before you buy them and keep their dyes when worn', () => {
+  const hex = n => '#' + n.toString(16).padStart(6, '0')
+  const colours = {
+    hands: [leather], legs: [gaiter.cloth, gaiter.strap, gaiter.buckle], coat: [canvasColor],
+    rubber: [boot.rubber.upper, boot.rubber.rim], felt: [boot.felt.upper, boot.felt.rim],
+    studs: [boot.studs.upper, boot.studs.rim, grip],
+  }
+  for (const [id, dyes] of Object.entries(colours)) {
+    const tile = garmentArt(id)
+    const portrait = equipmentPortrait({ s: { shoes: boot[id] && id }, bag: { layer: piece => piece === id } })
+    for (const dye of dyes) assert.ok(tile.includes(hex(dye)) && portrait.includes(hex(dye)), id + ' ' + hex(dye))
+  }
+  assert.match(garmentArt('coat'), /#924e30/)
+  assert.match(garmentArt('starterTrousers'), /#44586d/)
+  assert.ok(!garmentArt('starterTrousers').includes(hex(gaiter.cloth)))
+  for (const slot of [0, 1, 2, 3]) {
+    assert.ok(garmentArt('starterJacket', slot).includes(hex(jacketColor(slot))))
+    assert.equal(garmentArt('coat', slot), garmentArt('coat'))
+  }
 })

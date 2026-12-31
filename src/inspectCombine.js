@@ -5,7 +5,7 @@ import { tokenArt } from './collection.js'
 import { craftArt } from './craftArt.js'
 import { canCraft, craftStep, matchesPart, projectIds } from './craftPlan.js'
 import { dialId, socketMarks, sockets } from './dialPlan.js'
-import { garmentArt } from './equipmentPortrait.js'
+import { carriedGarmentArt } from './equipmentPortrait.js'
 import { onStick, skewerFor } from './firePlan.js'
 import { fitting, fitIds, toolOf } from './fitPlan.js'
 import { food, isRest } from './foodPlan.js'
@@ -167,7 +167,7 @@ export function combineChoices(s, bag, id, combine) {
   for (const layer of layerRack) if (bag.hasLayer(layer.id)) gear.push(layer.id)
   for (const key of gear) {
     const shape = key === 'helmet' ? HardHat : key === 'backpack' ? Backpack : Footprints
-    const art = key === 'token' ? tokenArt : garmentArt(key, 0, bag.hasLayer(key))
+    const art = key === 'token' ? tokenArt : carriedGarmentArt(key, bag)
     items.push({ id: key, name: receiverName(s, key, bag), art, shape })
   }
   const rank = item => item.action === 'experiment' || item.trace ? 1 : item.action ? 0 : 2
@@ -253,7 +253,7 @@ export function inspectCombine({ panel, s, bag, icon, combine, id, close }) {
   // Do not ask the crafting system which experiment would work. The visible
   // choice alone determines its drawing, just as it determines the caption.
   function preview() {
-    const picture = key => itemPicture(key) || garmentArt(key, 0, bag.hasLayer(key)) || icon(Package, 24)
+    const picture = key => itemPicture(key) || carriedGarmentArt(key, bag) || icon(Package, 24)
     const first = picture(id)
     if (!selected) return first
     const pair = first + icon(Plus, 14) + (selected.art || picture(selected.id))

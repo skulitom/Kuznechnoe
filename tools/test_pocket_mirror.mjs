@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { garmentArt } from '../src/equipmentPortrait.js'
 import { firstAid } from '../src/firstAid.js'
 import { play, story } from '../src/gameMode.js'
 import { garments } from '../src/garments.js'
@@ -38,6 +39,20 @@ function visit(settings = {}) {
   const view = (slot = 0) => pocketMirror({ s, bag, aid, icon, slot, used: kinds(s, bag).length })
   return { s, bag, aid, view }
 }
+
+test('packed workwear and shoe choices keep their shop pictures, including fitted slipper soles', () => {
+  const pairs = ['rubber', 'studs', 'felt'], layers = ['hands', 'legs', 'coat']
+  for (const padded of [false, true]) {
+    const { s, bag, view } = visit({ pairs, layers, fitted: padded ? ['felt'] : [] })
+    const items = gearCells(s, bag, 0), html = view()
+    for (const id of [...pairs, ...layers]) {
+      const picture = garmentArt(id, 0, id === 'felt' && padded)
+      assert.equal(items.find(item => item.id === id)?.art, picture, id)
+      if (pairs.includes(id)) assert.ok(html.includes(picture), id)
+    }
+    assert.equal(html.includes('#d8fff6'), padded)
+  }
+})
 
 test('a preloaded character skips the paper doll and keeps the same equipment controls', () => {
   const { s, bag, aid, view } = visit({ pack: true })

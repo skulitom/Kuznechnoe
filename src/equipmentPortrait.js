@@ -1,14 +1,16 @@
 import { lookOf } from './bodyShape.js'
+import { fittingArt } from './fittingArt.js'
+import { boot as boots, gaiter, grip, leather as gloveLeather } from './fittingMaterials.js'
 import { bagArt } from './bagArt.js'
 import { allGarments, baseColors, baseLayers, garments, jacketIds, summerTee, trainers } from './garments.js'
 import { trimColor, woolColor } from './handWool.js'
 import { hatColor, isHat, wornHat } from './hats.js'
-import { jacketColor } from './partyPlayers.js'
+import { canvasColor, jacketColor } from './partyPlayers.js'
 import { previewLayers } from './previewOutfit.js'
 
 const paint = n => '#' + n.toString(16).padStart(6, '0')
 const wool = paint(woolColor), trim = paint(trimColor)
-const canvas = '#b5975a', leather = '#db8840', gaiters = '#738665'
+const canvas = paint(canvasColor), leather = paint(gloveLeather), gaiters = paint(gaiter.cloth)
 const handColor = layer => layer ? leather : wool
 const navy = paint(summerTee.stripe), teal = paint(summerTee.trim)
 
@@ -95,30 +97,32 @@ function boot(pair, padded) {
     <path stroke="${paint(trainers.sole)}" stroke-width="2" fill="none" d="M2-6L7-10M6-4L11-8M11-2L15-5"/>`
   const sole = '<path fill="#262735" d="M-15 0L23-1L24 5Q24 10 4 10L-14 9Q-17 8-15 0Z"/>'
   if (pair === 'felt') return sole + `
-    <path fill="#bd9c79" d="M-14 4L-16-11Q-12-20 11-14L20-7Q27-5 24 3Q7 6-14 4Z"/>
-    <path fill="#faf0d5" d="M-15-6Q-20-9-17-14Q-18-19-11-18Q-7-22-1-19Q4-22 8-18Q16-21 16-13Q18-6 9-8Q2-4-4-7Q-9-4-15-6Z"/>
+    <path fill="${paint(boots.felt.upper)}" d="M-14 4L-16-11Q-12-20 11-14L20-7Q27-5 24 3Q7 6-14 4Z"/>
+    <path fill="${paint(boots.felt.rim)}" d="M-15-6Q-20-9-17-14Q-18-19-11-18Q-7-22-1-19Q4-22 8-18Q16-21 16-13Q18-6 9-8Q2-4-4-7Q-9-4-15-6Z"/>
     <path fill="none" stroke="#fff7dc" d="M8-2l3 3 4-3"/>
     ${padded ? '<path fill="#d8fff6" stroke="#438b90" d="M-17 4L24 3L24 8L-17 9Z"/>' : ''}`
   if (pair === 'rubber') return sole + `
-    <path fill="#51654d" d="M-15 4L-14-19L-19-37Q-5-40 14-38L11-13L22-7Q27-4 24 3Q6 6-15 4Z"/>
-    <path fill="#ffca64" d="M-20-39Q-3-43 15-41L15-35L-19-33Z"/>
+    <path fill="${paint(boots.rubber.upper)}" d="M-15 4L-14-19L-19-37Q-5-40 14-38L11-13L22-7Q27-4 24 3Q6 6-15 4Z"/>
+    <path fill="${paint(boots.rubber.rim)}" d="M-20-39Q-3-43 15-41L15-35L-19-33Z"/>
     <path fill="#263d3c" stroke="none" d="M-17-32L-6-32L-11-8L-1-4L-13-3Z"/>
     <path stroke="#d2deb7" fill="none" d="M7-29L6-17M14-6l5 3"/>`
+  const studs = pair === 'studs'
   return sole + `
-    <path fill="#865842" d="M-14 4L-16-20L11-23L14-12Q27-6 24 3Q9 6-14 4Z"/>
-    <path fill="#614134" d="M-16-16L-18-23Q-8-27 11-26L13-20Z"/>
+    <path fill="${studs ? paint(boots.studs.upper) : '#865842'}" d="M-14 4L-16-20L11-23L14-12Q27-6 24 3Q9 6-14 4Z"/>
+    <path fill="${studs ? paint(boots.studs.rim) : '#614134'}" d="M-16-16L-18-23Q-8-27 11-26L13-20Z"/>
     <path stroke="#ecc490" fill="none" d="M2-15l9-1M3-10l9-1M17-6l3 2"/>
     <path fill="#3f322e" stroke="none" d="M-13-13L-6-14L-7 0L-13 1Z"/>
-    ${pair === 'studs' ? `<path fill="#d87430" d="M-15-7L-8-7L-1 1L22-3L25 4L-15 6Z"/>
-      <path fill="#d6e8df" stroke-width="1.5" d="M-12 7h7l-3.5 7ZM0 7h7l-3.5 7ZM14 7h7l-3.5 7Z"/>` : ''}`
+    ${studs ? `<path fill="${paint(grip)}" stroke-width="1.1" d="M-6-9L0-10L5 6L0 6ZM9-11L15-10L20 6L14 6ZM-4 5H23V9H-4Z"/>
+      <path fill="#d6e8df" stroke-width="1.5" d="M-3 9h8l-4 6ZM13 9h8l-4 6Z"/>` : ''}`
 }
 
 const spat = `
   <path fill="${gaiters}" d="M-15-17L-12-43L15-43L16-19Z"/>
-  <path fill="#3b5147" stroke="none" d="M-11-37L-12-20L-7-21L-4-37Z"/>
-  <path fill="#d1b071" stroke-width="2" d="M-13-43H16V-37H-13Z"/>
+  <path fill="${paint(gaiter.seam)}" stroke="none" d="M-11-37L-12-20L-7-21L-4-37Z"/>
+  <path fill="${paint(gaiter.strap)}" stroke-width="2" d="M-13-43H16V-37H-13Z"/>
   <path fill="none" stroke="#efe0a6" stroke-width="2" d="M9-33L10-26"/>
-  <path fill="#d1b071" stroke-width="2" d="M-14-24H16V-18H-14Z"/>`
+  <path fill="${paint(gaiter.strap)}" stroke-width="2" d="M-14-24H16V-18H-14Z"/>
+  <path fill="${paint(gaiter.tongue)}" stroke="${paint(gaiter.buckle)}" stroke-width="1.8" d="M1-43H9V-37H1ZM1-24H9V-18H1Z"/>`
 
 const sock = `
   <path fill="${paint(baseColors.socks)}" d="M-9-23H8L9-8Q10-4 18-2C24 0 23 7 16 8Q7 10-5 8Q-12 7-11 0Z"/>
@@ -352,32 +356,26 @@ const clothes = {
     <path stroke="#a4baca" fill="none" d="M11 13L15 10M25 10L29 13M9 33H15M25 33H31M29 20L30 25"/>`,
 }
 
-const extras = {
-  watch: '',
-  light: '<ellipse cx="20" cy="7" rx="11" ry="4" fill="#fff6b8"/><path fill="none" stroke="#ffdd71" stroke-width="2" d="M6 6L2 4M7 10L3 13M34 6L38 4M33 10L37 13"/>',
-  coat: '<path stroke="#593521" fill="#924e30" d="M4 20L6 14L10 15L8 22ZM29 16L34 14L36 20L31 22Z"/>',
-  hands: '<path fill="#e6bc72" stroke-width="1" d="M9 25l2-3 3 2-2 3zM26 31l3-2 2 3-3 2z"/>',
-  legs: `<path fill="${gaiters}" d="M5 35L8 18L20 20L18 37ZM22 37L20 20L32 18L35 35Z"/>
-    <path fill="none" stroke="#edc98b" stroke-width="2.3" d="M9 22L17 23M8 32L16 33M23 23L31 22M24 33L32 32"/>`,
-}
+const beam = '<ellipse cx="20" cy="7" rx="11" ry="4" fill="#fff6b8"/><path fill="none" stroke="#ffdd71" stroke-width="2" d="M6 6L2 4M7 10L3 13M34 6L38 4M33 10L37 13"/>'
+
+const bootView = { felt: '-21 -30 50 50', rubber: '-31 -46 61 61', studs: '-24 -30 54 52' }
 
 export function garmentArt(id, slot = 0, layer = false) {
-  if (id === 'felt') return `<svg class="garmentArt" width="40" height="40" viewBox="-21 -30 50 50" aria-hidden="true">
+  if (Object.hasOwn(bootView, id)) return `<svg class="garmentArt" width="40" height="40" viewBox="${bootView[id]}" aria-hidden="true">
     <g stroke="#142535" stroke-width="1.5" stroke-linejoin="round" transform="rotate(-9)">${boot(id, layer)}</g>
   </svg>`
   if (isHat(id)) return `<svg class="garmentArt" width="40" height="40" viewBox="49 -26 122 122" aria-hidden="true">
     <g stroke="#142535" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" color="${paint(hatColor(id))}">${hats[id]}</g>
   </svg>`
-  if (id === 'starterGloves' || id === 'hands') {
-    layer = id === 'hands'
-    id = 'hands'
-  }
+  const fitting = fittingArt(id)
+  if (fitting) return fitting
+  if (id === 'starterGloves') id = 'hands'
   const { art = id, color } = allGarments[id] ?? {}
   id = art
   if (!Object.hasOwn(clothes, id)) return ''
-  const colour = color != null ? paint(color) : id === 'hands' ? handColor(layer) : layer ? canvas : paint(jacketColor(slot))
+  const colour = color != null ? paint(color) : id === 'hands' ? wool : paint(jacketColor(slot))
   return `<svg class="garmentArt" width="40" height="40" viewBox="0 0 40 40" aria-hidden="true">
-    <g stroke="#142535" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" color="${colour}">${clothes[id]}${layer && extras[id] || ''}</g>
+    <g stroke="#142535" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" color="${colour}">${clothes[id]}${layer && id === 'light' ? beam : ''}</g>
   </svg>`
 }
 
@@ -412,4 +410,9 @@ function kit({ neck, light, watch, map }, on) {
     ${!on ? clip(light, 142, 128, .61, 4) : ''}
     ${clip(watch, 62, 158, .69, 38)}
     ${clip(map, 91, 174, .67, 9)}`
+}
+
+// An installed pad belongs to the pair even after the player takes it off.
+export function carriedGarmentArt(id, bag, slot = bag?.jacketSlot) {
+  return garmentArt(id, slot, id === 'felt' && bag?.fitted?.(id))
 }

@@ -4,7 +4,7 @@ import { itemPicture } from './craftMaterials.js'
 import { pockets, quickItems } from './items.js'
 import { frontItem, itemLabel, layers, portionLabel, portions, stackLabel } from './stackView.js'
 import { heldItem } from './pocket.js'
-import { garmentArt } from './equipmentPortrait.js'
+import { carriedGarmentArt } from './equipmentPortrait.js'
 import { tr } from './language.js'
 
 // The things you carry, along the bottom of a walk. It comes up when something
@@ -14,7 +14,7 @@ import { tr } from './language.js'
 export function makeBelt({ root, s, bag, icon, touch, pick, chooseStack, device = () => touch() ? 'touch' : 'keys', reduced = () => false, uses = () => [], openBag }) {
   let lastHeld, timer, drawn, trigger, recent, finger, over, opened = false, gains = {}
   const visible = () => root.classList.contains('show')
-  const clothing = item => item?.wear && garmentArt(item.id, bag.jacketSlot, bag.hasLayer(item.id))
+  const clothing = item => item?.wear && carriedGarmentArt(item.id, bag)
   function release() {
     over?.classList.remove('over')
     root.classList.remove('sliding')

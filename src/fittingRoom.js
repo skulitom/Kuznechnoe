@@ -23,7 +23,7 @@ export function fittingRoom({ root, s, bag, slot, icon, reduced, garment, gearCh
   const heading = tr('Одежда +', 'Odezhda +')
   const rail = (part, group, name) => `<fieldset><legend>${name}</legend><div class="rail">
     ${[...personal(part), ...group].map(id => `<button data-garment="${id}" aria-label="${label(id)}" title="${label(id)}">
-      ${garmentArt(originals[id]?.art ?? id, slot())}
+      ${garmentArt(originals[id]?.id ?? id, slot())}
       <span class="stitch"></span></button>`).join('')}
   </div></fieldset>`
   root.innerHTML = `<div class="fittingHead">

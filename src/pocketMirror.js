@@ -13,7 +13,7 @@ import { lookOf } from './bodyShape.js'
 import { tired } from './climbPlay.js'
 import { bagArt } from './bagArt.js'
 import { clips } from './wornTools.js'
-import { equipmentPortrait, garmentArt } from './equipmentPortrait.js'
+import { carriedGarmentArt, equipmentPortrait, garmentArt } from './equipmentPortrait.js'
 import { heldBy } from './fortPlan.js'
 import { story } from './gameMode.js'
 import { allGarments, garments, outfitIds, summerTee, wornGarment } from './garments.js'
@@ -215,8 +215,7 @@ function equipment(s, bag, used, slot, items) {
   return list
 }
 
-function gearArt(helmet, shoes) {
-  const boot = { rubber: '#718762', felt: '#e6c4a0', studs: '#b6734b', street: '#ad704b' }[shoes]
+function gearArt(helmet) {
   const art = {
     head: `<path fill="${helmet && paint(helmet.color)}" d="M5 24a15 15 0 0 1 30 0l3 1v3Q20 31 2 28v-3z"/>
       <path d="M16 21l1-14h6l1 14M6 24h28" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="2"/>
@@ -227,14 +226,8 @@ function gearArt(helmet, shoes) {
       <rect x="8" y="6" width="24" height="12" rx="5" fill="#89b4a0"/>
       <rect x="11" y="23" width="18" height="12" rx="3" fill="#326261"/>
       <path d="M12 15v6m16-6v6m-8 4v4" stroke="#ffce81" stroke-width="3"/>`,
-    feet: `<g transform="rotate(-11 20 21)">
-      <path d="M5 8h17v12q2 4 9 5 6 1 6 7H4Z" fill="${boot}"/>
-      <path d="M4 32h33v4H4z" fill="#54392f"/>
-      <path d="M4 8h19m-7 9h6m-6 4h6m-4 4h7" stroke="${shoes === 'rubber' ? '#ffca64' : '#fff3d4'}" stroke-width="2.5"/>
-      ${shoes === 'studs' ? '<path d="M8 37h4m13 0h4" stroke="#e0dcd7" stroke-width="3"/>' : ''}
-    </g>`,
   }
-  return id => `<svg viewBox="0 0 40 40" width="40" height="40" aria-hidden="true">${art[id]}</svg>`
+  return id => id === 'feet' ? garmentArt('starterBoots') : `<svg viewBox="0 0 40 40" width="40" height="40" aria-hidden="true">${art[id]}</svg>`
 }
 
 const basic = {
@@ -264,14 +257,14 @@ const lightArt = (id, bag) => id === 'light' && bag.craftGrade?.(id) && craftArt
 export function gearCells(s, bag, slot) {
   return packedGear(s, bag).map(entry => {
     const { id, wear } = entry
-    const art = id === 'token' ? tokenArt : lightArt(id, bag) || garmentArt(id, slot, bag.hasLayer(id)) || gearArt(helmets[s.packedHelmet - 1], id)(wear)
+    const art = id === 'token' ? tokenArt : lightArt(id, bag) || carriedGarmentArt(id, bag, slot) || gearArt(helmets[s.packedHelmet - 1])(wear)
     const item = { ...entry, name: gearName(id, bag), use: gearNote(id, bag), art, key: bag.slotFor(id), held: id === s.apparel }
     return { ...item, items: [item] }
   })
 }
 
 function wardrobe({ s, bag, slot, icon, hat, helmet, hurt, resting, portraitReady }) {
-  const empty = tr('Пусто', 'Empty'), draw = gearArt(helmet, bag.shoes)
+  const empty = tr('Пусто', 'Empty'), draw = gearArt(helmet)
   const gear = bag.wornTools(), available = clips()
   const walking = s.mode === 'walk' ? '' : 'disabled'
   const putButton = (id, name = '', off = walking) => `<button data-put="${id}" ${off}>${tr('Положить', 'Drop')}${name}</button>`
@@ -320,7 +313,7 @@ function wardrobe({ s, bag, slot, icon, hat, helmet, hurt, resting, portraitRead
     if (id === 'feet') owned.push(...['trainers', ...shoeRack.map(pair => pair.id)].filter(bag.hasPair))
     if (id === 'hands' && bag.hasLayer(id)) owned.push(id)
     const current = part ? wornGarment(bag, part) : bag.wornPair(id), equipped = on ? id : current
-    const picture = piece => garmentArt(piece, slot, bag.hasLayer(piece)) || gearArt(helmet, piece)(id)
+    const picture = piece => carriedGarmentArt(piece, bag, slot) || draw(id)
     const pieces = current ? [current, ...owned.filter(piece => piece !== current)] : owned
     const choices = !pieces.length ? '' : `<div class="outfitChoices">${pieces.map(piece => {
       const worn = piece === current
