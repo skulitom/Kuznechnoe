@@ -129,12 +129,18 @@ function toyWall(kit) {
   // Bottom shelf: buckets, balls and lorries.
   spread(...third(0), 4, (t, i) => toy(['pail-red', 'pail-blue', 'pail-green', 'pail-orange'][i], t, .09, .22))
   // The shelf above hides the middle of the bottom row from a standing shopper.
-  spread(...third(1), 4, t => sell(kit, w, 'myach', t, 0.09, 0.29, [0.16, 0.16, 0.16], () => rubberBall(w, t, 0.09, 0.29)))
+  spread(...third(1), 4, t => sell(kit, w, 'myach', t, 0.09, 0.29, [0.16, 0.16, 0.16],
+    () => rubberBall(w, t, 0.09, 0.29), { loose: true }))
   spread(...third(2), 2, (t, i) => toy(i ? 'truck-blue' : 'truck-green', t, .09, .2, 1.4))
   // Roly-polies and nesting dolls, then pyramids, blocks and humming tops.
-  spread(...third(0), 5, (t, i) => sell(kit, w, 'nevalyashka', t, 0.52, 0.2 + 0.05 * (i % 2), [0.15, 0.2, 0.15], () => rolyPoly(w, t, 0.52, 0.2 + 0.05 * (i % 2), [0.86, 0.8, 0.88, 0.8, 0.84][i])))
+  spread(...third(0), 5, (t, i) => {
+    const v = .2 + .05 * (i % 2)
+    sell(kit, w, 'nevalyashka', t, .52, v, [.15, .2, .15],
+      () => rolyPoly(w, t, .52, v, [.86, .8, .88, .8, .84][i]), { loose: true })
+  })
   spread(...third(1), 6, (t, i) => toy('matryoshka', t, .52, .24, 1.75 - i * .22))
-  const top = (t, y, k) => sell(kit, w, 'yula', t, y, 0.22, [0.19 * k, 0.22 * k, 0.19 * k], () => humTop(w, t, y, 0.22, k))
+  const top = (t, y, k) => sell(kit, w, 'yula', t, y, 0.22, [0.19 * k, 0.22 * k, 0.19 * k],
+    () => humTop(w, t, y, 0.22, k), { loose: true })
   spread(...third(2), 3, (t, i) => i === 1 ? top(t, 0.52, 0.92) : toy('pyramid', t, .52, .22, 1.12))
   // One row, so taking a letter out never leaves another hovering.
   const letters = Object.keys(blocks)
@@ -150,7 +156,7 @@ function toyWall(kit) {
         const edge = y => [[x, y, .24 + .035 * s], [x, y, .24 - .035 * s]]
         w.cloth(image, [edge(.991), edge(.921)], bright(1.05))
       }
-    })
+    }, { loose: true })
   })
   spread(...third(1), 3, (t, i) => i === 1 ? toy('truck-green', t, .92, .22, .95) : top(t, 0.92, 0.88))
   spread(...third(2), 4, (t, i) => toy(['doll-pink', 'doll-blue', 'doll-yellow', 'doll-red'][i], t, .92, .2, 1.15))

@@ -32,11 +32,24 @@ test('the light shelf toys stand on their bases and have the proportions of the 
   }
 })
 
-test('taking a toy at Umka removes its curved surfaces and artwork until it returns', () => {
+function display(x) {
   const group = new T.Group(), parts = batch(group), shop = stall(group)
   const print = umkaPrint(() => new T.Texture(), parts)
   for (const _ of fitOut({ ...parts, print, shop, glass: shopGlass() }, new T.Texture())) {}
   parts.finish()
+  group.position.x = x
+  group.updateMatrixWorld()
+  return { group, shop, print }
+}
+
+function pointAt(shop, from, target) {
+  const eye = new T.Vector3(...from).applyMatrix4(shop.parent.matrixWorld)
+  const v = new T.Vector3(...target).applyMatrix4(shop.parent.matrixWorld).sub(eye)
+  return aimedWare(eye, Math.atan2(-v.x, -v.z), Math.atan2(-v.y, Math.hypot(v.x, v.z)))?.ware
+}
+
+test('taking a toy at Umka removes its curved surfaces and artwork until it returns', () => {
+  const { group, shop, print } = display(0)
   const page = group.children.find(mesh => mesh.material.map === print.plain.map)
   const { array } = page.geometry.index, full = array.slice()
   for (const id of ['nevalyashka', 'yula', 'puzyri', 'block-u', 'book-abc', 'toy-lotto', 'matryoshka', 'pail-blue', 'pyramid']) {
@@ -48,14 +61,21 @@ test('taking a toy at Umka removes its curved surfaces and artwork until it retu
   }
 })
 
+test('from the end of the aisle, a toy can be seen past the empty corners of its neighbour', () => {
+  const { shop } = display(200)
+  const row = id => shop.goods.filter(g => g.id === id)
+  const doll = pointAt(shop, [1.4, 1.77, -.434], [.2, .62, -2])
+  assert.equal(row('nevalyashka').indexOf(doll), 2)
+  const ball = pointAt(shop, [.8727, 1.1, -4.8509], [.312, .2042, -3.1782])
+  assert.equal(row('myach').indexOf(ball), 2)
+  assert.equal(pointAt(shop, [.6981, 1.1, -5.3269], [.2404, .6608, -3.7399])?.id, 'pyramid')
+  assert.equal(pointAt(shop, [1.3778, 1.77, -1.8776], [.1828, .9823, -2.867])?.id, 'truck-green')
+  assert.equal(pointAt(shop, [1.6627, 1.77, -.9699], [.275, .9905, -1.6432])?.id, 'block-u')
+})
+
 test('the glass case serves the cup under the pointer and the price sign serves the centre one', t => {
   t.mock.timers.enable({ apis: ['setTimeout'] })
-  const group = new T.Group(), parts = batch(group), shop = stall(group)
-  const print = umkaPrint(() => new T.Texture(), parts)
-  for (const _ of fitOut({ ...parts, print, shop, glass: shopGlass() }, new T.Texture())) {}
-  parts.finish()
-  group.position.x = 100
-  group.updateMatrixWorld()
+  const { shop } = display(100)
   const cups = shop.goods.filter(g => g.id === 'stakan')
   assert.equal(cups.length, 1)
   const [ware] = cups
