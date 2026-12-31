@@ -115,10 +115,54 @@ function traceDraws(renderer, frame, now, mirror) {
 
 export function freezeLog(state, now = () => performance.now(), notify, inSettings) {
   const entries = [], recent = []
+  // A slow interaction can span several animation callbacks. Browser
+  // event timing arrives after presentation, sometimes after the gap
+  // was recorded. Keep only times, never an event, target or key.
+  const responses = new WeakMap()
+  let observer
+  function noteResponse({ interactionId, startTime, duration, processingStart, processingEnd }, first) {
+    if (!interactionId || startTime < first || duration < limit ||
+        processingStart < startTime || processingEnd < processingStart ||
+        ![startTime, duration, processingStart, processingEnd].every(Number.isFinite)) return
+    function consider(frame, end) {
+      const shared = Math.min(end, startTime + duration) - Math.max(frame.sinceStartMs, startTime)
+      // Chrome rounds durations to 8 ms. When press and release
+      // cover about the same gap, keep the longer response.
+      if (shared <= 8) return
+      const old = responses.get(frame)
+      if (old) {
+        const difference = shared - old.overlapMs
+        if (Math.abs(difference) <= 8 ? duration <= old.durationMs : difference < 0) return
+      }
+      responses.set(frame, {
+        durationMs: ms(duration), overlapMs: ms(shared),
+        queueMs: ms(processingStart - startTime), handlerMs: ms(processingEnd - processingStart),
+      })
+    }
+    if (previous) consider(previous, now())
+    for (const e of entries) if (e.kind === 'callback') consider(e, e.sinceStartMs + e.durationMs)
+  }
+  function watchResponses(first) {
+    const Observer = globalThis.PerformanceObserver
+    if (!Observer?.supportedEntryTypes?.includes('event')) return
+    const ticket = serial
+    try {
+      observer = new Observer(list => {
+        if (ticket !== serial) return
+        for (const item of list.getEntries()) noteResponse(item, first)
+      })
+      observer.observe({ type: 'event', durationThreshold: limit })
+    } catch {
+      observer?.disconnect()
+      observer = undefined
+    }
+  }
   let longestPlay
   let enabled = false, renderer, start, current, previous, stopTracing, serial = 0, total = 0
   let returnedAt, viaPause = false, enabledInSettings = false
   function reset() {
+    observer?.disconnect()
+    observer = undefined
     stopTracing?.()
     stopTracing = undefined
     current = previous = null
@@ -143,6 +187,7 @@ export function freezeLog(state, now = () => performance.now(), notify, inSettin
     // A shadow or reflection can hold up the browser several callbacks
     // later. Keep a short history without asking the driver to wait.
     if (kind === 'callback') {
+      if (responses.has(frame)) responses.set(event, responses.get(frame))
       for (const draw of recent) {
         const ageMs = frame.sinceStartMs - draw.sinceStartMs
         if (ageMs > 10000 || !(draw.shadows || draw.reflection)) continue
@@ -177,6 +222,7 @@ export function freezeLog(state, now = () => performance.now(), notify, inSettin
           recent.push(previous)
         }
       }
+      if (!previous) watchResponses(at)
       start = mark = at
       current = { frame: ++frameId, sinceStartMs: Math.round(at), calls: 0 }
       // Sample the dialog itself. Its close event can arrive after the
@@ -272,7 +318,8 @@ export function freezeLog(state, now = () => performance.now(), notify, inSettin
     },
     reset,
     report() {
-      return { version: 1, thresholdMs: limit, renderer, total, events: entries.slice() }
+      const events = entries.map(e => responses.has(e) ? { ...e, response: responses.get(e) } : e)
+      return { version: 1, thresholdMs: limit, renderer, total, events }
     },
   }
 }

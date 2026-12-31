@@ -54,6 +54,61 @@ test('the opt-in recorder attributes a long interval to the preceding frame and 
   assert.equal(JSON.stringify(events).includes('private'), false)
 })
 
+test('slow interactions can overlap two recorded frames without logging any key or target', t => {
+  const old = globalThis.PerformanceObserver
+  t.after(() => {
+    if (old) globalThis.PerformanceObserver = old
+    else delete globalThis.PerformanceObserver
+  })
+  let deliver, options, stops = 0
+  globalThis.PerformanceObserver = class {
+    static supportedEntryTypes = ['event']
+    constructor(fn) { deliver = (...entries) => fn({ getEntries: () => entries }) }
+    observe(value) { options = value }
+    disconnect() { stops++ }
+  }
+  const { log, paint, advance } = setup()
+  log.set(true)
+  log.ready(false)
+  assert.equal(options, undefined)
+  paint()
+  assert.deepEqual(options, { type: 'event', durationThreshold: 250 })
+  advance(465)
+  paint()
+  advance(465)
+  const timing = {
+    interactionId: 1345, startTime: 120, duration: 840, processingStart: 145, processingEnd: 160,
+    get name() { assert.fail('never read the event type') },
+    get target() { assert.fail('never read the element') },
+  }
+  const before = log.report()
+  // The release ends slightly later due to rounding but spent
+  // almost no time in a handler. Keep the full press on both frames.
+  const release = { interactionId: 1345, startTime: 161, duration: 800, processingStart: 161, processingEnd: 162 }
+  deliver(release, timing, release)
+  paint()
+  const { events } = log.report()
+  assert.equal(events.length, 2)
+  assert.equal(before.events[0].response, undefined)
+  assert.deepEqual(events.map(e => e.response), [
+    { durationMs: 840, overlapMs: 380, queueMs: 25, handlerMs: 15 },
+    { durationMs: 840, overlapMs: 460, queueMs: 25, handlerMs: 15 },
+  ])
+  const stale = deliver
+  log.reset()
+  assert.equal(stops, 1)
+  paint()
+  advance(600)
+  const later = { interactionId: 7, startTime: 1040, duration: 560, processingStart: 1041, processingEnd: 1043 }
+  stale(later)
+  deliver(timing, { ...later, interactionId: 0 }, { ...later, duration: 248 }, { ...later, processingStart: 0 })
+  paint()
+  log.set(false)
+  assert.equal(stops, 2)
+  deliver(later)
+  assert.equal(log.report().events[2].response, undefined)
+})
+
 test('a late completion keeps the size at submission even after the display rotates', async () => {
   const { log, paint, advance } = setup()
   log.ready(true)
