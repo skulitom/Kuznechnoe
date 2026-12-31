@@ -101,7 +101,9 @@ export function sidingPlay({ s, bag, eye, offBy, sound, onProof }) {
       changeSeat(player, { ...place, wagon: true, wait: Infinity, exit })
     } else if (act === 'down') {
       const backTo = s.seat.exit
-      if (others.some(p => near(p, backTo, .75)) || player.start(backTo.x, backTo.z, 0).error) {
+      // Someone can step into the gap before their avatar reaches it.
+      if (others.some(p => near(p, backTo, .75) || p.told && near(p.told, backTo, .75)) ||
+          player.start(backTo.x, backTo.z, 0).error) {
         const landing = sidingLanding(-what, player, others, slot)
         if (!landing) return
         s.seat.exit = landing

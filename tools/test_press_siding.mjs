@@ -38,7 +38,7 @@ function visit(onProof) {
   }
   const train = { perch: () => ({ x: 727, z: 1032, y: 14.4, yaw: 2, lookYaw: 3, pitch: .2 }) }
   const step = (dt = .1, others = [], turning = false) => siding.step(dt, train, player, others, 0, turning)
-  const use = (part = siding.target()) => siding.use(part, train, player, [], 0)
+  const use = (part = siding.target(), others = []) => siding.use(part, train, player, others, 0)
   const peer = at => ({ ...at, use: readUse(writeUse(at), at), slot: 1 })
   step()
   return { s, bag, load, sounds, player, train, step, use, target: siding.target, peer }
@@ -71,6 +71,22 @@ test('ring and board are separate choices. A stale tap or an occupied seat canno
   step()
   assert.ok(!s.seat && bag.knows('granite-run') && !bag.knows('day-press'))
   assert.equal(target().act, 'print')
+})
+
+test('climbing back down avoids both the visible and latest positions of a friend on the step', () => {
+  for (const moving of ['onto', 'off', 'clear']) {
+    const { s, step, use, target } = visit()
+    const start = { x: s.x, z: s.z }, away = pressLandings(-1)[5]
+    assert.ok(use())
+    s.shunt.phase = 'boarding'
+    step()
+    assert.ok(use())
+    const friend = { slot: 1, ...(moving === 'off' ? start : away), told: moving === 'onto' ? start : away }
+    assert.ok(use(target(), [friend]))
+    assert.ok(!s.seat)
+    assert.equal(Math.hypot(s.x - start.x, s.z - start.z) >= .75, moving !== 'clear')
+    assert.ok(Math.hypot(s.x - away.x, s.z - away.z) >= .75)
+  }
 })
 
 test('pressing E between siding prompts cannot board, step down or board again', () => {
