@@ -1042,6 +1042,51 @@ test('copies of a baked item share each cut but take bites independently', () =>
   }
 })
 
+test('lemonades share the two bottle shapes but keep their own caps, levels and tilt', t => {
+  const saved = { ...flow }
+  t.after(() => { foodPhotos({}); Object.assign(flow, saved) })
+  flow.still = true
+  function outside(model) {
+    let shape
+    model.group.traverseVisible(o => { if (o.isMesh && o.renderOrder === 3) shape = o.geometry })
+    assert.ok(shape)
+    return shape
+  }
+  function level(model) {
+    const top = model.group.getObjectByProperty('renderOrder', 1)
+    const shader = { uniforms: {}, vertexShader: '', fragmentShader: '' }
+    top.material.onBeforeCompile(shader)
+    model.group.updateMatrixWorld()
+    top.onBeforeRender()
+    return shader.uniforms.level.value
+  }
+  foodPhotos({})
+  const unprinted = foodModel('dushes')
+  unprinted.show(5, false)
+  foodPhotos({ lemonade: surface() })
+  const labels = new Set([outside(unprinted)])
+  for (const id of ['dushes', 'baikal', 'tarhun', 'chernoburatino']) {
+    const a = foodModel(id), b = foodModel(id), full = food(id).portions
+    a.show(full, false)
+    b.show(full, false)
+    const closed = outside(a)
+    assert.ok(!labels.has(closed))
+    labels.add(closed)
+    assert.ok(closed === outside(b))
+    a.show(1, true)
+    const open = outside(a)
+    assert.ok(open !== closed && outside(b) === closed)
+    const low = level(a), high = level(b)
+    assert.ok(low !== high && low.w < high.w)
+    const still = high.clone()
+    a.group.rotation.z = .4
+    assert.ok(Math.abs(level(a).x) > .3)
+    assert.deepEqual(high, still)
+    b.show(2, true)
+    assert.ok(outside(b) === open)
+  }
+})
+
 test('every food opens, shrinks and reaches the lips', () => {
   const avatar = trailWalker(true)
   for (const id of foodIds) {

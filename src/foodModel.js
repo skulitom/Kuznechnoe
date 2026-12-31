@@ -280,9 +280,21 @@ function marketPack(id) {
     lid: shape === 'carton' && cap('juice', .0288, .014, h + .0035, juiceLid(key)).clone().translate(0, 0, .008),
   }
 }
+// All copies of a lemonade have the same ridges, UVs and cut at the cap.
+// The level, bubbles and tilt of the liquid still belong to each drink.
+const sodaLabels = []
 function photoPack(id) {
   const soda = sodaIds.indexOf(id)
-  if (soda >= 0) return { size: [.1, .326, .1], skin: photo('lemonade'), label: readable(part(bottleShape(bottles[soda], true), photos.lemonade ? undefined : 0x9dbb6a)), shape: 'soda' }
+  if (soda >= 0) {
+    const printed = !!photos.lemonade
+    if (sodaLabels[soda]?.printed !== printed) {
+      const label = readable(part(bottleShape(bottles[soda], true), printed ? undefined : 0x9dbb6a))
+      const opened = cut(label, { axis: 'y', way: 1, share: .045, teeth: 0, open: true }).skin
+      sodaLabels[soda] = { label, opened, printed }
+    }
+    const { label, opened } = sodaLabels[soda]
+    return { size: [.1, .326, .1], skin: photo('lemonade'), label, opened, shape: 'soda' }
+  }
   if (id === 'korochki') return { size: snackSize, skin: photo('korochki'), label: readable(part(snackShape(null), photos.korochki ? undefined : 0xe0a030)), shape: 'pillow' }
   const v = Number(id.at(-1))
   return {
@@ -415,7 +427,7 @@ export function foodModel(id) {
     if (shape === 'gable') opened = mesh(packed, readable(milkCarton(size, true)), skin)
     if (shape === 'soda' || shape === 'pillow' || shape === 'pyramid') {
       // The red cap is part of the photograph, and a soft pack has a corner to tear.
-      opened = mesh(packed, cut(pack.label, { axis: 'y', way: 1, share: shape === 'soda' ? .045 : .05, teeth: shape === 'soda' ? 0 : .003, open: true }).skin, skin)
+      opened = mesh(packed, pack.opened ?? cut(pack.label, { axis: 'y', way: 1, share: .05, teeth: .003, open: true }).skin, skin)
     }
     if (shape === 'soda') whole.renderOrder = opened.renderOrder = 3
     const closure = bottleCap(shape, lid, offset[1] - h / 2, h)
