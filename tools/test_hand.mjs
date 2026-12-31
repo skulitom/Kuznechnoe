@@ -6,6 +6,7 @@ import * as T from 'three'
 import { clasp } from '../src/gripPlan.js'
 import { deep, handTime, helpUp, inReach, shallow } from '../src/helpUp.js'
 import { palPlay, signs } from '../src/pals.js'
+import { roofField } from '../src/roofWalk.js'
 import { passOn, position, readPosition } from '../src/walkParty.js'
 import { installCanvas } from './pageParts.mjs'
 
@@ -25,12 +26,12 @@ function block(tall) {
   } }
 }
 // Two friends, each with a page of their own: the first is on top and the second at the foot.
-function pair(tall = 2.1, { high = {}, low = {}, buildings = [], terrain } = {}) {
+function pair(tall = 2.1, { high = {}, low = {}, buildings = [], terrain, handrails = [], roof } = {}) {
   const rock = block(tall), wire = []
   const level = terrain ?? rock.level
   const page = (slot, at) => {
     const s = { mode: 'walk', season: 1, weather: 'clear', pitch: .6, fling: Infinity, mealAge: Infinity, eating: Infinity, blowing: Infinity, immersion: 0, crouch: 0, ...at }
-    const player = walker({ buildings, lakes: [], roads: [] }, s, false, level, level, [], null, { chance: () => .5, rock: { near: () => true, faces: rock.faces, wet: () => 0 } })
+    const player = walker({ buildings, lakes: [], roads: [] }, s, false, level, level, handrails, roof, { chance: () => .5, rock: { near: () => true, faces: rock.faces, wet: () => 0 } })
     player.start(at.x, at.z, at.yaw, false, true)
     Object.assign(s, { pitch: .6, ...at })
     const me = { slot, s, player, sounds: [] }
@@ -104,6 +105,22 @@ test('a clear handhold still leads around an obstruction on the way to one landi
   const p = pair(1.8, { ...positions, buildings: [[1, post]] })
   assert.equal(p.top.help.target()?.act, 'give')
   assert.ok(landing(p).x < -.5)
+})
+
+test('a hand up leaves room for the head under beams and awnings', () => {
+  const landing = ({ top, foot }) => foot.player.roomBeside(foot.pose(), top.pose())
+  const low = { x: 0 }
+  // Both feet would fit at the first landing. The beam is at chest height.
+  const beam = { ring: [[.61, -.3], [1.4, -.3], [1.4, -.9], [.61, -.9]], underside: 2.9, to: 3 }
+  assert.ok(landing(pair(1.8, { low, handrails: [beam] })).x < -.5)
+  // A narrow awning over the lip is between two clear places.
+  for (const [y, clear] of [[2.9, false], [4.1, true]]) {
+    const roof = roofField()
+    roof.face([[-3, y, -.03], [3, y, -.03], [3, y, .03], [-3, y, .03]], undefined, false)
+    const p = pair(1.8, { low, roof })
+    assert.equal(p.top.help.target()?.act, clear ? 'give' : undefined)
+    assert.equal(p.foot.player.takeHand(p.top.pose()), clear)
+  }
 })
 
 test('a hand up skips a sloping rock face for the ledge on the other side', () => {

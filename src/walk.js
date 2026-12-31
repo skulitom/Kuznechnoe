@@ -1429,13 +1429,19 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     const inside = ({ x, z, y }) => hasStairs && inStairs(x, z) || inRoom(x, z, y)
     if (inside(low) || inside(high) || standAt(low.x, low.z, high.y + .4) > low.y + .7) return
     // Both the hand and the pull towards a free spot beside it need a
-    // clear route at the lip. A tall ridge is still solid above the range
-    // in which we look for a roof to stand on.
+    // clear route at the lip. The body rises before it moves across.
     function blocked(x, z, top) {
-      const dx = x - low.x, dz = z - low.z, steps = Math.ceil(Math.hypot(dx, dz) / .2)
-      for (let i = 1; i < steps; i++) {
-        const a = low.x + dx * i / steps, b = low.z + dz * i / steps, base = supportSurface(a, b)
-        if (base > top + .4 || roofs(a, b, high.y + 2, base) > top + .4 || obstacle(a, b, true, top + .1)) return true
+      const dx = x - low.x, dz = z - low.z, head = top + standingHeight
+      const steps = 4 * Math.max(1, Math.ceil(Math.hypot(dx, dz) / .2))
+      for (let i = 0; i <= steps; i++) {
+        const a = low.x + dx * i / steps, b = low.z + dz * i / steps
+        // Roof outlines can be thinner than a boot. Check them every 5 cm,
+        // and fittings, drawn tops and walls at the usual body spacing.
+        const above = top + (i === steps ? .05 : .4)
+        if (roof?.lid(a, b, above) < head) return true
+        if (i % 4) continue
+        if (overhead(a, b, top) < head || tops?.lid(a, b, above) < head) return true
+        if (i && i < steps && (supportSurface(a, b) > top + .4 || obstacle(a, b, true, top + .1))) return true
       }
       return false
     }
