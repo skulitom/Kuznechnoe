@@ -457,11 +457,13 @@ function iceCounter(kit, w, long, deep) {
     }
     return distance
   }
-  function take(gone) {
-    if (gone) served = selected
+  function take(gone, cup = cups[4]) {
+    if (gone) served = cup
     kit.hide(served.pieces, gone)
   }
-  kit.shop.offer('stakan', ...w.at(mid, .37, deep), [.84, .3, .06], { refill: 1.5, angle: faces(w), bounds, pick, take })
+  kit.shop.offer('stakan', ...w.at(mid, .37, deep), [.84, .3, .06], {
+    refill: 1.5, angle: faces(w), bounds, pick, selection: direct => direct ? selected : cups[4], take,
+  })
 }
 
 function corner(kit) {

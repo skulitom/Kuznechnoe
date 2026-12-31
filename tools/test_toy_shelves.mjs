@@ -8,7 +8,7 @@ import { shopGlass, side } from '../src/shopKit.js'
 import { shelfToy } from '../src/toyShelf.js'
 import { umkaPrint } from '../src/umkaPrint.js'
 import { fitOut } from '../src/umkaStock.js'
-import { aimedWare, stall, takeWare } from '../src/wares.js'
+import { aimedWare, stall, takeWare, warePosition } from '../src/wares.js'
 
 test('the light shelf toys stand on their bases and have the proportions of the gifts in hand', () => {
   const vertex = new T.Vector3(), matrix = new T.Matrix4()
@@ -62,12 +62,17 @@ test('the glass case serves the cup under the pointer and the price sign serves 
   const look = new T.Vector3(-1, 0, 0)
   const d = i => .83 + .109 * i
   const visible = i => Number.isFinite(ware.pick(new T.Vector3(1.3, .77, -d(i)), look))
-  const buy = (i, sign = false) => {
+  const point = (i, sign, slack = 0) => {
     const eye = { x: 101.3, y: 1.6, z: -d(i) }
-    const pitch = Math.atan2(eye.y - (sign ? .52 : .777), 1.3 - (sign ? .624 : .522))
-    const found = aimedWare(eye, Math.PI / 2, pitch, 0)
+    const pitch = Math.atan2(eye.y - (sign ?? .777), 1.3 - (sign ? .624 : .522))
+    const found = aimedWare(eye, Math.PI / 2, pitch, slack)
     assert.equal(found?.ware.id, 'stakan')
     assert.equal(found.ware.price, 45)
+    return found
+  }
+  const buy = (i, found) => {
+    const centre = new T.Vector3(100.522, .777, -d(i))
+    assert.ok(warePosition(found).distanceTo(centre) < .01, 'reach for the cup, including when ordering at the sign')
     takeWare(found)
     assert.ok(ware.gone)
     for (let n = -4; n <= 4; n++) assert.equal(visible(n), n !== i)
@@ -77,6 +82,13 @@ test('the glass case serves the cup under the pointer and the price sign serves 
     t.mock.timers.tick(1)
     assert.ok(!ware.gone && visible(i))
   }
-  for (let i = -4; i <= 4; i++) buy(i)
-  buy(0, true)
+  for (let i = -4; i <= 4; i++) buy(i, point(i))
+  buy(0, point(0, .52))
+  // Just below the sign, aim assistance offers the counter. It must not
+  // reuse the last cup looked at through the glass.
+  point(4)
+  buy(0, point(0, .35, .035))
+  const left = point(-4)
+  point(3)
+  buy(-4, left)
 })

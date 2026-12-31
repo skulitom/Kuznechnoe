@@ -102,7 +102,7 @@ export function actionPrompt(s, find, shelf, missing) {
     // A friend can take the displayed item between frames. E and the
     // controller must not pick up its neighbour or use a nearby switch.
     if (shown && (shown.kind === 'action' || current?.kind === 'action') && !sameButton(shown, current)) return
-    if ((shown?.kind === 'ware' || current?.kind === 'ware') && shown?.what !== current?.what) return
+    if ((shown?.kind === 'ware' || current?.kind === 'ware') && !sameButton(shown, current)) return
     // Boarding clears the prompt before the next frame offers to step
     // down. That seated action has no ring, so compare the ride directly.
     if (shown?.kind === 'siding' || current?.kind === 'siding') {
@@ -156,13 +156,14 @@ function tappable(offer) {
 }
 
 function sameButton(first, next) {
-  if (!next || next.intent || first.kind !== next.kind || first.id !== next.id) return false
+  if (!first || !next || next.intent || first.kind !== next.kind || first.id !== next.id) return false
   if (tappable(first) || tappable(next)) return sameOffer(first, next)
   if (first.kind === 'rope') return sameRope(first, next)
   if (directed(first)) return samePal(first, next)
   if (first.kind === 'bin' && first.at !== next.at) return false
+  if (first.kind === 'ware') return first.what === next.what && first.stock?.part === next.stock?.part
   if (first.what === next.what) return true
-  if (first.kind === 'ware' || !first.what || !next.what || typeof first.what !== 'object' || typeof next.what !== 'object') return false
+  if (!first.what || !next.what || typeof first.what !== 'object' || typeof next.what !== 'object') return false
   // Some targets, such as the rope and the bars, recalculate the
   // available move each frame. Their usual reach checks still apply.
   return first.what.act === next.what.act && first.what.slot === next.what.slot && first.what.id === next.what.id

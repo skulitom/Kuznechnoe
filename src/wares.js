@@ -28,8 +28,9 @@ export function stall(parent, arm = 2.3) {
     // The middle of the base, the size and the turn. Whatever isn't for sale
     // still hides what is behind it. `take` puts the pack away or back, and
     // `refill` is how many seconds a machine needs to serve another. A
-    // shaped item can refine the box hit with its own surface distance.
-    offer(id, x, y, d, [w, h, l], { angle = 0, open = false, behind = false, price, take, refill, pick, bounds, arm: reach = shop.arm } = {}) {
+    // shaped item can refine the box hit with its own surface distance
+    // and identify which part of a shared display was hit.
+    offer(id, x, y, d, [w, h, l], { angle = 0, open = false, behind = false, price, take, refill, pick, bounds, selection, arm: reach = shop.arm } = {}) {
       const sold = isFood(id)
       if (!sold && behind) return
       // Packs tend to be added a shelf at a time. Bound consecutive groups
@@ -43,7 +44,7 @@ export function stall(parent, arm = 2.3) {
       shop.reach = max(shop.reach, reach)
       goods.push({
         id: sold ? id : null, price: sold ? price ?? food(id).price : 0, x, y: y + h / 2, z: -d,
-        w: w / 2, h: h / 2, l: l / 2, sin: sin(angle), cos: cos(angle), open, take, refill, reach, gone: false, pick, bounds,
+        w: w / 2, h: h / 2, l: l / 2, sin: sin(angle), cos: cos(angle), open, take, refill, reach, gone: false, pick, bounds, selection,
       })
     },
     // Counters and backs of shelves that nobody can see through.
@@ -55,8 +56,11 @@ export function stall(parent, arm = 2.3) {
   return shop
 }
 // Goods are kept in the shop's local coordinates, including on rotated shelves.
-export function warePosition({ ware, shop }) {
-  return new T.Vector3().copy(ware).applyMatrix4(shop.parent.matrixWorld)
+export function warePosition({ ware, shop, part }) {
+  const at = new T.Vector3()
+  if (part) part.bounds.getCenter(at)
+  else at.copy(ware)
+  return at.applyMatrix4(shop.parent.matrixWorld)
 }
 export const allStalls = () => [...stalls.values()]
 
@@ -224,15 +228,20 @@ export function aimedWare(from, yaw, pitch, slack = .035) {
       }
     }
     const g = hit ?? (close && closeAt < end + .06 && inView(walls, close) ? close : undefined)
-    if (g) best = { ware: g, shop }
+    if (g) {
+      best = { ware: g, shop }
+      // A near miss can skip pick entirely. Let the display choose its
+      // default then, and keep that choice even if the player looks away.
+      if (g.selection) best.part = g.selection(!!hit)
+    }
   }
   return best?.ware.id ? best : undefined
 }
 
-export function takeWare({ ware, shop }) {
+export function takeWare({ ware, shop, part }) {
   if (ware.gone || !ware.take) return
   ware.gone = true
-  ware.take(true)
+  ware.take(true, part)
   if (ware.refill) setTimeout(back, ware.refill * 1000, ware)
   else shop.taken = true
 }

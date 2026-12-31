@@ -198,6 +198,19 @@ test('the first turn finds a target immediately, a long sweep bounds searches an
   assert.ok(!prompt.due(1300), 'a settled target does not cause idle redraws')
 })
 
+test('two cups on one counter share a refill but not a pending purchase', () => {
+  const s = walker(), counter = {}, left = {}, right = {}
+  let part = left
+  const shelf = () => ({ kind: 'ware', what: counter, stock: { ware: counter, part } })
+  const prompt = actionPrompt(s, shelf, shelf)
+  const original = prompt.update(0)
+  part = right
+  assert.equal(prompt.action(), undefined, 'the pointer moved before the next frame')
+  assert.equal(prompt.update(8).stock.part, right)
+  assert.equal(prompt.action(undefined, original), undefined, 'the touch started over the first cup')
+  assert.equal(prompt.action().stock.part, right)
+})
+
 test('a shelf correction between full searches follows the exact pack, and pressing never buys its neighbour', () => {
   const s = walker(), shop = stall(new T.Group()), taken = [], held = []
   for (const x of [-.045, .045]) shop.offer('alenka', x, 1.67, 1.5, [.08, .2, .1], { take: () => taken.push(x) })
