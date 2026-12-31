@@ -136,11 +136,14 @@ test('a primed bedroom waits for control before making another frame or advancin
   assert.deepEqual(events, [['step', 0, 200], ['draw', 200]])
   assert.equal(next, undefined)
   assert.equal(watch, undefined)
+  now = 17400
+  loop.draw()
+  // The last loading picture can trigger a change of resolution.
   now = 18200
   loop.draw()
   loop.start()
-  assert.deepEqual(events.slice(2), [['draw', 200]])
+  assert.deepEqual(events.slice(2), [['draw', 200], ['draw', 200]])
   assert.ok(watch)
   next(18216)
-  assert.deepEqual(events.slice(3), [['step', .016, 216], ['draw', 216]])
+  assert.deepEqual(events.slice(4), [['step', .016, 216], ['draw', 216]])
 })

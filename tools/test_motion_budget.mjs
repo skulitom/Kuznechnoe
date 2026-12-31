@@ -116,6 +116,7 @@ function display(t, { software = false, small = false, ratio = 1.5, resolution =
       sizing.beginFrame(state, overloaded)
     },
     resize: sizing.resize,
+    willShrink: sizing.willShrink,
     get slow() { return sizing.slow },
     get counting() { return !!callback },
   }
@@ -397,4 +398,25 @@ test('only an overloaded software walk caps the drawing buffer and respects a lo
   view.draw(walk, 70, true)
   view.draw(walk)
   assert.deepEqual(view.buffers.slice(4), [.55 * .6])
+})
+
+test('only a pending change in walk resolution needs another loading picture', t => {
+  const walk = { mode: 'walk' }
+  const view = display(t, { software: true, small: true })
+  view.resize()
+  assert.equal(view.willShrink(walk, false), false)
+  assert.equal(view.willShrink({ mode: 'map' }, true), false)
+  assert.equal(view.willShrink({ mode: 'aerial' }, true), false)
+  assert.equal(view.willShrink({ ...walk, target: {} }, true), false)
+  assert.equal(view.willShrink(walk, true), true)
+  assert.deepEqual(view.buffers, [], 'asking must not clear the loading picture')
+  view.draw(walk, 700, true)
+  assert.equal(view.willShrink(walk, true), false)
+  view.draw(walk, 700, true)
+  assert.deepEqual(view.buffers, [.42], 'the first key can use the same canvas')
+  view.draw(walk)
+  view.resize(.75)
+  assert.equal(view.willShrink(walk, true), false, 'respect a lower display setting')
+  assert.equal(display(t).willShrink(walk, true), false, 'desktop graphics')
+  assert.equal(display(t, { small: true }).willShrink(walk, true), false, 'touch graphics')
 })

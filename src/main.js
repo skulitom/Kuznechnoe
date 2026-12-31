@@ -7062,12 +7062,18 @@ async function start(resumeView, intent, lobby) {
   const primed = waking || lobby || s.mode === 'walk' && !s.target && solo()
   if (primed) loop.prime()
   else loop.start()
-  if (await world?.complete()) {
+  function drawOpening() {
     dirty = true
     loop.draw()
   }
+  if (await world?.complete()) drawOpening()
   lobby?.loading(.98, tr('Последние штрихи…', 'Finishing touches…'))
-  await world?.shown()
+  // While the solo camera is held still, finish a pending change of
+  // resolution at the same game time. One extra picture is enough.
+  if (await world?.shown(primed && !lobby ? s : null)) {
+    drawOpening()
+    await world.shown()
+  }
   // A browser may close a busy tab before the final pagehide reaches us.
   // Have a starting point ready even if the player leaves immediately.
   if (!discarded && !friends.active && !lobby) rememberPlace(views.checkpoint(player))

@@ -1396,10 +1396,13 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
       return true
     },
     // Wait for the opening view too. Keep later automatic paints out of its queue.
-    async shown() {
+    async shown(heldView) {
       if (frames) await openingView(frames, renderer.info.memory)
       else await meanwhile(drawn(gl, firstRoom || !coarse ? 60000 : 3000), later, rest)
       firstRoom = false
+      // Only after the second completed picture can a software walk
+      // know it needs a smaller canvas. The first key would resize it.
+      return heldView && frames && sizing.willShrink(heldView, frames.overloaded)
     },
     frames,
     // Whether something has come that the last picture lacked.

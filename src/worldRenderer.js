@@ -111,18 +111,24 @@ export function frameSizing({ renderer, camera, software, small, sharpest, resol
   let walking = false, lastX, lastZ, lastYaw, lastPitch, lastTime
   const stallFrames = 5
   let limited = false, slowSteps = 0, smoothSteps = 0
-  function beginFrame({ mode, target, x, z, yaw, pitch } = {}, overloaded = false) {
+  const capWalk = (state, overloaded) => overloaded && state.mode === 'walk' && !state.target
+  const aboveCap = () => resolution * .55 > .42
+  function willShrink(state, overloaded) {
+    return software && !limited && capWalk(state, overloaded) && aboveCap()
+  }
+  function beginFrame(state = {}, overloaded = false) {
     if (software) {
       // The previous frame has finished by this point in the walk.
       // Resize only at a change of load, never for each camera turn.
-      const next = overloaded && mode === 'walk' && !target
+      const next = capWalk(state, overloaded)
       if (next !== limited) {
         limited = next
-        if (resolution * .55 > .42) resize()
+        if (aboveCap()) resize()
       }
       return
     }
     if (tick !== drawnTick) {
+      const { mode, target, x, z, yaw, pitch } = state
       const walk = mode === 'walk' && !target, ms = frameTime - lastTime
       let consecutive = tick === drawnTick + 1 && walk === walking, fast = false
       if (walk && consecutive) {
@@ -198,5 +204,5 @@ export function frameSizing({ renderer, camera, software, small, sharpest, resol
     lake.refresh()
   }
 
-  return { beginFrame, resize, pixels, get slow() { return slowSteps >= stallFrames } }
+  return { beginFrame, willShrink, resize, pixels, get slow() { return slowSteps >= stallFrames } }
 }
