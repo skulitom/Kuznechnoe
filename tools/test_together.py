@@ -1,4 +1,4 @@
-"""Opt-in online smoke test. Connect two temporary Chrome profiles, use --group for four, --playground to share the seesaw, swing and roundabout, --handoff to pass a chocolate bar both ways and pour tea, --gestures to high five and clink drinks, --refresh to reload both pages, --water to jump off shoulders in a lake, --fishing to fish beside a friend, --ice to do so through holes in the ice, --leaf to tear a strip off a poster beside a friend and to lay a plantain leaf on their nettle sting, --snowman to build a big snowman that takes two, --pigeons to feed one flock on the square together, --fireworks to find the rare rockets of the day and light them together, or --music to take the cassette player to the beach and hear it together. Add --without-peerjs to any of them to meet through the public brokers alone, as players must where PeerJS is blocked."""
+"""Opt-in online smoke test. Connect two temporary Chrome profiles, use --group for four, --playground to share the seesaw, swing and roundabout, --handoff to pass a chocolate bar both ways and pour tea, --gestures to high five and clink drinks, --refresh to reload both pages, --summits to sign a summit notebook with a late visitor, --water to jump off shoulders in a lake, --fishing to fish beside a friend, --ice to do so through holes in the ice, --leaf to tear a strip off a poster beside a friend and to lay a plantain leaf on their nettle sting, --snowman to build a big snowman that takes two, --pigeons to feed one flock on the square together, --fireworks to find the rare rockets of the day and light them together, or --music to take the cassette player to the beach and hear it together. Add --without-peerjs to any of them to meet through the public brokers alone, as players must where PeerJS is blocked."""
 from pathlib import Path
 from urllib.parse import urlsplit
 import json
@@ -407,6 +407,106 @@ def refresh_walk():
         until(other, "t.status==='ended'")
         assert not errors, errors
         print('Host refresh passed', flush=True)
+    finally:
+        for p in pages:
+            p.context.browser.close()
+
+
+def summit_walk():
+    """Sign before a friend arrives and while they are solving a clue. Refresh the reader."""
+    pages = []
+    # Approach the school cairn from different sides, each with a clear view of the tin.
+    def hill(x, z):
+        yaw = math.degrees(math.atan2(963.5 - x, z + 543.5)) % 360
+        return f'walk={61.123-z/111430:.8f},{29.86+x/53890:.8f},{yaw:.2f},39,65'
+
+    def read(page):
+        page.wait_for_function("""() => {
+            const b = document.querySelector('#shopDoor')
+            return !b.hidden && b.textContent.toLowerCase().includes('open the tin')
+        }""")
+        if page is host:
+            page.keyboard.press('e')
+        else:
+            page.tap('#shopDoor')
+        page.wait_for_selector('.notebook[data-top="school"] ol')
+
+    def sign(page):
+        if page is host:
+            page.click('[data-sign]')
+        else:
+            page.tap('[data-sign]')
+        page.wait_for_selector('.notebook li.yours')
+        assert not page.locator('[data-sign]').count()
+
+    def names(page, expected, mine):
+        page.wait_for_function("""wanted => {
+            const names = [...document.querySelectorAll('.notebook ol b')].map(b => b.textContent)
+            return JSON.stringify(names.filter(n => ['Anya','Boris'].includes(n))) === JSON.stringify(wanted)
+        }""", arg=expected)
+        assert page.locator('.notebook li.yours b').all_text_contents() == mine
+
+    try:
+        host = open_game(base + '?lang=en&game=explore&season=summer&time=daytime&sky=clear#' + hill(962.15, -543.5), bag='{}')
+        pages.append(host)
+        host.click('#together')
+        host.fill('#ownName', 'Anya')
+        host.press('#ownName', 'Enter')
+        host.click('#hostWalk')
+        link = host.input_value('#inviteLink')
+        host.click('#dismiss')
+        read(host)
+        sign(host)
+        names(host, ['Anya'], ['Anya'])
+        host.click('[data-sketch-toggle]')
+        host.click('[data-sketch-answer="0"]')
+        hint = host.inner_text('[data-sketch-note]').strip()
+        assert hint
+        choice = '[data-sketch-answer="1"]'
+        host.focus(choice)
+        guest = open_game(base if standalone else link, True, bag='{}')
+        pages.append(guest)
+        if standalone:
+            guest.click('#together')
+            guest.fill('#invitation', link)
+        guest.fill('#ownName', 'Boris')
+        guest.press('#ownName', 'Enter')
+        guest.tap('#joinWalk')
+        for page in pages:
+            until(page, "t.status==='connected' && t.players?.length===1")
+        guest.evaluate('place => { location.hash = place }', hill(963.5, -542.05))
+        for page in pages:
+            until(page, "Math.hypot(s.x-t.players[0].x,s.z-t.players[0].z)<2.5")
+        read(guest)
+        names(guest, ['Anya'], [])
+        sign(guest)
+        names(guest, ['Anya', 'Boris'], ['Boris'])
+        names(host, ['Anya', 'Boris'], ['Anya'])
+        assert host.inner_text('[data-sketch-note]').strip() == hint
+        assert host.locator(choice).evaluate('e => document.activeElement === e')
+        host.keyboard.press('Enter')
+        host.wait_for_selector('[data-sketch-saved]')
+        names(host, ['Anya', 'Boris'], ['Anya'])
+        host.locator('.notebook li:last-child b').scroll_into_view_if_needed()
+        shot(host, 'summit-host')
+        shot(guest, 'summit-touch')
+        print('Both readers see the two lines. The host kept the hint and answered with Enter.', flush=True)
+        host.click('#dismiss')
+        guest.tap('#dismiss')
+        guest.reload(timeout=120000)
+        loaded(guest, resume=('Resume game', 'Explore', 'Together'))
+        for page in pages:
+            until(page, "t.status==='connected' && t.players?.length===1")
+        read(guest)
+        names(guest, ['Anya', 'Boris'], ['Boris'])
+        assert not guest.locator('[data-sign]').count()
+        host.click('#together')
+        host.click('#endWalk')
+        until(guest, "t.status==='ended'")
+        names(guest, ['Boris'], ['Boris'])
+        assert not guest.locator('[data-sign]').count()
+        assert not errors, errors
+        print('Refresh kept both signatures. Ending the walk returned the open notebook to its reader.', flush=True)
     finally:
         for p in pages:
             p.context.browser.close()
@@ -1538,6 +1638,9 @@ with sync_playwright() as pw:
         sys.exit(0)
     if '--sledding' in sys.argv:
         sledding_walk()
+        sys.exit(0)
+    if '--summits' in sys.argv:
+        summit_walk()
         sys.exit(0)
     if '--water' in sys.argv:
         water_walk()
