@@ -82,15 +82,18 @@ export function model({ k, n = 1, r, t, dial }, cold) {
 // on their backs, bottles on their sides, and glasses land on their feet.
 export function thingModel(item, cold = false) {
   const body = model(item, cold), lying = new T.Group(), box = new T.Box3(), size = new T.Vector3()
+  const bounds = new T.Box3()
   lying.add(body)
-  body.traverse(o => { if (o.isMesh && o.visible) o.geometry.computeBoundingBox() })
   const measure = () => {
     lying.updateMatrixWorld(true)
     box.makeEmpty()
     // Hidden parts, such as the caps of opened bottles, do not count.
     const walk = o => {
       if (!o.visible) return
-      if (o.isMesh && !o.isInstancedMesh) box.union(new T.Box3().copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld))
+      if (o.isMesh && !o.isInstancedMesh) {
+        if (!o.geometry.boundingBox) o.geometry.computeBoundingBox()
+        box.union(bounds.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld))
+      }
       o.children.forEach(walk)
     }
     walk(lying)

@@ -1087,6 +1087,44 @@ test('lemonades share the two bottle shapes but keep their own caps, levels and 
   }
 })
 
+test('two brands of the same ice cream cup keep their own print', () => {
+  const cup = id => {
+    const model = foodModel(id), labels = []
+    model.show(food(id).portions, false)
+    model.group.traverseVisible(o => { if (o.isMesh && o.material.map) labels.push(o) })
+    assert.equal(labels.length, 1)
+    return labels[0]
+  }
+  const a = cup('stakan'), b = cup('sovcup')
+  assert.ok(a.geometry === b.geometry)
+  assert.ok(a.material.map !== b.material.map)
+})
+
+test('a second drink or ice cream uses the same printed shapes and can open independently', () => {
+  const visible = model => {
+    const shapes = []
+    model.group.traverseVisible(o => { if (o.isMesh) shapes.push(o.geometry) })
+    return shapes
+  }
+  for (const id of ['pepsi', 'buratino', 'steklo', 'stakan', 'lakomka', 'fruktovoe']) {
+    const a = foodModel(id), b = foodModel(id), full = food(id).portions
+    a.show(full, false)
+    b.show(full, false)
+    const original = visible(a)
+    assert.ok(original.length)
+    function unchanged() {
+      const copy = visible(b)
+      assert.equal(copy.length, original.length)
+      assert.ok(copy.every((shape, i) => shape === original[i]), id)
+    }
+    unchanged()
+    a.show(full - 1, true)
+    unchanged()
+    a.show(0, true)
+    unchanged()
+  }
+})
+
 test('every food opens, shrinks and reaches the lips', () => {
   const avatar = trailWalker(true)
   for (const id of foodIds) {

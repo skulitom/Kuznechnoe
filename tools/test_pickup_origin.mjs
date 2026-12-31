@@ -40,3 +40,27 @@ test('hidden drops have no pickup pose and a loose bunch only supplies its centr
   draw(items, null, 0)
   assert.equal(draw.pickupOrigin(item), undefined)
 })
+
+test('placing another bottle reuses measured bounds and leaves its neighbour where it was', t => {
+  const scene = new T.Scene(), draw = thingView(scene, false)
+  const first = drop('dushes'), items = new Map([[1, first]])
+  draw(items, null, 0)
+  const start = draw.pickupOrigin(first)
+  const shapes = new Set()
+  scene.children[0].traverseVisible(mesh => {
+    if (mesh.isMesh) shapes.add(mesh.geometry)
+  })
+  assert.ok(shapes.size > 1)
+  for (const g of shapes) {
+    assert.ok(g.boundingBox)
+    t.mock.method(g, 'computeBoundingBox', () => assert.fail('already measured'))
+  }
+  const second = { ...first, z: first.z + 2 }
+  items.set(2, second)
+  draw(items, null, 1)
+  assert.deepEqual(draw.pickupOrigin(first), start)
+  const at = draw.pickupOrigin(second)
+  assert.equal(at.y, start.y)
+  assert.ok(Math.abs(at.z - start.z - 2) < 1e-6)
+  assert.deepEqual(at.rotation, start.rotation)
+})

@@ -208,15 +208,24 @@ function homeJar(id) {
     label: readable(part(fit(form.sleeve, [w * 1.012, .046, w * 1.012], h * .22))),
   }
 }
-// Printed packs: everything on the shelves with a label, whole or opened.
+// Reuse the rigid parts across packs with the same shape and colours.
+// The print belongs to each product, and the torn pieces to each copy.
+const packShapes = new Map()
 function classicPack(id) {
-  const [, , , name, tint = 0xb9bcba, cover = 0xb9bcba] = classics[familyOf(id)][id], { shape, size: [w, h, d], face: art, snap } = packs[name], form = shapes()
+  const [, , , name, tint = 0xb9bcba, cover = 0xb9bcba] = classics[familyOf(id)][id]
+  const { shape, face: art } = packs[name]
   const skin = printed(id, art[1] / art[0], (c, wide, tall) => face(c, id, familyOf(id), wide, tall))
   if (shape === 'block') {
     const gloss = paperGloss[wrapping(name, id)]
     skin.specular.setScalar(.006 + gloss * .16)
     skin.shininess = 25 + 92 * gloss
   }
+  const key = [name, tint, cover].join()
+  if (!packShapes.has(key)) packShapes.set(key, packShape(name, tint, cover))
+  return { ...packShapes.get(key), skin }
+}
+function packShape(name, tint, cover) {
+  const { shape, size: [w, h, d], face: art, snap } = packs[name], form = shapes()
   const label = [], solidParts = [], lid = [], foot = snap ? 0 : labelled[shape], add = (list, key, scale, y = 0, color) => list.push(part(fit(form[key], scale, y), color))
   if (shape === 'pillow' || shape === 'block') label.push(foldedPack(shape, [w, h, d]))
   else if (shape === 'gable') label.push(milkCarton([w, h, d], false))
@@ -235,7 +244,7 @@ function classicPack(id) {
   else if (shape === 'pet') lid.push(cap(shape, w * .36, h * .055, h * .941, cover))
   else if (shape === 'jar') lid.push(cap(shape, w * .9, h * .1, h * .905, cover))
   else if (shape === 'glass') lid.push(cap(shape, w * .43, .01, h - .009, cover))
-  return { size: [w, h, d], skin, label: readable(merge(label)), solid: solidParts.length && merge(solidParts), lid: lid.length && merge(lid), shape }
+  return { size: [w, h, d], label: readable(merge(label)), solid: solidParts.length && merge(solidParts), lid: lid.length && merge(lid), shape }
 }
 // A jar of dip: its label goes round twice, as wide as the picture on the shelf.
 function dipJar(id) {
@@ -329,9 +338,11 @@ function drinkFor(id, shape, [w, h]) {
 }
 // A paper label is as wide as its print, so it leaves the back of the bottle
 // to be seen through. It is turned a little to show the drink beside it.
+const bottleLabels = {}
 function paperLabel(name) {
+  if (bottleLabels[name]) return bottleLabels[name]
   const { shape, size: [w, h], face: [wide, tall] } = packs[name], r = w * .506
-  return part(new T.CylinderGeometry(r, r, tall, 20, 1, true, -wide / w, 2 * wide / w).translate(0, labelled[shape] * h + tall / 2, 0).rotateY(.36))
+  return (bottleLabels[name] = part(new T.CylinderGeometry(r, r, tall, 20, 1, true, -wide / w, 2 * wide / w).translate(0, labelled[shape] * h + tall / 2, 0).rotateY(.36)))
 }
 
 // Keep the cap geometry in the pack's coordinates. Its centre is both the
