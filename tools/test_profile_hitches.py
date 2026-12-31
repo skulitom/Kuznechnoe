@@ -196,12 +196,20 @@ class TestHitches(unittest.TestCase):
             'food': {'stakan': 4, 'lakomka': 4}, 'slots': {'stakan': '1', 'lakomka': '2'},
         })
 
+    def test_puffer_actions_use_a_patterned_sleeve_in_the_snow(self):
+        bag = profile.snack_bag('puffer-actions')
+        self.assertEqual(bag, dict(profile.snack_bag('actions'), wardrobe=['puffer'], outfit={'top': 'puffer'}))
+        self.assertEqual(profile.walk_conditions('puffer-actions', None), ('winter', 'snow', 'night'))
+        self.assertEqual(profile.walk_conditions('puffer-actions', profile.summer_night), profile.summer_night)
+
     def test_poster_and_two_unopened_packs_in_each_mode(self):
         for name, hour, sky in [('actions', 'night', 'overcast'), ('tuesday-actions', 'morning', 'clear'),
-                                ('tuesday-summer-actions', 'morning', 'clear')]:
+                                ('tuesday-summer-actions', 'morning', 'clear'), ('puffer-actions', 'night', 'snow')]:
             start = dict(walk(profile.porch), timeOfDay=hour, season='Summer', weather=sky, held=None, heard=False)
             if name == 'tuesday-summer-actions':
                 start.update(bareHands=True, top='summerTee')
+            if name == 'puffer-actions':
+                start.update(season='Winter', bareHands=False, top='puffer')
             empty = dict(start, heard=True, tearing=None, eating=False, left=0)
             rows = {'poster': dict(sample(empty.copy()), pose={'tearing': 'Tishka'})}
             for food in ('stakan', 'lakomka'):
@@ -210,6 +218,10 @@ class TestHitches(unittest.TestCase):
                     rows[phase + '-' + food] = dict(sample(end), pose=dict(end, eating=phase in ('open', 'bite')))
             data = {'start': start, 'results': rows}
             profile.validate(name, data)
+            if name == 'puffer-actions':
+                for key, value in [('bareHands', True), ('top', None), ('season', 'Summer')]:
+                    with patch.dict(rows['hold-lakomka']['end'], {key: value}), self.assertRaises(ValueError):
+                        profile.validate(name, data)
             if name == 'tuesday-summer-actions':
                 for key, value in [('bareHands', False), ('top', 'puffer')]:
                     with patch.dict(rows['hold-lakomka']['end'], {key: value}), self.assertRaises(ValueError):

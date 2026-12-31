@@ -15,10 +15,10 @@ from profile_walk import serve, views
 default_cases = ('turn', 'sprint', 'shop', 'night')
 looking = ('turn', 'spins', 'power', 'weave', 'market', 'stairs', 'road-turn')
 tuesday_snacks = ('tuesday-actions', 'tuesday-summer-actions')
-snacks = ('actions',) + tuesday_snacks
+snacks = ('actions', 'puffer-actions') + tuesday_snacks
 returns = ('resume', 'pause-resume', 'resize-resume')
 bags = ('inventory', 'inventory-keys')
-condition_cases = ('actions', 'bottles', 'stairs', 'road-turn', 'arrivals', 'monuments') + returns + bags
+condition_cases = ('actions', 'puffer-actions', 'bottles', 'stairs', 'road-turn', 'arrivals', 'monuments') + returns + bags
 summer_night = ('summer', 'overcast', 'night')
 porch = '61.12222657,29.88245054,111.801,15.255,65'  # the missing-cat poster at the front door
 street = '61.120568,29.881136,238,4,56'  # southwest walk after Settings
@@ -86,7 +86,7 @@ def desktop_size(value):
 
 def walk_conditions(scenario, conditions):
     if scenario in condition_cases:
-        return conditions or summer_night
+        return conditions or (('winter', 'snow', 'night') if scenario == 'puffer-actions' else summer_night)
     return 'summer', 'clear', 'morning' if scenario in tuesday_snacks else 'daytime'
 
 
@@ -96,6 +96,8 @@ def snack_bag(scenario):
     bag = {'food': {'stakan': 4, 'lakomka': 4}, 'slots': {'stakan': '1', 'lakomka': '2'}}
     if scenario == 'tuesday-summer-actions':
         bag.update(homeKit='summer', hat=None, bareHands=True, outfit={'top': 'summerTee'}, shoes='trainers')
+    elif scenario == 'puffer-actions':
+        bag.update(wardrobe=['puffer'], outfit={'top': 'puffer'})
     return bag
 
 
@@ -412,6 +414,8 @@ def validate(scenario, data, conditions=None, browser_input=False):
                     f'Changed test conditions: {point}')
             if scenario == 'tuesday-summer-actions':
                 require(point.get('bareHands') and point.get('top') == 'summerTee', f'Expected summer outfit: {point}')
+            if scenario == 'puffer-actions':
+                require(point.get('bareHands') is False and point.get('top') == 'puffer', f'Expected puffer: {point}')
     for name, row in rows.items():
         require(row['end']['mode'] == 'walk' and len(row['gaps']) >= 10, f'Incomplete {name} sample')
         if browser_input:
