@@ -34,7 +34,7 @@ export function groceryShelves(parent, surface, parts) {
   const { box, cylinder, label, panel } = parts
   const { map, slots, lids } = groceryPrint(surface)
   const packs = packages(parent, 'Пятёрочка', map, nutrition)
-  const classics = classicStock(parent, surface, parts, 'Классика'), shop = stall(parent)
+  const classics = classicStock(parent, surface, parts, 'Классика', { deepChiller: true }), shop = stall(parent)
   let seed = 474
   const noise = () => (seed = seed * 16807 % 2147483647) / 2147483647
   function add(shape, key, x, y, d, angle, scale, gain, tint = 0xffffff) {

@@ -308,7 +308,7 @@ const priced = new Map([
 
 // The same flexible packaging that crinkles in the hand and under a pinch.
 const soft = new Set(Object.values(classics).flatMap(items =>
-  Object.keys(items).filter(id => packs[items[id][3]]?.shape === 'pillow')))
+  Object.keys(items).filter(id => ['pillow', 'vacuum'].includes(packs[items[id][3]]?.shape))))
 export const softPacket = id => soft.has(id) || /^(chips-|snack-|hanging-|korochki$)/.test(id)
 
 // The same sealed bottles hiss and foam when opened.

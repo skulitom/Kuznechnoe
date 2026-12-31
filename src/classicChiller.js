@@ -1,3 +1,5 @@
+import { cheeses, cuts, seafood } from './chilledPrint.js'
+
 // Dairy, sausage, fish, ice cream and household goods. Faces are 200 units
 // wide. Each department shares one drawing kit.
 const milk = (k) => {
@@ -185,15 +187,7 @@ const yogurt = (k) => {
 }
 
 const cheese = (k) => {
-  const { H, rect, oval, path, at, say, lin, rad, foil, sealed } = k
-  function wedge(bg, label, name, fat, hole) {
-    rect(0, 0, 200, H, bg)
-    for (let i = 0; i < 26; i++) oval((i * 71) % 200, (i * 43) % H, 3 + i % 4 * hole, 2.4 + i % 3 * hole, '#00000022')
-    path('M14 28 H186 V114 H14 Z', label, 'white', 3)
-    say(name, 100, 72, 25, 'white', { font: 'black', width: 160 })
-    say('СЫР • ' + fat, 100, 98, 19, '#ffe58a')
-    sealed()
-  }
+  const { H, rect, oval, path, at, say, lin, foil } = k
   function silver(a, b, name, second) {
     rect(0, 0, 200, H, foil)
     path('M0 0 H70 L0 74 Z M200 139 H130 L200 65 Z', a)
@@ -233,24 +227,14 @@ const cheese = (k) => {
       say('Viola', 138, 72, 45, 'white', { font: 'script', width: 106 })
       say('плавленый сыр', 140, 98, 14, '#ffe58a', { width: 102 })
     },
-    rossiysky: () => wedge('#f3c652', '#b5231f', 'РОССИЙСКИЙ', '50%', 1.2),
-    gollandsky: () => wedge('#f1b83f', '#1d5a9e', 'ГОЛЛАНДСКИЙ', '45%', 2.6),
-    kosichka() {
-      rect(0, 0, 200, H, '#3a2413')
-      for (let i = 0; i < 9; i++) for (const d of [-1, 1])
-        oval(20 + i * 20, 96 + d * 8, 17, 11, rad(20 + i * 20, 96, 20, '#f2c069', '#c98129', '#7c4411'), d * 0.7, '#5b2f0c', 1.4)
-      rect(0, 0, 200, 62, '#c23a1d')
-      say('КОСИЧКА', 100, 38, 32, '#ffe9a8', { font: 'black', width: 172 })
-      say('сыр копчёный', 100, 56, 14, 'white', { font: 'script' })
-      sealed()
-    },
+    ...cheeses(k),
     vologda: () => butter('Вологодское', '82,5% • ГОСТ', '#1c5aa3', '#c9302a'),
     krestyan: () => butter('Крестьянское', '72,5% • ГОСТ', '#2f7f3a', '#b5521a'),
   }
 }
 
 const meat = (k) => {
-  const { H, rect, oval, path, say, lin, sealed, leaf, rand } = k
+  const { H, rect, oval, path, say, lin, leaf, rand } = k
   function sausage(casing, name, second, fleck, letter = 'white') {
     rect(0, 0, 200, H, casing)
     if (fleck) for (let i = 0; i < 120; i++) oval(rand() * 200, rand() * H, 1.6, 1.3, fleck)
@@ -263,29 +247,7 @@ const meat = (k) => {
     lyubit: () => sausage('#c96f64', 'ЛЮБИТЕЛЬСКАЯ', 'КОЛБАСА ВАРЁНАЯ • ГОСТ', '#f7d9cc'),
     molochnaya: () => sausage('#e3a49a', 'МОЛОЧНАЯ', 'КОЛБАСА ВАРЁНАЯ • ГОСТ', null, '#8f1d24'),
     servelat: () => sausage('#64190f', 'СЕРВЕЛАТ', 'ВАРЁНО-КОПЧЁНЫЙ • ГОСТ', '#a14a32', '#ffe08a'),
-    sosiski() {
-      rect(0, 0, 200, H, '#f1ddd2')
-      for (let i = 0; i < 6; i++) path(`M${18 + i * 33} 68 V126`, null, '#a84f41', 25)
-      for (let i = 0; i < 6; i++) path(`M${17 + i * 33} 68 V126`, null, '#dc8a7a', 21)
-      for (let i = 0; i < 6; i++) path(`M${11 + i * 33} 70 V122`, null, '#f3b8a8', 4)
-      rect(0, 12, 200, 56, '#b5231f')
-      say('СОСИСКИ', 100, 43, 32, 'white', { font: 'black', width: 172 })
-      say('молочные • ГОСТ', 100, 61, 15, '#ffe58a', { width: 160 })
-      sealed()
-    },
-    salo() {
-      rect(0, 0, 200, H, '#4a3626')
-      path('M22 70 H178 V126 H22 Z', '#fbf1e4')
-      path('M22 84 Q100 78 178 86 V94 Q100 86 22 93 Z M22 106 Q100 100 178 108 V114 Q100 108 22 113 Z', '#d98e80')
-      path('M22 122 H178 V130 H22 Z', '#b98448')
-      for (let i = 0; i < 34; i++) oval(26 + rand() * 148, 70 + rand() * 52, 1.7, 1.4, '#2f221a')
-      say('САЛО', 100, 48, 45, '#ffe9a8', { font: 'black', width: 150 })
-      for (const x of [22, 178]) {
-        oval(x, 40, 12, 13, '#f7f0e2', 0, '#b9a58a', 2)
-        path(`M${x} 28 V16 M${x - 5} 32 Q${x - 7} 42 ${x - 3} 52 M${x + 5} 32 Q${x + 7} 42 ${x + 3} 52`, null, '#b9a58a', 2)
-      }
-      sealed()
-    },
+    ...cuts(k),
     vetchina() {
       rect(0, 0, 200, H, lin(0, 0, 0, H, '#c62b28', '#8d1214'))
       oval(100, 134, 76, 45, '#fdf3e2')
@@ -299,7 +261,7 @@ const meat = (k) => {
 }
 
 const fish = (k) => {
-  const { H, rect, oval, path, say, lin, gold, ball, sealed, rand } = k
+  const { H, rect, oval, path, say, gold, ball, rand } = k
   return {
     ikra() {
       rect(0, 0, 200, 200, gold)
@@ -313,40 +275,7 @@ const fish = (k) => {
       say('ИКРА', 100, 58, 42, 'white', { font: 'black', width: 130 })
       say('ЛОСОСЁВАЯ ЗЕРНИСТАЯ', 100, 124, 13, '#ffe58a', { width: 168 })
     },
-    krab() {
-      rect(0, 0, 200, H, lin(0, 0, 0, H, '#1669b5', '#7cc7ea'))
-      for (let i = 0; i < 6; i++) {
-        path(`M${28 + i * 27} 78 L${44 + i * 27} 126`, null, '#c8371f', 19)
-        path(`M${25 + i * 27} 80 L${41 + i * 27} 127`, null, '#fff3ea', 12)
-      }
-      path('M0 12 H200 V58 L0 70 Z', '#d3281f')
-      say('КРАБОВЫЕ', 84, 36, 24, 'white', { font: 'black', width: 146 })
-      say('палочки', 84, 57, 22, '#ffe58a', { font: 'script' })
-      // A small red crab waves from the corner.
-      oval(172, 36, 14, 10, '#f3a51e')
-      path('M160 30 q-10 -8 -4 -17 M184 30 q10 -8 4 -17 M162 44 l-8 7 M172 46 v9 M182 44 l8 7', null, '#f3a51e', 4)
-      sealed()
-    },
-    seld() {
-      rect(0, 0, 200, H, lin(0, 0, 0, H, '#0f3f7c', '#1f6db4'))
-      for (const [y, a] of [[84, -0.05], [106, 0.03], [124, -0.03]]) k.fish(104, y, 164, a, '#5b7687', '#eef1ee')
-      for (const [x, y] of [[36, 116], [168, 74]]) {
-        oval(x, y, 14, 14, null, 0, '#f4eef7', 4)
-        oval(x, y, 7, 7, null, 0, '#d7c2e0', 3)
-      }
-      say('СЕЛЬДЬ', 66, 40, 31, 'white', { font: 'black', width: 112 })
-      say('Матиас', 158, 40, 22, '#ffe58a', { font: 'script', width: 70 })
-      say('филе в масле', 60, 57, 14, 'white', { width: 100 })
-      sealed()
-    },
-    skumbria() {
-      rect(0, 0, 200, H, '#1c1a18')
-      k.fish(100, 92, 182, 0, '#a3721f', '#f3d583')
-      for (let i = 0; i < 9; i++) path(`M${52 + i * 11} 76 q6 5 0 12`, null, '#3b2710', 4)
-      say('СКУМБРИЯ', 100, 44, 32, '#ffd35c', { font: 'black', width: 178 })
-      say('холодного копчения', 100, 130, 17, 'white', { font: 'script' })
-      sealed()
-    },
+    ...seafood(k),
     ikorka() {
       rect(0, 0, 200, H, '#fdfcf6')
       path('M0 0 H200 V52 Q100 74 0 52 Z', '#e4572b')
