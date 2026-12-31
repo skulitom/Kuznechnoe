@@ -1,3 +1,4 @@
+import { priceStand, sweetJars } from './stationCounter.js'
 import { counterGlass } from './counterDrinks.js'
 import { counterDrinks } from './glassware.js'
 import { fillCrate } from './shelfProduce.js'
@@ -219,7 +220,7 @@ export function fridges({ box, label, print, classics, glass }) {
 
 // The deli case on its red base: sausage, cheese and milk, and pies in front.
 export function deli(kit) {
-  const { box, panel, print, classics, glass, produce, cylinder } = kit
+  const { box, panel, print, classics, glass } = kit
   const { left, right: end, front, back: rear } = glassCase, d = (front + rear) / 2, l = rear - front, mid = (left + end) / 2
   box(mid - 0.03, 0.05, d, end - left - 0.14, 0.1, l - 0.08, ink)
   box(mid - 0.02, 0.27, d, end - left - 0.08, 0.36, l, red)
@@ -250,9 +251,8 @@ export function deli(kit) {
 
   // On the lid: jars of loose sweets, a price list and a bag of charcoal.
   const top = 1.297
-  jars({ cylinder, produce, panel, glass }, left + 0.32, top, [front + 0.24, front + 0.5, front + 0.76])
-  box(left + 0.44, top + 0.075, 1.42, 0.012, 0.17, 0.27, 0xdedacb, 0, 0, 0.22)
-  print('prices', left + 0.452, top + 0.077, 1.42, 0.25, 0.165, 1, 0)
+  sweetJars(kit, left + .32, top, front)
+  priceStand(kit, left + .44, top, 1.42)
   classics.place('oleina', left + 0.36, top, 1.72, Math.PI / 2)
   box(left + 0.32, top + 0.215, 2.06, 0.13, 0.41, 0.31, 0xa98a61, 0.06)
   box(left + 0.32, top + 0.44, 2.06, 0.05, 0.05, 0.3, 0x8e7049, 0.06)
@@ -283,22 +283,6 @@ function baking(kit, x, y) {
       offered(kit, sold, [u, y + 0.01, z], size, () => bakedDisplay(kit, sold, u, y + .012, z, { scale, baked }), { open: true })
     }
     print(id, x + 0.162, y + 0.045, d, 0.15, 0.075, 1, 0)
-  }
-}
-
-function jars({ cylinder, produce, panel, glass }, x, y, places) {
-  for (const [i, colors] of [[0xd9402f, 0xf0b52e], [0xf6efe0, 0xe58fa5], [0x7a4a2a, 0xc9954f]].entries()) {
-    const d = places[i]
-    for (let k = 0; k < 26; k++) {
-      const a = k * 2.4, r = 0.021 * Math.sqrt(k % 9 + 0.4)
-      produce(x + r * Math.cos(a), y + 0.03 + Math.floor(k / 9) * 0.045, d + r * Math.sin(a), 0.02, 0.016, 0.02, colors[k % 2])
-    }
-    for (let k = 0; k < 10; k++) {
-      const a = k * Math.PI / 5, b = a + Math.PI / 5, p = (t, h) => [x + 0.09 * Math.cos(t), h, d + 0.09 * Math.sin(t)]
-      panel(glass, [p(a, y), p(b, y), p(b, y + 0.23), p(a, y + 0.23)])
-    }
-    cylinder(x, y + 0.245, d, 0.082, 0.03, red)
-    produce(x, y + 0.267, d, 0.018, 0.015, 0.018, red)
   }
 }
 

@@ -1,3 +1,4 @@
+import { food } from './foodPlan.js'
 import { pastryPrices } from './classicRange.js'
 import { away } from './sheet.js'
 
@@ -283,11 +284,18 @@ export function grocerPrint(surface, parts) {
       text('КАМЕРА 1', 14, 24, 'bold 20px Courier New', '#ffffff', 150, 'left')
     })
     at('prices', (w, h) => {
-      rect(0, 0, w, h, '#fbf9f0')
-      for (let i = 0; i < 9; i++) {
-        rect(18, 22 + i * 18, 120 + (i * 41) % 58, 5, '#4b5158')
-        rect(212, 22 + i * 18, 38, 5, i % 3 ? '#4b5158' : '#b2372c')
-      }
+      rect(0, 0, w, h, '#fff9e9')
+      rect(0, 0, w, 33, '#285358')
+      text('У СТАНЦИИ', 10, 18, 'bold 20px Georgia', '#ffe5ac', 163, 'left')
+      text('ВИТРИНА', w - 10, 18, 'bold 15px Arial', '#fff7de', 86, 'right')
+      const items = ['doktor', 'sosiski', 'rossiysky', 'petmol', 'smetana', 'druzhba']
+      items.forEach((id, i) => {
+        const item = food(id), y = 48 + i * 25
+        if (i % 2) rect(0, y - 12, w, 25, '#f6e8cb')
+        text(item.name[0], 9, y, 'bold 17px Arial', '#243537', 182, 'left')
+        text(item.price + ' ₽', w - 9, y, 'bold 19px Arial', '#ae3228', 60, 'right')
+      })
+      rect(0, h - 4, w, 4, '#285358')
     })
     // Warning tape wound round the posts of the sweet cabinet.
     at('tape', (w, h) => {
@@ -301,7 +309,8 @@ export function grocerPrint(surface, parts) {
   // A plain painted surface through a grid of points, and a flat one that
   // glows like a tube or a freshly whitewashed ceiling.
   const bare = uv([2014, 2014, 20, 20])
-  print.sheet = (rows, color, shade) => parts.sheet(map, rows, { uv: bare, color, closed: true, shade })
+  print.skin = (id, rows, shade) => parts.sheet(map, rows, { uv: uv(crops[id]), shade })
+  print.sheet = (rows, color, shade, closed = true) => parts.sheet(map, rows, { uv: bare, color, closed, shade })
   print.glow = (pts, color) => parts.panel(map, pts, bare, color)
   // Warning tape stood on end, from the foot of a post to its top.
   print.tape = pts => {

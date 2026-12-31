@@ -313,7 +313,7 @@ test('everything on sale exists, fits its shelf and stays inside the walls', () 
   })
 })
 
-test('the pastry signs match the prices charged at both counters', () => {
+test('the station deli list and both pastry counters match their checkout prices', () => {
   const { root, update } = openShop()
   update(root.position, { mode: 'walk' })
   const { goods } = allStalls().find(shop => shop.parent === root.children.at(-1))
@@ -323,6 +323,12 @@ test('the pastry signs match the prices charged at both counters', () => {
   const context = new Proxy(paint, { get: (g, key) => key === 'fillText' ? text => labels.push(text) : g[key] })
   const surface = (w, h, draw) => { draw(context); return new THREE.Texture() }
   grocerPrint(surface)
+  for (const id of ['doktor', 'sosiski', 'rossiysky', 'petmol', 'smetana', 'druzhba']) {
+    const item = food(id), slot = labels.indexOf(item.name[0])
+    assert.ok(slot >= 0, id)
+    assert.equal(labels[slot + 1], item.price + ' ₽', id)
+    assert.ok(goods.some(ware => ware.id === id && ware.price === item.price), id)
+  }
   for (const [id, name] of [['bulochka', 'Булочки'], ['cheburek', 'Чебуреки'], ['pirozhok', 'Пирожки']]) {
     const prices = goods.filter(ware => ware.id === id).map(ware => ware.price)
     assert.deepEqual([...new Set(prices)], [food(id).price], id)
