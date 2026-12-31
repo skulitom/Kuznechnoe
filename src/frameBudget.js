@@ -244,13 +244,16 @@ export function frameBudget(top, { slow = 24, quick = 18, sample = 24, rest = 40
 // frame on them for every scroll. Never throttle a map or a panorama.
 export function behindDialog() {
   let next = 0
-  return (time, mode, covered) => {
+  return (time, mode, covered, panelFirst = false) => {
     if (!covered || (mode !== 'walk' && mode !== 'aerial')) {
       next = 0
       return false
     }
     if (time < next) return true
+    // When the panel and the landscape compete for the same slow
+    // renderer, give the panel the first interval to appear.
+    const opening = !next
     next = time + 200
-    return false
+    return opening && panelFirst
   }
 }

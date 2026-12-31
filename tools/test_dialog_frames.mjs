@@ -27,3 +27,21 @@ test('the first frame after closing, maps and photos never wait for a covered vi
   assert.equal(wait(30, 'aerial', true), true)
   assert.equal(wait(40, 'aerial', false), false)
 })
+
+test('the panel can appear before an overloaded street redraw and closing it never waits', () => {
+  const wait = behindDialog()
+  for (const mode of ['walk', 'aerial']) {
+    assert.equal(wait(90, mode, false), false)
+    assert.equal(wait(100, mode, true, true), true)
+    assert.equal(wait(299, mode, true, true), true)
+    assert.equal(wait(300, mode, true, true), false)
+    assert.equal(wait(499, mode, true, true), true)
+    assert.equal(wait(500, mode, true, true), false)
+    assert.equal(wait(510, mode, false), false)
+    assert.equal(wait(520, mode, true, true), true)
+    assert.equal(wait(521, mode, false), false, 'closed before the first redraw')
+    assert.equal(wait(523, mode, true, false), false, 'a lighter view can draw at once')
+    assert.equal(wait(525, 'map', true, true), false)
+    assert.equal(wait(527, 'photo', true, true), false)
+  }
+})
