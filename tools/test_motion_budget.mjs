@@ -73,7 +73,7 @@ test('a stationary view restores even an ordinary slow-walk adjustment only once
   assert.equal(budget.frame(false, now += 400), false)
 })
 
-function display(t, { software = false, small = false, ratio = 1.5, resolution = 1 } = {}) {
+function display(t, { software = false, small = false, ratio = 1.5, resolution = 1, afterDraw } = {}) {
   let callback, now = 0
   const sizes = [], buffers = []
   const globals = { innerWidth: 800, innerHeight: 600, requestAnimationFrame: fn => { callback = fn } }
@@ -108,7 +108,7 @@ function display(t, { software = false, small = false, ratio = 1.5, resolution =
     },
   }
   const camera = { updateProjectionMatrix() {} }
-  const sizing = frameSizing({ renderer, camera, software, small, resolution, sharpest: () => ratio }, { refresh() {} })
+  const sizing = frameSizing({ renderer, camera, software, small, resolution, sharpest: () => ratio }, { refresh() {} }, afterDraw)
   return {
     sizes, buffers, canvas, pixels: sizing.pixels,
     draw(state, ms = 33.34, overloaded = false) {
@@ -116,6 +116,8 @@ function display(t, { software = false, small = false, ratio = 1.5, resolution =
       sizing.beginFrame(state, overloaded)
     },
     resize: sizing.resize,
+    requestResolution: sizing.requestResolution,
+    get resizing() { return sizing.resizing },
     willShrink: sizing.willShrink,
     get slow() { return sizing.slow },
     get counting() { return !!callback },
@@ -266,6 +268,72 @@ test('resolution scales the landscape and survives a resize on each kind of disp
     view.resize(1)
     const full = options.software ? .55 : 1.5
     assert.deepEqual(view.buffers, [full * .8, full * .8, full])
+  }
+})
+
+test('finishing a desktop draw lets the next picture use the latest slider value', async t => {
+  const view = display(t, { afterDraw: () => Promise.resolve(true) })
+  view.resize()
+  view.requestResolution(.75)
+  view.requestResolution(.8)
+  assert.equal(view.resizing, true)
+  await Promise.resolve()
+  assert.equal(view.resizing, false)
+  assert.deepEqual(view.buffers, [], 'the previous picture is still visible')
+  view.draw({ mode: 'walk' })
+  view.draw({ mode: 'walk' })
+  assert.deepEqual(view.buffers, [1.5 * .8])
+})
+
+test('a resolution change shares a window resize while the desktop driver is busy', async t => {
+  let done
+  const view = display(t, { afterDraw: () => new Promise(resolve => { done = resolve }) })
+  view.resize()
+  view.requestResolution(.65)
+  view.requestResolution(.75)
+  assert.equal(view.resizing, true)
+  assert.deepEqual(view.buffers, [])
+  globalThis.innerWidth += 8
+  view.resize()
+  assert.equal(view.resizing, false)
+  assert.equal(view.canvas.width, Math.floor(innerWidth * 1.5 * .75))
+  done(true)
+  await Promise.resolve()
+  view.draw({ mode: 'walk' })
+  assert.deepEqual(view.buffers, [1.5 * .75])
+})
+
+test('the last slider change waits for earlier graphics work and survives stale completions', async t => {
+  const pending = []
+  const view = display(t, { afterDraw: () => new Promise(resolve => pending.push(resolve)) })
+  view.resize()
+  view.requestResolution(1)
+  assert.equal(view.resizing, false)
+  view.requestResolution(.7)
+  view.requestResolution(.8)
+  assert.equal(view.resizing, true)
+  assert.equal(pending.length, 1)
+  view.requestResolution(1)
+  assert.equal(view.resizing, false)
+  view.requestResolution(.6)
+  pending.shift()(true)
+  await Promise.resolve()
+  assert.equal(view.resizing, true)
+  assert.deepEqual(view.buffers, [])
+  pending.shift()(false) // A timeout or context loss must also release the walk.
+  await Promise.resolve()
+  assert.equal(view.resizing, false)
+  view.draw({ mode: 'walk' })
+  assert.deepEqual(view.buffers, [1.5 * .6])
+})
+
+test('a device without a desktop completion check keeps the immediate slider change', t => {
+  for (const options of [{ small: true }, { software: true }]) {
+    const view = display(t, options)
+    view.resize()
+    view.requestResolution(.75)
+    assert.equal(view.resizing, false)
+    assert.deepEqual(view.buffers, [(options.software ? .55 : 1.5) * .75])
   }
 })
 

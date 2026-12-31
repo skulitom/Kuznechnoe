@@ -789,7 +789,10 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
   const distance = sightline(renderer, scene, camera, { hidden: lake.mirrors })
   let streetView, firstTurn = false, firstRoom = false
   const { point, project, groundAt, sight } = screenQueries(camera, H, distance)
-  const sizing = frameSizing(display, lake)
+  // The antialiased desktop canvas can wait for several outstanding
+  // pictures when resized. Let the driver finish them outside the
+  // slider handler while the game keeps accepting input.
+  const sizing = frameSizing(display, lake, small ? undefined : () => drawn(gl, 5000))
   const { beginFrame, resize, pixels } = sizing
   const frames = software ? softwareFrames() : null
   const solidPanel = mesh => mesh?.visible && mesh.material.visible && mesh.layers.test(camera.layers) &&
@@ -1374,6 +1377,8 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     get unrolling() { return !!unrolling },
     get sloshing() { return flow.lively },
     resize,
+    requestResolution: sizing.requestResolution,
+    get resizing() { return sizing.resizing },
     expectWalk(x, z) {
       const before = arrival.destination
       arrival.expect(x, z)

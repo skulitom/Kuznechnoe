@@ -886,7 +886,8 @@ function settingsPage() {
     },
     resize(scale) {
       picture.clear()
-      world?.resize(scale)
+      if (s.mode === 'walk' && !s.target) world?.requestResolution(scale)
+      else world?.resize(scale)
       dirty = true
     },
   }
@@ -6889,7 +6890,7 @@ async function start(resumeView, intent, lobby) {
       const open = modal.open, phoneOpen = open && phone?.isOpen()
       const covered = open && (phoneOpen || !finePointer() || inspector?.active)
       return restScene(stamp, s.mode, covered, phoneOpen && world?.frames?.overloaded) ||
-        world?.frames?.busy(s.mode, s.weather, s) || picture.uncover(s)
+        (s.mode === 'walk' && world?.resizing) || world?.frames?.busy(s.mode, s.weather, s) || picture.uncover(s)
     },
   })
   window.advanceTime = ms => {

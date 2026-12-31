@@ -96,7 +96,8 @@ export function worldLights({ scene, renderer, small, software }) {
 
 // Start measuring only once the world is built. A gap between frames may
 // just mean that the camera stopped moving, so count browser frames too.
-export function frameSizing({ renderer, camera, software, small, sharpest, resolution = 1 }, lake) {
+export function frameSizing({ renderer, camera, software, small, sharpest, resolution = 1 }, lake, afterDraw) {
+  let requested, waiting
   let full = sharpest() * resolution
   const budget = frameBudget(full)
   const size = new T.Vector2()
@@ -127,6 +128,7 @@ export function frameSizing({ renderer, camera, software, small, sharpest, resol
       }
       return
     }
+    if (requested != null) resize()
     if (tick !== drawnTick) {
       const { mode, target, x, z, yaw, pitch } = state
       const walk = mode === 'walk' && !target, ms = frameTime - lastTime
@@ -182,7 +184,27 @@ export function frameSizing({ renderer, camera, software, small, sharpest, resol
       `scale(${width / pixels.width}, ${height / pixels.height})`
   }
 
-  function resize(scale = resolution) {
+  // Changing the backing store can wait for a previous draw. Keep
+  // the last slider value until the scene can use it. A window resize
+  // in the meantime takes the new size and resolution together.
+  function requestResolution(scale) {
+    if (!afterDraw) return resize(scale)
+    if (scale === resolution) {
+      requested = waiting = undefined
+      return
+    }
+    requested = scale
+    if (!waiting) {
+      const previous = afterDraw()
+      waiting = previous
+      // A rapid reversal or a window resize can leave an older
+      // completion outstanding. Only the latest one can release us.
+      const release = () => { if (waiting === previous) waiting = undefined }
+      previous.then(release, release)
+    }
+  }
+  function resize(scale = requested ?? resolution) {
+    requested = waiting = undefined
     // setPixelRatio resizes the canvas too. Change both at once.
     resolution = scale
     full = sharpest() * resolution
@@ -204,5 +226,9 @@ export function frameSizing({ renderer, camera, software, small, sharpest, resol
     lake.refresh()
   }
 
-  return { beginFrame, willShrink, resize, pixels, get slow() { return slowSteps >= stallFrames } }
+  return {
+    beginFrame, willShrink, resize, requestResolution, pixels,
+    get resizing() { return !!waiting },
+    get slow() { return slowSteps >= stallFrames },
+  }
 }
