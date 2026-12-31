@@ -2,12 +2,30 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import * as T from 'three'
 import { packs } from '../src/classicRange.js'
+import { everestPrint } from '../src/everestPrint.js'
+import { thermos } from '../src/flaskModel.js'
 import { preserveSize } from '../src/forestLabels.js'
 import { batch } from '../src/shopBatch.js'
+import { side } from '../src/shopKit.js'
+import { shelfFlask } from '../src/shelfFlask.js'
 import { preserveJar, springWater } from '../src/shelfVessels.js'
 import { offered, stall } from '../src/wares.js'
 import { volcanoPrint } from '../src/volcanoPrint.js'
 import { umkaPrint } from '../src/umkaPrint.js'
+
+test('the enamel flasks at both shops match the closed flask and sit on the shelf', () => {
+  const size = new T.Box3().setFromObject(thermos().group).getSize(new T.Vector3())
+  for (const draw of [volcanoPrint, everestPrint]) {
+    const group = new T.Group(), parts = batch(group)
+    const print = draw(() => new T.Texture(), parts)
+    const w = side({ ...parts, print }, 0, 0, 0, 1)
+    shelfFlask(w, 0, 1, 0, 2)
+    parts.finish()
+    const bounds = new T.Box3().setFromObject(group)
+    assert.ok(bounds.getSize(new T.Vector3()).distanceTo(size) < .0001)
+    assert.ok(Math.abs(bounds.min.y - 1) < .0001)
+  }
+})
 
 for (const id of ['honey', 'jam', 'istochnik']) {
   test(id + ' has a curved label on both sides, a narrower cap and no pieces left after a sale', () => {

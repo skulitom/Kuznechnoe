@@ -6,6 +6,7 @@ import { geranium, offered } from './grocerStock.js'
 import { bakedDisplay, loafSize } from './loaves.js'
 import { bright, cycle, faces, pierced, side as against, spread } from './shopKit.js'
 import { shopkeeper } from './sunStock.js'
+import { shelfFlask } from './shelfFlask.js'
 import { foldedRod } from './shopGear.js'
 import { discRim, shelfPistol } from './toyModel.js'
 import { bubbleBottle, rubberBall } from './toyShelf.js'
@@ -221,7 +222,7 @@ function beachBays(kit, w, pitch, first) {
     for (let k = 0; k < 3; k++) w.art(id, t, y, 0.09 + k * 0.022, 0.158, 0.215, bright(k === 2 ? 1.12 : 0.6))
     w.rod(t, y + 0.095, 0.11, 0.004, 0.13, steel, PI / 2)
   })
-  // Sand moulds in nets, frisbees and two flasks.
+  // Sand moulds in nets, frisbees and steel flasks.
   spread(b - half, b + 0.16, 4, (t, i) => {
     for (const [k, [u, h]] of [[-0.04, 0.02], [0.04, 0.03], [0, 0.08], [-0.03, 0.12], [0.035, 0.13]].entries()) w.ball(t + u, five[1] + 0.14 + h, 0.12, 0.036, 0.03, 0.04, paints[(i + k) % 6])
     w.art('set', t, five[1] + 0.215, 0.165, 0.17, 0.21, bright(1.2))
@@ -241,10 +242,7 @@ function beachBays(kit, w, pitch, first) {
     w.box(t, five[0] + 0.15, 0.2, 0.25, 0.3, 0.16, 0xb98f5c, 0, 0.02 * (i - 1))
     w.art('coal', t, five[0] + 0.15, 0.284, 0.245, 0.3, bright(1.08))
   })
-  spread(b + 0.28, b + half, 3, (t, i) => {
-    w.rod(t, five[0] + 0.12, 0.26, 0.043, 0.24, [0x2f6f9f, 0xa53a32, 0x3f7a52][i])
-    w.rod(t, five[0] + 0.263, 0.26, 0.034, 0.05, 0xd5d9d9)
-  })
+  spread(b + 0.28, b + half, 3, (t, i) => shelfFlask(w, t, five[0], .26, [1, 0, 2][i]))
   tag('coal', b - 0.2, five[0])
   tag('flask', b + 0.5, five[0])
 }

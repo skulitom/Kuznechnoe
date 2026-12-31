@@ -1,3 +1,4 @@
+import { flaskTransfer } from './flaskPrint.js'
 import { preserveLabel } from './forestLabels.js'
 import { draw as common } from './everestPrint.js'
 import { away, pack, paint, printer } from './sheet.js'
@@ -152,6 +153,7 @@ for (const id of Object.keys(headings)) sizes['head_' + id] = [380, 60]
 for (const id of Object.keys(tags)) sizes['tag_' + id] = [126, 44]
 seeds.forEach((_, i) => { sizes['seed_' + i] = [72, 100] })
 pots.forEach(id => { sizes['paint_' + id] = [100, 60] })
+for (let i = 0; i < 5; i++) sizes['flask_' + i] = [240, 150]
 export const size = 2048
 export const crops = pack(sizes, size)
 
@@ -291,6 +293,7 @@ export function volcanoPrint(surface, parts) {
   sheet ??= paint(away(surface, 'volcanoPrint'), size, crops, (t, id, w, h) => {
     if (draw[id]) return draw[id](t, w, h, seeded(id))
     const [kind, name] = id.split('_')
+    if (kind === 'flask') return flaskTransfer(t, name, w, h)
     if (kind === 'head') {
       plate(t, w, h, ['dishes', 'soap', 'house', 'school', 'tools', 'garden', 'linen'].includes(name) ? '#2f7f86' : night)
       return t.text(headings[name], w / 2, h / 2 + 2, 'bold 31px Arial', cream, w - 32)

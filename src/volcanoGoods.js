@@ -2,6 +2,7 @@ import * as T from 'three'
 import { offered } from './grocerStock.js'
 import { foldedRod, snowSlider } from './shopGear.js'
 import { hangingRope } from './ropeModel.js'
+import { shelfFlask } from './shelfFlask.js'
 import { rubberBall } from './toyShelf.js'
 import { ropeId } from './ropePlan.js'
 import { blade, bright, cycle, faces, side as against, spread } from './shopKit.js'
@@ -65,11 +66,6 @@ function kettle(w, t, y, v, color, print, k = 1) {
   w.rod(t + 0.135 * k, y + 0.12 * k, v, 0.017 * k, 0.13 * k, color, 0, -0.75)
   handle(w, t, y + 0.15 * k, v, 0.1 * k, 0x2f3331)
 }
-function flask(w, t, y, v, color) {
-  w.rod(t, y + 0.13, v, 0.046, 0.26, color)
-  for (const h of [0.02, 0.235]) w.rod(t, y + h, v, 0.0475, 0.016, steel)
-  w.rod(t, y + 0.288, v, 0.036, 0.056, 0xf4f2ea)
-}
 function lantern(w, t, y, v) {
   const red = 0xb5302a
   w.rod(t, y + 0.03, v, 0.072, 0.06, red)
@@ -117,7 +113,7 @@ function backRacks(kit) {
   spread(a - half, a + half, 3, (t, i) => kettle(w, t - 0.03, levels[2], 0.24, colors[[1, 0, 3][i]], [null, 'flowers', null][i], 1.05))
   spread(a - half, a + 0.1, 3, (t, i) => { for (let k = 0; k < 7; k++) w.rod(t, levels[3] + 0.008 + k * 0.011, 0.24, 0.092 - i * 0.008, 0.007, k % 2 ? 0xf6f5ee : [0x7fb6c9, 0xe8b53a, 0xc8403a][i]) })
   spread(a + 0.13, a + half, 3, (t, i) => { for (const v of [0.14, 0.27]) { w.rod(t, levels[3] + 0.045, v, 0.036, 0.09, colors[(i * 2 + (v > 0.2 ? 1 : 0)) % 5]); w.box(t + 0.042, levels[3] + 0.048, v, 0.016, 0.05, 0.01, 0x2f5f9e) } })
-  spread(a - half, a + half, 5, (t, i) => flask(w, t, levels[4], 0.24, [0xb5302a, 0x2f5f9e, 0x3f7a55, 0xe0a02f, 0x7a3a5a][i]))
+  spread(a - half, a + half, 5, (t, i) => shelfFlask(w, t, levels[4], .24, i))
   for (const [id, t, j] of [['pot', a - 0.3, 0], ['pot', a + 0.25, 1], ['kettle', a - 0.2, 2], ['plate', a - 0.26, 3], ['cup', a + 0.3, 3], ['flask', a, 4]]) tag(w, id, t, levels[j] - 0.014, deep + 0.004)
 
   const b = rack(w, pitch, pitch, 'soap', levels, deep, top)

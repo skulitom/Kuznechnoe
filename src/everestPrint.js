@@ -1,3 +1,4 @@
+import { flaskTransfer } from './flaskPrint.js'
 import { icePicture, waferCup } from './iceSigns.js'
 import { discPrint, soapLabel } from './toyPrint.js'
 import { food } from './foodPlan.js'
@@ -26,6 +27,7 @@ for (const id of Object.keys(tags)) sizes['tag_' + id] = [110, 40]
 for (const id of cards) sizes[id] = [110, 150]
 for (let i = 0; i < 4; i++) sizes['ring' + i] = [420, 64]
 for (let i = 0; i < 5; i++) sizes['towel' + i] = [170, 240]
+for (let i = 0; i < 3; i++) sizes['flask_' + i] = [240, 150]
 export const size = 2048
 export const crops = pack(sizes, size)
 
@@ -316,6 +318,7 @@ export function everestPrint(surface, parts) {
       return things[id](t)
     }
     const [kind, name] = id.split('_')
+    if (kind === 'flask') return flaskTransfer(t, name, w, h)
     if (kind === 'head') {
       const [words, color] = headings[name]
       frame(t, w, h, color, '#f3ecd6', 4)
