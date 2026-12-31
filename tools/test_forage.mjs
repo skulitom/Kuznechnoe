@@ -579,6 +579,10 @@ test('fluff catches on a friend, and the friend is told once', t => {
   assert.ok(count() > bare && count() <= bare + 18)
   for (let i = 0; i < 20; i++) avatar.update(friend, 1, 1, { x: 0, z: 0, y: 7 }, true)
   assert.equal(count(), bare, 'it blows away again')
+  avatar.fluff(giver.clung[0][1])
+  avatar.update(null)
+  avatar.update(friend, 1 / 60, 1, { x: 0, z: 0, y: 7 }, true)
+  assert.equal(count(), bare, 'a new visitor does not inherit the seeds')
   // The same puff from the other side.
   const taker = blower()
   Object.assign(taker.s, { x: friend.x, z: friend.z, yaw: Math.PI, finds: null })

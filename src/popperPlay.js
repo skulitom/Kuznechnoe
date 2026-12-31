@@ -1,4 +1,5 @@
 import { swallow } from './foodPlan.js'
+import { walkerId } from './partyPlayers.js'
 import { before } from './toyPlan.js'
 import { aimOf, burst, fallsTo, flakeAt, highest, popperId, smokeLasts, timeTo } from './popperPlan.js'
 import { eyeHeight } from './walk.js'
@@ -108,18 +109,22 @@ export function popperPlay({ s, player, rooms, friends = () => [], cling = () =>
     return pop
   }
   // Some of it stays on the hats and shoulders of whoever is in the way.
+  function touches(piece, p) {
+    const high = piece.y - p.y + (p.crouch || 0)
+    return high >= .9 && high <= 2 && hypot(piece.x - p.x, piece.z - p.z) <= .36
+  }
   function shower({ flakes, from }, who) {
     for (const p of friends()) {
       if (p.slot === who || p.swimming || p.x === undefined) continue
+      const low = p.y - (p.crouch || 0) + .9
       let caught = 0
       for (const f of flakes) {
         if (caught >= mostOn) break
         for (let t = .06; t < 4; t += .11) {
           flakeAt(f, t, at)
-          const high = at.y - p.y + (p.crouch || 0)
-          if (high < .9) break
-          if (hypot(at.x - p.x, at.z - p.z) > .36 || high > 2) continue
-          due.push({ slot: p.slot, at: now + t, color: f.color, from })
+          if (at.y < low) break
+          if (!touches(at, p)) continue
+          due.push({ target: walkerId(p), at: now + t, color: f.color, from, x: at.x, y: at.y, z: at.z })
           caught++
           break
         }
@@ -137,13 +142,14 @@ export function popperPlay({ s, player, rooms, friends = () => [], cling = () =>
       mine.age = s.mealAge
       lookAhead(mine.space, eyes)
     }
-    const here = new Set()
-    for (const p of friends()) {
+    const here = new Set(), others = friends()
+    for (const p of others) {
       if (p.food !== popperId || !p.eating) continue
-      here.add(p.slot)
+      const id = walkerId(p)
+      here.add(id)
       // Somebody who comes into sight halfway has already pulled it.
-      const was = pulling.get(p.slot) ?? { age: 0, done: !p.left, space: p.left ? surroundings(theirEyes(p)) : undefined }
-      pulling.set(p.slot, was)
+      const was = pulling.get(id) ?? { age: 0, done: !p.left, space: p.left ? surroundings(theirEyes(p)) : undefined }
+      pulling.set(id, was)
       was.age += dt
       if (was.done) continue
       if (was.age < swallow.pop) {
@@ -153,12 +159,14 @@ export function popperPlay({ s, player, rooms, friends = () => [], cling = () =>
       was.done = true
       if (hypot(p.x - s.x, p.z - s.z) < 160) fire(theirEyes(p), p.slot, was.space)
     }
-    for (const slot of pulling.keys()) if (!here.has(slot)) pulling.delete(slot)
+    for (const id of pulling.keys()) if (!here.has(id)) pulling.delete(id)
     for (const enough = clock() + effort; falling.length && (falling.at(-1).down < now + .15 || clock() < enough);) settle(falling.pop())
     for (let i = due.length - 1; i >= 0; i--) {
       if (due[i].at > now) continue
-      const [{ slot, color, from }] = due.splice(i, 1)
-      if (cling(slot, color, from)) dusted++
+      const [piece] = due.splice(i, 1)
+      // They may have stepped away, dived in, or left the walk while it fell.
+      const p = others.find(p => walkerId(p) === piece.target)
+      if (p && !p.swimming && touches(piece, p) && cling(p.slot, piece.color, piece.from)) dusted++
     }
     while (puffs.length && now > puffs[0].born + smokeLasts) puffs.shift()
     return now < until || falling.length > 0 || puffs.length > 0

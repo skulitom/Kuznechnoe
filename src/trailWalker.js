@@ -1323,6 +1323,10 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
     if (bicycle) bicycle.visible = false
     if (!p) {
       root.visible = false
+      // A different visitor may wear this coat next.
+      for (const { model } of downy) model.removeFromParent()
+      downy.length = 0
+      dots.step(0, true)
       previous = reaction = speech = null
       voice.reset()
       brush = giveRoom(0, null, null, false)

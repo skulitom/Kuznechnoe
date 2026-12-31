@@ -194,6 +194,33 @@ test('friends see and hear it from the pose they are sent anyway', () => {
   assert.equal(late.bangs(), 0)
 })
 
+test('two friends who pull a string in the same slot each have their own timing', () => {
+  const pulling = () => ({ slot: 2, visit: {}, x: 0, y: 0, z: -3, yaw: Math.PI, pitch: 0, food: popperId, left: 1, eating: true })
+  const friends = [pulling()], c = party({}, {}, friends)
+  c.run(.4)
+  friends[0] = pulling()
+  c.run(.2)
+  assert.equal(c.bangs(), 0)
+  friends[0] = { ...friends[0], pitch: .1 }
+  c.run(.4)
+  assert.equal(c.bangs(), 1)
+  friends[0] = pulling()
+  c.run(.6)
+  assert.equal(c.bangs(), 2)
+})
+
+test('confetti in flight cannot follow someone home or catch the next visitor', () => {
+  for (const change of [null, { visit: {} }, { x: 8 }, { y: 4 }, { swimming: true }, { yaw: 0 }]) {
+    const near = { slot: 1, visit: {}, x: 0, y: 0, z: -2, yaw: Math.PI, pitch: 0 }
+    const friends = [near], c = party({}, {}, friends)
+    c.poppers.pop()
+    if (change) friends[0] = { ...near, ...change }
+    else friends.pop()
+    c.run(4)
+    assert.equal(c.clung.length > 0, change?.yaw === 0, JSON.stringify(change))
+  }
+})
+
 test('confetti stays on whoever it was meant for, and drops off after a while', () => {
   const near = { slot: 1, x: 0, y: 0, z: -2, yaw: Math.PI, pitch: 0, crouch: 0 }, behind = { ...near, slot: 2, z: 2 }, c = party({}, {}, [near, behind])
   c.poppers.pop()
@@ -230,6 +257,12 @@ test('confetti stays on whoever it was meant for, and drops off after a while', 
   walker.dust(0xff0000, from, random)
   walker.update({ ...p, swimming: true, depth: 1.5 }, 1 / 60, 1)
   assert.ok(!showing(), 'the lake washes it off')
+  walker.update(p, 1 / 60, 1)
+  for (let i = 0; i < 8; i++) walker.dust(0xff0000, from, random)
+  assert.ok(showing())
+  walker.update(null)
+  walker.update(p, 1 / 60, 1)
+  assert.ok(!showing(), 'the next visitor wears a clean hat')
 })
 
 test('it can be handed over, thrown and picked up unused', () => {
