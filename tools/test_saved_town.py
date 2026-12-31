@@ -66,6 +66,13 @@ def lenses(p):
     return state(p)['phone'].get('lenses', 1)
 
 
+def conditions(p, season, sky, hour):
+    p.click('#season')
+    for key, value in [('season', season), ('weather', sky), ('time', hour)]:
+        p.click(f'#menu [data-{key}="{value}"]')
+    p.click('#season')
+
+
 def browser(pw, mobile=False, motion='reduce'):
     b = pw.chromium.launch(channel='chrome', chromium_sandbox=True, headless=True, args=['--mute-audio', '--disable-background-timer-throttling'])
     c = b.new_context(viewport={'width': 390, 'height': 844} if mobile else {'width': 1120, 'height': 695}, has_touch=mobile, is_mobile=mobile, reduced_motion=motion, accept_downloads=False)
@@ -83,10 +90,17 @@ def alone(pw):
     p.click('#settings')
     shot(p, 'menu')
     p.keyboard.press('Escape')
+    conditions(p, 3, 'snow', 'evening')
+    until(p, "s.season==='Winter' && s.weather==='snow' && s.timeOfDay==='evening'")
     p.close(run_before_unload=True)
 
     p = visit(c, yard)
+    now = state(p)
+    assert (now['season'], now['weather'], now['timeOfDay']) == ('Winter', 'snow', 'evening')
     assert lying(p) == ['alenka', 'lens'] and lenses(p) == 0, 'the next visit'
+    conditions(p, 1, 'clear', 'daytime')
+    until(p, "s.season==='Summer' && s.weather==='clear' && s.timeOfDay==='daytime'")
+    assert lying(p) == ['alenka', 'lens'] and lenses(p) == 0, 'after the thaw'
     p.evaluate("location.hash='walk=" + bed + "'")
     p.wait_for_selector('#shopDoor.bench')
     print('beside the bed:', p.inner_text('#shopDoor'), flush=True)
