@@ -600,7 +600,7 @@ test('action diagnostics observe late fences without moving the next input or co
     }
     return { inputs, intervals: Object.values(results).map(row => row.gaps.length) }
   }
-  for (const scenario of ['swim', 'quarry', 'stadium', 'bridge', 'actions', 'tuesday-actions']) {
+  for (const scenario of ['swim', 'quarry', 'stadium', 'bridge', 'actions', 'tuesday-actions', 'tuesday-summer-actions']) {
     const plain = await visit(scenario, false)
     assert.deepEqual(await visit(scenario, true), plain)
     if (scenario === 'quarry') assert.deepEqual(plain.intervals, [13, 13, 13, 13])

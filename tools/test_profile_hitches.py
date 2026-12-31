@@ -187,9 +187,21 @@ class TestHitches(unittest.TestCase):
         with self.assertRaises(ValueError):
             profile.validate('inventory', data)
 
+    def test_summer_actions_start_with_a_new_tuesday_outfit_and_two_full_packs(self):
+        old = profile.snack_bag('tuesday-actions')
+        self.assertEqual(old, profile.snack_bag('actions'))
+        self.assertEqual(set(old), {'slots', 'food'})
+        self.assertEqual(profile.snack_bag('tuesday-summer-actions'), {
+            'homeKit': 'summer', 'outfit': {'top': 'summerTee'}, 'bareHands': True, 'hat': None, 'shoes': 'trainers',
+            'food': {'stakan': 4, 'lakomka': 4}, 'slots': {'stakan': '1', 'lakomka': '2'},
+        })
+
     def test_poster_and_two_unopened_packs_in_each_mode(self):
-        for name, hour, sky in [('actions', 'night', 'overcast'), ('tuesday-actions', 'morning', 'clear')]:
+        for name, hour, sky in [('actions', 'night', 'overcast'), ('tuesday-actions', 'morning', 'clear'),
+                                ('tuesday-summer-actions', 'morning', 'clear')]:
             start = dict(walk(profile.porch), timeOfDay=hour, season='Summer', weather=sky, held=None, heard=False)
+            if name == 'tuesday-summer-actions':
+                start.update(bareHands=True, top='summerTee')
             empty = dict(start, heard=True, tearing=None, eating=False, left=0)
             rows = {'poster': dict(sample(empty.copy()), pose={'tearing': 'Tishka'})}
             for food in ('stakan', 'lakomka'):
@@ -198,6 +210,10 @@ class TestHitches(unittest.TestCase):
                     rows[phase + '-' + food] = dict(sample(end), pose=dict(end, eating=phase in ('open', 'bite')))
             data = {'start': start, 'results': rows}
             profile.validate(name, data)
+            if name == 'tuesday-summer-actions':
+                for key, value in [('bareHands', False), ('top', 'puffer')]:
+                    with patch.dict(rows['hold-lakomka']['end'], {key: value}), self.assertRaises(ValueError):
+                        profile.validate(name, data)
             for point, invalid in [(start, dict(heard=True)), (start, dict(timeOfDay='daytime')),
                                    (rows['poster']['pose'], dict(tearing=None)), (rows['poster']['end'], dict(heard=False)),
                                    (rows['hold-stakan']['end'], dict(left=3)), (rows['open-stakan']['pose'], dict(eating=False)),

@@ -14,7 +14,8 @@ from profile_walk import serve, views
 
 default_cases = ('turn', 'sprint', 'shop', 'night')
 looking = ('turn', 'spins', 'power', 'weave', 'market', 'stairs', 'road-turn')
-snacks = ('actions', 'tuesday-actions')
+tuesday_snacks = ('tuesday-actions', 'tuesday-summer-actions')
+snacks = ('actions',) + tuesday_snacks
 returns = ('resume', 'pause-resume', 'resize-resume')
 bags = ('inventory', 'inventory-keys')
 condition_cases = ('actions', 'bottles', 'stairs', 'road-turn', 'arrivals', 'monuments') + returns + bags
@@ -86,7 +87,16 @@ def desktop_size(value):
 def walk_conditions(scenario, conditions):
     if scenario in condition_cases:
         return conditions or summer_night
-    return 'summer', 'clear', 'morning' if scenario == 'tuesday-actions' else 'daytime'
+    return 'summer', 'clear', 'morning' if scenario in tuesday_snacks else 'daytime'
+
+
+def snack_bag(scenario):
+    # An older save without clothing fields starts in a jacket and gloves.
+    # Keep that comparison and exercise the bare summer hands separately.
+    bag = {'food': {'stakan': 4, 'lakomka': 4}, 'slots': {'stakan': '1', 'lakomka': '2'}}
+    if scenario == 'tuesday-summer-actions':
+        bag.update(homeKit='summer', hat=None, bareHands=True, outfit={'top': 'summerTee'}, shoes='trainers')
+    return bag
 
 
 def save_recording(page, path):
@@ -153,7 +163,7 @@ def visit(browser, base, scenario, device, cpu, timeout, diagnostics=False, requ
         }""")
         season, sky, hour = walk_conditions(scenario, conditions)
         query = f'season={season}&sky={sky}&time={hour}'
-        if scenario == 'tuesday-actions':
+        if scenario in tuesday_snacks:
             query = 'game=tuesday'
         if scenario in bags:
             page.add_init_script("""if (self === top && location.protocol.startsWith('http')) {
@@ -174,8 +184,8 @@ def visit(browser, base, scenario, device, cpu, timeout, diagnostics=False, requ
             page.add_init_script("""if (self === top && location.protocol.startsWith('http')) {
               const story = new URLSearchParams(location.search).get('game') === 'tuesday'
               const pocket = 'kuznechnoe.' + (story ? 'tuesday.v2.' : '') + 'pocket.v1'
-              localStorage.setItem(pocket, JSON.stringify({food:{stakan:4, lakomka:4}, slots:{stakan:'1', lakomka:'2'}}))
-            }""")
+              localStorage.setItem(pocket, JSON.stringify(%s))
+            }""" % json.dumps(snack_bag(scenario)))
         page.goto(base + '?' + query + '&lang=en#walk=' + starts[scenario], wait_until='commit')
         page.wait_for_function('window.walkReady !== undefined')
         finger = None
@@ -376,10 +386,12 @@ def validate(scenario, data, conditions=None, browser_input=False):
     season, sky, hour = walk_conditions(scenario, conditions)
     require(start['mode'] == 'walk' and start['timeOfDay'] == hour, f'Expected {hour} walk: {start}')
     check_view(start, starts[scenario])
-    if scenario in condition_cases or scenario == 'tuesday-actions':
+    if scenario in condition_cases or scenario in tuesday_snacks:
         for point in [start, *(row['end'] for row in rows.values())]:
             require(point['season'] == season.title() and point['weather'] == sky and point['timeOfDay'] == hour,
                     f'Changed test conditions: {point}')
+            if scenario == 'tuesday-summer-actions':
+                require(point.get('bareHands') and point.get('top') == 'summerTee', f'Expected summer outfit: {point}')
     for name, row in rows.items():
         require(row['end']['mode'] == 'walk' and len(row['gaps']) >= 10, f'Incomplete {name} sample')
         if browser_input:
@@ -854,7 +866,7 @@ def main():
     capture.add_argument('--freeze-reports', type=Path, metavar='DIR',
                          help='Save in-game JSON reports from Settings walks')
     parser.add_argument('--browser-input', action='store_true',
-                        help='Send desktop actions and tuesday-actions through the browser and time the response')
+                        help='Send desktop poster and ice cream inputs through the browser and time the response')
     parser.add_argument('--require-gpu', action='store_true', help='Reject known software or undisclosed renderers')
     parser.add_argument('--require-warm-shaders', action='store_true',
                         help='Fail on any first uniform lookup inside a measured render. Requires --diagnostics.')
@@ -879,7 +891,7 @@ def main():
         if not args.diagnostics or set(args.device or []) != {'desktop'}:
             parser.error('--browser-input needs --device desktop --diagnostics')
         if not args.case or any(case not in snacks for case in args.case):
-            parser.error('--browser-input needs --case actions or tuesday-actions')
+            parser.error('--browser-input needs --case ' + ', '.join(snacks))
     if args.require_warm_shaders and not args.diagnostics:
         parser.error('--require-warm-shaders needs --diagnostics')
     if args.freeze_reports and not any(key in returns for key in args.case or ()):

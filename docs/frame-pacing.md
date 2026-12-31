@@ -57,7 +57,8 @@ Each case starts in a fresh browser context. Unless specified below, the walk st
 | `inventory-keys` | Repeat the inventory visit with Playwright keyboard input, timing the wait from each keypress to presentation in Chrome. |
 | `bottles` | Outside Pyaterochka on an overcast summer night, look down at the pavement. Select a full glass bottle, draw the arm back to full strength and throw. Repeat with an empty bottle. Require two separate impacts and a clear hand after each throw. |
 | `actions` | On an overcast summer night, tear off a Tishka strip at the front door. Take out, unwrap, bite and put away each of two ice creams. Check the strip animation, the new entry in the phone, both eating animations and the portions left after each bite. |
-| `tuesday-actions` | Repeat the same actions in Tuesday Again, using the story’s clear summer morning. The two unopened packs and their shortcut keys exist only in the test context. |
+| `tuesday-actions` | Repeat the same actions in Tuesday Again, using the story’s clear summer morning. The test bag has the two unopened packs, shortcut keys and the jacket and gloves used by older saves. |
+| `tuesday-summer-actions` | Repeat the Tuesday Again sequence wearing the T-shirt and trainers from a new game. Check for bare hands and short sleeves throughout. |
 | `road-turn` | Walk from the street to the flat’s missing-cat poster and back on an overcast summer night. Turn 180° on the road to face the courtyard. Measure the approach, return and turn separately, then repeat the route. |
 | `stairs` | On an overcast summer night, walk from the poster to the entrance, open both doors and climb to the flat. Walk down the hall to the study doorway and back outside. Repeat on foot. Check the top landing, the hall and the courtyard on both visits. |
 | `flat` | Use walk links to visit Nyusha’s room from the courtyard twice. Switch the flashlight on upstairs and off before each return. Check both locations and the light on every leg. Compare the 12-frame samples for `first`, `first-return`, `repeat` and `repeat-return` separately. |
@@ -77,12 +78,12 @@ These cases use keyboard input, including on a touch viewport. The map case incl
 
 For the walk after Settings and the front door actions in both games, run
 `python tools/profile_hitches.py dist --case resume --case actions --case tuesday-actions --case stairs --device desktop --diagnostics --gap-limit-ms 1000 --timeout 600`.
-The two food cases seed the same two unopened packs in each fresh context. They drive the normal poster interaction, numbered shortcuts and primary action. The first bite includes opening the wrapper.
+The three food cases seed the same two unopened packs in each fresh context. They drive the normal poster interaction, numbered shortcuts and primary action. The first bite includes opening the wrapper.
 
 To time the poster and both ice creams from real browser keypresses and clicks, run
-`python tools/profile_hitches.py dist --device desktop --case actions --case tuesday-actions --browser-input --diagnostics --channel chrome --gap-limit-ms 1000 --output presses.json`.
+`python tools/profile_hitches.py dist --device desktop --case actions --case tuesday-actions --case tuesday-summer-actions --browser-input --diagnostics --channel chrome --gap-limit-ms 1000 --output presses.json`.
 
-This option uses the same actions and fresh inventory in each mode. Playwright sends the input to the headless browser. The test keeps sampling frames while the message travels. A background draw sent before the press reaches the game cannot count as the response. `redrawMs` starts at the request to Playwright. `pressDrawMs` starts at the browser event timestamp and ends when that same new picture finishes on the card. Neither measures the duration of the whole animation.
+Each visit starts with two unopened packs. The story tests cover both the original gloves and the bare hands of a new game. Playwright sends the input to the headless browser. The test keeps sampling frames while the message travels. A background draw sent before the press reaches the game cannot count as the response. `redrawMs` starts at the request to Playwright. `pressDrawMs` starts at the browser event timestamp and ends when that same new picture finishes on the card. Neither measures the duration of the whole animation.
 
 On the two number keys that take out ice cream, `handDrawMs` times the first completed picture with a draw attached to the player's camera. The first picture after the keypress can still show an empty street while the hand rises from below the screen. The check excludes reflections, shadows and skipped draws. It measures submission and completion of hand geometry. It cannot tell how many pixels of the hand were visible on the monitor.
 
@@ -99,7 +100,7 @@ To repeat the Settings walk and the poster test on a snowy winter night, run
 | Sky | `clear`, `overcast`, `rain`, `snow`, `mist`, `thunderstorm` |
 | Time | `morning`, `daytime`, `evening`, `night` |
 
-Use the same conditions on both builds. The benchmark checks the starting view and the end of each phase and rejects a baseline with different conditions. Run `tuesday-actions` separately so the story can keep its starting weather and time.
+Use the same conditions on both builds. The benchmark checks the starting view and the end of each phase and rejects a baseline with different conditions. Run `tuesday-actions` and `tuesday-summer-actions` without `--conditions` so the story can keep its starting weather and time.
 
 The `resume`, `pause-resume` and `resize-resume` cases toggle the in-game recorder. With `--diagnostics` the benchmark takes over recording to avoid measuring the same frame twice. Omit that flag to exercise the recorder itself.
 
@@ -120,7 +121,7 @@ This case samples animation frames while Playwright presses I and Z. Chrome's Ev
 
 A key can take longer to reach the screen than any single frame interval. The gap limit checks each reported duration, including a single slow press in several runs. Chrome can omit short events even with the threshold set to 16 ms. The benchmark verifies every trusted key and panel change and leaves missing durations out of the report. A default baseline comparison includes the duration for a phase when every run in both samples has it.
 
-With `--diagnostics`, every `night`, `shop`, `resume`, `pause-resume`, `resize-resume`, `actions`, `tuesday-actions`, `stairs`, `road-turn`, `swim`, `quarry`, `stadium`, `church` and `storm-shop` phase also measures from the first input to the first 3D scene submission (`submitMs`) and observed GPU completion (`redrawMs`). The WebGL fence includes queued work and polling delay. A skipped draw does not count. A submission must occur within its phase, but completion may follow the next input. The runner checks outstanding fences after all phases, leaving input durations and frame intervals unchanged. This measures the first new frame, which may precede the full gesture or dive. The map uses a 2D canvas, so `bridge` only checks frame intervals and game state.
+With `--diagnostics`, every `night`, `shop`, `resume`, `pause-resume`, `resize-resume`, `actions`, `tuesday-actions`, `tuesday-summer-actions`, `stairs`, `road-turn`, `swim`, `quarry`, `stadium`, `church` and `storm-shop` phase also measures from the first input to the first 3D scene submission (`submitMs`) and observed GPU completion (`redrawMs`). The WebGL fence includes queued work and polling delay. A skipped draw does not count. A submission must occur within its phase, but completion may follow the next input. The runner checks outstanding fences after all phases, leaving input durations and frame intervals unchanged. This measures the first new frame, which may precede the full gesture or dive. The map uses a 2D canvas, so `bridge` only checks frame intervals and game state.
 
 For `bottles`, the test gives a fresh browser context one drink on key 1 and an empty bottle on key 2. Desktop uses the right mouse button and touch uses the Throw button. With `--diagnostics`, holding and aiming use the first 3D response. For each break, `submitMs` and `redrawMs` start at release and include flight time up to the first picture after impact. The frame's `pose.broken` names the bottle. The rest of the sample covers the settling fragments.
 
