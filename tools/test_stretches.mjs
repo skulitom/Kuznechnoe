@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import * as T from 'three'
 import { contactShade } from '../src/westRoad.js'
 import { cullByBox } from '../src/spatialBatches.js'
+import { cullCells } from '../src/cellMeshes.js'
 import { ridgeCulling } from '../src/ridgeCulling.js'
 import { Reflector } from 'three/addons/objects/Reflector.js'
 import { buffersOf, groundTiles } from '../src/groundTiles.js'
@@ -145,6 +146,40 @@ test('a phone that keeps its shapes on the card draws in parts what was measured
     const drawn = draw(camera)
     assert.ok(drawn.get(known).share < 1)
     assert.equal(drawn.get(other).share, 1)
+  }
+})
+
+test('a turn at a bend can leave just a short stretch of the road in view', () => {
+  // Two road sections far enough apart to be divided into cells.
+  // Only the first 24 triangles of the nearer one are ahead of the camera.
+  const vertices = [], faces = []
+  for (const x of [0, 800]) {
+    const start = vertices.length / 3
+    for (const z of [-40, 40]) vertices.push(x - 1, 0, z, x + 1, 0, z, x, 1, z)
+    for (let i = 0; i < 4096; i++) {
+      const j = i < 24 ? start : start + 3
+      faces.push(j, j + 1, j + 2)
+    }
+  }
+  for (const software of [false, true]) {
+    const scene = new T.Scene(), shape = new T.BufferGeometry()
+    shape.setAttribute('position', new T.Float32BufferAttribute(vertices, 3)).setIndex(faces)
+    const road = new T.Mesh(shape, new T.MeshLambertMaterial())
+    road.material.userData.pavement = true
+    scene.add(road)
+    assert.equal(cullCells(scene, { software }), 2)
+    const { renderer, draw } = painter(scene)
+    drawStretches(renderer, scene, flat, software)
+    const camera = new T.PerspectiveCamera(65, 16 / 9, .1, 1500)
+    const forward = draw(camera).get(road)
+    complete(camera, road, forward)
+    assert.equal(forward.end, 3 * (software ? 64 : 512))
+    camera.rotation.y = Math.PI
+    camera.updateMatrixWorld()
+    complete(camera, road, draw(camera).get(road))
+    camera.rotation.y = 0
+    camera.updateMatrixWorld()
+    assert.deepEqual(draw(camera).get(road), forward)
   }
 })
 
@@ -439,6 +474,31 @@ test('turns can find hills inside a tile without using up the end checks or hidi
   assert.equal(checks, 102)
   land.revision++
   assert.deepEqual(draw(.12), [[0, 102]])
+})
+
+test('short paving sections leave enough checks for the next hill on the same turn', () => {
+  const scene = new T.Scene(), camera = new T.PerspectiveCamera(60, 1, .1, 400)
+  const { renderer, draw } = painter(scene), step = 64 * 3, visible = []
+  // The road goes behind a hill and comes back into sight. The
+  // remaining roads are entirely out of sight beyond the ridge.
+  const surface = new T.MeshLambertMaterial()
+  surface.userData.pavement = true
+  for (let i = 0; i < 60; i++) {
+    const g = new T.BufferGeometry(), winds = i < 36
+    g.setAttribute('position', new T.Float32BufferAttribute([-1, 0, -40, 1, 0, -40, 1, 1, -40, -1, 0, -90, 1, 0, -90, 1, 1, -90], 3))
+    const indices = new Uint16Array(125 * step)
+    for (let n = 0; n < indices.length; n++) indices[n] = n % 3 + (winds && (n < step || n >= 124 * step) ? 0 : 3)
+    g.setIndex(new T.BufferAttribute(indices, 1))
+    measure(g, step)
+    scene.add(new T.Mesh(g, surface))
+  }
+  const land = { revision: 1, hidden: box => box.max.z < -60 }
+  renderer.renderBufferDirect = (eye, where, g) => visible.push({ ...g.drawRange })
+  drawStretches(renderer, scene, land, true)
+  const front = [...draw(camera).values()]
+  assert.ok(front.slice(0, 36).every(part => part.end === step))
+  assert.ok(front.slice(36).every(part => part.share === 0))
+  assert.deepEqual(visible, Array(36).fill({ start: 124 * step, count: step }))
 })
 
 test('software can skip a hidden middle stretch of several new streets on the first frame', () => {

@@ -111,7 +111,7 @@ function attach(mesh, piece) {
 // Many surfaces of one material span the whole town. Share their vertex
 // buffers, but let the camera and the shadow pass reject one piece at a time.
 const streetFaces = 8000
-export function cullCells(scene, least = streetFaces, reach = 110) {
+export function cullCells(scene, { software = false, least = streetFaces, reach = 110 } = {}) {
   const owners = new Map()
   scene.traverse(object => {
     if (!object.geometry) return
@@ -141,11 +141,14 @@ export function cullCells(scene, least = streetFaces, reach = 110) {
       geometry.boundingSphere ??= sphereAround(position)
       continue
     }
+    // A bend can hide most of a road. Only software rendering has
+    // enough terrain checks to test these shorter sections on a turn.
+    const step = software && !mesh.material.transparent && mesh.material.userData.pavement ? 64 : 512
     cells.forEach((part, i) => {
       const piece = i ? new T.BufferGeometry() : geometry
       if (i) for (const [name, value] of Object.entries(geometry.attributes)) piece.setAttribute(name, value)
       piece.setIndex(new T.BufferAttribute(position.count > 65535 ? part : new Uint16Array(part), 1))
-      piece.boundingBox = measure(piece, 3 * 512)
+      piece.boundingBox = measure(piece, 3 * step)
       piece.boundingSphere = piece.boundingBox.getBoundingSphere(new T.Sphere())
       // Leave room for raised winter surfaces and decals.
       const box = piece.boundingBox.clone().expandByScalar(0.5)

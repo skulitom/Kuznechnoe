@@ -742,7 +742,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
   const showLightning = lightningView(scene, climate.lightning)
   await gather()
   await rest()
-  cullCells(scene)
+  cullCells(scene, { software })
   const limitHaze = hazeCells(scene)
   output.attach(scene, object => {
     skipEmpty(object)

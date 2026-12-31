@@ -130,9 +130,10 @@ export function terrainLevels(n) {
 }
 
 export function drawStretches(renderer, scene, land, software = false, lake = null, weather = null) {
-  // With software rasterization, checking many more strips on the first
-  // frame is cheaper than drawing hidden ones for several frames.
-  const questions = software ? 5000 : 300, interiorQuestions = software ? 3000 : 72
+  // On software, checking the shorter road sections and the streets
+  // beyond them on the first frame costs less than drawing hidden
+  // triangles for several frames.
+  const questions = software ? 7800 : 300, interiorQuestions = software ? 4700 : 72
   const measurements = software ? 24 : 1
   const frustum = new T.Frustum(), view = new T.Matrix4(), hull = new T.Box3(), eye = new T.Vector3()
   // Four numbers for each side of the view, and which of them cut through the shape in question.
