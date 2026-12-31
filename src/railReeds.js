@@ -92,7 +92,7 @@ export function reedCanopy(scene, plan, H, season, overcast) {
         #include <colorspace_fragment>
       }`,
   })
-  const mesh = new T.Mesh(laterShape(), material)
+  const mesh = new T.Mesh(laterShape({ tall: 1 }), material)
   mesh.matrixAutoUpdate = false
   mesh.visible = false
   scene.add(mesh)

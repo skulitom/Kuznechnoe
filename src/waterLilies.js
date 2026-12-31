@@ -106,7 +106,7 @@ export function waterLilies(scene, season, breeze, pond, lake) {
   }
   function bed(lake, garden) {
     if (!lake) return
-    const mesh = new T.Mesh(laterShape(), mat)
+    const mesh = new T.Mesh(laterShape({ color: 3, root: 4 }), mat)
     mesh.position.y = lake[0]
     mesh.visible = false
     scene.add(mesh)

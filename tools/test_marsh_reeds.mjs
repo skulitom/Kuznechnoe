@@ -7,7 +7,12 @@ import { sampler } from '../src/paving.js'
 import { roadIndex } from '../src/roads.js'
 import { channels } from '../src/streams.js'
 import { creekLogs, creekStones, creekWood, eastGrove, grove, groveBox, groveGLSL, laneEdge, logHeight } from '../src/creekWood.js'
-import { marshLevel } from '../src/railMarsh.js'
+import { Scene, Vector3 } from 'three'
+import { findPond } from '../src/forestPondPlan.js'
+import { reedCanopy } from '../src/railReeds.js'
+import { marshLevel, railwayLake } from '../src/railMarsh.js'
+import { programKind } from '../src/warmUp.js'
+import { waterLilies } from '../src/waterLilies.js'
 import * as mat from '../src/railMat.js'
 import { railReeds, reedPlots, wetWood } from '../src/railReedPlan.js'
 
@@ -31,6 +36,26 @@ const toLine = (ring, x, z) => Math.min(...ring.map(([p, q], i) => {
 }))
 const around = empty()
 wetWood(plan, H, blocked, around)
+
+test('the first view of the lilies and reeds uses the vertex layout prepared during loading', () => {
+  const scene = new Scene(), season = { value: new Vector3() }
+  const lilies = waterLilies(scene, season, { value: 0 }, findPond(town.lakes), railwayLake(town.lakes))
+  const reeds = reedCanopy(scene, plan, H, season, { value: 0 })
+  const layout = mesh => Object.entries(mesh.geometry.attributes).map(([name, a]) => [name, a.itemSize])
+  assert.equal(scene.children.length, 3)
+  const before = scene.children.map(mesh => {
+    assert.ok(!mesh.visible && !mesh.geometry.index)
+    for (const a of Object.values(mesh.geometry.attributes)) assert.equal(a.count, 3)
+    return [programKind(mesh), layout(mesh)]
+  })
+  lilies(1984, 169)
+  lilies(274, -104)
+  reeds({ position: { x: plan.box[0], z: plan.box[1] } })
+  scene.children.forEach((mesh, i) => {
+    assert.ok(mesh.geometry.index.count > 3)
+    assert.deepEqual([programKind(mesh), layout(mesh)], before[i])
+  })
+})
 
 test('reeds fill the mapped wetland and leave the tracks and the lake open', () => {
   const reeds = tufts.filter(t => t[4] === 2)

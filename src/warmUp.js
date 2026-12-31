@@ -53,8 +53,12 @@ export function* sized(scene, least = 2000) {
 // For a shape that is worked out on approach. Three makes a different program for a shape
 // without points, so the one that is needed later would stop the walk. Start with one triangle
 // that may turn out to be anywhere, or the real shape would be taken to be as small as this.
-export function laterShape() {
+// Match the future attributes too. A change in vertex colours would
+// otherwise leave the bed out of the first picture and require another draw.
+export function laterShape(attributes = {}) {
   const shape = new BufferGeometry().setAttribute('position', new BufferAttribute(new Float32Array(9), 3))
+  for (const [name, size] of Object.entries(attributes))
+    shape.setAttribute(name, new BufferAttribute(new Float32Array(3 * size), size))
   shape.boundingSphere = new Sphere(undefined, 1e5)
   return shape
 }
