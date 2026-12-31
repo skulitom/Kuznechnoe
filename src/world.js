@@ -170,6 +170,7 @@ import { gestureView, roomForBite } from './gestureView.js'
 import { climbView } from './climbView.js'
 import { soreView } from './soreView.js'
 import { stripHand } from './stripHand.js'
+import { sleeveSample } from './handWool.js'
 import { soreness } from './remedy.js'
 import { gripView } from './gripView.js'
 import { gritTexture } from './grit.js'
@@ -1098,9 +1099,9 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     // street that went to the driver before them.
     const effects = [showLightning.prepare(), ...prepareWildlife(warmMist)], gestures = [], actions = []
     if (freight?.prepare) effects.push(...freight.prepare(output.prepare))
-    // A first turn out of a doorway can uncover both before the
-    // background queue reaches the street. Draw one sample of each.
-    for (const object of [field.sample, cats.streetSample()]) {
+    // The first turn or reach can need these programs before the
+    // background queue reaches them. Draw one sample of each.
+    for (const object of [field.sample, cats.streetSample(), sleeveSample()]) {
       known.add(object)
       output.prepare(object.material)
       queue.add(object, () => 0)

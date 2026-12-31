@@ -1,12 +1,15 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { Color, MeshLambertMaterial } from 'three'
+import { Color, Group, MeshLambertMaterial } from 'three'
 import { installCanvas } from './pageParts.mjs'
 import { bodyShape, boneNames, lookOf } from '../src/bodyShape.js'
 import { canvasTrim } from '../src/fittingMaterials.js'
 import { bottomIds, garments, summerTee, topIds } from '../src/garments.js'
-import { dressSleeve } from '../src/handWool.js'
+import { dressSleeve, sleeveSample, wristShape } from '../src/handWool.js'
 import { canvasColor, jacketColor } from '../src/partyPlayers.js'
+import { sceneOutput } from '../src/sceneOutput.js'
+import { sleeveView } from '../src/wave.js'
+import { programKind } from '../src/warmUp.js'
 import { trailWalker } from '../src/trailWalker.js'
 
 installCanvas()
@@ -76,6 +79,28 @@ test('canvas pockets follow the chest and both elbow patches bend with their own
     assert.ok(canvas.has(dye))
     assert.ok(!plain.has(dye))
   }
+})
+
+test('the loading sample matches the textured sleeve used to reach for a poster', () => {
+  const sample = sleeveSample()
+  const { parts, jacket, dress } = sleeveView(new Group(), new Group(), 1.5, false)
+  assert.equal(sample.geometry, wristShape())
+  assert.equal(programKind(sample), programKind(parts[0]))
+  assert.ok(sample.geometry.attributes.uv && parts[0].geometry.attributes.uv)
+  const output = sceneOutput({})
+  output.prepare(sample.material)
+  output.prepare(jacket)
+  assert.equal(jacket.type, sample.material.type)
+  assert.equal(jacket.customProgramCacheKey(), sample.material.customProgramCacheKey())
+  assert.ok(sample.material.map?.isDataTexture)
+  for (const top of topIds) {
+    dress(1, { top })
+    assert.equal(jacket.map.channel, sample.material.map.channel)
+    assert.equal(jacket.map.colorSpace, sample.material.map.colorSpace)
+  }
+  dress(1, { top: summerTee.id })
+  assert.equal(jacket.map, null)
+  assert.ok(sample.material.map)
 })
 
 test('close-up sleeves share knit patterns, with the canvas and original jacket available again', () => {

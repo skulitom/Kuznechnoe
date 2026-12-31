@@ -47,6 +47,15 @@ export function dressFabric(material, slot, state, bare = false) {
   material.map = next
 }
 
+// The opening hands wear the plain jacket. A jumper changes the
+// shader the first time a sleeve comes up. All three weaves share
+// one program and the wrist already has the sleeve's normals and UVs.
+export function sleeveSample() {
+  const jacket = new MeshLambertMaterial({ userData: { held: true } })
+  dressFabric(jacket, 0, { top: 'teal' })
+  return new Mesh(wristShape(), jacket)
+}
+
 // Both the close-up glove and the walker's vertex-coloured hands wear this wool.
 export const woolColor = 0x334b64, trimColor = 0xffbf54
 export const wool = new MeshLambertMaterial({ userData: { held: true }, color: woolColor })
