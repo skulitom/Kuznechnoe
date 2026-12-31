@@ -53,7 +53,10 @@ def school_ride(p, friend=None):
         assert math.hypot(a['x'] - b['x'], a['z'] - b['z']) > 1
     p.keyboard.down('w')
     try:
-        until(p, 'Math.hypot(s.x-947,s.z+1524)<10')
+        # On software graphics the whole descent can take over a minute.
+        # Give each stretch time to finish while still catching a stuck walker.
+        for radius in (45, 25, 10):
+            until(p, f'Math.hypot(s.x-947,s.z+1524)<{radius}')
     finally:
         p.keyboard.up('w')
     assert 'quarry' in saved(p)['visited']
