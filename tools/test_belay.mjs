@@ -14,7 +14,7 @@ const { writeRope } = await import('../src/ropePlan.js')
 const { ropeShape, ropeView, tautView } = await import('../src/ropeView.js')
 const { trailWalker } = await import('../src/trailWalker.js')
 const { walker } = await import('../src/walk.js')
-const { dressPosition, passOn, position, readPosition } = await import('../src/walkParty.js')
+const { dressPosition, passOn, position, poseActions, readPosition } = await import('../src/walkParty.js')
 
 const { abs, cos, hypot, max, min, PI, sin } = Math
 const none = -Infinity
@@ -437,6 +437,40 @@ test('whoever holds the rope hears that the friend is up, although their body is
   assert.ok(top.marks.some(([who, kind]) => who === 1 && kind === 'top'))
 })
 
+test('two climbers reach for one rope before either sees the other tie in', () => {
+  for (const chosen of [1, 2]) {
+    const { pages, run } = party(cliff(), side, { ...foot, x: 0, z: .75 }, { ...foot, x: 0, z: 1.45 })
+    const [top, a, b] = pages, changed = poseActions()
+    run(.1)
+    assert.equal(top.belay.use(), 'belay')
+    run(.1)
+    changed(top.s, top.player)
+    // Each climber has already tied in locally. The holder sees just
+    // one of those actions first, then the other one arrives too.
+    a.seen = b.seen = () => ({ up: undefined })
+    assert.equal(a.belay.use(), 'tie')
+    assert.equal(b.belay.use(), 'tie')
+    run(.2)
+    delete pages[chosen].seen
+    run(.1)
+    assert.equal(top.belay.status().ropes[0].climber, chosen)
+    delete pages[3 - chosen].seen
+    run(2)
+    assert.deepEqual(pages.filter(p => p.s.tied).map(p => p.slot), [chosen])
+    for (const me of pages) assert.equal(me.belay.status().ropes[0].climber, chosen)
+    assert.ok(changed(top.s, top.player))
+    const pose = readPosition(passOn(JSON.stringify(position(top.s, top.player))))
+    assert.equal(pose.upTo, chosen)
+    assert.equal(pages[chosen].belay.use(), 'untie')
+    run(.2)
+    assert.ok(changed(top.s, top.player))
+    assert.equal(top.pose().upTo, undefined)
+    assert.equal(pages[3 - chosen].belay.use(), 'tie')
+    run(.2)
+    for (const me of pages) assert.equal(me.belay.status().ropes[0].climber, 3 - chosen)
+  }
+})
+
 test('two teams side by side keep their own ropes', () => {
   const { pages: [a, b, c, d], run } = party({ ...cliff(), more: [3] }, { x: -1.3, z: -.4, yaw: -PI / 2 - .3 }, foot, { x: 4.3, z: -.4, yaw: PI / 2 + .3 }, { x: 3.2, z: .9, yaw: 0 })
   run(.1)
@@ -512,6 +546,8 @@ test('the climber sees the rope go slack when the friend above opens the map', (
   const { top, low } = roped()
   const last = position(top.s, top.player)
   assert.equal(last.up, 'belay')
+  assert.equal(last.upTo, 1)
+  for (const upTo of [-1, '1', .5, 4]) assert.equal(readPosition(JSON.stringify({ ...last, upTo })).up, undefined)
   top.s.mode = 'map'
   top.pose = () => readPosition(passOn(JSON.stringify(dressPosition(last, top.s))))
   for (let i = 0; i < 40; i++) {
@@ -520,6 +556,7 @@ test('the climber sees the rope go slack when the friend above opens the map', (
   }
   assert.equal(top.s.offer, null)
   assert.equal(top.pose().up, undefined)
+  assert.equal(top.pose().upTo, undefined)
   assert.equal(low.s.tied, null)
   assert.deepEqual(low.belay.strung(), [])
 })

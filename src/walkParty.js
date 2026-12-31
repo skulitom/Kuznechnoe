@@ -76,6 +76,10 @@ const radioMark = s => story() && s.pack && s.receiver ? s.neural ? 'linked' : '
 // A hot drink protects against cold. Only the warmth travels, never the
 // drink, its remaining duration or the rest of the player's condition.
 const warmMark = s => story() && s.thermal?.drink === 'cold' && s.thermal.left > 0 ? 1 : undefined
+function offerTarget(s) {
+  if (s.offer === 'belay') return s.belayTo ?? undefined
+  if (greetings.includes(s.offer)) return s.offerTo ?? undefined
+}
 // Discrete changes can be sent before rendering, even during a run.
 // Continuous motion, fuse timers and spray distance keep to the usual pace of
 // the steps. Compare crouching at the same threshold a partner sees on receipt.
@@ -90,12 +94,12 @@ export function poseActions() {
       s.cast ? 'cast' : s.food === rodId ? s.line?.stage + s.line?.out : s.tapes ? 'tapes' : s.food ? s.roasting ? 'roasting' : s.mealAge < mealTime[food(s.food).way] :
       s.finds ? s.eating < eatTime || s.blowing < blowTime : false, sore = soreness(s)
     const visible = s.canvas ? 'coat' : s.top, mat = breakfastMark(s)
-    const worn = gearMark(s), radio = radioMark(s), heat = warmMark(s)
+    const worn = gearMark(s), radio = radioMark(s), heat = warmMark(s), to = offerTarget(s)
     const changed = pumping !== s.seat?.play?.input || pushing !== s.nudge?.seq || gear !== worn || pack !== s.pack || receiver !== radio || torch !== s.flashlight || portions !== s.foodLeft || warm !== heat ||
-      offer !== s.offer || offerTo !== s.offerTo || item !== hand || next !== stance || seat !== s.seat || use !== using || pet !== s.petting || sore !== hurts ||
+      offer !== s.offer || offerTo !== to || item !== hand || next !== stance || seat !== s.seat || use !== using || pet !== s.petting || sore !== hurts ||
       hat !== s.hat || helmet !== s.helmet || packedHelmet !== s.packedHelmet || top !== visible || bottom !== s.bottom || mat !== breakfast
     offer = s.offer
-    offerTo = s.offerTo
+    offerTo = to
     pumping = s.seat?.play?.input
     pushing = s.nudge?.seq
     gear = worn
@@ -161,7 +165,7 @@ export function dressPosition(step, s) {
   set('torch', s.flashlight ? true : undefined)
   // A raised hand can come down and a belay can end while the map stays open.
   set('up', s.offer || (s.tied ? 'tied' : undefined))
-  set('upTo', greetings.includes(s.offer) && s.offerTo != null ? s.offerTo : undefined)
+  set('upTo', offerTarget(s))
   // Retracting a line can also put a borrowed tool back in a pocket.
   // Show the item that came back into the hand at the original spot.
   if (s.mode !== 'walk' && (step.cast && !s.cast || step.line && s.line?.stage === 'ready')) {
@@ -374,7 +378,7 @@ export function readPosition(raw, short, relayed = false) {
   if (validDial(p.dial)) pose.dial = p.dial
   if (ups.includes(p.up)) {
     // A malformed address must not turn into an open invitation.
-    if (greetings.includes(p.up) && p.upTo !== undefined) {
+    if ((greetings.includes(p.up) || p.up === 'belay') && p.upTo !== undefined) {
       if (Number.isInteger(p.upTo) && p.upTo >= 0 && p.upTo < partySize) {
         pose.up = p.up
         pose.upTo = p.upTo
