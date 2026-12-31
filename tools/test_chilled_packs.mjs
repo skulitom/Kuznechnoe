@@ -63,6 +63,29 @@ test('the seal stays thin, flat on the shelf and within the printed area at all 
   }
 })
 
+test('the bevel of a cocoa carton leaves the coffee behind its corner visible', () => {
+  for (const side of [-1, 1]) {
+    const parent = new T.Group(), stock = classicStock(parent, () => new T.Texture(), {}, 'Coffee')
+    parent.position.x = side * 20
+    stock.place('jockey', 0, 1, 1, 0)
+    stock.place('yarlyk', side * .12, 1, 1, 0)
+    stock.finish()
+    parent.updateMatrixWorld(true)
+    // The line crosses the front plane half a millimetre inside the
+    // missing corner and reaches the flat side of the coffee carton.
+    const eye = { x: parent.position.x + side * .682, y: 1.06, z: 0 }
+    const aim = (shift = 0, slack) => aimedWare(eye, side * Math.atan(.625 - shift), 0, slack)
+    const coffee = aim()
+    assert.equal(coffee.ware.id, 'jockey')
+    assert.equal(aim(.003).ware.id, 'yarlyk')
+    takeWare(coffee)
+    assert.equal(aim(0, 0), undefined)
+    assert.equal(aim(.003).ware.id, 'yarlyk')
+    restock({ x: 100, z: 0 })
+    assert.equal(aim().ware, coffee.ware)
+  }
+})
+
 test('a gap beyond a rounded corner and a sale both reveal the pack behind it', () => {
   const parent = new T.Group(), stock = classicStock(parent, () => new T.Texture(), {}, 'Холодильник', { deepChiller: true })
   const ids = ['rossiysky', 'gollandsky', 'kosichka', 'sosiski', 'salo', 'seld', 'skumbria', 'krab']

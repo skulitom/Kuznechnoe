@@ -178,7 +178,7 @@ export function classicStock(parent, surface, { label }, name, { deepChiller = f
       top(h, w * 1.01, 0xf3efe4)
       top(h + 0.0015, w * 0.35, 0x6e5a44)
     }
-    return { shape, size, pieces }
+    return { size, pieces }
   }
 
   // One package, by the middle of its base. `flat` lays it face up with its
@@ -187,7 +187,7 @@ export function classicStock(parent, surface, { label }, name, { deepChiller = f
     const variants = patterns[(back ? 1 : 0) + (under ? 2 : 0)]
     let style = variants.get(key)
     if (!style) variants.set(key, style = pattern(key, back, under))
-    const { shape, size, pieces } = style
+    const { size, pieces } = style
     const [w, h, depth] = size, parts = new Array(pieces.length)
     const at = { x, y, d, angle, tilt: flat ? -Math.PI / 2 : 0, gain }
     if (flat) {
@@ -196,11 +196,9 @@ export function classicStock(parent, surface, { label }, name, { deepChiller = f
       at.y += depth / 2
     }
     for (let i = 0; i < pieces.length; i++) parts[i] = packs.add(pieces[i].shape, at, pieces[i])
-    // A brick's narrow score stays inside its normal box target. A
-    // neighbour can show beside a bottle neck or past a packet seam.
-    const target = shape === 'block' ? null : packs.target(parts)
+    // Even a carton can reveal its neighbour past a bevelled corner.
     shop.offer(key, x, y, d, flat ? [w, depth, h] : size, {
-      ...target, angle, open: flat, behind: back || under, take: takePack(packs.hide, parts),
+      ...packs.target(parts), angle, open: flat, behind: back || under, take: takePack(packs.hide, parts),
     })
   }
 
