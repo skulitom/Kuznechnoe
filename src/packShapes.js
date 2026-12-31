@@ -1,7 +1,28 @@
 import * as T from 'three'
-import { meshGrid } from './marketProducts.js'
 import { putAway } from './putAway.js'
 import { hitInstances } from './shelfShapes.js'
+
+export function meshGrid(n, m, point) {
+  const p = [],
+    uv = [],
+    lit = [],
+    indices = []
+  for (let j = 0; j <= m; j++)
+    for (let i = 0; i <= n; i++) {
+      const [x, y, z, s, t, g] = point(i / n, j / m, j)
+      p.push(x, y, z)
+      uv.push(s, 1 - t)
+      lit.push(g, g, g)
+      const a = j * (n + 1) + i
+      if (i < n && j < m) indices.push(a, a + n + 1, a + 1, a + 1, a + n + 1, a + n + 2)
+    }
+  const geo = new T.BufferGeometry()
+  geo.setIndex(indices)
+  geo.setAttribute('position', new T.Float32BufferAttribute(p, 3))
+  geo.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
+  geo.setAttribute('color', new T.Float32BufferAttribute(lit, 3))
+  return geo
+}
 
 // Package shapes one unit high, wide and deep, standing on y=0 with the front
 // towards +z. The shops scale them to the real sizes.

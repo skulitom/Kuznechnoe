@@ -1,8 +1,7 @@
 import * as T from 'three'
 import { isFood } from './foodPlan.js'
 import { milkCarton } from './packetModel.js'
-import { meshGrid } from './marketProducts.js'
-import { bottleGlass, packages, packet, turned, wrappedBox } from './packShapes.js'
+import { bottleGlass, meshGrid, packages, packet, turned, wrappedBox } from './packShapes.js'
 import { classicPrint } from './classicPrint.js'
 import { stall } from './wares.js'
 

@@ -77,11 +77,8 @@ function ticket(c, brand, flavour, price, offer) {
   c.font = 'bold 43px Arial'
   c.textAlign = 'right'
   c.fillText(price, 167, 54, 68)
-  c.font = 'bold 20px Arial'
-  c.fillText('99', 191, 34)
-  c.fillRect(169, 37, 22, 1)
-  c.font = '13px Arial'
-  c.fillText('₽', 185, 54)
+  c.font = 'bold 27px Arial'
+  c.fillText('₽', 193, 52)
 }
 
 // The front of one package, 200 by 260 units.

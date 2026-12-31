@@ -112,3 +112,22 @@ export const displays = {
   ],
 }
 
+
+// Texture coordinates refer to the two product pictures supplied for the shop.
+// The four flavours share one photograph. Project each onto its own profile,
+// including the red cap, neck, shoulder, waist, label and five moulded feet.
+export const bottles = [
+  ['Дюшес', 155, 20, 957],
+  ['Байкал', 431, 25, 951],
+  ['Тархун', 702, 29, 951],
+  ['Буратино', 974, 17, 945],
+]
+export const sodaIds = ['dushes', 'baikal', 'tarhun', 'chernoburatino']
+
+export const snacks = [
+  ['snack-0', 'Чипсы', '#b32232', '#146799'],
+  ['korochki', 'Курица карри'],
+  ['snack-2', 'Чеснок', '#216749', '#ae2128'],
+  ['snack-3', 'Сыр', '#e9911b', '#164479'],
+  ['snack-4', 'Сметана и лук', '#26769b', '#772e22'],
+]

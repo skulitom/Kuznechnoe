@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { foil, merge, oval, part, plain, solid } from './foodParts.js'
-import { meshGrid } from './marketProducts.js'
+import { meshGrid } from './packShapes.js'
 import { outside } from './packetModel.js'
 
 const { sin, cos, PI, abs } = Math

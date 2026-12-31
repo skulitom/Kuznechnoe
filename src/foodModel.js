@@ -4,10 +4,11 @@ import { classics, packs } from './classicRange.js'
 import { preserveLabel, preserves, preserveSize } from './forestLabels.js'
 import { tools } from './sheet.js'
 import { face } from './classicPrint.js'
-import { dipFinish, juiceLid, range } from './marketRange.js'
+import { bottles, dipFinish, juiceLid, range, sodaIds } from './marketRange.js'
 import { sizes } from './marketShelves.js'
 import { wrapper } from './marketPrint.js'
-import { bottleShape, bottles, snackShape, sodaIds, sodaOutline } from './marketProducts.js'
+import { bottleShape, snackShape, snackSize, sodaOutline } from './marketProducts.js'
+import { snackFace } from './snackPrint.js'
 import { piece } from './snackPieces.js'
 import { sweets } from './sweetModel.js'
 import { produce } from './produceModel.js'
@@ -265,38 +266,11 @@ function marketPack(id) {
 function photoPack(id) {
   const soda = sodaIds.indexOf(id)
   if (soda >= 0) return { size: [.1, .326, .1], skin: photo('lemonade'), label: readable(part(bottleShape(bottles[soda], true), photos.lemonade ? undefined : 0x9dbb6a)), shape: 'soda' }
-  if (id === 'korochki') return { size: [.17, .18, .075], skin: photo('korochki'), label: readable(part(snackShape(null), photos.korochki ? undefined : 0xe0a030)), shape: 'pillow' }
-  // Plain bags in the colours of the ones on the shelf.
-  const [base, band] = [['#b82a34', '#218ab2'], , ['#326954', '#b52530'], ['#e99718', '#164479'], ['#337c99', '#fbc43e']][id.at(-1)]
-  const title = ['ЧИПСЫ', '', 'ЧЕСНОК', 'СЫР', 'СМЕТАНА И ЛУК'][id.at(-1)]
+  if (id === 'korochki') return { size: snackSize, skin: photo('korochki'), label: readable(part(snackShape(null), photos.korochki ? undefined : 0xe0a030)), shape: 'pillow' }
+  const v = Number(id.at(-1))
   return {
-    size: [.17, .18, .075], shape: 'pillow', label: readable(foldedPack('pillow', [.17, .18, .075])),
-    skin: printed(id, 1.5, (c, w, h) => {
-      c.scale(w / 128, w / 128)
-      h *= 128 / w
-      const rect = (x, y, a, b, color) => { c.fillStyle = color; c.fillRect(x, y, a, b) }
-      rect(0, 0, 128, h, base)
-      rect(0, 2, 128, 8, band)
-      rect(0, h - 10, 128, 8, band)
-      c.fillStyle = '#ffffff30'
-      for (let j = 0; j < 8; j++) {
-        c.beginPath()
-        c.arc(10 + 18 * j, 159 + 10 * sin(j), 22, 0, 2 * PI)
-        c.fill()
-      }
-      for (let j = 0; j < 15; j++) {
-        c.save()
-        c.translate(27 + j * 23 % 77, 112 + j * 19 % 39)
-        c.rotate(1.83 * j)
-        rect(-12, -6, 24, 12, j % 2 ? '#c98a3f' : '#a9682a')
-        c.restore()
-      }
-      rect(0, 38, 128, 34, band)
-      c.fillStyle = 'white'
-      c.textAlign = 'center'
-      c.font = 'bold 20px Arial'
-      c.fillText(title, 64, 62, 116)
-    }),
+    size: snackSize, shape: 'pillow', label: readable(foldedPack('pillow', snackSize)),
+    skin: printed(id, 1.08, (c, w, h) => snackFace(c, v, w, h)),
   }
 }
 const packFor = id => preserves[id] ? homeJar(id) : familyOf(id) ? classicPack(id) : id.includes('-') && range[id.split('-')[0]] ? marketPack(id) : id.startsWith('snack-') || id === 'korochki' || sodaIds.includes(id) ? photoPack(id) : undefined

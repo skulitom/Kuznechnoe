@@ -1,7 +1,6 @@
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
-import { sealedPacket } from './packShapes.js'
-import { meshGrid } from './marketProducts.js'
+import { meshGrid, sealedPacket } from './packShapes.js'
 import { merge, part, solid } from './foodParts.js'
 
 const { PI, sin, cos, min, max, sqrt } = Math

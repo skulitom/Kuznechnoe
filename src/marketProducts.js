@@ -1,19 +1,11 @@
 import * as T from 'three'
+import { bottles, snacks, sodaIds } from './marketRange.js'
+import { meshGrid, packet } from './packShapes.js'
 import { putAway } from './putAway.js'
 import { hitInstances } from './shelfShapes.js'
 import { stall } from './wares.js'
 import { atOnce } from './frameBudget.js'
 
-// Texture coordinates refer to the two product pictures supplied for the shop.
-// The four flavours share one photograph. Project each onto its own profile,
-// including the red cap, neck, shoulder, waist, label and five moulded feet.
-export const bottles = [
-  ['Дюшес', 155, 20, 957],
-  ['Байкал', 431, 25, 951],
-  ['Тархун', 702, 29, 951],
-  ['Буратино', 974, 17, 945],
-]
-export const sodaIds = ['dushes', 'baikal', 'tarhun', 'chernoburatino']
 const profile = [
   [0, 0],
   [0, 0.22],
@@ -47,27 +39,6 @@ const profile = [
 const shelfProfile = [0, 2, 4, 7, 9, 12, 15, 19, 20, 23, 25, 26].map((i) => profile[i])
 // From the bottom up, one unit high and as wide as it really is.
 export const sodaOutline = profile.slice(1).reverse().map(([t, r]) => [1 - t, r * 0.051])
-export function meshGrid(n, m, point) {
-  const p = [],
-    uv = [],
-    lit = [],
-    indices = []
-  for (let j = 0; j <= m; j++)
-    for (let i = 0; i <= n; i++) {
-      const [x, y, z, s, t, g] = point(i / n, j / m, j)
-      p.push(x, y, z)
-      uv.push(s, 1 - t)
-      lit.push(g, g, g)
-      const a = j * (n + 1) + i
-      if (i < n && j < m) indices.push(a, a + n + 1, a + 1, a + 1, a + n + 1, a + n + 2)
-    }
-  const geo = new T.BufferGeometry()
-  geo.setIndex(indices)
-  geo.setAttribute('position', new T.Float32BufferAttribute(p, 3))
-  geo.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
-  geo.setAttribute('color', new T.Float32BufferAttribute(lit, 3))
-  return geo
-}
 export function bottleShape([, cx, top, base], detailed) {
   const contour = detailed ? profile : shelfProfile
   return meshGrid(detailed ? 16 : 8, contour.length - 1, (u, v, j) => {
@@ -94,9 +65,17 @@ export function bottleShape([, cx, top, base], detailed) {
     ]
   })
 }
+export const snackSize = [.17, .18, .075]
 export function snackShape(art) {
-  // A pillow pack tapers at the seals, with a little slack along each fold.
-  return meshGrid(art ? 10 : 14, art ? 6 : 10, (u, t) => {
+  if (art) {
+    const g = packet(16, 10).scale(...snackSize)
+    const uv = g.attributes.uv
+    for (let i = 0; i < uv.count; i++)
+      uv.setXY(i, art[0] + uv.getX(i) * art[2], 1 - art[1] - (1 - uv.getY(i)) * art[3])
+    return g
+  }
+  // The photographed curry bag follows the crop and folds in the photo.
+  return meshGrid(14, 10, (u, t) => {
     const a = (u - 0.5) * Math.PI * 2
     const x = Math.sin(a),
       z = Math.cos(a)
@@ -110,8 +89,8 @@ export function snackShape(art) {
       half * x,
       (1 - t) * 0.179 + seam * (0.004 * x + 0.003 * Math.sin(x * 6)) + crease * (1 - seam),
       thickness * z,
-      art ? art[0] + (0.5 + x * 0.5) * art[2] : (498 + x * (350 + 50 * (1 - fullness))) / 1024,
-      art ? art[1] + t * art[3] : (159 + t * 679 + 22 * (1 - m) * (1 - t)) / 1024,
+      (498 + x * (350 + 50 * (1 - fullness))) / 1024,
+      (159 + t * 679 + 22 * (1 - m) * (1 - t)) / 1024,
       (0.68 + 0.31 * Math.abs(z) + crease * 41) * (0.69 + 0.31 * seam),
     ]
   })
@@ -127,7 +106,7 @@ export function brandedStock(group, atlas, assets) {
   function place(drink, flavour, detailed, x, y, d, nx, nd, turn, brightness) {
     const key = drink ? bottles[flavour][0] + (detailed ? ' · detail' : '') : 'snack-' + flavour
     if (!variants.has(key)) {
-      const wrapped = flavour === 1
+      const wrapped = !drink && snacks[flavour][0] === 'korochki'
       variants.set(key, {
         name: drink
           ? 'Черноголовка · ' + bottles[flavour][0]
@@ -146,7 +125,7 @@ export function brandedStock(group, atlas, assets) {
     const angle = Math.atan2(nx, -nd), bounds = new T.Box3()
     const list = variants.get(key).list, parts = [[key, list.length]]
     list.push([x, y, d, angle + turn, brightness, bounds])
-    shop.offer(drink ? sodaIds[flavour] : flavour === 1 ? 'korochki' : 'snack-' + flavour, x, y, d, drink ? [0.1, 0.326, 0.1] : [0.17, 0.18, 0.075],
+    shop.offer(drink ? sodaIds[flavour] : snacks[flavour][0], x, y, d, drink ? [0.1, 0.326, 0.1] : snackSize,
       { angle, bounds, pick: (eye, look) => hitInstances(meshes, parts, eye, look), take: gone => hide(parts, gone) })
   }
   function* steps() {
