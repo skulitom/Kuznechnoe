@@ -630,6 +630,13 @@ export function walkParty(game) {
     link.lastSend = now
     link.lastPose = message
   }
+  // Explore puts back the hour but keeps the season, weather and holiday.
+  // Tuesday's watch and dial choose the whole sky again at dawn.
+  function acrossDawn(edits) {
+    if (!edits || game.onWatch) return null
+    const { timeOfDay, ...kept } = edits
+    return Object.keys(kept).length ? kept : null
+  }
   function sendSky(r, link) {
     if (link.sendConditions && game.conditions) {
       const { season, weather, timeOfDay, event } = game.conditions()
@@ -1301,11 +1308,12 @@ export function walkParty(game) {
         }
         if (data.startsWith('sky ')) {
           if (!game.onConditions || (host && !link.ready)) return
-          const changes = readConditionsMessage(data.slice(4), !host)
+          let changes = readConditionsMessage(data.slice(4), !host)
+          if (host && link.sunrise) changes = acrossDawn(changes)
           if (!changes) return
           if (host && story()) {
             const level = sharedDial(game.conditions?.().dial, [...r.links.values()].filter(other => other.ready))
-            if (link.sunrise || !Object.keys(changes).every(key => canSet(level, key))) {
+            if (!Object.keys(changes).every(key => canSet(level, key))) {
               link.sendConditions = true
               queueSky(r)
               return
@@ -1399,16 +1407,21 @@ export function walkParty(game) {
           // The echo travels behind all of this guest's earlier actions
           // on the same ordered connection, even when dawn overtakes them.
           if (word === 'seen') {
-            if (host && who === undefined && round && round === link.sunrise) link.sunrise = undefined
+            if (host && who === undefined && round && round === link.sunrise) {
+              link.sunrise = undefined
+              // The guest saw their own switches immediately. They need
+              // the host's settings even if those never changed here.
+              link.sendConditions = !!game.conditions
+              link.sendTV = new Set(Object.keys(channels))
+            }
             return
           }
           if (word === 'auto' || word === 'now') {
             if (!host && who === undefined) {
-              if (game.onWatch) {
-                // These switches are batched until a later tick. They must
-                // not leave on the far side of the morning acknowledgement.
+              // Cancel batched switches before acknowledging the morning.
+              if (word === 'now' || game.onWatch) {
                 r.tvRequests.clear()
-                r.edits = null
+                r.edits = acrossDawn(r.edits)
               }
               if (round) conn.send(dawnMessage('seen', round))
               if (word === 'auto' && !game.onWatch) return
@@ -2239,7 +2252,7 @@ export function walkParty(game) {
     tellDawn(word, to) {
       if (!room?.host) return
       const round = word.startsWith('ask ') ? String(++dawnRound) : undefined
-      const sunrise = game.onWatch && (word === 'now' || word === 'auto') ? String(++dawnRound) : undefined
+      const sunrise = word === 'now' || (word === 'auto' && game.onWatch) ? String(++dawnRound) : undefined
       for (const link of room.links.values()) {
         if (!link.ready || !link.conn.open || to !== undefined && number(link.id) !== to) continue
         // Earlier editions understand only the original unnumbered question.

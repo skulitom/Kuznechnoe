@@ -635,8 +635,9 @@ test('automatic dawn cancels a pending vote and resets just the shared town when
   assert.deepEqual(guest.town(), untouched)
 })
 
-for (const relay of [false, true]) test('dawn overtakes guest changes on ' + (relay ? 'a relay' : 'a direct connection'), async t => {
-  gameMode.play('tuesday')
+for (const automatic of [true, false]) for (const relay of [false, true]) test(
+  (automatic ? 'automatic dawn' : 'an agreed Explore reset') + ' overtakes guest changes on ' + (relay ? 'a relay' : 'a direct connection'), async t => {
+  if (automatic) gameMode.play('tuesday')
   net.peerjs = !relay
   t.after(() => { net.peerjs = true })
   const host = browser(0).open(), guest = browser(6).open()
@@ -652,14 +653,21 @@ for (const relay of [false, true]) test('dawn overtakes guest changes on ' + (re
     guest.friends.update(.03)
   }
   let credits = 0
+  if (!automatic) {
+    assert.ok(guest.friends.propose())
+    await until(() => host.friends.question)
+  }
   build()
   assert.ok(guest.friends.toss({ ...point, k: 'leaves', n: 1, a: 0, s: 2 }, () => credits++))
   assert.ok(guest.friends.toss({ ...point, k: 'cap', s: 3 }))
-  assert.ok(host.friends.rollover())
+  if (automatic) assert.ok(host.friends.rollover())
+  else host.friends.answer(true)
   assert.ok(await host.sleep())
   assert.ok(await guest.sleep())
-  host.watch.value = '2 0'
-  await until(() => guest.watch.value === host.watch.value)
+  if (automatic) {
+    host.watch.value = '2 0'
+    await until(() => guest.watch.value === host.watch.value)
+  }
   await same(guest, { ...untouched, things: ['cap'] })
   assert.deepEqual(host.town(), guest.town())
   build()

@@ -409,6 +409,59 @@ test('morning votes still accept an earlier guest and an immediate change of min
   }
 })
 
+test('an Explore reset keeps the chosen weather but leaves both players in the morning with both TVs off', async () => {
+  for (const queued of [true, false]) {
+    // The host already has the right hour and power settings, so clearing
+    // the guest's request alone would leave their screens disagreeing.
+    const town = { ...sky, event: 'none' }, seen = {}, power = {}, changed = []
+    const host = person({}, {
+      conditions: () => town, onConditions: edits => Object.assign(town, edits),
+      tvTime: () => null, onTV: (value, set) => changed.push([set, value]),
+    })
+    let wire, morning
+    const guest = person({ x: base.x + 1 }, {
+      makePeer(id) {
+        const peer = makePeer(id), connect = peer.connect
+        peer.connect = (...args) => (wire = connect(...args))
+        return peer
+      },
+      onConditions: edits => Object.assign(seen, edits),
+      onTV: (value, set) => { power[set] = value },
+      onDawn: word => { morning = word },
+    })
+    await group(host, guest)
+    try {
+      await until(() => seen.timeOfDay && power.lounge === null)
+      // Either the outgoing buffer is full or the host calls dawn as
+      // the previous night's switches cross its message on the wire.
+      if (queued) wire.dataChannel = { bufferedAmount: 5000 }
+      for (const [key, value] of Object.entries({ season: 3, weather: 'snow', event: 'new-year', timeOfDay: 'night' })) {
+        seen[key] = value
+        guest.party.changeCondition(key, value)
+      }
+      for (const set of ['study', 'lounge']) {
+        power[set] = 0
+        guest.party.switchTV(true, set)
+      }
+      host.party.tellDawn('now')
+      await until(() => morning === 'now')
+      if (queued) wire.dataChannel.bufferedAmount = 0
+      await until(() => town.weather === 'snow' && power.study === null && power.lounge === null)
+      assert.deepEqual(town, { season: 3, weather: 'snow', event: 'new-year', timeOfDay: 'morning' })
+      assert.deepEqual(seen, town)
+      assert.deepEqual(changed, [])
+      assert.deepEqual(power, { study: null, lounge: null })
+      guest.party.changeCondition('timeOfDay', 'evening')
+      guest.party.switchTV(true)
+      await until(() => seen.timeOfDay === 'evening' && changed.length)
+      assert.deepEqual(changed, [['study', 0]])
+    } finally {
+      guest.party.leave()
+      host.party.leave()
+    }
+  }
+})
+
 test('the morning cancels queued switches and answers old kitchen and snow requests', async () => {
   const changes = [], replies = []
   const host = person({}, {
