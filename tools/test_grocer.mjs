@@ -15,11 +15,12 @@ import { cards } from '../src/classicRange.js'
 import { food } from '../src/foodPlan.js'
 import { allStalls } from '../src/wares.js'
 import { shopPrint } from '../src/sunPrint.js'
+import { charcoal, grainSack } from '../src/grocerSacks.js'
 import { grocerPrint } from '../src/grocerPrint.js'
 import { bay, levels, loose, stock } from '../src/grocerStock.js'
 import { grocer } from '../src/grocer.js'
 import {
-  bonnet, chest, cooler, counter, crates, deli, doorstep, entry, greens, grocerAngle, grocerCeiling, grocerCoords, grocerDoor,
+  bags, bonnet, chest, cooler, counter, crates, deli, doorstep, entry, greens, grocerAngle, grocerCeiling, grocerCoords, grocerDoor,
   grocerFloor, grocerId, grocerLevel, grocerPoint, inGrocer, lot, openAllDay, rack, radiators, sacks, shell, sill, store,
 } from '../src/grocerPlan.js'
 
@@ -311,6 +312,43 @@ test('everything on sale exists, fits its shelf and stays inside the walls', () 
         assert.ok(-max.z > r.front + 0.02 && -min.z < r.back - 0.02, `${mesh.name} at ${min.x.toFixed(2)} ${(-max.z).toFixed(2)}`)
     }
   })
+})
+
+test('the sack printing follows the cloth and the charcoal bag keeps a clear front', () => {
+  for (const bag of bags) {
+    const points = []
+    let label
+    grainSack({
+      sheet(rows) { points.push(...rows.flat()) },
+      skin(id, rows) {
+        assert.equal(id, bag.id)
+        label = rows
+      },
+    }, bag)
+    assert.equal(Math.min(...points.map(p => p[1])), 0)
+    for (const [x, y, d] of points) {
+      assert.ok(y >= 0 && y <= .78)
+      assert.ok(Math.abs(x - bag.x) <= bag.rx && Math.abs(d - bag.d) <= bag.rd)
+    }
+    // The two ends of each line of ink turn away from the aisle.
+    for (const row of label) {
+      const centre = row[row.length >> 1]
+      assert.ok(centre[0] < row[0][0] && centre[0] < row.at(-1)[0])
+    }
+  }
+  let label
+  const print = {
+    sheet() {},
+    skin(id, rows) {
+      assert.equal(id, 'coal')
+      label = rows
+    },
+  }
+  charcoal({ print, shop: { wall() {} } }, 0, 0, 0)
+  for (const row of label) {
+    assert.ok(row[0][2] < -.12 && row.at(-1)[2] > .12)
+    for (let i = 1; i < row.length; i++) assert.ok(row[i][2] > row[i - 1][2])
+  }
 })
 
 test('the station deli list and both pastry counters match their checkout prices', () => {

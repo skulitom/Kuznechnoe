@@ -246,8 +246,23 @@ export function grocerPrint(surface, parts) {
         text('—  ' + words, 62, 118 + i * 52, 'italic 38px Georgia', ['#f6e7a9', '#f3f3ec', '#cfe6ee', '#f6c9c4'][i], w - 100, 'left')
     })
     for (const [id, words, color] of [['sugar', 'САХАР', '#2f5f94'], ['flour', 'МУКА', '#8c2f28']]) at(id, w => {
-      text(words, w / 2, 96, '900 74px Arial', color, w - 20)
-      text('50 кг', w / 2, 176, 'bold 50px Arial', color, w - 20)
+      for (const y of [12, 282]) rect(8, y, w - 16, 6, color)
+      if (id === 'flour') {
+        for (const k of [-1, 0, 1]) {
+          const x = w / 2 + k * 35
+          line(color, 4, [w / 2 + k * 16, 107], [x, 29])
+          for (const sign of [-1, 1]) for (let j = 0; j < 3; j++)
+            disc(x + sign * 7 - k * j * 4, 41 + j * 16, 6, color, 11, -sign * .55)
+        }
+      } else {
+        for (const [x, y] of [[120, 71], [180, 71], [150, 41]]) {
+          shape(color, [x - 25, y - 9], [x, y - 19], [x + 25, y - 9], [x, y + 2])
+          shape(color, [x - 25, y - 4], [x - 3, y + 6], [x - 3, y + 33], [x - 25, y + 23])
+          line(color, 5, [x + 3, y + 30], [x + 22, y + 21], [x + 22, y - 3])
+        }
+      }
+      text(words, w / 2, 159, '900 68px Arial', color, w - 22)
+      text('50 кг', w / 2, 232, 'bold 49px Arial', color, w - 28)
     })
     for (const [id, words, pastry] of [['pies', 'Пирожки', 'pirozhok'], ['chebureki', 'Чебуреки', 'cheburek'], ['buns', 'Булочки', 'bulochka']]) at(id, (w, h) => {
       rect(0, 0, w, h, '#fffbe9')
@@ -261,12 +276,23 @@ export function grocerPrint(surface, parts) {
       text('Квас', w / 2, h / 2 + 3, 'italic bold 66px Georgia', '#ffe9ad', w - 40)
     })
     at('coal', (w, h) => {
-      rect(0, 0, w, h, '#b7966b')
+      rect(0, 0, w, h, '#caa576')
+      for (let i = 0; i < w; i += 3) rect(i, 0, 1, h, '#60432a18')
       for (let i = 0; i < 90; i++) disc((i * 97) % w, (i * 61) % h, 1 + i % 3, i % 2 ? '#8f714a66' : '#d3b78c66')
-      rect(0, 0, w, 26, '#8e7049')
-      text('УГОЛЬ', w / 2, 112, '900 60px Arial', '#2c2119', w - 24)
-      text('берёзовый', w / 2, 158, 'italic bold 31px Georgia', '#2c2119', w - 30)
-      for (let i = 0; i < 22; i++) disc(24 + (i * 47) % 194, 230 + (i * 31) % 96, 15 + i % 9, i % 3 ? '#2a221c' : '#4b3d31', 11 + i % 6, i)
+      rect(0, 0, w, 19, '#916439')
+      for (let x = 3; x < w; x += 10) rect(x, 9, 7, 2, '#e5c69a')
+      rect(0, 42, w, 33, '#563a26')
+      text('ДРЕВЕСНЫЙ', w / 2, 60, 'bold 20px Arial', '#ffe1af', w - 68)
+      text('УГОЛЬ', w / 2, 118, '900 60px Arial', '#2c2119', w - 36)
+      text('берёзовый', w / 2, 163, 'italic bold 31px Georgia', '#372616', w - 42)
+      shape('#ac4425', [96, 241], [81, 210], [102, 219], [121, 179], [138, 219], [161, 201], [151, 245])
+      shape('#f2b340', [103, 243], [118, 209], [132, 225], [144, 215], [134, 249])
+      for (let i = 0; i < 14; i++) {
+        const x = 39 + (i * 47) % 162, y = 244 + (i * 31) % 47
+        shape('#2c2620', [x - 19, y], [x - 8, y - 16], [x + 16, y - 10], [x + 20, y + 6], [x + 3, y + 15], [x - 17, y + 9])
+        shape('#645042', [x - 17, y], [x - 7, y - 14], [x + 13, y - 9], [x - 1, y - 4])
+      }
+      rect(0, h - 31, w, 6, '#493225')
     })
     // The camera over the counter, on a tube that has seen better days.
     at('screen', (w, h) => {

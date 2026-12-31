@@ -1,3 +1,4 @@
+import { charcoal, grainSack } from './grocerSacks.js'
 import { priceStand, sweetJars } from './stationCounter.js'
 import { counterGlass } from './counterDrinks.js'
 import { counterDrinks } from './glassware.js'
@@ -254,9 +255,7 @@ export function deli(kit) {
   sweetJars(kit, left + .32, top, front)
   priceStand(kit, left + .44, top, 1.42)
   classics.place('oleina', left + 0.36, top, 1.72, Math.PI / 2)
-  box(left + 0.32, top + 0.215, 2.06, 0.13, 0.41, 0.31, 0xa98a61, 0.06)
-  box(left + 0.32, top + 0.44, 2.06, 0.05, 0.05, 0.3, 0x8e7049, 0.06)
-  print('coal', left + 0.392, top + 0.215, 2.055, 0.3, 0.4, 0.998, -0.06)
+  charcoal(kit, left + .32, top, 2.06)
   print('board', store.right - 0.55, 1.98, store.front - 0.03, 0.72, 0.49)
   box(store.right - 0.55, 1.98, store.front - 0.012, 0.72, 0.49, 0.03, dark)
 }
@@ -489,7 +488,7 @@ export function streetSide({ box, print, classics }) {
 export const loose = [['potato', 0xb48a55], ['onion', 0xc98a3c], ['cucumber', 0x4f7f35], ['semerenko', 0x9dbb4a], ['mandarin', 0xee8a22], ['lemon', 0xf2ce39]]
 // The far end: vegetables, sacks and the red door, which stays barred.
 export function farEnd(kit) {
-  const { box, cylinder, produce, print, classics } = kit
+  const { box, print, classics } = kit
   const pitch = (greens.right - greens.left) / 3
   for (const [i, [kind]] of loose.entries()) {
     const x = greens.left + (i % 3 + 0.5) * pitch, upper = i > 2
@@ -526,13 +525,6 @@ export function farEnd(kit) {
     if (j === high - 1) for (let n = 0; n < 20; n++) if (n % 9 !== 5)
       classics.place(['buratino', 'kremsoda', 'sayany'][(n + j + high) % 3], x + (n % 4 - 1.5) * 0.098, y + 0.028, z + (Math.floor(n / 4) - 2) * 0.106, -Math.PI / 2 + n * 0.7, { back: true })
   }
-  // Two sacks leaning on the wall.
-  for (const [k, { id, x, d: z, rx, rd }] of bags.entries()) {
-    produce(x, 0.34, z, 0.2, 0.36, 0.225, k ? 0xefe9d9 : 0xe5ddc8)
-    produce(x, 0.1, z, rx, 0.13, rd, k ? 0xe7e0cd : 0xdcd3bc)
-    produce(x + 0.02, 0.71, z, 0.07, 0.07, 0.12, 0xe9e2cf)
-    cylinder(x + 0.01, 0.66, z, 0.085, 0.02, 0x8a6a45)
-    print(id, x - 0.203, 0.36, z, 0.27, 0.27, -1, 0)
-  }
+  for (const bag of bags) grainSack(print, bag)
   print('calendar', right - 0.02, 1.72, (sacks.front + sacks.back) / 2, 0.52, 0.73, -1, 0)
 }
