@@ -217,6 +217,19 @@ test('approaching the supermarket fits one shelf at a time and entering finishes
   }
 })
 
+test('card, chocolate paper, crimped film and foil catch different amounts of aisle light in a single batch', () => {
+  const parent = new THREE.Group()
+  const stock = classicStock(parent, surface, {}, 'Wrapping')
+  for (const [i, key] of ['slon', 'alenka', 'syrok', 'volna'].entries())
+    stock.place(key, i, 1, 2, 0, { gain: 1 })
+  stock.finish()
+  assert.equal(parent.children.length, 1)
+  const gloss = parent.children[0].geometry.attributes.gloss.array
+  assert.equal(gloss.length, 4)
+  assert.ok(gloss[0] > 0 && gloss[3] < 1)
+  for (let i = 1; i < gloss.length; i++) assert.ok(gloss[i] > gloss[i - 1])
+})
+
 test('copies of a tin keep their own lighting, pose and removable parts in each layer', () => {
   const parent = new THREE.Group()
   const stock = classicStock(parent, surface, {}, 'Tins')

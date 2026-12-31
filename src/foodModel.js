@@ -17,7 +17,7 @@ import { dishModel, inTins, openTin } from './dishModel.js'
 import { fizzy, food, glasses, pinchAt, plated, sealBreak, openTime, softPacket } from './foodPlan.js'
 import { foil, gloss, merge, milky, oval, paperBack, part, plain, smeared, solid, swatch } from './foodParts.js'
 import { cap, seal, spout, spread, tinLining, tinTop, tubPrint } from './packageDetails.js'
-import { frontShare, sidePanel } from './packPaper.js'
+import { frontShare, paperGloss, sidePanel, wrapping } from './packPaper.js'
 import { arrange, deliRoll, foldedPack, milkCarton, outside, sweetTin } from './packetModel.js'
 import { scraps } from './foodRemains.js'
 import { counterDrinks, glassware } from './glassware.js'
@@ -211,6 +211,11 @@ function homeJar(id) {
 function classicPack(id) {
   const [, , , name, tint = 0xb9bcba, cover = 0xb9bcba] = classics[familyOf(id)][id], { shape, size: [w, h, d], face: art } = packs[name], form = shapes()
   const skin = printed(id, art[1] / art[0], (c, wide, tall) => face(c, id, familyOf(id), wide, tall))
+  if (shape === 'block') {
+    const gloss = paperGloss[wrapping(name, id)]
+    skin.specular.setScalar(.006 + gloss * .16)
+    skin.shininess = 25 + 92 * gloss
+  }
   const label = [], solidParts = [], lid = [], foot = labelled[shape], add = (list, key, scale, y = 0, color) => list.push(part(fit(form[key], scale, y), color))
   if (shape === 'pillow' || shape === 'block') label.push(foldedPack(shape, [w, h, d]))
   else if (shape === 'gable') label.push(milkCarton([w, h, d], false))

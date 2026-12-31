@@ -4,6 +4,7 @@ import { isFood } from './foodPlan.js'
 import { deliRoll, milkCarton } from './packetModel.js'
 import { bottleGlass, packages, packet, turned, wrappedBox } from './packShapes.js'
 import { classicPrint } from './classicPrint.js'
+import { paperGloss, wrapping } from './packPaper.js'
 import { stall } from './wares.js'
 
 // Flat-sided shapes with their own shading. Each face is a list of corners
@@ -113,7 +114,7 @@ export const packForms = (sides = 12, fine = 1) => ({
   'milk, back': turned(outline(milk, [0, 3, 5, 6]), 7), 'bottle, back': turned(outline(bottleGlass, [1, 3, 5, 7]), 7),
 })
 const bare = new Set(['rim', ...['jar', 'pet', 'milk', 'bottle'].flatMap(name => [name, name + ', back'])])
-const gloss = { sleeve: 0.24, rim: 0.5, top: 0.3, cap: 0.16, disc: 0.4, pillow: 0.33, vacuum: 0.37, chub: 0.36, tub: 0.24, cup: 0.12, jar: 0.5, pet: 0.52, milk: 0.42, bottle: 0.68, block: 0.1, gable: 0.09, pyramid: 0.12 }
+const gloss = { sleeve: 0.24, rim: 0.5, top: 0.3, cap: 0.16, disc: 0.4, pillow: 0.33, vacuum: 0.37, chub: 0.36, tub: 0.24, cup: 0.12, jar: 0.5, pet: 0.52, milk: 0.42, bottle: 0.68, gable: 0.09, pyramid: 0.12 }
 // Where the paper label sits, as a fraction of the height of the package.
 export const labelled = { tin: 0.05, jar: 0.17, glass: 0.153, pet: 0.385, milk: 0.19, drum: 0.06, roll: 0 }
 export const body = { tin: 'rim', jar: 'jar', glass: 'bottle', pet: 'pet', milk: 'milk', drum: 'rim' }
@@ -136,11 +137,12 @@ export function classicStock(parent, surface, { label }, name, { deepChiller = f
   // layers in a stack each leave out different details that nobody can see.
   const patterns = Array.from({ length: 4 }, () => new Map())
   function pattern(key, back, under) {
-    const { wrap: uv, pack: { shape, size, face }, tint = 0xb9bcba, lid = 0xb9bcba } = slots.get(key)
+    const { wrap: uv, pack: { shape, size, face }, product, tint = 0xb9bcba, lid = 0xb9bcba } = slots.get(key)
     const [w, h, depth] = size, pieces = []
     const add = (part, scale, bottom = 0, { span, tint = 0xffffff, print = uv } = {}) => pieces.push({
       shape: back && distant.has(part) ? part + ', back' : part,
-      scale, bottom, gloss: gloss[part], uv: print, span, tint: new T.Color(tint),
+      scale, bottom, uv: print, span, tint: new T.Color(tint),
+      gloss: part === 'block' ? paperGloss[wrapping(product[3], key)] : gloss[part],
     })
     // Lids and stoppers, by the height of the top, the width and the depth.
     const top = (height, wide, tint, print = null) => under || add('top', [wide, .001, wide], height - .001, { tint, print })

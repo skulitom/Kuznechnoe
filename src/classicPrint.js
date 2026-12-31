@@ -4,6 +4,7 @@ import { cellar } from './classicCellar.js'
 import { chiller } from './classicChiller.js'
 import { pantry } from './classicPantry.js'
 import { pen } from './classicPen.js'
+import { wrapperFolds, wrapping } from './packPaper.js'
 import { sweets } from './classicSweets.js'
 import { inSlices } from './frameBudget.js'
 
@@ -64,7 +65,9 @@ function ticket(c, [name, second, price], offer) {
 
 export function face(c, key, family, w, h) {
   c.scale(w / 200, w / 200)
-  art[family](pen(c, 200 * h / w))[key]()
+  const k = pen(c, 200 * h / w), name = classics[family][key][3]
+  art[family](k)[key]()
+  if (packs[name].shape === 'block' && name !== 'book') wrapperFolds(k, wrapping(name, key))
 }
 // A square cut from one packet for a sign. `focus` picks the part of a wide
 // face that shows.

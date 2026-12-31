@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { bookCover } from './bookPrint.js'
 import { packs } from './classicRange.js'
 import { merge, part, plain } from './foodParts.js'
 import { mealTime } from './foodPlan.js'
@@ -10,56 +11,6 @@ const [w, h, d] = packs.book.size
 const side = .034 - w / 2, up = -.014, width = w - .004, height = h - .004
 const ease = T.MathUtils.smoothstep
 let boards, front, ruling, folds
-
-function cover(c) {
-  c.fillStyle = '#86b995'
-  c.fillRect(0, 0, 512, 768)
-  for (let i = 0; i < 5200; i++) {
-    c.fillStyle = i % 3 ? '#32533920' : '#faf6c92b'
-    c.fillRect(512 * (i * .618034 % 1), 768 * (i * .732051 % 1), 1 + i % 4, 1)
-  }
-  // The rubbed fold and the two blind lines pressed into the card.
-  for (const [x, n, fill] of [[0, 19, '#558762'], [18, 3, '#407354'], [22, 2, '#b0d1a6'], [29, 2, '#649767']]) {
-    c.fillStyle = fill
-    c.fillRect(x, 0, n, 768)
-  }
-  const ink = '#204d40'
-  c.strokeStyle = ink
-  c.lineWidth = 2
-  c.strokeRect(63, 148, 403, 431)
-  c.strokeRect(71, 157, 387, 413)
-  c.fillStyle = ink
-  c.font = 'bold 63px serif'
-  c.textAlign = 'center'
-  c.fillText('ТЕТРАДЬ', 264, 251, 338)
-  c.font = 'italic 29px serif'
-  c.textAlign = 'left'
-  for (const [i, text] of ['для', 'ученика', 'класса', 'школы', ''].entries()) {
-    c.fillText(text, 99, 323 + i * 52)
-    c.fillRect(97, 330 + i * 52, 335, 2)
-  }
-  c.textAlign = 'center'
-  c.font = 'bold 27px serif'
-  c.fillText('12 листов', 264, 679)
-  // A little pen drawing in the corner, with a looping line of flight.
-  c.save()
-  c.translate(405, 644)
-  c.rotate(-.31)
-  c.strokeStyle = '#2a5686'
-  c.lineWidth = 3
-  c.beginPath()
-  for (const [x, y] of [[-39, -14], [49, -30], [-18, 29], [-20, 9], [49, -30], [-12, 16], [-8, 36], [-3, 19]]) c.lineTo(x, y)
-  c.moveTo(-39, -14)
-  c.lineTo(-3, 0)
-  c.stroke()
-  c.setLineDash([8, 5])
-  c.beginPath()
-  c.moveTo(-29, 15)
-  c.bezierCurveTo(-132, 71, -24, 88, -51, 50)
-  c.bezierCurveTo(-62, 30, -88, 51, -133, 48)
-  c.stroke()
-  c.restore()
-}
 
 function binding() {
   const card = (w, h, d, color) => part(new T.BoxGeometry(w, h, d), color)
@@ -115,7 +66,7 @@ function creases() {
 export function exerciseBook() {
   const group = new T.Group(), lips = new T.Vector3()
   const back = new T.Mesh(boards ??= binding(), plain())
-  const lid = new T.Mesh(front ??= jacket(), printedToy(cover, true))
+  const lid = new T.Mesh(front ??= jacket(), printedToy(bookCover, true))
   back.position.set(side, up, 0)
   lid.position.set(side - w / 2 + .002, up, .0055)
   group.add(back, lid)

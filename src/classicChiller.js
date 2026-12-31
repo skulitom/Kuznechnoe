@@ -1,3 +1,4 @@
+import { shelfBook } from './bookPrint.js'
 import { cheeses, cuts, seafood } from './chilledPrint.js'
 
 // Dairy, sausage, fish, ice cream and household goods. Faces are 200 units
@@ -596,16 +597,7 @@ const paper = (k) => {
       rect(0, 40, 200, 48, '#2f9a62')
       say('САЛФЕТКИ', 100, 74, 31, 'white', { font: 'black', width: 184 })
     },
-    tetrad() {
-      // The green covers of a twelve-sheet school exercise book.
-      rect(0, 0, 200, H, '#7fae86')
-      specks(420, 0, H, 3, 1.4, ['#5d8c6644', '#a9cfae48'])
-      rect(0, 0, 9, H, '#5f9168')
-      say('ТЕТРАДЬ', 104, 72, 33, '#24402b', { font: 'black', width: 160, tall: 1.2 })
-      for (let i = 0; i < 5; i++) path(`M34 ${108 + i * 22} H176`, null, '#24402b', 1.8)
-      for (const [text, y] of [['для', 105], ['ученика', 127], ['класса', 149], ['школы', 171]]) say(text, 34, y, 14, '#24402b', { font: 'script', align: 'left' })
-      say('12 листов', 104, 232, 16, '#24402b')
-    },
+    tetrad: () => shelfBook(k.c, H),
     vata() {
       rect(0, 0, 200, H, '#2a6fb9')
       oval(100, 184, 72, 74, '#dcebf8')
