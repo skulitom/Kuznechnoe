@@ -3,6 +3,7 @@ import { shopRoom } from './shopKit.js'
 import { shopAngle, shopPoint } from './shopPlan.js'
 import { counter, doorX, leaf, opening, rise, sill, stair } from './sunPlan.js'
 import { batch } from './shopBatch.js'
+import { shopView, wallReady } from './shopSight.js'
 import { prepareClassics } from './classicPrint.js'
 import { classicStock } from './classicShelves.js'
 import { stall } from './wares.js'
@@ -258,6 +259,52 @@ export function sunRoom(parts, sign, floor, upper) {
   }
 }
 
+// Both storeys are lined with solid boards. From the street there is
+// just the one opening, below the lintel on the ground floor.
+const openingBox = new T.Box3(new T.Vector3(doorX - leaf - .08, -.05, -.17), new T.Vector3(doorX + leaf + .08, 2.38, .01))
+const shelves = new T.Box3(new T.Vector3(.2, .06, -8.42), new T.Vector3(stair.wall - .12, 2.50, -.2))
+function shopSight(storey, boxes, ground) {
+  const upper = boxes !== ground
+  const { eye, locate, doorInView, missesEntrance } = shopView(openingBox, .1)
+  function hidden(renderer, camera, box) {
+    if (!ground.parent.visible || !wallReady(renderer, camera, ground) || upper && !wallReady(renderer, camera, boxes)) return false
+    const gap = locate(camera, ground)
+    const { x, y, z } = eye
+    if (!(y > .02 && y < 2.65)) return false
+    if (!(x < -gap || x > 12 + gap || z < -8.65 - gap || z > gap)) return false
+    if (upper) {
+      if (z <= gap) return false
+      // Even the lowest ray crosses an upstairs wall if it's already
+      // above the floor just inside the front lining.
+      const front = (z + .14) / (z - box.min.z)
+      if (y + (rise + box.min.y - y) * front > rise) return true
+      // From straight outside, rays through the door hit the floor or
+      // the wall beside the stairs. Allow for a seam above the slab.
+      // A ray rising 12 mm per 10 cm crosses the lining before it can
+      // pass through that 9 mm gap. Keep shallower views and the sides.
+      return x >= .2 && x <= 11.8 && rise - .02 - y > .12 * (z + .05)
+    }
+    return !doorInView() || missesEntrance(box)
+  }
+  for (const mesh of storey.children) {
+    if (!mesh.isMesh || mesh === boxes || mesh.onBeforeRender !== T.Object3D.prototype.onBeforeRender ||
+        mesh.onAfterRender !== T.Object3D.prototype.onAfterRender) continue
+    const geometry = mesh.geometry
+    const shape = mesh.isInstancedMesh ? mesh : geometry
+    if (!shape.boundingBox) shape.computeBoundingBox()
+    const box = shape.boundingBox
+    if (!shelves.containsBox(box)) continue
+    const range = mesh.isInstancedMesh ? mesh : geometry.drawRange
+    let count
+    mesh.onBeforeRender = (renderer, scene, camera) => {
+      count = range.count
+      if (camera.isPerspectiveCamera && !renderer.getRenderTarget() && !scene.overrideMaterial && scene.matrixWorldAutoUpdate &&
+          mesh.matrixWorld.equals(boxes.matrixWorld) && hidden(renderer, camera, box)) range.count = 0
+    }
+    mesh.onAfterRender = () => { range.count = count }
+  }
+}
+
 export function installSunShop(scene, surface) {
   const [x, z] = shopPoint(0, 0)
   const root = group(scene, x, sill, -z)
@@ -276,6 +323,7 @@ export function installSunShop(scene, surface) {
     const floor = tiledFloor(surface)
     lift = hatch(inside, print)
     yield
+    let ground
     for (const upper of [false, true]) {
       const storey = group(inside, 0, upper ? rise : 0)
       const parts = batch(storey),
@@ -294,6 +342,8 @@ export function installSunShop(scene, surface) {
       yield
       if (classics) yield* classics.steps()
       yield* parts.steps()
+      ground ??= parts.boxMesh
+      shopSight(storey, parts.boxMesh, ground)
     }
   }, 55)
   function update(eye, state) {

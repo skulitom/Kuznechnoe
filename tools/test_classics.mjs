@@ -397,6 +397,59 @@ test('the full shops stay light enough for a phone', () => {
   assert.ok(sun.meshes.length < 50, sun.meshes.length)
 })
 
+test('the street can see Solnyshko stock through the door but not through a wall or the upstairs floor', () => {
+  const scene = new THREE.Scene(), inside = installSunShop(scene, surface).furnish()
+  scene.updateMatrixWorld()
+  const stores = inside.children.filter(group => group.children.some(mesh => mesh.geometry?.type === 'BoxGeometry' && mesh.count > 100))
+  assert.equal(stores.length, 2)
+  const lower = stores[0], upper = stores[1]
+  const fixtures = store => store.children.find(mesh => mesh.geometry?.type === 'BoxGeometry')
+  const camera = new THREE.PerspectiveCamera(74, 16 / 9, .12, 1200)
+  let target = null
+  const renderer = { software: false, getRenderTarget: () => target }
+  function skipped(x, z, yaw = 0, y = 1.7) {
+    camera.position.set(x, y, z)
+    camera.rotation.set(0, yaw, 0)
+    camera.updateMatrix()
+    camera.matrixWorld.multiplyMatrices(lower.matrixWorld, camera.matrix)
+    camera.matrixWorldInverse.copy(camera.matrixWorld).invert()
+    return stores.map(store => {
+      let total = 0
+      for (const mesh of store.children) {
+        if (!mesh.isMesh) continue
+        const g = mesh.geometry, count = mesh.count, range = g.drawRange.count
+        mesh.onBeforeRender(renderer, scene, camera)
+        if (!mesh.count || !g.drawRange.count) {
+          assert.notEqual(mesh, fixtures(store))
+          total += (g.index ?? g.attributes.position).count / 3 * count
+        }
+        mesh.onAfterRender()
+        assert.equal(mesh.count, count)
+        assert.equal(g.drawRange.count, range)
+      }
+      return total
+    })
+  }
+  const full = [0, 0]
+  assert.deepEqual(skipped(4, 6), full) // walls still waiting for their programs
+  renderer.software = true
+  const [below, above] = skipped(4, 6)
+  assert.ok(below > 140000 && above > 75000)
+  // A shallow view across the join between the upper slab and wall.
+  assert.ok(skipped(24.75, 17.78, .71, 1.71)[1] < above)
+  assert.ok(skipped(9.92, .4, .7)[0] < below - 100000)
+  assert.deepEqual(skipped(9.92, .1), full) // near plane inside the doorway
+  assert.deepEqual(skipped(9.92, -1), full)
+  assert.deepEqual(skipped(9.92, -4, .7, 4.4), full)
+  target = {}
+  assert.deepEqual(skipped(4, 6), full)
+  target = null
+  fixtures(upper).visible = false
+  assert.deepEqual(skipped(4, 6), [below, 0])
+  fixtures(lower).visible = false
+  assert.deepEqual(skipped(4, 6), full)
+})
+
 test('detailed packages trim to the last visible pair and come back on the next turn', () => {
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(50, 1, .1, 100)
   const renderer = { software: true, getRenderTarget: () => null }

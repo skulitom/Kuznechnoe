@@ -1,6 +1,6 @@
-import { Box3, Frustum, Matrix4, Sphere, Vector3 } from 'three'
+import { Box3, Sphere, Vector3 } from 'three'
 import { rear, salesEnd } from './marketPlan.js'
-import { alreadyDrawn } from './sameAgain.js'
+import { shopView, wallReady } from './shopSight.js'
 
 // The shelves are filled in order, so neighbours in each instance buffer
 // tend to lie close together. Keep a box around short runs of them. Taking
@@ -75,16 +75,8 @@ function outside({ x, y, z }, clearance) {
     (x < -clearance || x > salesEnd + .2 + clearance || z < -rear - .2 - clearance || z > clearance)
 }
 
-// Project the ends of a run onto the front wall. Even with the entrance
-// in view, a ray to a shelf around the corner has to hit the cladding.
-function missesEntrance({ min, max }, { x, z }) {
-  const near = (z + .126) / (z - max.z), far = (z + .126) / (z - min.z)
-  return x + Math.min(near * (min.x - x), far * (min.x - x)) > entrance.max.x ||
-    x + Math.max(near * (max.x - x), far * (max.x - x)) < entrance.min.x
-}
-
 export function* marketSight(stock, fixtures, backs, cashiers) {
-  const view = new Matrix4(), inverse = new Matrix4(), frustum = new Frustum(), eye = new Vector3()
+  const { eye, frustum, locate, doorInView, missesEntrance } = shopView(entrance, .126)
   for (const mesh of stock) {
     if (!mesh.isInstancedMesh || mesh.count < 16) continue
     const sections = [], whole = new Box3()
@@ -109,19 +101,11 @@ export function* marketSight(stock, fixtures, backs, cashiers) {
     mesh.onBeforeRender = (renderer, scene, camera) => {
       full = mesh.count
       if (!camera.isPerspectiveCamera || renderer.getRenderTarget() || scene.overrideMaterial || !scene.matrixWorldAutoUpdate) return
-      // Stock runs and cashier bounds are both in the room's coordinates.
-      view.multiplyMatrices(camera.matrixWorldInverse, fixtures.matrixWorld)
-      eye.setFromMatrixPosition(inverse.copy(view).invert())
-      const lens = camera.projectionMatrix.elements
-      frustum.setFromProjectionMatrix(view.premultiply(camera.projectionMatrix), camera.coordinateSystem, camera.reversedDepth)
-      const clearance = .05 + camera.near * Math.hypot(1, (1 + Math.abs(lens[8])) / lens[0], (1 + Math.abs(lens[9])) / lens[5])
-      // On software all programs are required from the first picture.
-      // Elsewhere a wall may still be waiting for its shader.
-      const solid = mesh !== fixtures && fixtures.visible && fixtures.material.visible &&
-        fixtures.layers.test(camera.layers) && (renderer.software || alreadyDrawn(renderer, fixtures))
+      const clearance = locate(camera, fixtures)
+      const solid = mesh !== fixtures && wallReady(renderer, camera, fixtures)
       const street = solid && outside(eye, clearance)
-      const closed = street && (eye.z <= -.126 || !frustum.intersectsBox(entrance))
-      if (street && enclosed && (closed || missesEntrance(whole, eye))) {
+      const closed = street && !doorInView()
+      if (street && enclosed && (closed || missesEntrance(whole))) {
         mesh.count = 0
         return
       }
@@ -132,7 +116,7 @@ export function* marketSight(stock, fixtures, backs, cashiers) {
           const box = boxes[j]
           if (box.start >= full) continue
           // A batch may straddle a wall even when its last runs are indoors.
-          const blocked = street && (enclosed || room.containsBox(box)) && (closed || missesEntrance(box, eye))
+          const blocked = street && (enclosed || room.containsBox(box)) && (closed || missesEntrance(box))
           if (!blocked && frustum.intersectsBox(box) && !(solid && behind(box, eye, clearance, backs)) &&
               (!box.parts || trimEnd(box.parts))) return true
           mesh.count = box.start
