@@ -178,7 +178,7 @@ def car(pw):
     })""", ground)
     p.keyboard.up('w')
     # A jump alone goes higher than the bonnet. What counts is standing there afterwards.
-    p.wait_for_timeout(2500)
+    until(p, 's.jump===0')
     now = state(p)
     assert now['jump'] == 0 and now['elevation'] - ground > .6, (now['elevation'] - ground, now['jump'])
     shot(p, 'on-the-car')
