@@ -2145,6 +2145,50 @@ test('signal whistles address street cats while ordinary signs still only addres
   assert.ok(b.out.includes('from 1 sign found 2 9999'))
 })
 
+test('a short stall keeps separate guest launches intact without repeating them or admitting a flood', t => {
+  t.mock.timers.enable({ apis: ['setInterval', 'Date'], now: 20000 })
+  const peer = new EventEmitter(), seen = []
+  peer.destroy = () => peer.emit('close')
+  let ticket
+  const host = walkParty({
+    makePeer: () => peer, sample: () => base, receive() {}, changed: (_, pass) => { ticket = pass },
+    onRocket: ({ seed }) => seen.push('rocket ' + seed), onCracker: ({ seed }) => seen.push('cracker ' + seed),
+  })
+  t.after(() => host.leave())
+  host.start()
+  peer.emit('open')
+  function join() {
+    const c = connection()
+    peer.emit('connection', c)
+    c.emit('data', 'join ' + invitation(ticket).key)
+    c.emit('data', JSON.stringify(base))
+    return c
+  }
+  const a = join(), b = join()
+  function send(seed, at) {
+    const point = { x: 0, y: 11, z: 0, at, seed }
+    a.emit('data', 'rocket ' + JSON.stringify({ ...point, yaw: 0, angle: 1.3, fuse: true }))
+    a.emit('data', 'cracker ' + JSON.stringify({ ...point, kind: 0, vx: 1, vy: 1, vz: 1, left: 1 }))
+  }
+  // All arrive in a single frame. The guest's clock runs ahead of the host's.
+  for (let i = 1; i <= 4; i++) send(i, 60000 + i * 650)
+  send(5, 62601)
+  send(6, 63250)
+  const expected = [1, 2, 3, 4].flatMap(n => ['rocket ' + n, 'cracker ' + n])
+  assert.deepEqual(seen, expected)
+  t.mock.timers.tick(1300)
+  send(2, 61300)
+  send(7, 64000)
+  send(8, 64001)
+  expected.push('rocket 7', 'cracker 7')
+  assert.deepEqual(seen, expected)
+  const relayed = b.out.flatMap(m => {
+    const match = /^from 1 (rocket|cracker) (.+)$/.exec(m)
+    return match ? [match[1] + ' ' + JSON.parse(match[2]).seed] : []
+  })
+  assert.deepEqual(relayed, expected)
+})
+
 test('what the host let through reaches a guest in full, even if a stall brings it all at once', t => {
   const peer = new EventEmitter(), c = connection(), seen = {}
   const count = what => () => { seen[what] = (seen[what] ?? 0) + 1 }
@@ -2179,8 +2223,9 @@ test('a guest sees simultaneous host and town rockets without replaying duplicat
   c.emit('data', JSON.stringify(base))
   const personal = { x: 1, y: 2, z: 3, yaw: 0, angle: 1, at: 100, seed: 123 }
   const town = { ...personal, seed: 456, celebration: true }
-  for (const shot of [town, personal, town, personal]) c.emit('data', 'rocket ' + JSON.stringify(shot))
-  assert.deepEqual(seen, [town, personal])
+  const next = { ...personal, seed: 789, at: 800 }
+  for (const shot of [town, personal, next, town, personal]) c.emit('data', 'rocket ' + JSON.stringify(shot))
+  assert.deepEqual(seen, [town, personal, next])
 })
 
 test('a guest exchanges items without overwriting solo drops or duplicating a pickup', t => {

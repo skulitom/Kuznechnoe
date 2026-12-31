@@ -522,6 +522,25 @@ const inReach = (a, b) => a && b && a.busy !== 'away' && b.busy !== 'away' &&
   Math.hypot(a.x - b.x, a.z - b.z) <= palReach && Math.abs(a.y - b.y) <= 1.1
 const dawnMessage = (word, round) => 'dawn ' + word + (round ? ' #' + round : '')
 
+// A short stall can deliver several separate launches in one frame. Only the
+// host meters them. Allow up to four together if the thrower spaced them out,
+// charging each against the same 300 ms interval on the host's own clock.
+function acceptShot(history, channel, shot, host) {
+  const last = history.get(channel) ?? { recent: [], next: 0 }
+  if (last.recent.some(q => q.seed === shot.seed && q.at === shot.at)) return false
+  if (host) {
+    const now = Date.now(), gap = last.next - now
+    if (gap > 0 && (gap > 900 || shot.at - last.at < 300)) return false
+    last.next = Math.max(now, last.next) + 300
+    last.at = shot.at
+  }
+  // A delayed copy can turn up after a newer launch from this same player.
+  last.recent.push({ seed: shot.seed, at: shot.at })
+  if (last.recent.length > 8) last.recent.shift()
+  history.set(channel, last)
+  return true
+}
+
 // Guests only connect to the host. The host assigns slots, validates each
 // message and relays it to the rest of the group without echoing the sender.
 export function walkParty(game) {
@@ -1654,13 +1673,9 @@ export function walkParty(game) {
         if (data.startsWith('rocket ')) {
           const shot = link.ready && readRocket(data.slice(7))
           if (!shot || (shot.celebration && source !== 0)) return
-          const now = Date.now()
-          link.rockets ??= new Map()
           // The host can launch a personal rocket while the town display runs.
           const channel = shot.celebration ? 'town' : source
-          const previous = link.rockets.get(channel)
-          if (previous && (host && now < previous.next || previous.seed === shot.seed && previous.at === shot.at)) return
-          link.rockets.set(channel, { next: now + 300, seed: shot.seed, at: shot.at })
+          if (!acceptShot(link.rockets ??= new Map(), channel, shot, host)) return
           if (host) broadcast('rocket ' + JSON.stringify(shot), source, true)
           game.onRocket?.(shot, number(source))
           return
@@ -1753,12 +1768,7 @@ export function walkParty(game) {
         }
         if (data.startsWith('cracker ')) {
           const shot = link.ready && readCracker(data.slice(8))
-          if (!shot) return
-          const now = Date.now()
-          link.crackers ??= new Map()
-          const previous = link.crackers.get(source)
-          if (previous && (host && now < previous.next || previous.seed === shot.seed && previous.at === shot.at)) return
-          link.crackers.set(source, { next: now + 300, seed: shot.seed, at: shot.at })
+          if (!shot || !acceptShot(link.crackers ??= new Map(), source, shot, host)) return
           if (host) broadcast('cracker ' + JSON.stringify(shot), source, true)
           game.onCracker?.(shot, number(source))
           return
