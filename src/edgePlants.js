@@ -97,9 +97,27 @@ const flowerOf = new Map(flowers.map((name, i) => [name, i])), kindOf = new Map(
 
 const step = 2, fine = 6, cells = side / step, share = (step / fine) ** 2
 
+// Each species has a fixed range and a chance per sample. Allow
+// twice the usual chance for tall plants beside industrial land.
+function scatter(list, limits) {
+  let most = 0
+  const rows = list.map(([name, many, least, more, zone]) => {
+    const [from, to] = zone(limits), tall = high.has(name)
+    const odds = many / (to - from) * share
+    most += tall ? 2 * odds : odds
+    return { name, least, more, from, to, tall, odds }
+  })
+  // Round up the rejection bound. Use the original odds to pick each plant.
+  return { rows, most: most + 1e-9 }
+}
+function along(group, limits) {
+  return Object.fromEntries(Object.entries(group).map(([surface, list]) => [surface, scatter(list, limits[surface])]))
+}
+const strips = { open: along(singles.open, open), shady: along(singles.shady, shady), bank: scatter(singles.bank, bank) }
+
 // `woods` finds the trees, `house` says how far the next house is, `kind` what the map calls the ground, `bushy` whether
-// a bush covers a place, `footing` how high the loose margin of a road lies there, and `clear(x, z, r)` where nothing is in the way.
-export function edgePlants({ roads, rails = [], soil, clear, house, woods, kind, footing = () => 0, bushy = () => 0 }) {
+// a bush covers a place, `footing` how high the loose margin of a road lies there, and `bed(x, z, r)` the soil height where nothing is in the way.
+export function edgePlants({ roads, rails = [], soil, bed, house, woods, kind, footing = () => 0, bushy = () => 0 }) {
   const ways = roadIndex(roads.filter(([line, , , , , stairs]) => !stairs && !underHill(line)))
   const tracks = roadIndex(rails.filter(([, platform]) => !platform).map(([line]) => [line, 3, 1, '']))
   // The sort of each road, and how far its edge is from the middle. Two streets are paved wider than the map says.
@@ -224,8 +242,10 @@ export function edgePlants({ roads, rails = [], soil, clear, house, woods, kind,
       } else if (high.has(name)) r = .3
       if (lines.some(s => reach(x, z, s) < bank[0])) return false
       const lift = footing(x, z)
-      if (lift === undefined || stinging(x, z) || !clear(x, z, r) || bare(x, z)) return false
-      const y = soil(x, z) + max(lift, gap < .5 ? rise : 0), flower = flowerOf.get(name)
+      if (lift === undefined || stinging(x, z)) return false
+      const ground = bed(x, z, r)
+      if (ground === undefined || bare(x, z)) return false
+      const y = ground + max(lift, gap < .5 ? rise : 0), flower = flowerOf.get(name)
       if (flower === undefined) herbs.push(x, y + .004 + (flat.has(name) ? .02 * hash(x, z, 521) : 0), z, size, kindOf.get(name))
       else blooms.push(x, y - .01, z, size, flower)
       return true
@@ -236,16 +256,15 @@ export function edgePlants({ roads, rails = [], soil, clear, house, woods, kind,
       woods.each(x, z, 6, (a, b) => { any ||= (a - x) ** 2 + (b - z) ** 2 < 36 })
       return any || [[3, 0], [-3, 0], [0, 3], [0, -3], [5, 5], [-5, 5], [5, -5], [-5, -5]].some(([a, b]) => bushy(x + a, z + b) > 0)
     }
-    function single(list, limits, x, z, u, v, gap, rise) {
-      let roll = hash(x, z, 530)
-      for (const row of list) {
-        const [name, many, least, more, zone] = row, [from, to] = zone(limits)
+    function single({ rows, most }, roll, x, z, u, v, gap, rise) {
+      if (roll >= most) return
+      for (const { name, least, more, from, to, tall, odds: base } of rows) {
         if (gap < from || gap >= to) continue
-        // Twice as many beside sheds, sidings and works, half as many between the houses.
-        const land = high.has(name) ? kind(x, z) : 0, odds = many / (to - from) * share * (land === 6 ? 2 : land === 7 ? .5 : 1)
+        // Use the adjusted odds for the size of a tansy cluster too.
+        const land = tall ? kind(x, z) : 0, odds = base * (land === 6 ? 2 : land === 7 ? .5 : 1)
         roll -= odds
         if (roll >= 0) continue
-        if (high.has(name) && (house(x, z) < 4 || shaded(x, z) > .3 || (name === 'meadowsweet' && !sheltered(x, z)))) return
+        if (tall && (house(x, z) < 4 || shaded(x, z) > .3 || (name === 'meadowsweet' && !sheltered(x, z)))) return
         if (!plant(name, [, least, more], x, z, u, v, gap, rise) || name !== 'tansy') return
         // Tansy comes in twos and threes.
         for (let n = 0; n < (roll > -.5 * odds ? 1 : 2); n++) {
@@ -301,7 +320,7 @@ export function edgePlants({ roads, rails = [], soil, clear, house, woods, kind,
               const name = choose(mix, 6 + belt + hawk, x, z)
               plant(name, mix[name], x, z, e / track, f / track, track - 2.3)
             }
-            single(singles.bank, bank, x, z, 0, 0, track)
+            single(strips.bank, hash(x, z, 530), x, z, 0, 0, track)
             continue
           }
           // The borders between the belts waver a little.
@@ -309,18 +328,23 @@ export function edgePlants({ roads, rails = [], soil, clear, house, woods, kind,
           const at = gap + .3 * (wave(1.7, 304)(x, z) - .5) * (limits[1] - limits[0])
           let belt = 0
           while (belt < limits.length - 2 && at >= limits[belt + 1]) belt++
+          const group = dark ? 'shady' : 'open', strip = strips[group][s.surface]
+          const grown = .5 + wave(5, 300 + belt)(x, z), chance = thick[group][s.surface][belt] * grown * share
+          const lot = hash(x, z, 503), roll = hash(x, z, 530)
+          // Mowing only reduces the chances. Skip the garden check
+          // if neither a patch nor a single plant could grow here.
+          if (lot >= chance && roll >= strip.most) continue
           const neat = tidy(x, z)
           if (neat && belt > 1) continue
-          const group = dark ? 'shady' : 'open', mix = neat ? mixes.tidy[belt] : mixes[group][s.surface][belt]
-          const grown = .5 + wave(5, 300 + belt)(x, z)
-          if (hash(x, z, 503) < thick[group][s.surface][belt] * grown * share * (neat ? .5 : 1)) {
+          if (lot < chance * (neat ? .5 : 1)) {
+            const mix = neat ? mixes.tidy[belt] : mixes[group][s.surface][belt]
             const name = choose(mix, belt + (dark ? 20 : 0), x, z)
             if (plant(name, mix[name], x, z, u, v, gap, edge.rise) && dark && name === 'clover') for (let n = 0; n < 2; n++) {
               const a = 6.283 * hash(x, z, 533 + n), far = .1 + .16 * hash(x, z, 535 + n)
               plant('zigzag', zigzag, x + far * Math.cos(a), z + far * Math.sin(a), u, v, gap, edge.rise)
             }
           }
-          if (!neat) single(singles[group][s.surface], limits, x, z, u, v, gap, edge.rise)
+          if (!neat) single(strip, roll, x, z, u, v, gap, edge.rise)
         }
         if (b === 3) yield
       }

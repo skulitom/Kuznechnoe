@@ -33,9 +33,10 @@ function grown(field, x0, z0, x1, z1) {
   return rows
 }
 // Level open ground without a house.
-function lay({ roads = [], ...more }) {
+function lay({ roads = [], soil = () => 0, ...more }) {
   const index = roadIndex(roads)
-  return edgePlants({ roads, soil: () => 0, clear: (x, z, r) => !index.blocked(x, z, null, r), house: () => 48, woods: { each() {} }, kind: () => 8, ...more })
+  const bed = (x, z, r) => index.blocked(x, z, null, r) ? undefined : soil(x, z)
+  return edgePlants({ roads, soil, bed, house: () => 48, woods: { each() {} }, kind: () => 8, ...more })
 }
 const treesEvery = gap => ({ each(x, z, r, visit) {
   for (let a = Math.ceil((x - r) / gap); a * gap <= x + r; a++) for (let b = Math.ceil((z - r) / gap); b * gap <= z + r; b++) visit(a * gap, b * gap)
@@ -52,6 +53,16 @@ const share = (rows, name) => rows.filter(p => p.name === name).length / rows.le
 const named = rows => [...new Set(rows.map(p => p.name))].sort()
 const mats = ['whiteclover', 'silverweed', 'hawkmat'], accents = ['dock', 'mugwort', 'tansy', 'meadowsweet']
 const ways = { asphalt: [6, false], gravel: [5, true], track: [2.8, true], path: [1.6, true] }
+
+test('the clearance check supplies the final soil level even at zero height', () => {
+  // The separate soil sampler checks the slope under a broad mat.
+  const rows = beside(straight(6, false), {
+    soil: () => 5,
+    bed: (x, z) => z > middle ? 0 : undefined,
+  })
+  assert.ok(rows.length > 100)
+  assert.ok(rows.every(p => p.z > middle && abs(p.y) < .1))
+})
 
 test('low mats and tufts stand at the edge, clover and grass behind them, and the tall grass last', () => {
   const rows = beside(straight(6, false)), [a, b, c, end] = belts.open.asphalt
@@ -215,9 +226,12 @@ test('the ballast is bare, with a green strip at its foot and dry grass on the b
 const raw = readFileSync('public/geo/trees.bin'), woods = surveyWoods(new Uint16Array(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length)))
 const town = readTown(), roads = roadIndex(town.roads), kind = landCover(town.areas)
 const rails = town.rails.filter(([, platform]) => !platform), tracks = roadIndex(rails.map(([line]) => [line, 3, 1, '']))
+const soil = x => .02 * x
 const real = edgePlants({
-  roads: town.roads, rails: town.rails, soil: (x, z) => .02 * x, woods, kind, house: houseDistance(town.buildings),
-  clear: (x, z, r) => !roads.blocked(x, z, null, r) && !tracks.blocked(x, z, null, .4) && !vergeTaken(x, z, roads) && ![4, 5, 11].includes(kind(x, z)),
+  roads: town.roads, rails: town.rails, soil, woods, kind, house: houseDistance(town.buildings),
+  bed(x, z, r) {
+    if (!roads.blocked(x, z, null, r) && !tracks.blocked(x, z, null, .4) && !vergeTaken(x, z, roads) && ![4, 5, 11].includes(kind(x, z))) return soil(x, z)
+  },
 })
 const around = (x, z, r) => grown(real, x - r, z - r, x + r, z + r).filter(p => hypot(p.x - x, p.z - z) < r)
 

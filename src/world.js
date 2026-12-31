@@ -576,9 +576,15 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
   })
   const roofed = underRoof(data.buildings)
   // Nettles, plantain and the plants of the road edges leave the pavements, the rails and the bare rock alone.
-  const weedy = (x, z, gap) => !trodden.blocked(x, z, null, gap) && !walks.onTread(x, z, gap) &&
-    !roofed(x, z) && floor(x, z) - H(x, z) < .03 && !railLines.blocked(x, z, null, .4) &&
-    !streams.inside(x, z, .1) && !streams.inPond(x, z) && !lakeAt(x, z) && !exposed(x, z) && !onBendPaving(x, z, .2) && ![4, 5, 11].includes(landKind(x, z))
+  // The clearance check needs the soil level too. Keep it for the plant.
+  function weedBed(x, z, gap) {
+    if (trodden.blocked(x, z, null, gap) || walks.onTread(x, z, gap) || roofed(x, z)) return
+    const ground = soil(x, z)
+    if (lying.level(x, z, ground) - H(x, z) < .03 && !railLines.blocked(x, z, null, .4) &&
+        !streams.inside(x, z, .1) && !streams.inPond(x, z) && !lakeAt(x, z) && !exposed(x, z) &&
+        !onBendPaving(x, z, .2) && ![4, 5, 11].includes(landKind(x, z))) return ground
+  }
+  const weedy = (x, z, gap) => weedBed(x, z, gap) !== undefined
   // Wild grass and flowers on open ground, away from all that is planted by hand, and the belts along roads and rails.
   await rest()
   fieldGround = fieldPlan({
@@ -586,8 +592,11 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     clear: (x, z, r) => openWood(x, z, r) && !lying.covers(x, z, r), grit: (x, z) => trodden.blocked(x, z, null, 2.5), seen: verdure,
     edge: edgePlants({
       roads: data.roads, rails: data.rails, soil, footing, house: nearHouse, woods: everyTree, kind: landKind, bushy: brush,
-      clear: (x, z, r) => weedy(x, z, r) && trackMargin(x, z) > r && !vergeTaken(x, z, roads) && !lying.covers(x, z, r) && !brush(x, z) &&
-        Math.abs(soil(x, z) - H(x, z)) < .3,
+      bed(x, z, r) {
+        const ground = weedBed(x, z, r)
+        if (ground !== undefined && trackMargin(x, z) > r && !vergeTaken(x, z, roads) && !lying.covers(x, z, r) &&
+            !brush(x, z) && Math.abs(ground - H(x, z)) < .3) return ground
+      },
     }),
   })
   // All that was to be planted stands by now, and the lists would stay for the whole walk.
