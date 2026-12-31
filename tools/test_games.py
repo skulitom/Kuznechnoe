@@ -108,9 +108,15 @@ def title(pw):
               && !sessionStorage[old+'place'] && localStorage[old+'computer.v1'] === 'notes'
               && JSON.parse(localStorage['kuznechnoe.pocket.v1']).food.alenka === 4
         }""")
+        # A different window can remove the original story after Continue appears.
+        p.evaluate("localStorage['kuznechnoe.tuesday.v2.watch.v1'] = '2 750'")
         p.click('#menuLanguage')
         assert 'Новая игра' in p.inner_text('#menuNewGame')
         assert 'Ленинградская область' not in p.inner_text('#mainMenu')
+        p.evaluate("localStorage.removeItem('kuznechnoe.tuesday.v2.watch.v1')")
+        p.click('#menuContinue')
+        assert p.locator('#mainMenu [role=alert]:focus').count()
+        assert p.is_disabled('#menuLoad') and not p.locator('#menuContinue').count()
         p.click('#menuLanguage')
         p.click('#menuSettings')
         p.fill('[data-tune=name]', 'Lida')

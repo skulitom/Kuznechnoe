@@ -4,7 +4,7 @@ import { menuJoin } from './menuJoin.js'
 import { crew, enterGame, game, gameLink } from './gameMode.js'
 import { toggleLanguage, tr } from './language.js'
 import { menuSaves, saveClock } from './menuSaves.js'
-import { saveEntry, slotName, wireRemoval } from './saveList.js'
+import { saveEntry, slotName, stillListed, unavailableSave, wireRemoval } from './saveList.js'
 import { lakeside } from './menuLandscape.js'
 import { resumeGame, takeResume } from './resume.js'
 
@@ -39,7 +39,7 @@ export function mainMenu({ app, icon, begin, language, settings, multiplayer, pa
   let saves, current, listing = false, joining = false, deletedOriginal = false
   const button = (id, shape, label, note, attrs = '', end = ChevronRight) =>
     `<button id="${id}" ${attrs}>${icon(shape, 22)}<span>${label}${note ? '<small>' + note + '</small>' : ''}</span>${icon(end, 17)}</button>`
-  function draw() {
+  function draw(notice = '') {
     if (joining) {
       menuJoin(body, icon)
       menu.scrollTop = 0
@@ -69,6 +69,7 @@ export function mainMenu({ app, icon, begin, language, settings, multiplayer, pa
     })
     body.innerHTML = `<section class="frontPage" aria-labelledby="frontTitle">
       <h1 id="frontTitle">${tr('Кузнечное', 'Kuznechnoe')}</h1>
+      ${notice ? `<p role="alert" tabindex="-1">${notice}</p>` : ''}
       ${listing ? `<button id="menuBack">${icon(ArrowLeft)}${tr('Назад', 'Back')}</button>
         <h2>${tr('Загрузить игру', 'Load game')}</h2>
         <div class="menuActions savedGames">${rows.join('')}</div>`
@@ -117,6 +118,11 @@ export function mainMenu({ app, icon, begin, language, settings, multiplayer, pa
     begin(interrupted)
   }
   function resume(row) {
+    if (!stillListed(row.id, row.together)) {
+      draw(unavailableSave())
+      menu.querySelector('[role="alert"]').focus()
+      return
+    }
     if (inStory && row.id === crew) return launch(game)
     if (row.id) openCrew(row.id, row.together)
     else if (crew) enterGame('tuesday')
@@ -138,7 +144,9 @@ export function mainMenu({ app, icon, begin, language, settings, multiplayer, pa
         draw()
         menu.querySelector('#menuSave').focus()
       })
-      case 'menuNewGame': return saves.length || inStory || deletedOriginal || crew ? openCrew() : launch('tuesday')
+      case 'menuNewGame':
+        // An empty title may have been left open while another window started the original story.
+        return saves.length || inStory || deletedOriginal || crew || menuSaves().length ? openCrew() : launch('tuesday')
       case 'menuTogether': return openCrew(null, true)
       case 'menuJoin':
         joining = true

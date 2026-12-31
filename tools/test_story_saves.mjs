@@ -140,3 +140,27 @@ test('the delete prompt tracks changes to the selected crew in the world list', 
   modal.querySelector('.confirmErase').fire('click')
   assert.equal(store.getItem(index), JSON.stringify(rows.slice(0, 1)))
 })
+
+test('loading a removed story or a changed hosting choice refreshes the list without leaving', t => {
+  if (!english) toggleLanguage()
+  const modal = panel(t), store = window.localStorage, prefix = 'kuznechnoe.tuesday.v2.'
+  const before = window.location.href
+  const choose = id => modal.querySelectorAll('.saveRow').find(b => b.dataset.resume === id)
+  store.removeItem(prefix + 'watch.v1')
+  choose('').fire('click')
+  assert.equal(window.location.href, before)
+  assert.equal(choose(''), undefined)
+  assert.match(modal.textContent, /no longer available/)
+  assert.equal(document.activeElement, modal.querySelector('#saveStory'))
+
+  const rows = JSON.parse(store.getItem(prefix + 'groups.v1'))
+  rows[1].together = false
+  store.setItem(prefix + 'groups.v1', JSON.stringify(rows))
+  choose(other).fire('click')
+  assert.equal(window.location.href, before)
+  assert.equal(choose(other).dataset.together, 'false')
+  // The same solo slot can still be opened after its clock has advanced.
+  store.setItem(prefix + 'crew.' + other + '.watch.v1', '8 750')
+  choose(other).fire('click')
+  assert.equal(window.location.searchParams.get('crew'), other)
+})

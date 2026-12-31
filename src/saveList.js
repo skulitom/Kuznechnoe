@@ -1,8 +1,14 @@
 import { Trash2 } from 'lucide'
 import { tr } from './language.js'
-import { prepareDeletion, saveClock } from './menuSaves.js'
+import { menuSaves, prepareDeletion, saveClock } from './menuSaves.js'
 
 export const slotName = row => row.id ? '№ ' + row.id.slice(-4).toUpperCase() : tr('Первая история', 'Original story')
+
+// Another window can remove a save or change whether it hosts a group.
+// A newer clock is fine. Only the choice the player made must still exist.
+export const stillListed = (id, together) => menuSaves().some(row => row.id === id && row.together === together)
+export const unavailableSave = () => tr('Этот вариант больше недоступен. Список сохранений обновлён.',
+  'This option is no longer available. The save list has been updated.')
 
 // Loading and removing a save are separate buttons, including on touch screens.
 export function saveEntry(row, load, icon) {

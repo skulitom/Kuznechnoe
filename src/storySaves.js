@@ -3,7 +3,7 @@ import { tr } from './language.js'
 import { crew } from './gameMode.js'
 import { openCrew } from './crewSave.js'
 import { copyStory, menuSaves, saveClock } from './menuSaves.js'
-import { saveEntry, slotName, wireRemoval } from './saveList.js'
+import { saveEntry, slotName, stillListed, unavailableSave, wireRemoval } from './saveList.js'
 
 function details(slot, watch = slot) {
   const { at, together } = slot
@@ -74,6 +74,11 @@ export function storySaves(options, notice = '') {
   modal.querySelector('#newSolo').onclick = () => openCrew()
   if (multiplayer) modal.querySelector('#newCrew').onclick = () => openCrew(null, true)
   for (const choice of modal.querySelectorAll('.saveRow')) {
-    choice.onclick = () => openCrew(choice.dataset.resume, choice.dataset.together === 'true')
+    choice.onclick = () => {
+      const id = choice.dataset.resume, together = choice.dataset.together === 'true'
+      if (stillListed(id, together)) return openCrew(id, together)
+      storySaves(options, unavailableSave())
+      modal.querySelector('#saveStory').focus()
+    }
   }
 }
