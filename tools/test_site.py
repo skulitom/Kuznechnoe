@@ -1446,6 +1446,12 @@ with sync_playwright() as pw:
         with p.expect_download() as saved:
             click('#saveFreezes')
         report = json.loads(saved.value.path().read_text(encoding='utf-8'))
+        assert report['game'] == 'explore'
+        stamp = p.locator('head script[src="/stats.js"][data-version]')
+        if stamp.count():
+            assert report['build'] == stamp.get_attribute('data-version')
+        else:
+            assert 'build' not in report
         duration = max(e['durationMs'] for e in report['events'])
         amount = int(duration + .5) / 1000 if duration >= 1000 else duration
         expected = f'{amount:g}'.replace('.', ',') + (' с' if duration >= 1000 else ' мс')

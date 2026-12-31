@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { play } from '../src/gameMode.js'
 import { freezeLog } from '../src/freezeLog.js'
 import { gameLoop } from '../src/gameLoop.js'
 import { quickSheets, sendSheet } from '../src/sheetUpload.js'
@@ -52,6 +53,20 @@ test('the opt-in recorder attributes a long interval to the preceding frame and 
   assert.equal(e.renderWidth, 200)
   assert.equal(e.renderHeight, 150)
   assert.equal(JSON.stringify(events).includes('private'), false)
+})
+
+test('the report identifies the game and the loaded Pages build without invitation details', t => {
+  const { log } = setup()
+  assert.equal(log.report().game, 'explore')
+  assert.equal('build' in log.report(), false)
+  t.after(() => play('explore'))
+  play('tuesday', 'a1245cf719d2')
+  const report = log.report('9532b43')
+  assert.equal(report.game, 'tuesday')
+  assert.equal(report.build, '9532b43')
+  assert.equal(JSON.stringify(report).includes('a1245cf719d2'), false)
+  for (const value of ['abc123', '9532b43x', '1234567\n', 'private', ['1234567'], 1234567])
+    assert.equal('build' in log.report(value), false)
 })
 
 test('slow interactions can overlap two recorded frames without logging any key or target', t => {

@@ -1,3 +1,4 @@
+import { story } from './gameMode.js'
 import { textureTransfers } from './sheetUpload.js'
 
 // Times use the wall clock. The simulation caps steps at 100 ms and
@@ -317,15 +318,20 @@ export function freezeLog(state, now = () => performance.now(), notify, inSettin
       return entries.reduce((max, event) => Math.max(max, event.durationMs), 0)
     },
     reset,
-    report() {
+    report(build) {
       const events = entries.map(e => responses.has(e) ? { ...e, response: responses.get(e) } : e)
-      return { version: 1, thresholdMs: limit, renderer, total, events }
+      const report = { version: 1, thresholdMs: limit, renderer, game: story() ? 'tuesday' : 'explore', total, events }
+      if (typeof build === 'string' && /^[a-f0-9]{7}$/.test(build)) report.build = build
+      return report
     },
   }
 }
 
 export function saveFreezeLog(log) {
-  const blob = new Blob([JSON.stringify(log.report(), null, 2)], { type: 'application/json' })
+  // Pages already stamps the document with the revision that loaded
+  // this tab. A newer build may have been published during the walk.
+  const build = document.head.querySelector('script[src="/stats.js"][data-version]')?.dataset.version
+  const blob = new Blob([JSON.stringify(log.report(build), null, 2)], { type: 'application/json' })
   const link = document.createElement('a')
   link.href = URL.createObjectURL(blob)
   link.download = 'kuznechnoe-freezes.json'
