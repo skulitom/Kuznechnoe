@@ -3,7 +3,8 @@
 async ({scenario, entrance, finger, courtyard, upstairs, arrivals, seasons, browserInput}) => {
   const frame = () => new Promise(requestAnimationFrame)
   const gestures = scenario === 'stadium' || scenario === 'church'
-  const checkSleeves = scenario === 'tuesday-summer-actions' || scenario === 'puffer-actions'
+  const storyNight = scenario === 'tuesday-night-actions'
+  const checkSleeves = storyNight || scenario === 'tuesday-summer-actions' || scenario === 'puffer-actions'
   const snacks = scenario === 'actions' || scenario === 'tuesday-actions' || checkSleeves
   const bottles = scenario === 'bottles'
   const inventory = scenario === 'inventory' || scenario === 'inventory-keys'
@@ -28,6 +29,7 @@ async ({scenario, entrance, finger, courtyard, upstairs, arrivals, seasons, brow
       pitch: game.pitchDown, room: apartment.room, door: apartment.door,
       step: game.stairwell.step, front: game.stairwell.door,
     })
+    if (storyNight) view.storyDay = game.watch?.day
     if (checkSleeves) Object.assign(view, { bareHands: !!game.phone.bareHands, top: game.phone.outfit?.top })
     if (snacks) Object.assign(view, {
       heard: !!game.phone.heard?.includes('Tishka'), tearing: game.posters.tearing,

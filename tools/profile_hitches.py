@@ -14,7 +14,8 @@ from profile_walk import serve, views
 
 default_cases = ('turn', 'sprint', 'shop', 'night')
 looking = ('turn', 'spins', 'power', 'weave', 'market', 'stairs', 'road-turn')
-tuesday_snacks = ('tuesday-actions', 'tuesday-summer-actions')
+summer_outfit_cases = ('tuesday-summer-actions', 'tuesday-night-actions')
+tuesday_snacks = ('tuesday-actions',) + summer_outfit_cases
 snacks = ('actions', 'puffer-actions') + tuesday_snacks
 returns = ('resume', 'pause-resume', 'resize-resume')
 bags = ('inventory', 'inventory-keys')
@@ -96,6 +97,8 @@ def desktop_size(value):
 
 
 def walk_conditions(scenario, conditions):
+    if scenario == 'tuesday-night-actions':
+        return summer_night
     if scenario in condition_cases:
         return conditions or (('winter', 'snow', 'night') if scenario == 'puffer-actions' else summer_night)
     return 'summer', 'clear', 'morning' if scenario in tuesday_snacks else 'daytime'
@@ -105,7 +108,7 @@ def snack_bag(scenario):
     # An older save without clothing fields starts in a jacket and gloves.
     # Keep that comparison and exercise the bare summer hands separately.
     bag = {'food': {'stakan': 4, 'lakomka': 4}, 'slots': {'stakan': '1', 'lakomka': '2'}}
-    if scenario == 'tuesday-summer-actions':
+    if scenario in summer_outfit_cases:
         bag.update(homeKit='summer', hat=None, bareHands=True, outfit={'top': 'summerTee'}, shoes='trainers')
     elif scenario == 'puffer-actions':
         bag.update(wardrobe=['puffer'], outfit={'top': 'puffer'})
@@ -178,6 +181,13 @@ def visit(browser, base, scenario, device, cpu, timeout, diagnostics=False, requ
         query = f'season={season}&sky={sky}&time={hour}'
         if scenario in tuesday_snacks:
             query = 'game=tuesday'
+        if scenario == 'tuesday-night-actions':
+            # Story weather and time come from the save, not URL parameters.
+            # Tick 2250 of the 2700-tick day is 21:00, the start of night.
+            page.add_init_script("""if (self === top && location.protocol.startsWith('http')) {
+              localStorage.setItem('kuznechnoe.tuesday.v2.watch.v1', '1 2250')
+              localStorage.setItem('kuznechnoe.tuesday.v2.weather', 'overcast')
+            }""")
         if scenario in bags:
             page.add_init_script("""if (self === top && location.protocol.startsWith('http')) {
               localStorage.setItem('kuznechnoe.pocket.v1', JSON.stringify({
@@ -424,7 +434,9 @@ def validate(scenario, data, conditions=None, browser_input=False):
         for point in [start, *(row['end'] for row in rows.values())]:
             require(point['season'] == season.title() and point['weather'] == sky and point['timeOfDay'] == hour,
                     f'Changed test conditions: {point}')
-            if scenario == 'tuesday-summer-actions':
+            if scenario == 'tuesday-night-actions':
+                require(point.get('storyDay') == 1, f'Expected first Tuesday night: {point}')
+            if scenario in summer_outfit_cases:
                 require(point.get('bareHands') and point.get('top') == 'summerTee', f'Expected summer outfit: {point}')
             if scenario == 'puffer-actions':
                 require(point.get('bareHands') is False and point.get('top') == 'puffer', f'Expected puffer: {point}')

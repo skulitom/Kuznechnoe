@@ -226,6 +226,21 @@ class TestHitches(unittest.TestCase):
             'food': {'stakan': 4, 'lakomka': 4}, 'slots': {'stakan': '1', 'lakomka': '2'},
         })
 
+    def test_saved_tuesday_actions_start_with_the_summer_outfit_on_an_overcast_night(self):
+        case = 'tuesday-night-actions'
+        self.assertEqual(profile.walk_conditions(case, None), profile.summer_night)
+        self.assertEqual(profile.snack_bag(case), profile.snack_bag('tuesday-summer-actions'))
+        browser = MagicMock()
+        page = browser.new_page.return_value
+        page.wait_for_function.return_value.json_value.return_value = {}
+        profile.visit(browser, 'https://example.test/', case, 'desktop', 1, 60, diagnostics=True)
+        self.assertIn('?game=tuesday&', page.goto.call_args.args[0])
+        scripts = '\n'.join(c.args[0] for c in page.add_init_script.call_args_list)
+        self.assertIn('kuznechnoe.tuesday.v2.watch.v1', scripts)
+        self.assertIn('1 2250', scripts)
+        self.assertIn('kuznechnoe.tuesday.v2.weather', scripts)
+        self.assertIn('overcast', scripts)
+
     def test_puffer_actions_use_a_patterned_sleeve_in_the_snow(self):
         bag = profile.snack_bag('puffer-actions')
         self.assertEqual(bag, dict(profile.snack_bag('actions'), wardrobe=['puffer'], outfit={'top': 'puffer'}))
@@ -234,10 +249,13 @@ class TestHitches(unittest.TestCase):
 
     def test_poster_and_two_unopened_packs_in_each_mode(self):
         for name, hour, sky in [('actions', 'night', 'overcast'), ('tuesday-actions', 'morning', 'clear'),
-                                ('tuesday-summer-actions', 'morning', 'clear'), ('puffer-actions', 'night', 'snow')]:
+                                ('tuesday-summer-actions', 'morning', 'clear'), ('puffer-actions', 'night', 'snow'),
+                                ('tuesday-night-actions', 'night', 'overcast')]:
             start = dict(walk(profile.porch), timeOfDay=hour, season='Summer', weather=sky, held=None, heard=False)
-            if name == 'tuesday-summer-actions':
+            if name in ('tuesday-summer-actions', 'tuesday-night-actions'):
                 start.update(bareHands=True, top='summerTee')
+            if name == 'tuesday-night-actions':
+                start.update(storyDay=1)
             if name == 'puffer-actions':
                 start.update(season='Winter', bareHands=False, top='puffer')
             empty = dict(start, heard=True, tearing=None, eating=False, left=0)
@@ -248,11 +266,15 @@ class TestHitches(unittest.TestCase):
                     rows[phase + '-' + food] = dict(sample(end), pose=dict(end, eating=phase in ('open', 'bite')))
             data = {'start': start, 'results': rows}
             profile.validate(name, data)
+            if name == 'tuesday-night-actions':
+                for key, value in [('storyDay', None), ('storyDay', 2), ('weather', 'clear'), ('timeOfDay', 'morning')]:
+                    with patch.dict(rows['open-stakan']['end'], {key: value}), self.assertRaises(ValueError):
+                        profile.validate(name, data)
             if name == 'puffer-actions':
                 for key, value in [('bareHands', True), ('top', None), ('season', 'Summer')]:
                     with patch.dict(rows['hold-lakomka']['end'], {key: value}), self.assertRaises(ValueError):
                         profile.validate(name, data)
-            if name == 'tuesday-summer-actions':
+            if name in ('tuesday-summer-actions', 'tuesday-night-actions'):
                 for key, value in [('bareHands', False), ('top', 'puffer')]:
                     with patch.dict(rows['hold-lakomka']['end'], {key: value}), self.assertRaises(ValueError):
                         profile.validate(name, data)
