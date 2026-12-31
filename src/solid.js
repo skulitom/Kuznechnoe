@@ -275,8 +275,8 @@ export function solidThings(pose = (k, at) => at, measure = sizeOf) {
     // Friends can take several things out of one pile between steps. Work upwards
     // through the old pile, including the missing boxes, so each thing falls once.
     falling(gone, floor, afloat) {
-      // A rod that changes length is still here. Its old ends may lose
-      // their support or its new ends may reach the next pile.
+      // A rod that changes length or a floating item caught in ice is
+      // still here. Its new shape may lose support or reach another pile.
       let previous
       for (const old of gone) if (old.of && boxes.get(old.id)?.of === old.of) {
         previous ??= new Map()
@@ -332,7 +332,7 @@ export function solidThings(pose = (k, at) => at, measure = sizeOf) {
             const old = previous.get(b)
             if (old) y = min(y, below(old))
             // Settle from the bottom up, including neighbours on the
-            // same level newly covered by the longer rod in spring.
+            // same level newly covered by the changed shape.
             for (const o of near(x, z)) if (placed.has(o) && (old || previous.has(o) || moved.has(o.id)) && out(o, b)) {
               const top = moved.get(o.id)?.top ?? o.top
               if (top > from || y !== Infinity) y = max(y === Infinity ? from : y, top)

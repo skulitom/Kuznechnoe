@@ -481,6 +481,45 @@ test('a whole stack on melting ice floats in one update, including a winter save
   }
 })
 
+test('things that floated to the same spot stack when the lake freezes again', () => {
+  const ground = { ...flat, waterAt: () => ({ level: 0 }) }
+  for (const saved of [true, false]) {
+    const { s, lay, items, lying, toss, run } = thrower({ ground, state: { season: 3 } })
+    for (let i = 0; i < 4; i++) lay({ k: 'kirpich', r: 5, x: 0, y: saved ? 0 : loafTop(i), z: -.9, s: 70 + i, w: +saved })
+    run(.02)
+    for (const season of [3, 0, 3, 1, 3]) {
+      s.season = season
+      run(.02)
+      const pile = items().sort((a, b) => a.y - b.y)
+      assert.deepEqual(pile.map(o => o.s).sort(), [70, 71, 72, 73])
+      assert.deepEqual(pile.map(o => o.y), season === 3 ? [0, .133, .266, .399] : [0, 0, 0, 0])
+      assert.ok(pile.every(o => !!o.w === (season !== 3)))
+      for (const [id, item] of lying) assert.equal(toss.solid.get(id)?.y, item.w ? undefined : item.y)
+      run(.1)
+      assert.ok(items().every(o => pile.includes(o)), 'no repeated drops')
+    }
+    lying.delete([...lying].find(([, o]) => !o.y)[0])
+    run(.1)
+    assert.deepEqual(items().map(o => o.y).sort(), [0, .133, .266])
+  }
+})
+
+test('when two floating items freeze together only the host moves them, and the next pile stays put', () => {
+  const ground = { ...flat, waterAt: () => ({ level: 0 }) }
+  for (const hosting of [true, false]) {
+    const { s, lay, items, run } = thrower({ state: { season: 1 }, ground, hosting })
+    lay({ ...rodPile[0], w: 1 })
+    lay({ ...rodPile[1], y: 0, w: 1 })
+    lay({ ...rodPile[3], y: 0, w: 1 })
+    run(.02)
+    s.season = 3
+    run(.02)
+    const bySeed = items().sort((a, b) => a.s - b.s)
+    assert.deepEqual(bySeed.map(o => o.y), [0, hosting ? .075 : 0, 0])
+    assert.ok(bySeed.every(o => !o.w))
+  }
+})
+
 test('a pile saved when full loaves used the last slice height settles in order', () => {
   for (const hosting of [true, false]) {
     const { lay, items, lying, run } = thrower({ hosting })

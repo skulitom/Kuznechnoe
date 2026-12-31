@@ -873,8 +873,12 @@ export function tossPlay({ s, player, bag, rooms, basketball, hold, recycled = (
       // arrival (including a save or late join), then only at a freeze or thaw.
       if (frozen.get(item) !== winter) {
         frozen.set(item, winter)
-        if (winter && item.w) delete item.w
-        else if (!item.w && afloat(item.x, item.y, item.z)) {
+        if (winter && item.w) {
+          delete item.w
+          // Several things can float in the same place. Going from no
+          // height to full height can lift one of them onto the others.
+          if (item.k) was?.push({ ...solid.box(item.k, item), top: item.y, id, of: item })
+        } else if (!item.w && afloat(item.x, item.y, item.z)) {
           item.w = 1
           // A saved winter pile may not have any colliders yet.
           if (item.k) was?.push(solid.remove(id) ?? { ...solid.box(item.k, item), id, of: item })
