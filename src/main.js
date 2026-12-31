@@ -6429,8 +6429,8 @@ async function start(resumeView, intent, lobby) {
     onLightning: strike => { if (!document.hidden) storm.receive(strike) },
     darkness: () => outage.now,
     onDark: (left, age) => outage.receive(left, age),
-    onConditions(changes) {
-      dial?.confirm(changes)
+    onConditions(changes, trials) {
+      dial?.confirm(changes, trials)
       if (changes.timeOfDay && friends?.schedulesBlasts) s.watch?.set(changes.timeOfDay)
       if (crew && friends.schedulesBlasts) {
         for (const [key, value] of Object.entries(changes)) if (s[key] !== value) savePreference(key, value)

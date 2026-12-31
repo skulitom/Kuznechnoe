@@ -10,6 +10,7 @@ const { lobbySeats } = await import('../src/lobbySeats.js')
 const { preparation } = await import('../src/lobbyRoster.js')
 const { pocket } = await import('../src/pocket.js')
 const { play } = await import('../src/gameMode.js')
+const { dialTrials } = await import('../src/dialPlan.js')
 const { storyClock } = await import('../src/storyClock.js')
 const { resistance } = await import('../src/resistance.js')
 const { tossPlay } = await import('../src/toss.js')
@@ -494,6 +495,41 @@ test('the morning cancels queued switches and answers old kitchen and snow reque
   } finally {
     guest.party.leave()
     host.party.leave()
+  }
+})
+
+test('the guest gets credit for each dial change when the replies arrive together', async t => {
+  play('tuesday')
+  t.after(() => play('explore'))
+  const town = { ...sky, event: 'none', dial: 3 }, seen = { ...sky, event: 'none' }
+  const earned = [], replies = []
+  const trial = dialTrials(seen, { neural: true, learn: key => earned.push(key) })
+  const host = person({ dial: 3 }, { conditions: () => town, onConditions: edit => Object.assign(town, edit) })
+  const guest = person({}, { onConditions: (next, tried) => replies.push(() => {
+    trial.confirm(next, tried)
+    Object.assign(seen, next)
+  }) })
+  const other = person()
+  try {
+    await group(host, guest, other)
+    for (const apply of replies.splice(0)) apply()
+    // A report of a friend's edit can arrive while ours is in flight.
+    trial.request('event', 'new-year')
+    other.party.changeCondition('event', 'new-year')
+    await until(() => replies.length)
+    for (const apply of replies.splice(0)) apply()
+    assert.deepEqual(earned, [])
+    for (const [key, value] of [['season', 2], ['weather', 'rain'], ['weather', 'clear'], ['timeOfDay', 'night']]) {
+      trial.request(key, value)
+      guest.party.changeCondition(key, value)
+      const count = replies.length
+      await until(() => town[key] === value && replies.length > count)
+    }
+    for (const apply of replies) apply()
+    assert.deepEqual(seen, { season: 2, weather: 'clear', timeOfDay: 'night', event: 'new-year' })
+    assert.deepEqual(earned, ['dial-leaf', 'dial-sky', 'dial-hour'])
+  } finally {
+    for (const p of [guest, other, host]) p.party.leave()
   }
 })
 

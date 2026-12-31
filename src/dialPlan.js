@@ -27,16 +27,19 @@ export function dialTrials(s, bag, now = () => performance.now()) {
   const pending = new Map()
   return {
     request(key, value) {
-      pending.delete(key)
-      if (bag.neural && facts.has(key) && s[key] !== value && (key !== 'event' || value === 'new-year'))
-        pending.set(key, { value, day: s.watch?.day, until: now() + 8000 })
+      if (!bag.neural || !facts.has(key)) return void pending.delete(key)
+      if (s[key] === value || (key === 'event' && value !== 'new-year')) return
+      // A second turn of the same dial can precede the first reply.
+      if (!pending.has(key)) pending.set(key, new Map())
+      pending.get(key).set(value, { day: s.watch?.day, until: now() + 8000 })
     },
-    confirm(changes) {
-      for (const [key, asked] of pending) {
-        if (!Object.hasOwn(changes, key)) continue
+    confirm(changes, trials) {
+      for (const [key, choices] of pending) {
+        if (!Object.hasOwn(changes, key) || trials && !trials.includes(key)) continue
+        const asked = choices.get(changes[key])
         pending.delete(key)
-        if (bag.neural && asked.day === s.watch?.day && now() < asked.until &&
-            changes[key] === asked.value && s[key] !== asked.value) bag.learn(facts.get(key))
+        if (asked && bag.neural && asked.day === s.watch?.day && now() < asked.until &&
+            s[key] !== changes[key]) bag.learn(facts.get(key))
       }
     },
   }

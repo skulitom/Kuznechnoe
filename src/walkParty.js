@@ -490,7 +490,9 @@ export function readConditionsMessage(text, full) {
   const keys = Object.keys(changes)
   // Older Friends builds send the three sky fields without an event.
   if (!keys.length || (full && !['season', 'weather', 'timeOfDay'].every(key => keys.includes(key)))) return
-  if (keys.every(k => settings.get(k)?.includes(changes[k]))) return changes
+  if (keys.every(k => settings.get(k)?.includes(changes[k]) ||
+    k === 'trials' && full && story() && Array.isArray(changes.trials) && changes.trials.length <= settings.size &&
+    changes.trials.every(key => settings.has(key)))) return changes
 }
 
 const guestSlots = Array.from({ length: partySize - 1 }, (_, i) => i + 1)
@@ -669,7 +671,13 @@ export function walkParty(game) {
   function sendSky(r, link) {
     if (link.sendConditions && game.conditions) {
       const { season, weather, timeOfDay, event } = game.conditions()
-      link.conn.send('sky ' + JSON.stringify({ season, weather, timeOfDay, event }))
+      // All guests see the same sky. Only the one who actually changed a
+      // setting should record the experiment in their notebook.
+      const sky = { season, weather, timeOfDay, event }
+      if (story() && link.conn.metadata?.dialReceipts === true)
+        sky.trials = Object.keys(link.trials ?? {}).filter(key => link.trials[key] === sky[key])
+      link.trials = undefined
+      link.conn.send('sky ' + JSON.stringify(sky))
       link.sendConditions = false
     } else if (!r.host && r.edits) {
       // A newly fitted part can take effect before the next movement tick.
@@ -1337,18 +1345,24 @@ export function walkParty(game) {
         }
         if (data.startsWith('sky ')) {
           if (!game.onConditions || (host && !link.ready)) return
-          let changes = readConditionsMessage(data.slice(4), !host)
+          const message = readConditionsMessage(data.slice(4), !host)
+          if (!message) return
+          let { trials, ...changes } = message
           if (host && link.sunrise) changes = acrossDawn(changes)
           if (!changes) return
           if (host && story()) {
-            const level = sharedDial(game.conditions?.().dial, [...r.links.values()].filter(other => other.ready))
+            const before = game.conditions?.()
+            const level = sharedDial(before?.dial, [...r.links.values()].filter(other => other.ready))
             if (!Object.keys(changes).every(key => canSet(level, key))) {
               link.sendConditions = true
               queueSky(r)
               return
             }
+            if (before && conn.metadata?.dialReceipts === true) for (const [key, value] of Object.entries(changes)) {
+              if (before[key] !== value) (link.trials ??= {})[key] = value
+            }
           }
-          game.onConditions(changes)
+          game.onConditions(changes, trials)
           if (host) {
             for (const recipient of r.links.values()) recipient.sendConditions = true
             queueSky(r)
@@ -2049,7 +2063,7 @@ export function walkParty(game) {
       r.started = Date.now()
       // Says who is coming back. The invite itself is checked afterwards.
       r.conn = peer.connect(pass.id, { serialization: 'raw', reliable: true, metadata: { me: r.me, slot: r.slot,
-        deedReceipts: true, snowReceipts: true, teaReceipts: true, pickups: true, dawnRounds: true, dawnAck: true,
+        deedReceipts: true, snowReceipts: true, teaReceipts: true, pickups: true, dawnRounds: true, dawnAck: true, dialReceipts: story(),
         ...(r.back && { face: number(r.slot) }) } })
       old?.close()
       attach(r.conn, peer)
@@ -2267,6 +2281,7 @@ export function walkParty(game) {
         link.asked = word === 'ask ' + number(link.id)
         if (sunrise && link.conn.metadata?.dawnAck === true) {
           link.sunrise = sunrise
+          link.trials = undefined
           link.conn.send(dawnMessage(word, sunrise))
         } else link.conn.send(dawnMessage(word, link.dawn))
       }
