@@ -141,6 +141,7 @@ export const tags = {
   seed: ['Семена', 20], hose: ['Шланг 20 м', 990], rope: ['Верёвка', 90], knots: ['Верёвка 30 м', 890], axe: ['Топор', 750], lamp: ['Фонарь', 640], oilcloth: ['Клеёнка, м', 180], towel: ['Полотенце', 160], glove: ['Перчатки', 40], sock: ['Носки', 80], paint: ['Краска', 310], rod: ['Удочка', 560], ball: ['Мяч', 149],
 }
 const sizes = {
+  willow: [640, 104],
   mural: [1980, 218], food: [470, 78], home: [470, 78], order: [300, 214], woods: [420, 72], taps: [560, 78], ice: [440, 78], chest: [420, 148], notices: [620, 420], calendar: [240, 340],
   kvass: [96, 96], dark: [96, 96], pale: [96, 96], blocks: [330, 110], clock: [128, 128], badge: [150, 47], till: [150, 45], dial: [160, 160], push: [120, 40], window: [330, 440],
   crate: [200, 72], bulb: [64, 88], flowers: [240, 80], berries: [240, 80], check: [128, 128], daisies: [128, 128], plaid: [128, 128], leaves: [128, 128], book: [96, 124], saw: [230, 60], label: [96, 72], honey: [300, 96], jam: [300, 96],
@@ -166,6 +167,23 @@ const petals = (t, x, y, r, color, heart = '#f2bd33') => { for (let k = 0; k < 6
 const tap = (words, back, ink = cream) => (t, w, h) => { t.disc(w / 2, h / 2, w / 2, '#d9b25a'); t.disc(w / 2, h / 2, w / 2 - 6, back); t.text(words, w / 2, h / 2, 'bold 22px Georgia', ink, w - 20) }
 
 export const draw = {
+  willow(t, w, h, random) {
+    t.rect(0, 0, w, h, '#6f4228')
+    for (let x = 0; x < w; x += 16) {
+      t.rect(x, 0, 9, h, '#ad6c30')
+      t.rect(x + 2, 0, 3, h, '#d8994a')
+    }
+    for (let j = 0; j < 13; j++) {
+      const y = j * 8
+      for (let x = j % 2 ? -12 : 4; x < w; x += 32) {
+        const bright = random() > .4
+        t.rect(x + 1, y, 30, 7, bright ? '#b2733a' : '#a46130')
+        t.rect(x + 4, y, 26, 4, bright ? '#cd8a44' : '#bf7e36')
+        t.rect(x + 8, y + 1, 18, 2, bright ? '#efbd77' : '#dda262')
+        t.rect(x + 10, y + 5, 12, 1, '#cb8545')
+      }
+    }
+  },
   clock: common.clock, badge: common.badge, till: common.till, dial: common.dial, push: common.push,
   // A mural over the shelves: the volcano beyond a northern lake at dusk.
   mural(t, w, h, random) {

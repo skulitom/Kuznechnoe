@@ -1,3 +1,4 @@
+import { bathBirch, ceps, stringOfCeps, willowBasket } from './forestStall.js'
 import { preserveJar } from './shelfVessels.js'
 import { preserveSize } from './forestLabels.js'
 import { counterGlass, dispenser } from './counterDrinks.js'
@@ -284,7 +285,7 @@ function byTheDoor(kit) {
 
 // What people bring in from the woods and gardens. Most of it is for show.
 function forestTable(kit) {
-  const { box, cylinder, produce, sheet, print } = kit, { left, right, front, back } = forest, x = (left + right) / 2, d = (front + back) / 2, top = 0.76, wide = right - left, deep = back - front
+  const { box, sheet, print } = kit, { left, right, front, back } = forest, x = (left + right) / 2, d = (front + back) / 2, top = 0.76, wide = right - left, deep = back - front
   for (const u of [left + 0.08, right - 0.08]) for (const v of [front + 0.07, back - 0.07]) box(u, top / 2, v, 0.06, top, 0.06, wood)
   box(x, top - 0.02, d, wide, 0.035, deep, honey)
   box(x, 0.2, d, wide - 0.12, 0.025, deep - 0.12, honey)
@@ -312,27 +313,24 @@ function forestTable(kit) {
   // A basket of ceps and one of apples from the garden.
   for (const [n, u] of [right - 0.5, right - 0.17].entries()) {
     const v = d + (n ? 0.12 : -0.1)
-    for (let k = 0; k < 5; k++) cylinder(u, top + 0.014 + k * 0.026, v, 0.118 + k * 0.009, 0.027, k % 2 ? 0xb98a4e : 0xa6763c)
-    if (n) for (let k = 0; k < 8; k++) { const a = k * 0.9, r = k > 5 ? 0.03 : 0.095, p = [u + r * sin(a), top + (k > 5 ? 0.17 : 0.125), v + r * Math.cos(a)]; offered(kit, 'aport', p, [0.09, 0.09, 0.09], () => displayCrop(kit, 'aport', p[0], p[1] + 0.045, p[2], [.045, .045, .045], k), { open: true }) }
-    else for (let k = 0; k < 7; k++) { const a = k * 0.95, r = k ? 0.085 : 0, h = top + (k ? 0.16 : 0.19); cylinder(u + r * sin(a), h, v + r * Math.cos(a), 0.017, 0.07, 0xeee2c8); produce(u + r * sin(a), h + 0.045, v + r * Math.cos(a), 0.046, 0.026, 0.046, k % 2 ? 0x7a4a24 : 0x8f5a2c) }
+    willowBasket(kit, u, top, v, n ? -.35 : .45, n ? .124 : .088)
+    if (!n) ceps(kit, u, top, v)
+    else for (let k = 0; k < 8; k++) {
+      const a = k * .9, r = k > 5 ? .03 : .095
+      const p = [u + r * sin(a), top + (k > 5 ? .17 : .125), v + r * Math.cos(a)]
+      offered(kit, 'aport', p, [.09, .09, .09], () =>
+        displayCrop(kit, 'aport', p[0], p[1] + .045, p[2], [.045, .045, .045], k), { open: true })
+    }
   }
   // Dried ceps on strings between two posts, under the sign.
   for (const u of [left + 0.05, right - 0.05]) box(u, top + 0.55, d, 0.035, 1.1, 0.035, wood)
   box(x, top + 0.86, d, wide - 0.06, 0.03, 0.03, wood)
   box(x, top + 1.02, d, 1.14, 0.2, 0.024, dark)
   for (const s of [-1, 1]) print('woods', x, top + 1.02, d + s * 0.014, 1.12, 0.186, 0, s, bright(1.08))
-  spread(left + 0.12, right - 0.12, 8, (u, i) => {
-    const n = 7 + i % 3
-    cylinder(u, top + 0.85 - n * 0.022, d, 0.0025, n * 0.045, 0xf4f1e6)
-    for (let k = 0; k < n; k++) produce(u + 0.006 * sin(k * 3 + i), top + 0.82 - k * 0.043, d + 0.006 * sin(k * 5), 0.028, 0.013, 0.026, k % 2 ? 0xc9a477 : 0x9a6a3e, 0.4 * sin(k * 2 + i), 0.5 * sin(k + i))
-  })
+  spread(left + .12, right - .12, 8, (u, i) => stringOfCeps(kit, u, top + .86, d, i))
   for (const s of [-1, 1]) print('tag_mushroom', right - 0.5, top - 0.05, d + s * (deep / 2 + 0.03), 0.22, 0.077, 0, s)
   // Birch brooms for the bathhouse on the shelf below.
-  spread(left + 0.15, right - 0.1, 6, (u, i) => {
-    cylinder(u, 0.3, d - 0.16, 0.02, 0.3, 0xcbb089, PI / 2)
-    produce(u, 0.31, d + 0.12, 0.085, 0.07, 0.22, i % 2 ? 0x5f7f3a : 0x6f8f42)
-    produce(u + 0.03, 0.34, d + 0.16, 0.06, 0.05, 0.18, 0x7c9a4a, 0.1, 0.2)
-  })
+  spread(left + .15, right - .1, 6, (u, i) => bathBirch(kit, u, d, i))
   for (const s of [-1, 1]) print('tag_broom', x, 0.42, d + s * (deep / 2 - 0.02), 0.24, 0.084, 0, s)
 }
 
