@@ -292,6 +292,12 @@ test('inventory timing pairs trusted keys with their own presentation, including
 test('food actions wait for the actual key or click and count a slow release in the same interaction', async () => {
   let clock = 0, listener, send, polls = [], stopped = false
   const entries = [], names = [], now = () => clock
+  let press, since, target
+  const view = {}, street = {}, sleeve = {parent: {parent: view}}
+  function draw(camera, scene, geometry, material) {
+    if (material) this.info.render.calls++
+  }
+  const renderer = {info: {render: {calls: 0}}, getRenderTarget: () => target, renderBufferDirect: draw}
   const gl = {
     CONDITION_SATISFIED: 1, getExtension: () => null, isContextLost: () => false, flush() {},
     fenceSync: () => ({}), clientWaitSync: () => gl.CONDITION_SATISFIED, deleteSync() {},
@@ -307,6 +313,8 @@ test('food actions wait for the actual key or click and count a slow release in 
     addEventListener(type, fn) { names.push(type); listener = fn },
     set inputCue(n) {
       send = () => {
+        press = n
+        since = clock
         const key = 'e1**12**2'[n - 1], type = key === '*' ? 'pointerdown' : 'keydown'
         const startTime = clock - 6, interactionId = n === 2 ? 0 : n
         listener({type, isTrusted: true, timeStamp: startTime, key, button: 0})
@@ -324,6 +332,17 @@ test('food actions wait for the actual key or click and count a slow release in 
     trace.begin(clock)
     trace.updated()
     trace.submit({}, {mode: 'walk', x: 1, z: 2, yaw: 0, pitch: 0})
+    const restore = trace.trace(renderer)
+    // A reflection, a street object and a skipped sleeve do not count.
+    target = {}
+    renderer.renderBufferDirect(view, null, {}, {}, sleeve)
+    target = null
+    renderer.renderBufferDirect(view, null, {}, {}, street)
+    renderer.renderBufferDirect(view, null, {}, null, sleeve)
+    if (press !== 2 || clock - since >= 40)
+      renderer.renderBufferDirect(view, null, {}, {}, sleeve)
+    restore?.()
+    assert.equal(renderer.renderBufferDirect, draw)
     trace.submitted({calls: 1, triangles: 1}, {width: 10, height: 10})
     trace.end()
     // A previous picture can finish during the round trip to the browser.
@@ -344,6 +363,14 @@ test('food actions wait for the actual key or click and count a slow release in 
   assert.equal(open.browserEvent.responseMs, 46)
   assert.equal(open.browserEvent.longestMs, 1200)
   assert.equal(results['hold-stakan'].browserEvent.longestMs, 24)
+  const cup = results['hold-stakan']
+  assert.equal(cup.frames[1].pose.hand, undefined)
+  assert.equal(cup.frames[2].pose.hand, true)
+  assert.equal(cup.browserEvent.handSubmitMs, 46)
+  assert.equal(cup.browserEvent.handDrawMs, 66)
+  const bar = results['hold-lakomka'].browserEvent
+  assert.equal(bar.handDrawMs, bar.responseMs)
+  assert.equal(open.browserEvent.handDrawMs, undefined)
   assert.equal(results['stow-stakan'].browserEvent.longestMs, undefined)
   assert.equal(stopped, true)
 })

@@ -84,6 +84,8 @@ To time the poster and both ice creams from real browser keypresses and clicks, 
 
 This option uses the same actions and fresh inventory in each mode. Playwright sends the input to the headless browser. The test keeps sampling frames while the message travels. A background draw sent before the press reaches the game cannot count as the response. `redrawMs` starts at the request to Playwright. `pressDrawMs` starts at the browser event timestamp and ends when that same new picture finishes on the card. Neither measures the duration of the whole animation.
 
+On the two number keys that take out ice cream, `handDrawMs` times the first completed picture with a draw attached to the player's camera. The first picture after the keypress can still show an empty street while the hand rises from below the screen. The check excludes reflections, shadows and skipped draws. It measures submission and completion of hand geometry. It cannot tell how many pixels of the hand were visible on the monitor.
+
 When Chrome supplies an Event Timing entry, `pressEventMs` gives the longest event in that interaction, including a slow click after a short pointer press. Chrome rounds durations to multiples of 8 ms and may omit short events. `browserEvent` in each run includes the request delay, the graphics timings and, when available, the queue and handler times. The gap limit checks each reported duration. Use the same input option for the baseline and candidate.
 
 To repeat the Settings walk and the poster test on a snowy winter night, run

@@ -209,7 +209,15 @@ class TestHitches(unittest.TestCase):
                 row.update(gaps=[20] * 10, submitMs=35, redrawMs=90, frames=[
                     dict(calls=1), dict(calls=1, pose={'afterPress': True})] + [dict(calls=0)] * 8,
                     browserEvent=dict(type=kind, leadMs=14, submitMs=21, responseMs=76))
+                if action.startswith('hold-'):
+                    row['frames'][2] = dict(calls=2, pose={'afterPress': True, 'hand': True})
+                    row['browserEvent'].update(handSubmitMs=36, handDrawMs=85)
             profile.validate(name, data, browser_input=True)
+            for invalid in (dict(handSubmitMs=22), dict(handDrawMs=34), dict(handDrawMs=float('inf'))):
+                with patch.dict(rows['hold-stakan']['browserEvent'], invalid), self.assertRaises(ValueError):
+                    profile.validate(name, data, browser_input=True)
+            with patch.dict(rows['hold-lakomka']['frames'][2]['pose'], {'afterPress': False}), self.assertRaises(ValueError):
+                profile.validate(name, data, browser_input=True)
             for invalid in (dict(type='keydown'), dict(responseMs=65), dict(longestMs=-1), dict(leadMs=40)):
                 with patch.dict(rows['open-lakomka']['browserEvent'], invalid), self.assertRaises(ValueError):
                     profile.validate(name, data, browser_input=True)
@@ -452,9 +460,20 @@ class TestHitches(unittest.TestCase):
                       diagnostics=True, browser_input=True)
         self.assertEqual([c.args[0] for c in page.keyboard.press.call_args_list], list('e1122'))
         self.assertEqual((page.mouse.down.call_count, page.mouse.up.call_count), (4, 4))
-        for key in ('pressDrawMs', 'pressEventMs'):
+        for key in ('pressDrawMs', 'pressEventMs', 'handDrawMs'):
             report = {'samples': {'open': {'runs': [{'metrics': {key: 1000}}]}}}
             self.assertEqual(profile.gap_failures(report, 1000), [{'sample': 'open', 'run': 1, key: 1000}])
+
+    def test_an_empty_picture_does_not_hide_a_late_hand_when_comparing_runs(self):
+        phase = 'desktop/actions/hold-stakan'
+        timings = dict(profile.metrics([16, 17]), pressDrawMs=105)
+        baseline = {'schema': 1, 'samples': {phase: {'settings': {}, 'median': timings}}}
+        report = {'schema': 1, 'samples': {phase: {'settings': {}, 'median': dict(timings, handDrawMs=730)}}}
+        self.assertNotIn(phase + '/handDrawMs', profile.compare(report, baseline, None, 20))
+        timings['handDrawMs'] = 330
+        checks = profile.compare(report, baseline, None, 20)
+        self.assertTrue(checks[phase + '/handDrawMs']['regression'])
+        self.assertFalse(checks[phase + '/pressDrawMs']['regression'])
 
     def test_capturing_the_mouse_avoids_the_poster_button_on_short_screens(self):
         browser = MagicMock()

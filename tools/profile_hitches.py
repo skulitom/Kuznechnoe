@@ -361,6 +361,11 @@ def check_press(name, row):
     check_redraw(row, first, press['submitMs'], press['responseMs'], name, lead)
     require(-1 <= lead and abs(lead + press['submitMs'] - row['submitMs']) < .001
             and abs(lead + press['responseMs'] - row['redrawMs']) < .001, f'Invalid {name} input timing')
+    if name.startswith('hold-'):
+        hand = next((i for i, f in enumerate(row['frames']) if f['calls'] and f.get('pose', {}).get('afterPress')
+                     and f['pose'].get('hand')), None)
+        check_redraw(row, hand, press.get('handSubmitMs', -1), press.get('handDrawMs', -1), name + ' hand', lead)
+        require(press['handSubmitMs'] >= press['submitMs'], f'Early hand draw for {name}')
     if 'longestMs' in press:
         duration = press['longestMs']
         require(math.isfinite(duration) and duration >= 0, f'Invalid {name} event duration')
@@ -695,7 +700,7 @@ def compare(report, baseline, fields, tolerance):
         defaults = ['p95', 'p99', 'max']
         if 'redrawMs' in sample['median']:
             defaults.append('redrawMs')
-        for field in ('firstStepMs', 'keyEventMs', 'pressDrawMs', 'pressEventMs', 'maxDrawMs', 'maxGpuMs'):
+        for field in ('firstStepMs', 'keyEventMs', 'pressDrawMs', 'pressEventMs', 'handDrawMs', 'maxDrawMs', 'maxGpuMs'):
             if field in sample['median'] and field in previous['median']:
                 defaults.append(field)
         for field in fields or defaults:
@@ -708,7 +713,7 @@ def compare(report, baseline, fields, tolerance):
     return checks
 
 
-gap_metrics = ('max', 'redrawMs', 'firstStepMs', 'keyEventMs', 'pressDrawMs', 'pressEventMs',
+gap_metrics = ('max', 'redrawMs', 'firstStepMs', 'keyEventMs', 'pressDrawMs', 'pressEventMs', 'handDrawMs',
                'maxDrawMs', 'maxGpuMs', 'maxRecordedMs')
 
 
@@ -782,6 +787,9 @@ def measure(browser, base, args, freeze_reports=None, conditions=None, browser_i
                         press = row['browserEvent']
                         timings['pressDrawMs'] = press['responseMs']
                         print(f"  Input to completed draw {press['responseMs']:.1f} ms", file=sys.stderr)
+                        if 'handDrawMs' in press:
+                            timings['handDrawMs'] = press['handDrawMs']
+                            print(f"  Input to first hand draw {press['handDrawMs']:.1f} ms", file=sys.stderr)
                         if 'longestMs' in press:
                             timings['pressEventMs'] = press['longestMs']
                             print(f"  Longest browser event {press['longestMs']:.1f} ms", file=sys.stderr)

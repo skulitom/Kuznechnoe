@@ -133,6 +133,9 @@ async ({scenario, entrance, finger, courtyard, upstairs, arrivals, browserInput}
             }
             const leadMs = at - window.walkReady - row.inputAfterReadyMs
             row.browserEvent = {type, leadMs, submitMs: row.submitMs - leadMs, responseMs: row.redrawMs - leadMs}
+            if (row.handDrawMs != null) Object.assign(row.browserEvent, {
+              handSubmitMs: row.handSubmitMs - leadMs, handDrawMs: row.handDrawMs - leadMs,
+            })
             if (e) {
               const related = e.interactionId ? entries.filter(v => v.interactionId === e.interactionId) : [e]
               Object.assign(row.browserEvent, {waitMs: e.processingStart - e.startTime,
@@ -161,23 +164,47 @@ async ({scenario, entrance, finger, courtyard, upstairs, arrivals, browserInput}
     const walking = returning && name === 'first' ||
       roadTurn && name === 'first-poster' || scenario === 'stairs' && name === 'first-up'
     let started, submitMs, redrawMs, pending
-    let stepSubmitMs, stepDone
+    const lifting = snacks && browserInput && name.startsWith('hold-')
+    let nextSubmitMs, nextDone, hand
+    // The first picture can still be empty as the snack comes up from
+    // below the screen. Look for a real draw attached to the player's
+    // camera. Ignore the mirror, shadows and materials skipped by the game.
+    function traceLift(renderer, mirror) {
+      const restore = profile.trace(renderer, mirror)
+      if (nextDone) return restore
+      hand = false
+      const draw = renderer.renderBufferDirect
+      renderer.renderBufferDirect = function (camera, scene, geometry, material, object, group) {
+        const before = renderer.info.render.calls
+        draw.call(this, camera, scene, geometry, material, object, group)
+        if (hand || renderer.info.render.calls === before || renderer.getRenderTarget()) return
+        for (let p = object.parent; p; p = p.parent) if (p === camera) {
+          hand = true
+          break
+        }
+      }
+      return () => {
+        renderer.renderBufferDirect = draw
+        restore?.()
+      }
+    }
     function submitted(info, canvas) {
       const pose = profile?.submitted(info, canvas)
       // Settings and the first turn towards the flat can redraw at rest.
       // Poses are rounded to centimetres. Allow for rounding at rest.
       const first = submitMs == null
-      const step = walking && stepSubmitMs == null && pose &&
-        Math.hypot(pose.x - start.x, pose.z - start.z) > .02
-      if (!info.calls || !first && !step || !ready(pose)) return
+      const step = walking && pose && Math.hypot(pose.x - start.x, pose.z - start.z) > .02
+      const follow = nextSubmitMs == null && (step || hand)
+      if (!info.calls || !first && !follow || !ready(pose)) return
       const sent = performance.now() - started, done = fence()
       if (first) {
         submitMs = sent
         pending = done?.then(ms => { redrawMs = ms })
       }
-      if (step) {
-        stepSubmitMs = sent
-        stepDone = done
+      if (follow) {
+        if (hand) pose.hand = true
+        nextSubmitMs = sent
+        nextDone = done
       }
     }
     function fence() {
@@ -205,6 +232,7 @@ async ({scenario, entrance, finger, courtyard, upstairs, arrivals, browserInput}
     return {
       start(time) {
         window.walkProfiler = { begin() {}, updated() {}, submit() {}, end() {}, ...profile, submitted }
+        if (lifting) window.walkProfiler.trace = traceLift
         started = time ?? performance.now()
       },
       complete,
@@ -217,10 +245,11 @@ async ({scenario, entrance, finger, courtyard, upstairs, arrivals, browserInput}
           await pending
           if (!complete()) throw Error('Missing ' + name + ' redraw')
           Object.assign(results[name], {submitMs, redrawMs})
-          if (stepSubmitMs != null) {
-            const firstStepMs = await stepDone
-            if (!Number.isFinite(firstStepMs)) throw Error('Failed to measure first step in ' + name)
-            Object.assign(results[name], {stepSubmitMs, firstStepMs})
+          if (nextSubmitMs != null || lifting) {
+            const ms = await nextDone
+            if (!Number.isFinite(ms)) throw Error('Failed to measure ' + (lifting ? 'hand' : 'first step') + ' in ' + name)
+            Object.assign(results[name], lifting ?
+              {handSubmitMs: nextSubmitMs, handDrawMs: ms} : {stepSubmitMs: nextSubmitMs, firstStepMs: ms})
           }
         })
       },
