@@ -74,6 +74,27 @@ test('the boards in a shop stop the pointer but a purchased box leaves no invisi
   assert.equal(aim(1, 1.77, 0)?.ware.id, undefined)
 })
 
+test('an exposed packet can face away, but only the front gets help on near misses', () => {
+  const room = new T.Group()
+  room.position.x = 730
+  const kit = { ...batch(room), shop: stall(room, 3) }
+  for (const x of [0, 1]) offered(kit, 'alenka', [x, .9, 1], [.12, .2, .04],
+    () => kit.box(x, 1, 1, .12, .2, .04, 0xffffff), { angle: Math.PI })
+  kit.shop.offer('stakan', 2, .9, 1, [.12, .2, .04], { angle: Math.PI, refill: 1.5 })
+  kit.box(1, 1, .85, .45, .6, .01, 0xffffff)
+  kit.finish()
+  room.updateMatrixWorld()
+  const fromBack = x => aimedWare({ x: 730 + x, y: 1, z: 0 }, 0, 0)?.ware
+  const fromFront = x => aimedWare({ x: 730 + x, y: 1, z: -2 }, Math.PI, 0)?.ware
+  assert.equal(fromBack(0), kit.shop.goods[0])
+  assert.equal(fromBack(.073), undefined)
+  assert.equal(fromFront(.073), kit.shop.goods[0])
+  assert.equal(fromBack(1), undefined)
+  assert.equal(fromFront(1), kit.shop.goods[1])
+  assert.equal(fromBack(2), undefined)
+  assert.equal(fromFront(2), kit.shop.goods[2])
+})
+
 test('a near miss cannot bring a whole packet through the thin back of a shelf', () => {
   const room = new T.Group()
   room.position.x = 610

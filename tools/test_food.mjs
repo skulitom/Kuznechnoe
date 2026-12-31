@@ -137,6 +137,17 @@ for (const [name, counter, count] of [['grocer', bonnet, 5], ['volcano', volcano
   })
 }
 
+test('the grocer sells the visible soda even when its label faces the other way', () => {
+  const [shop] = shops.grocer.stalls
+  assert.equal(aimAt(shop, [11.00843, 1.1, -2.42435], [11.1978, .48576, -.90824])?.id, 'kremsoda')
+  assert.equal(aimAt(shop, [10.29034, 1.77, -2.40965], [11.28341, .49387, -.90251])?.id, 'sayany')
+})
+
+test('a shopper can take the bubble bottle visible from the other side of the Umka display', () => {
+  const [shop] = shops.umka.stalls
+  assert.equal(aimAt(shop, [5.21798, 1.77, -5.85427], [5.89116, 1.01601, -4.94692])?.id, 'puzyri')
+})
+
 test('aiming through gaps in the upper Solnyshko toys selects the truck color or rings in sight', () => {
   const shop = shops.sun.stalls.find(s => s.goods.some(g => g.id === 'truck-purple'))
   const buy = (from, to) => aimAt(shop, from, to)?.id

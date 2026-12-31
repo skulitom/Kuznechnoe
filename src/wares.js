@@ -184,8 +184,10 @@ export function aimedWare(from, yaw, pitch, slack = .035) {
         if (g.gone) continue
         const x = eye.x - g.x, y = eye.y - g.y, z = eye.z - g.z
         if (x * x + y * y + z * z > (g.reach + .25) ** 2) continue
-        // Only from the side it faces.
-        if (!g.open && x * g.sin + z * g.cos < 0) continue
+        // A bottle can face away in an open crate. Allow direct hits
+        // on its back, but keep signs and near misses on the front.
+        const facing = g.open || x * g.sin + z * g.cos >= 0
+        if (!facing && !g.take) continue
         // Once the pointer is on a pack, only a nearer direct hit matters.
         // Skip the triangles of a covered row. From inside the bounds the
         // ray gives the exit point, which can be past a closer piece.
@@ -214,7 +216,7 @@ export function aimedWare(from, yaw, pitch, slack = .035) {
         if (!gap && near < end) {
           end = near
           hit = g
-        } else if (gap && gap < least && g.id) {
+        } else if (facing && gap && gap < least && g.id) {
           least = gap
           close = g
           closeAt = near
