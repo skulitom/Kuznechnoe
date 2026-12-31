@@ -35,7 +35,8 @@ function pair(tall = 2.1, { high = {}, low = {}, buildings = [], terrain } = {})
     Object.assign(s, { pitch: .6, ...at })
     const me = { slot, s, player, sounds: [] }
     me.pose = () => readPosition(JSON.stringify(position(s, player)))
-    me.help = helpUp({ s, player, friends: () => me.others.map(o => ({ ...o.pose(), slot: o.slot })), sign: (what, to) => wire.push([what, to, slot]), sound: kind => me.sounds.push(kind) })
+    me.help = helpUp({ s, player, slot: () => slot, friends: () => me.others.map(o => ({ ...o.pose(), slot: o.slot, visit: o })),
+      sign: (what, to) => wire.push([what, to, slot]), sound: kind => me.sounds.push(kind) })
     me.pals = palPlay({ s, player, bag: { eatFood() {} }, friends: () => me.others.map(o => ({ ...o.pose(), slot: o.slot })), slot: () => slot, tosses: () => ({ inHand: () => null }), sign() {} })
     return me
   }
@@ -51,12 +52,15 @@ function pair(tall = 2.1, { high = {}, low = {}, buildings = [], terrain } = {})
         me.pals.step(1 / 60)
         if (me.s.use && (me.s.use.left -= 1 / 60) <= 0) me.s.use = null
       }
-      for (const [what, to, from] of wire.splice(0)) for (const me of [top, foot]) if (me.slot === to && what === 'hand') me.help.met({ ...me.others.find(o => o.slot === from).pose(), slot: from })
+      for (const [what, to, from] of wire.splice(0)) for (const me of [top, foot]) if (me.slot === to && what === 'hand') {
+        const friend = me.others.find(o => o.slot === from)
+        me.help.met({ ...friend.pose(), slot: from, visit: friend })
+      }
     }
     return t
   }
   const height = me => me.player.surface(me.s.x, me.s.z) + me.s.jump
-  return { top, foot, run, height, rock }
+  return { top, foot, run, height, rock, page }
 }
 
 test('a hand is in reach of a friend who is a step too high, and nowhere else', () => {
@@ -219,6 +223,49 @@ test('a hand goes back when nobody comes, when the friend leaves, and when they 
   p.top.help.step(1 / 60, 0, true)
   p.top.pals.step(1 / 60)
   assert.equal(p.top.s.offer, 'five')
+})
+
+test('only the named friend can take the hand, even when somebody else steps into the middle', () => {
+  const { top, foot, page, run } = pair(1.8)
+  const other = page(2, { x: -.5, z: .42, yaw: 0 })
+  top.others.push(other)
+  foot.others.push(other)
+  other.others = [top, foot]
+  run(.2)
+  assert.equal(top.help.target().friend.slot, foot.slot)
+  assert.equal(top.help.use(), 'give')
+  run(.3)
+  assert.equal(other.help.target(), undefined)
+  assert.equal(other.help.use(), undefined)
+  assert.equal(readPosition(passOn(JSON.stringify(position(top.s, top.player)))).upTo, foot.slot)
+  other.s.x = 0
+  run(.1)
+  assert.equal(top.s.help.to.x, foot.pose().x)
+  top.help.met({ ...other.pose(), slot: other.slot, visit: other })
+  run(.1)
+  assert.equal(top.s.help.held, false)
+  assert.equal(foot.help.use(), 'take')
+  run(.1)
+  assert.equal(top.s.help.held, true)
+})
+
+test('an outstretched hand goes back when a replacement arrives in the same slot', () => {
+  for (const lifting of [false, true]) {
+    const { top, foot, page, run } = pair()
+    run(.2)
+    assert.equal(top.help.use(), 'give')
+    run(.3)
+    if (lifting) top.help.met({ ...foot.pose(), slot: foot.slot, visit: foot })
+    const next = page(foot.slot, { x: foot.s.x, z: foot.s.z, yaw: 0 })
+    top.others = [next]
+    next.others = [top]
+    run(.1)
+    assert.equal(top.s.offer, null)
+    assert.equal(top.pose().upTo, undefined)
+    assert.equal(next.help.target(), undefined)
+    assert.equal(top.help.use(), 'give')
+    assert.equal(next.help.target()?.act, 'take')
+  }
 })
 
 test('friends are told of it, and older pages see somebody who kneels and reaches down', () => {

@@ -6485,7 +6485,7 @@ async function start(resumeView, intent, lobby) {
       s.burs = Math.min(handful.burs, s.burs + 1)
       take('burs', { burs: 1 })
     } })
-  helping = helpUp({ s, player, friends: () => friends.awake, sign: friends.sign, sound: ambience.forage, moved() {
+  helping = helpUp({ s, player, friends: () => friends.awake, slot: () => friends.slot, sign: friends.sign, sound: ambience.forage, moved() {
     dirty = true
     friends.moved()
   } })

@@ -13,9 +13,10 @@ export function inReach(low, high, slack = 0) {
   const up = high.y - low.y, far = hypot(high.x - low.x, high.z - low.z)
   return up > shallow - slack && up < deep + slack && far < min(aside, 1.1 * up + .35) + slack
 }
-export function helpUp({ s, player, friends, sign, sound = () => {}, moved = () => {} }) {
+export function helpUp({ s, player, friends, slot = () => 0, sign, sound = () => {}, moved = () => {} }) {
   let left = 0, from = null, pushed = 0, lift = 0, held = 0
-  s.help = null
+  s.help = s.handTo = null
+  const chosen = p => p.slot === s.handTo && p.visit === from?.visit
   const here = () => ({ x: s.x, y: s.climb ? s.climb.y : player.surface(s.x, s.z) + s.jump, z: s.z })
   const awake = () => s.mode === 'walk' && !s.seat && !s.swimming && !s.onShoulders && !s.hang && !s.hold && !s.binoculars
   const steady = () => awake() && !s.jump && !player.climbing && !(s.fling < Infinity)
@@ -27,6 +28,8 @@ export function helpUp({ s, player, friends, sign, sound = () => {}, moved = () 
     const me = here()
     let best, least = wide
     for (const p of friends()) {
+      // Follow the named friend, even if another steps closer.
+      if (s.offer === 'hand' && !chosen(p)) continue
       if (!willing(p) || !inReach(p, me, slack) || turned(p) >= least) continue
       if (!slack && !player.roomBeside(p, me)) continue
       least = turned(p)
@@ -37,7 +40,8 @@ export function helpUp({ s, player, friends, sign, sound = () => {}, moved = () 
   function above() {
     if (!awake() || player.climbing && !s.climb) return
     const me = here()
-    return friends().find(p => p.up === 'hand' && inReach(me, p, .2) && (s.climb || turned(p) < 1.3) && player.roomBeside(me, p))
+    return friends().find(p => p.up === 'hand' && (p.upTo == null || p.upTo === slot()) &&
+      inReach(me, p, .2) && (s.climb || turned(p) < 1.3) && player.roomBeside(me, p))
   }
   function target() {
     // Both hands stay on a rope that somebody holds.
@@ -53,8 +57,9 @@ export function helpUp({ s, player, friends, sign, sound = () => {}, moved = () 
     if (to.act === 'rest') cancel()
     else if (to.act === 'give') {
       s.offer = 'hand'
+      s.handTo = to.friend.slot
       left = handTime
-      from = { x: s.x, z: s.z }
+      from = { x: s.x, z: s.z, visit: to.friend.visit }
     } else {
       if (!player.takeHand(to.friend)) return
       cancel()
@@ -66,12 +71,13 @@ export function helpUp({ s, player, friends, sign, sound = () => {}, moved = () 
   }
   // Their hand is in yours.
   function met(friend) {
-    if (s.offer !== 'hand') return
+    if (s.offer !== 'hand' || held || !chosen(friend)) return
     held = left = max(letting, .4 + .3 * max(0, here().y - friend.y))
     sound('clap', friend)
   }
   function cancel() {
     if (s.offer === 'hand') s.offer = null
+    s.handTo = from = null
     held = 0
   }
   // `ahead` is how hard they push on: whoever climbs on towards a hand takes it without a key.
@@ -87,7 +93,9 @@ export function helpUp({ s, player, friends, sign, sound = () => {}, moved = () 
       left -= dt
       held = max(0, held - dt)
       const low = below(held ? 2 : .35, held ? 4 : 1.5)
-      if (left <= 0 || walks || !steady() || !low && !held || hypot(s.x - from.x, s.z - from.z) > .5) cancel()
+      // Finish the pull as the friend comes over the edge, unless they left.
+      const gone = !low && (!held || !friends().some(chosen))
+      if (left <= 0 || walks || !steady() || gone || hypot(s.x - from.x, s.z - from.z) > .5) cancel()
       else if (low) {
         const at = clasp(low, here())
         s.use = { ...at, left: .3 }

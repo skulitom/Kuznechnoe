@@ -27,11 +27,11 @@ test('the hiding round follows a stationary walker on the map and through the ho
 })
 
 test('lowering a hand on the map clears both the gesture and its recipient without moving the walker', () => {
-  for (const offer of ['five', 'clink', 'hand']) {
-    const s = walker({ x: 12, offer, offerTo: 0 }), step = position(s, player)
+  for (const [offer, key] of [['five', 'offerTo'], ['clink', 'offerTo'], ['hand', 'handTo'], ['belay', 'belayTo']]) {
+    const s = walker({ x: 12, offer, [key]: 0 }), step = position(s, player)
     assert.equal(step.up, offer)
-    if (offer !== 'hand') assert.equal(step.upTo, 0)
-    Object.assign(s, { mode: 'map', x: 430, offer: null, offerTo: null })
+    assert.equal(step.upTo, 0)
+    Object.assign(s, { mode: 'map', x: 430, offer: null, [key]: null })
     dressPosition(step, s)
     assert.equal(step.x, 12)
     assert.equal(step.up, undefined)

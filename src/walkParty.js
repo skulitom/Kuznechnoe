@@ -77,6 +77,7 @@ const radioMark = s => story() && s.pack && s.receiver ? s.neural ? 'linked' : '
 // drink, its remaining duration or the rest of the player's condition.
 const warmMark = s => story() && s.thermal?.drink === 'cold' && s.thermal.left > 0 ? 1 : undefined
 function offerTarget(s) {
+  if (s.offer === 'hand') return s.handTo ?? undefined
   if (s.offer === 'belay') return s.belayTo ?? undefined
   if (greetings.includes(s.offer)) return s.offerTo ?? undefined
 }
@@ -378,7 +379,7 @@ export function readPosition(raw, short, relayed = false) {
   if (validDial(p.dial)) pose.dial = p.dial
   if (ups.includes(p.up)) {
     // A malformed address must not turn into an open invitation.
-    if ((greetings.includes(p.up) || p.up === 'belay') && p.upTo !== undefined) {
+    if ((greetings.includes(p.up) || p.up === 'belay' || p.up === 'hand') && p.upTo !== undefined) {
       if (Number.isInteger(p.upTo) && p.upTo >= 0 && p.upTo < partySize) {
         pose.up = p.up
         pose.upTo = p.upTo
