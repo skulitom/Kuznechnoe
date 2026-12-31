@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { closedGame, crew, play, storyKey } from '../src/gameMode.js'
-import { copyStory, deleteStory, menuSaves } from '../src/menuSaves.js'
+import { copyStory, deleteStory, menuSaves, watchStoryRemoval } from '../src/menuSaves.js'
 import { keepCheckpoint, keepForLater, keepPlace, lastPlace } from '../src/resume.js'
 import { storyClock } from '../src/storyClock.js'
 import { pocket } from '../src/pocket.js'
@@ -204,6 +204,79 @@ test('deleting one story removes its progress and tab copies without touching ot
     assert.equal(menuSaves(b).some(row => row.id === id), false)
     assert.equal(deleteStory(id, b), false)
   }
+})
+
+test('a story deleted in another window cannot return from a tab bag when the menu loads', () => {
+  for (const id of ['', solo, host]) {
+    play('tuesday', id)
+    const b = browser(), tab = b.sessionStorage, key = prefix(id) + 'watch.v1'
+    const other = { ...b, sessionStorage: storage() }
+    const events = {}
+    b.addEventListener = (name, fn) => { events[name] = fn }
+    let left = 0
+    watchStoryRemoval({ watch: storyClock(b) }, () => { left++ }, b)
+    const open = () => pocket(undefined, () => b.localStorage, tab)
+    open().petCat('Busya')
+    tab.setItem(prefix(id) + 'computer.v1', 'work')
+    tab.setItem(key, 'pending')
+    tab.setItem(start, 'solo.' + solo)
+    const kept = new Map(tab.rows)
+    for (const name of ['watch.v1', 'pocket.v1', 'town', 'place', 'group']) kept.delete(prefix(id) + name)
+    if (id === solo) kept.delete(start)
+    events.storage({ key, newValue: null }) // A deletion that rolled back.
+    assert.ok(tab.getItem(key))
+    assert.equal(left, 0)
+    assert.ok(deleteStory(id, other))
+    events.storage({ key, newValue: null })
+    assert.equal(left, 1)
+    assert.deepEqual(tab.rows, kept)
+    const fresh = open()
+    assert.ok(!fresh.seen.has('Busya'))
+    fresh.keepForage()
+    assert.equal(b.localStorage.getItem(prefix(id) + 'pocket.v1'), null)
+  }
+})
+
+test('deleting an older bag without a watch also retires the standalone backup', () => {
+  play('tuesday')
+  const b = browser(), events = {}, key = storyKey + 'pocket.v1'
+  b.localStorage.removeItem(storyKey + 'watch.v1')
+  b.addEventListener = (name, fn) => { events[name] = fn }
+  let left = 0
+  watchStoryRemoval({ watch: storyClock(b) }, () => { left++ }, b)
+  events.storage({ key, newValue: null })
+  assert.equal(left, 0)
+  assert.ok(b.sessionStorage.getItem(key))
+  assert.ok(deleteStory('', { ...b, sessionStorage: storage() }))
+  events.storage({ key, newValue: null })
+  assert.equal(left, 1)
+  assert.equal(b.sessionStorage.getItem(key), null)
+})
+
+test('a deleted background save loses only its tab copies and a new walk survives Back', () => {
+  play('tuesday', solo)
+  const b = browser(), events = {}, tab = b.sessionStorage
+  b.addEventListener = (name, fn) => { events[name] = fn }
+  const s = { watch: storyClock(b) }
+  let left = 0
+  watchStoryRemoval(s, () => { left++ }, b)
+  const removed = key => events.storage({ key, newValue: null })
+  for (const key of [null, 'kuznechnoe.watch.v1', storyKey + 'crew.unknown.watch.v1']) removed(key)
+  const other = { ...b, sessionStorage: storage() }
+  assert.ok(deleteStory(host, other))
+  removed(prefix(host) + 'watch.v1')
+  assert.equal(tab.getItem(prefix(host) + 'place'), null)
+  assert.equal(tab.getItem(prefix(solo) + 'place'), checkpoint)
+  assert.ok(deleteStory(solo, other))
+  const before = s.watch
+  s.watch = storyClock(b)
+  events.pageshow({ persisted: true })
+  assert.equal(left, 0)
+  assert.equal(tab.getItem(prefix(solo) + 'place'), checkpoint)
+  s.watch = before
+  events.pageshow({ persisted: true })
+  assert.equal(left, 1)
+  assert.equal(tab.getItem(prefix(solo) + 'place'), null)
 })
 
 test('only deleting the story being offered removes its closed-tab resume', () => {

@@ -113,6 +113,7 @@ export function storyClock(browser = window, equipped = () => 0, others = () => 
     row, receive, restore, save, matchesSave,
     get day() { return day },
     get saved() { return saved },
+    get hadSave() { return last != null },
     get period() { return phase(elapsed) },
     get tier() { return tier() },
     get duration() { return duration() },

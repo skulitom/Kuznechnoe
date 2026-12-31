@@ -4,7 +4,7 @@ import './style.css'
 import './mainMenu.css'
 import './partyInvite.css'
 import { mainMenu, showTitle } from './mainMenu.js'
-import { rememberPlayed } from './menuSaves.js'
+import { rememberPlayed, watchStoryRemoval } from './menuSaves.js'
 import './quickShapes.js'
 import { badges, sealed } from './badges.js'
 import { album, heldItem, pocket, slotKey, slotKeys } from './pocket.js'
@@ -271,7 +271,7 @@ import { chalkReply } from './chalkReply.js'
 import { boardBench } from './benchTicket.js'
 import { benchFare, clues, knowsRoute, knowsWorkshop, mountQuest, overnight, quarryStage, questBits, questMask } from './questTracker.js'
 import './questTracker.css'
-import { crew, discarded, discardStory, enterGame, game, games, ownKey, story } from './gameMode.js'
+import { crew, discarded, discardStory, enterGame, game, games, story } from './gameMode.js'
 import { bedside, occupiedBedding, studyWake } from './flatSeats.js'
 import { markAt } from './rockShip.js'
 import { tapeSpots } from './tapeSpots.js'
@@ -6575,19 +6575,6 @@ async function start(resumeView, intent, lobby) {
   }
   window.addEventListener('pagehide', e => remember(!e.persisted))
   document.addEventListener('visibilitychange', () => document.hidden && remember())
-  if (story()) {
-    // The same story can also be open in a second tab or the back cache.
-    const key = ownKey('watch.v1')
-    const missing = () => {
-      try { return localStorage.getItem(key) === null } catch { return false }
-    }
-    window.addEventListener('storage', e => {
-      if (e.key === key && e.newValue === null && missing()) discardStory()
-    })
-    window.addEventListener('pageshow', e => {
-      if (e.persisted && s.watch?.saved && missing()) discardStory()
-    })
-  }
   window.onresize = () => {
     picture.clear()
     world?.resize()
@@ -7128,6 +7115,7 @@ function failed(e, lobby) {
   )
   $('#loading button').onclick = () => location.reload()
 }
+watchStoryRemoval(s, discardStory)
 if (showTitle(window)) {
   const menu = mainMenu({ app: el('app'), icon, language: pageLanguage, settings: settingsPage, multiplayer: !local.length, begin, discard: discardStory })
   earlyBack = followBack(() => menu.depth - 1 + Number(modal.open), () => modal.open ? modal.close() : menu.back())

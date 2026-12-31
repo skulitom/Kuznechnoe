@@ -12,6 +12,7 @@ const prefixFor = id => id ? original + 'crew.' + id + '.' : original
 const progress = ['pocket.v1', 'town.v1', 'walked.v1', 'sketch.v1', 'watch.v1', 'checkpoint.v1',
   'discoveries.v1', 'discoveries.v2', 'crewDay.v1', stamp, 'season', 'weather', 'timeOfDay', 'event']
 const records = [...progress, 'place', 'group', 'town']
+const startingCrew = (tab, id) => id && ['solo.' + id, 'host.' + id].includes(tab?.getItem(crewStartKey))
 export const saveClock = row => storyDate() + ' · ' + row.time
 const positive = n => Number.isSafeInteger(n) && n > 0
 const savedTime = n => positive(n) && n < 8640000000000000 ? n : 0
@@ -109,7 +110,7 @@ export function deleteStory(id, browser = window) {
     const saved = closedGame(browser)
     if (saved?.game === 'tuesday' && saved.crew === id) remove(store, resumeKey)
     if (id) {
-      if (['solo.' + id, 'host.' + id].includes(tab?.getItem(crewStartKey))) remove(tab, crewStartKey)
+      if (startingCrew(tab, id)) remove(tab, crewStartKey)
       store.setItem(crewIndex, JSON.stringify(rows.filter(row => row?.id !== id)))
     }
     return true
@@ -119,6 +120,37 @@ export function deleteStory(id, browser = window) {
     }
     return false
   }
+}
+
+// Deletion only clears the deleting window's sessionStorage. Another
+// tab can still have a bag to retry, or a place to resume on refresh.
+export function watchStoryRemoval(s, leave, browser = window) {
+  const current = story() ? ownKey('watch.v1') : null
+  function check(key) {
+    if (!key?.startsWith(storyKey)) return
+    const slot = /^(?:crew\.([0-9a-f]{12})\.)?(?:watch|pocket)\.v1$/.exec(key.slice(storyKey.length))
+    if (!slot) return
+    const id = slot[1], prefix = prefixFor(id)
+    const watch = prefix + 'watch.v1'
+    // An older story may have only a bag. Check for a restored record
+    // before acting on the notification from a rolled-back deletion.
+    try {
+      const store = browser.localStorage
+      if (store.getItem(watch) != null || key !== watch && store.getItem(key) != null) return
+    } catch { return }
+    try {
+      const tab = browser.sessionStorage
+      for (const name of records) tab?.removeItem(prefix + name)
+      if (startingCrew(tab, id)) tab.removeItem(crewStartKey)
+    } catch { /* A blocked tab store must not keep the deleted story running. */ }
+    if (watch === current) leave()
+  }
+  browser.addEventListener('storage', e => {
+    if (e.newValue === null) check(e.key)
+  })
+  browser.addEventListener('pageshow', e => {
+    if (e.persisted && s.watch?.hadSave) check(current)
+  })
 }
 
 export function rememberPlayed(browser = window) {
