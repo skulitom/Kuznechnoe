@@ -3921,8 +3921,29 @@ function writeNotebook({ remote = false, fresh = false } = {}) {
   // A receipt or rubbing sits on top. Lift it to see a friend's new line.
   if (remote && !page) return
   // Whoever is reading further up stays there while a friend writes.
-  const place = remote && page.scrollTop + page.clientHeight < page.scrollHeight - 8 ? page.scrollTop : null, reading = !!page && document.activeElement === page
-  held.innerHTML = notebookPage({ top, level: player.surface(top.x, top.z), entries: summits.entries(id), mine: summits.mine, ready: summits.ready(id), named: !!tuning.name })
+  const place = remote && page.scrollTop + page.clientHeight < page.scrollHeight - 8 ? page.scrollTop : null
+  const focus = document.activeElement, entries = summits.entries(id)
+  notebookPage(held, { top, level: player.surface(top.x, top.z), entries, mine: summits.mine, ready: summits.ready(id), named: !!tuning.name })
+  if (!page) insertNotebookSlips(held, top)
+  const lines = held.querySelector('ol')
+  if (entries.length) lines.scrollTop = place ?? lines.scrollHeight
+  if (fresh) lines.lastElementChild.classList.add('fresh')
+  const sign = held.querySelector('[data-sign]'), shut = held.querySelector('[data-shut]')
+  if (sign) sign.onclick = () => {
+    if (!summits.sign(id)) return
+    ambience.forage('scratch', s)
+    writeNotebook({ fresh: true })
+  }
+  else shut.onclick = e => {
+    // A double click on the button that was here a moment ago would shut the book on the new line.
+    if (e.detail > 1) return
+    ambience.forage('clunk', s)
+    modal.close()
+  }
+  if (!remote || !focus?.isConnected) (sign ?? shut).focus({ preventScroll: true })
+}
+function insertNotebookSlips(held, top) {
+  const id = top.id
   const canRead = () => readingNotebook() && !turningDay && !friends.waiting
   const day = s.watch?.day
   const turningPage = {
@@ -3958,22 +3979,6 @@ function writeNotebook({ remote = false, fresh = false } = {}) {
       modal.close()
     }
   }
-  const lines = held.querySelector('ol')
-  if (summits.entries(id).length) lines.scrollTop = place ?? lines.scrollHeight
-  if (fresh) lines.lastElementChild.classList.add('fresh')
-  const sign = held.querySelector('[data-sign]'), shut = held.querySelector('[data-shut]')
-  if (sign) sign.onclick = () => {
-    if (!summits.sign(id)) return
-    ambience.forage('scratch', s)
-    writeNotebook({ fresh: true })
-  }
-  else shut.onclick = e => {
-    // A double click on the button that was here a moment ago would shut the book on the new line.
-    if (e.detail > 1) return
-    ambience.forage('clunk', s)
-    modal.close()
-  }
-  ;(reading ? lines : sign ?? shut).focus({ preventScroll: true })
 }
 function takeFind({ id, day }, origin) {
   if (isRare(id) ? !meals.hasRoom(id) : id !== 'backpack' && !fits(s, bag, id)) return refuse()
@@ -5056,7 +5061,7 @@ function navigate(groundStep, preview) {
     size(false)
     paper.focus({ preventScroll: true })
   }
-  // The notebook from a cairn. The page is written anew when somebody signs it, here or on a friend's screen.
+  // The notebook from a cairn. New lines appear while the reader studies the inserts.
   showNotebook = top => {
     ambience.forage('clunk', s)
     showPanel('<div class="held"></div>', 'notebook')

@@ -53,7 +53,7 @@ export function insertSketch(held, id, options) {
   const slip = document.createElement('div')
   slip.className = 'sketchSlip'
   held.querySelector('h2').after(slip)
-  // The notebook is rewritten after a signature, even a friend's.
+  // The slip reopens when a rubbing is lifted from the page.
   function show(open) {
     held.dataset.sketchOpen = open ? 'yes' : 'no'
     slip.innerHTML = sketchSlip(id, bag, open)

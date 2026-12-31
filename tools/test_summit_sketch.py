@@ -9,8 +9,12 @@ def exercise(p):
     p.wait_for_selector('[data-sketch-answer="0"]')
     p.screenshot(path='.cache/riddle-page.png')
     p.click('[data-sketch-answer="0"]')
-    assert p.inner_text('[data-sketch-note]').strip()
+    hint = p.inner_text('[data-sketch-note]').strip()
+    assert hint
     assert not p.locator('[data-sketch-saved]').is_visible()
+    p.click('[data-sign]')
+    p.wait_for_selector('.notebook li.yours')
+    assert p.inner_text('[data-sketch-note]').strip() == hint
     p.click('[data-sketch-answer="1"]')
     p.wait_for_selector('[data-sketch-saved]')
     assert not p.locator('[data-sketch-recipe]').is_visible()
