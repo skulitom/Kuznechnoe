@@ -38,7 +38,7 @@ export const outSize = 576
 export const outCrops = pack({ sign: [560, 480], address: [250, 90], scrap: [60, 80] }, outSize)
 export const umkaSigns = surface => paint(surface, outSize, outCrops, (t, id, w, h) => drawings[id](t, w, h))
 
-const sizes = { istochnik: [164, 180], hours: [150, 210], frieze: [640, 110], ball: [128, 96], hoop0: [128, 128], hoop1: [128, 128], hoop2: [128, 128], ice: [300, 110], sew: [330, 64], kids: [330, 64], badge: [150, 47], price: [44, 24],
+const sizes = { istochnik: [164, 180], hours: [150, 210], frieze: [640, 110], ball: [128, 96], hoop0: [128, 128], hoop1: [128, 128], hoop2: [128, 128], ice: [300, 110], sew: [330, 64], kids: [330, 64], badge: [150, 47],
   buttons0: [100, 130], buttons1: [100, 130], buttons2: [100, 130], pattern0: [130, 180], pattern1: [130, 180], growth: [100, 640], rug: [256, 256], face: [128, 128], yula: [224, 56], soap: [160, 60] }
 for (const id of Object.keys(garments)) sizes[id] = [200, 250]
 for (const id of Object.keys(games)) sizes[id] = [180, 120]
@@ -52,13 +52,15 @@ export const crops = pack(sizes, size)
 const toyNames = { bear: 'Мишка', pail: 'Ведёрко', doll: 'Кукла', truck: 'Грузовик', block: 'Кубик' }
 const cards = new Map()
 export const priceCards = new Map()
+function cardCrop(i) {
+  return [104 + i % 8 * 212, 260 + Math.floor(i / 8) * 78, 208, 74]
+}
 function ticket(id, name = food(id).name[0]) {
   const price = food(id).price
   const key = 'price-' + name + '-' + price
   priceCards.set(id, key)
   if (cards.has(key)) return
-  const i = cards.size
-  crops[key] = [104 + i % 8 * 212, 260 + Math.floor(i / 8) * 78, 208, 74]
+  crops[key] = cardCrop(cards.size)
   cards.set(key, { name, price })
 }
 for (const id of ['nevalyashka', 'yula', 'matryoshka', 'pyramid', discId]) ticket(id)
@@ -71,6 +73,20 @@ ticket('ledenets', 'Леденец')
 ticket('puzyri', 'Пузыри')
 ticket('istochnik', 'Вода')
 ticket('bulochka', 'Булочка')
+
+// The little shoes are for display. Show size ranges on the shelf edge.
+const footwear = {
+  slippers: ['Тапочки', '23–25'], trainers: ['Кеды', '23–25'], shoes: ['Туфли', '24–26'],
+  rubber: ['Сапоги', '24–26'], felt: ['Валенки', '27–29'], bootees: ['Пинетки', '14–16'],
+}
+Object.keys(footwear).forEach((id, i) => { crops[id] = cardCrop(cards.size + i) })
+function sizeCard(t, [kind, range], w, h) {
+  t.rect(0, 0, w, h, '#fdf5d2')
+  t.rect(4, 4, 112, h - 8, '#265979')
+  t.text(kind.toUpperCase(), 60, h / 2, 'bold 25px Arial', '#fffcde', 100)
+  t.text('РАЗМЕР', 162, 18, 'bold 17px Arial', '#466677', 74)
+  t.text(range, 162, 48, 'bold 30px Arial', '#ab342d', 80)
+}
 
 function priceCard(t, { name, price }, w, h) {
   t.rect(0, 0, w, h, '#e0cfa4')
@@ -223,7 +239,6 @@ const drawings = {
   sew(t, w, h) { t.rect(0, 0, w, h, '#7a4f86'); t.text('ВСЁ ДЛЯ РУКОДЕЛИЯ', w / 2, h / 2 + 2, 'bold 30px Georgia', '#fff2d8', w - 20) },
   kids(t, w, h) { t.rect(0, 0, w, h, '#2f7fae'); t.text('ОТ 0 ДО 16', w / 2, h / 2 + 2, 'bold 36px Georgia', '#fff2d8', w - 20) },
   badge(t, w, h) { t.rect(0, 0, w, h, '#ffffff'); t.rect(0, 0, w, 11, '#4a9ad0'); t.text('УМКА-2', w / 2, 30, 'bold 23px Arial', '#2f4f9a', w - 10) },
-  price(t, w, h) { t.rect(0, 0, w, h, '#fff6b8'); t.rect(5, 7, w - 10, 9, '#a53a2e') },
   growth(t, w, h) {
     // A giraffe to be measured against, marked every ten centimetres.
     t.rect(0, 0, w, h, '#fdf3d2')
@@ -286,6 +301,7 @@ export function umkaPrint(surface, parts) {
   const sheet = paint(surface, size, crops, (t, id, w, h) => {
     if (garments[id]) garment(t, garments[id], w, h)
     else if (games[id]) coverPrint(t, games[id])
+    else if (footwear[id]) sizeCard(t, footwear[id], w, h)
     else if (cards.has(id)) priceCard(t, cards.get(id), w, h)
     else if (id.startsWith('cloth')) {
       const n = +id.slice(5)

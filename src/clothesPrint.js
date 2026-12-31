@@ -19,9 +19,14 @@ for (let i = 0; i < 4; i++) crops['shawl' + i] = [780 + i * 226, row, 220, 220]
 for (let i = 0; i < 10; i++) crops['picture' + i] = [i * 84, row + 326, 80, 104]
 Object.assign(crops, {
   cat: [1700, row, 340, 270], sunflowers: [1700, row + 276, 340, 172], beds: [850, row + 230, 256, 200], beads: [1112, row + 230, 40, 200],
-  badge: [1160, row + 230, 200, 63], note: [1160, row + 300, 200, 130], price: [1370, row + 230, 90, 44], fitting: [1370, row + 280, 300, 80],
+  badge: [1160, row + 230, 200, 63], note: [1160, row + 300, 200, 130], fitting: [1370, row + 280, 300, 80],
   papers: [1370, row + 366, 140, 64], white: [1524, row + 374, 48, 48],
 })
+
+// The folded stock and the closed shoe boxes carry sizes. Prices belong
+// to the items on the fitting rails, where the player can actually buy.
+const labels = [36, 39, 42, 44, 46, 48, 50]
+labels.forEach((n, i) => { crops['size' + n] = [1370 + i * 46, row + 230, 44, 44] })
 
 // Outlines in a cell of 256 by 320, hanging from the collar.
 function cut(g, kind) {
@@ -465,10 +470,11 @@ export function clothesPrint(surface, parts) {
       for (const [i, words] of ['Стулья и табуреты', 'ручной работы', 'из сосны'].entries())
         t.text(words, w / 2, 34 + i * 33, 'italic bold 21px Georgia', '#2f3c6b', w - 18)
     })
-    at('price', (w, h) => {
-      t.rect(0, 0, w, h, '#fffdf2')
-      t.rect(0, 0, w, 9, '#e2b52e')
-      t.text('450 ₽', w / 2, 28, 'bold 23px Arial', '#a02328', w - 8)
+    for (const n of labels) at('size' + n, (w, h) => {
+      t.rect(0, 0, w, h, '#fff6df')
+      t.rect(0, 0, w, 13, '#214868')
+      t.text('РАЗМЕР', w / 2, 7, 'bold 10px Arial', '#fff6df', w - 4)
+      t.text(String(n), w / 2, 29, 'bold 27px Arial', '#a02328', w - 6)
     })
     at('fitting', (w, h) => {
       t.rect(0, 0, w, h, '#f6f0dc')

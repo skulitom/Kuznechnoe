@@ -3,6 +3,7 @@ import {
   bags, blouses, boots, boxes, caps, chairs, cubicle, desk, dresses, entry, gowns, jackets, jeans, leather,
   linen, officeChair, opening, partition, pouffe, room, seller, slippers, socks, stand, sweaters, trainers,
 } from './clothesPlan.js'
+import { folded } from './foldedStock.js'
 import { pair, slipperRise } from './shelfShoes.js'
 import { shopkeeper } from './sunStock.js'
 import { bright, cycle, side, spread } from './shopKit.js'
@@ -61,14 +62,6 @@ export const range = {
   jackets: ['navyHoodie', 'quilt', 'hoodieOrange', 'puffer', 'vest', 'navyZip'], trousers: ['jeans', 'trousers', 'jeans', 'jeans', 'trousers'],
 }
 
-function folded(w, t, y, v, wide, deep, layers, colors, thick = 0.034) {
-  for (let k = 0; k < layers; k++) {
-    const color = cycle(colors, k + Math.round(t * 7)), shift = 0.008 * Math.sin(k * 5 + t * 11)
-    w.box(t + shift, y + (k + 0.5) * thick, v + shift, wide, thick * 0.9, deep, color)
-    // The rounded fold faces the customer.
-    w.ball(t + shift, y + (k + 0.5) * thick, v + shift + deep / 2, wide / 2, thick * 0.48, 0.022, color)
-  }
-}
 function packets(w, l, r, y, v, colors) {
   spread(l, r, Math.round((r - l) / 0.17), (t, i) => {
     w.box(t, y + 0.055, v, 0.15, 0.085, 0.27, cycle(colors, i), 0.1, 0.06 * Math.sin(i * 3))
@@ -110,8 +103,8 @@ export function* frontRoom(kit, surface) {
       w.box(long / 2, y - 0.012, 0.2, long, 0.024, 0.4, white)
       for (const t of [0.2, long - 0.2]) w.box(t, y - 0.05, 0.13, 0.02, 0.06, 0.24, 0xa9acab)
       spread(0.03, long - 0.03, 4, (t, i) => folded(w, t, y, 0.2, 0.235, 0.29, 4 + (i * 3 + j) % 4,
-        j === 3 && i > 1 ? [0xc23440, 0x2f8f9c, 0xd9dcdf] : [0x222736, 0x2b3246, 0x33363d, 0x1d2029]))
-      if (j < 4) print('price', room.right - 0.402, y - 0.012, jeans.back - long / 2, 0.09, 0.044, -1, 0)
+        j === 3 && i > 1 ? [0xc23440, 0x2f8f9c, 0xd9dcdf] : [0x222736, 0x2b3246, 0x33363d, 0x1d2029], 'denim'))
+      w.art('size' + (50 - j * 2), long / 2, y - .014, .402, .041, .041)
     }
     w.basket(0.02, long - 0.02, 0.05, 0.4, 0.18)
     packets(w, 0.06, long - 0.06, 0.07, 0.2, [0x3b4047, 0x2a4f9b, 0x6d5a49])
@@ -133,7 +126,7 @@ export function* frontRoom(kit, surface) {
     for (const y of [1.72, 2.03]) {
       w.basket(0.01, long - 0.01, y, 0.33, 0.07)
       spread(0.03, long - 0.03, 4, (t, i) => folded(w, t, y + 0.02, 0.17, 0.215, 0.24, 4,
-        [[0x3b87a8, 0x4c9cb9], [0xe4c98f, 0xe9e2cf], [0xd98ba0, 0xb35a7f], [0x8f9aa6, 0xc7d2a6]][(i + (y > 2 ? 0 : 2)) % 4], 0.055))
+        [[0x3b87a8, 0x4c9cb9], [0xe4c98f, 0xe9e2cf], [0xd98ba0, 0xb35a7f], [0x8f9aa6, 0xc7d2a6]][(i + (y > 2 ? 0 : 2)) % 4], 'towels'))
     }
     spread(0, long, 4, (t, i) => {
       w.hang(range.linen[i], t, 1.62, 0.27, 0.235, 0.32, { behind: 5, step: 0.03 })
@@ -511,10 +504,12 @@ function headwear(kit, cards) {
   print('fitting', (left + right) / 2, 2.3, back - 0.04, 0.66, 0.176, 0, 1)
   // Shoe boxes stacked beside the passage.
   for (let i = 0; i < 3; i++) for (let k = 0; k < 4 - i; k++) {
-    const x = boxes.left + 0.18 + i * 0.3, y = 0.065 + k * 0.128, d = (boxes.front + boxes.back) / 2
+    const x = boxes.left + 0.18 + i * 0.3, y = .0475 + k * .1115, d = (boxes.front + boxes.back) / 2
     box(x, y, d, 0.28, 0.095, 0.32, cycle([0xd9712a, 0x5c3f82, 0xc7a579, 0xd9712a, 0x3c5c7a], i * 2 + k))
     box(x, y + 0.05, d, 0.29, 0.028, 0.33, cycle([0xe8853b, 0x6c4d95, 0xd8b98f, 0xe07a30, 0x4b6f90], i * 2 + k))
-    print('price', x + 0.06, y - 0.005, d + 0.162, 0.07, 0.034, 0, 1)
+    print('size' + (36 + i * 3), x + .081, y - .006, d + .162, .053, .053, 0, 1)
+    kit.produce(x, y, d + .161, .019, .012, .002, 0xe5cca0)
+    kit.produce(x, y, d + .163, .016, .009, .002, 0x382e27)
   }
 }
 
@@ -527,7 +522,7 @@ function handbags(kit) {
     w.art('beds', t, 2.19, 0.215, 0.235, 0.325, [light, bright(1.05, 1.08, 1.2), bright(1.2, 1.05, 1.1)][i % 3])
   })
   w.basket(0, long, 1.66, 0.34, 0.06)
-  for (const [i, t] of [0.17, 0.47].entries()) folded(w, t, 1.69, 0.17, 0.27, 0.27, 3, i ? [0xe5dcc8, 0xb9a58a] : [0xa9b0b8, 0xe0d2bb], 0.07)
+  for (const [i, t] of [0.17, 0.47].entries()) folded(w, t, 1.69, 0.17, 0.27, 0.27, 3, i ? [0xe5dcc8, 0xb9a58a] : [0xa9b0b8, 0xe0d2bb], 'linen')
   for (const [i, t] of [0.76, 1, 1.24].entries()) purse(w, t, 1.76, 0.18, 0.2, 0.17, [0x24252a, 0x2a2024, 0x9b8a8f][i], 0)
   const tones = [0xd9dcdf, 0x24252a, 0x8fa0b4, 0x1c1d22, 0xc4632c, 0x2a2b31, 0x4a2f28, 0xd8cdd2, 0x202126, 0x5f1f2c]
   for (const [j, [y, drop]] of [[1.12, 0.36], [0.62, 0.28]].entries()) spread(0.02, long - 0.02, 5, (t, i) => {

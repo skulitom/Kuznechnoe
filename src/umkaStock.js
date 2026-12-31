@@ -265,12 +265,21 @@ function* footwear(kit) {
       if (nd < 0) pair(w, t, 0.6, 0.1, [0x7d5234, 0x24262c, 0xa52a34, 0x7a4f86][i % 4], 0x3a2a1c, { out: true, k: 0.62 })
       else pair(w, t, 0.6, 0.1, [0xf0c23a, 0xd8443c, 0x4f9a63, 0x2f75b8, 0xe07fae][i % 5], 0xf6f2e6, { out: true, k: 0.62, boot: .16 })
     })
-    for (let i = 0; i < 4; i++) w.art('price', 0.25 + i * 0.46, 0.262, 0.375, 0.05, 0.026)
+    const step = (long - .12) / 9
+    for (const i of [0, 3, 6]) {
+      const t = .06 + (i + 1.5) * step
+      w.art(nd < 0 ? 'shoes' : 'rubber', t, .585, .238, .088, .028)
+      if (nd < 0) {
+        w.art('slippers', t - step, .265, .375, .088, .028)
+        w.art('trainers', t + step / 2, .265, .375, .088, .028)
+      } else w.art('felt', t, .265, .375, .088, .028)
+    }
     yield
   }
   // Booties for the very smallest, in a glass dish of their own.
   const w = against(kit, left, mid, 0, -1)
   w.box(long / 2, 0.8, 0, long - 0.3, 0.022, 0.19, birchTop)
+  w.art('bootees', long / 2, .8, .096, .064, .02)
   for (const t of [0.3, long - 0.3]) w.box(t, 0.7, 0, 0.04, 0.18, 0.12, white)
   spread(0.22, long - 0.22, 8, (t, i) => pair(w, t, 0.81, 0, [0xf4b6c4, 0xf6f2e6, 0xbfe0ee, 0xf6e2a0][i % 4], 0xf6f2e6, { out: true, k: 0.36, boot: .048 }))
 }
