@@ -1,4 +1,4 @@
-import { Box3, Frustum, Matrix4, Vector3 } from 'three'
+import { Frustum, Matrix4 } from 'three'
 import { flatDepth, flatEntry, flatHeight, flatStep, openings, roomAt, rooms, windowSpans } from './flatPlan.js'
 import { back as stairBack, ceiling, halfWidth, pitch, rise, stairBay, stairEntry, stairLights, stairLocal, stairPoint } from './stairPlan.js'
 
@@ -8,20 +8,17 @@ const c = Math.cos(stairBay.angle), s = Math.sin(stairBay.angle)
 const across = [c, s], back = [s, -c]
 const stride = .12, margin = stride + .08
 
-// In the flat, allow for open doors and windows from floor to ceiling.
+// Allow for every door and sash to be open. The plaster above and
+// below a window stays put even when both curtains are drawn back.
 function framed({ vertical, at, a, b, bottom = floor, top = floor + flatHeight }) {
-  const box = new Box3()
-  for (const edge of [a, b]) {
-    const [x, z] = stairPoint(halfWidth + (vertical ? at : edge), -flatDepth - (vertical ? edge : at))
-    box.expandByPoint(new Vector3(x, bottom, z))
-    box.expandByPoint(new Vector3(x, top, z))
-  }
-  return { vertical, at, a, b, bottom, top, box: box.expandByScalar(.08) }
+  const jamb = edge => stairPoint(halfWidth + (vertical ? at : edge), -flatDepth - (vertical ? edge : at))
+  return { vertical, at, a, b, bottom, top, start: jamb(a), end: jamb(b) }
 }
-const windows = Object.fromEntries(Object.entries(windowSpans).map(([name, { from, to }]) => {
+const windows = Object.fromEntries(Object.entries(windowSpans).map(([name, { from, to, sill, head }]) => {
   const [, a, r, b] = rooms[name]
-  return [name, framed(from[0] === to[0] ? { vertical: true, at: r, a: from[1], b: to[1] }
-    : { vertical: false, at: from[1] < 0 ? a : b, a: from[0], b: to[0] })]
+  const span = from[0] === to[0] ? { vertical: true, at: r, a: from[1], b: to[1] }
+    : { vertical: false, at: from[1] < 0 ? a : b, a: from[0], b: to[0] }
+  return [name, framed({ ...span, bottom: floor + sill, top: floor + head })]
 }))
 
 // Any line to the street has to leave this room first.
@@ -145,12 +142,22 @@ export function flatSight() {
   // A turn can uncover a window even if the eye stayed in place. Only a
   // view missing every exit can discard scenery spanning the entire town.
   const frustum = new Frustum(), view = new Matrix4()
+  // The building is at an angle to the map. Test the two jambs at
+  // their real depth, keeping eight centimetres clear of the plaster.
+  function inView({ start, end, bottom, top }) {
+    for (const { normal: { x, y, z }, constant } of frustum.planes) {
+      const far = Math.max(x * start[0] + z * start[1], x * end[0] + z * end[1])
+      const pad = .08 * (Math.abs(x) + Math.abs(y) + Math.abs(z))
+      if (far + y * (y > 0 ? top : bottom) + constant < -pad) return false
+    }
+    return true
+  }
   function closed(camera) {
     if (!room) return false
     view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
     frustum.setFromProjectionMatrix(view, camera.coordinateSystem, camera.reversedDepth)
     for (const gap of openingsInReach) {
-      if (frustum.intersectsBox(gap.box) && (!gap.via || frustum.intersectsBox(gap.via.box))) return false
+      if (inView(gap) && (!gap.via || inView(gap.via))) return false
     }
     return true
   }

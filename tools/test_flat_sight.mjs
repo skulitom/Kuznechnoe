@@ -176,6 +176,43 @@ test('every view rejected on a flight or landing hits actual stair concrete or p
   }
 })
 
+test('the sill and lintel hide the street when looking just below or above the study window', () => {
+  const lens = camera(), flat = flatSight()
+  lens.fov = 2
+  lens.updateProjectionMatrix()
+  lens.position.copy(point(4.98, -1.33))
+  flat.update(lens.position, lens)
+  for (const h of [.35, 2.66]) {
+    const wall = point(4.98, -4.38, h), far = lens.position.clone().lerp(wall, 30)
+    lens.lookAt(wall)
+    lens.updateMatrixWorld()
+    assert.ok(flat.closed(lens), 'view at ' + h)
+    assert.ok(flat.hidden(new T.Box3(far, far)), 'street at ' + h)
+  }
+})
+
+test('all corners of the five panes stay open after a stride, including a step up or down', () => {
+  const lens = camera(), flat = flatSight()
+  lens.fov = 2
+  lens.updateProjectionMatrix()
+  for (const [name, { from, to, sill, head }] of Object.entries(windowSpans)) {
+    const [l, a, r, b] = rooms[name], u = (l + r) / 2, d = (a + b) / 2
+    for (const eye of [.66, 1.62, 2.08]) {
+      flat.update(point(u, d, eye), lens)
+      for (const offset of [-.118, .118]) for (const end of [from, to]) for (const h of [sill, head]) {
+        const here = point(u, d, eye + offset), edge = point(...end, h)
+        assert.equal(flat.update(here, lens), false)
+        lens.position.copy(here)
+        lens.lookAt(edge)
+        lens.updateMatrixWorld()
+        assert.ok(!flat.closed(lens), name)
+        const far = here.clone().lerp(edge, 150)
+        assert.ok(!flat.hidden(new T.Box3(far, far)), name)
+      }
+    }
+  }
+})
+
 test('both jambs of every window stay in view, even after moving toward a corner', () => {
   const lens = camera(), flat = flatSight()
   for (const [name, { from, to }] of Object.entries(windowSpans)) {
