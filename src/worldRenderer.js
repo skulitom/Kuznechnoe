@@ -166,7 +166,10 @@ export function frameSizing({ renderer, camera, software, small, sharpest, resol
         // pause after a menu, a jump or a tab switch is not enough.
         const severe = delayed && ms >= 1000
         if (slowSteps < stallFrames) {
-          if (severe && lastSevere) slowSteps = stallFrames
+          // Once the queue is limited at rest, two more half-second
+          // draws can also trigger lighter water. Keep it through the
+          // next step so that moving does not restart the mirror.
+          if ((severe && lastSevere) || (still >= 2 && overloaded)) slowSteps = stallFrames
           else slowSteps = delayed ? slowSteps + 1 : 0
         } else if (walk && consecutive) {
           smoothSteps = ms > 0 && ms < 64 ? smoothSteps + 1 : 0

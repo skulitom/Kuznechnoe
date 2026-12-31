@@ -818,7 +818,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     } = features
     const profile = window.walkProfiler ?? features.diagnostics?.recording
     profile?.preparing?.(renderer)
-    beginFrame(state, frames?.overloaded)
+    beginFrame(state, (frames ?? stationary)?.overloaded)
     output.updateSight(state)
     const { x, z, mode } = state
     wind(time)

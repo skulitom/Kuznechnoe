@@ -233,6 +233,36 @@ test('two successive one-second steps spare the second town draw, including on a
   assert.ok(view.slow)
 })
 
+test('only confirmed overload in a slow stationary queue keeps the lighter water into the walk', t => {
+  const state = { mode: 'walk', x: 3, z: 4, yaw: 0, pitch: 0 }
+  const view = display(t)
+  view.draw(state)
+  view.draw(state, 600, true)
+  assert.equal(view.slow, false, 'one stationary wait does not limit water')
+  for (let i = 0; i < 5; i++) view.draw(state, 1200)
+  assert.ok(view.slowAtRest)
+  assert.equal(view.slow, false, 'callback gaps alone do not confirm slow draws')
+  view.draw(state, 500, true)
+  assert.ok(view.slow)
+  assert.deepEqual(view.sizes, [])
+  state.x += .1
+  view.draw(state, 34)
+  assert.equal(view.slowAtRest, false, 'a step releases the queue')
+  assert.ok(view.slow, 'keep the second view out of the first step')
+  for (let i = 0; i < 89; i++) {
+    state.yaw += .01
+    view.draw(state, 34)
+  }
+  assert.equal(view.slow, false)
+
+  for (const options of [{}, { small: true }]) {
+    const other = display(t, options)
+    for (let i = 0; i < 4; i++) other.draw(state, 500)
+    other.draw(state, options.small ? 600 : 10000, true)
+    assert.equal(other.slow, false, 'a tab interruption or a small display keeps full water')
+  }
+})
+
 test('long steps separated by an idle frame or a jump keep full water', t => {
   const view = display(t)
   const state = { mode: 'walk', x: 0, z: 0, yaw: 0, pitch: 0 }
