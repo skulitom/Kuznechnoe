@@ -17,7 +17,16 @@ const fruit = c => oval(c, 0, 1, 7, 6, brown) + line(white, 'M-4 1Q-4-2-2-2') +
 const fish = shape('#80bdcb', 'M-9-5-4-2Q3-9 10 0Q3 8-4 2L-9 5Z') + oval(ink, 5, -1, 1.2)
 const grain = oval(gold, -2, -3, 5.5, 3.5, brown) + oval('#ffe692', 2, 3, 5.5, 3.5, brown)
 const badges = {
-  apple: fruit('#fe5344'), green: fruit('#9bc247'), peach: fruit('#ff9c55'),
+  apple: fruit('#fe5344'), green: fruit('#9bc247'),
+  pear: shape('#bdd635', 'M-3-4Q0-9 3-4C3 0 8 0 6 5Q0 10-6 5C-8 0-3 0-3-4Z', brown) + line(green, 'M0-5 2-8 5-7'),
+  mango: shape('#ffaa17', 'M-7 4Q-9-1-3-6Q5-9 7 0Q5 10-7 4Z', brown) + line(ivory, 'M-4 1Q-4-3 0-4'),
+  mix: place(-3, -1, .78, fruit('#fe5344')) + oval('#ffb32f', 3, 2, 5, 5, brown) + line(ivory, 'M0 5 6-1M0-1 6 5', 1.5),
+  tropical: place(-3, -1, .8, fruit(gold)) + oval('#753159', 3, 2, 5) + oval('#ffcc4b', 3, 2, 3.5),
+  cherryApple: place(-3, -1, .84, fruit('#9bc247')) + line(green, 'M0 4 6-5 6 2') +
+    oval('#eb2642', 0, 4, 3.5, 3.5, brown) + oval('#ee4653', 6, 2, 3.5, 3.5, brown),
+  strawberry: shape(red, 'M0-5Q-14-6 0 8Q14-6 0-5Z', brown) + paint(green, 'M-7-6 0-5 6-7 3-3 0-1-3-3Z') +
+    paint(ivory, 'M-3-1H-1V1H-3ZM1-1H3V1H1ZM-1 2H1V4H-1Z'),
+  berries: oval('#774490', -4, -1, 4, 4, ink) + oval('#e43840', 3, -3, 4, 4, brown) + oval('#605298', 1, 4, 4, 4, ink),
   cherry: line(green, 'M-5 2 0-8 5 2') + oval('#dd2040', -4, 3, 4, 4, brown) + oval('#fc4963', 4, 2, 4, 4, brown),
   tomato: oval('#ef4536', 0, 1, 7, 6, brown) + paint(green, 'M-6-6 0-4 4-8 3-4 7-2 1-2-2 1-2-3Z'),
   orange: oval('#ff993e', 0, 0, 7, 7, brown) + line(ivory, 'M0-6V6M-5-3 5 3M5-3-5 3', 1.5),
@@ -97,7 +106,7 @@ export function addGroceries(add) {
     for (const [key, [, , c]] of Object.entries(range[kind])) {
       const id = kind + '-' + key
       const mark = marks[key] || (kind === 'chips' ? 'chip' : 'cookie')
-      const draw = kind === 'sweets' && !['banana', 'pie', 'cocoa'].includes(key) ? bar : packet
+      const draw = kind === 'sweets' ? bar : packet
       add(id, draw(c, label(id, c, mark, kind === 'chips' ? '#fff3ad' : white)))
     }
   }

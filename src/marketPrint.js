@@ -1,4 +1,5 @@
 import { biscuitFace } from './biscuitPrint.js'
+import { juiceFruit } from './juicePrint.js'
 import { paintEnd } from './shelfLids.js'
 import { range, seasonings } from './marketRange.js'
 import { crispGarnish, hangingSnack, pegSlot } from './snackPrint.js'
@@ -126,33 +127,21 @@ export function wrapper(c, family, key, brand, flavour, color, fruit) {
     draw()
     c.restore()
   }
-  function roundFruit(x, y, r, paint) {
-    const shine = c.createRadialGradient(x - r * 0.4, y - r * 0.6, 1, x, y, r)
-    shine.addColorStop(0, '#fff9be')
-    shine.addColorStop(0.32, paint[0])
-    shine.addColorStop(0.77, paint[1])
-    shine.addColorStop(1, paint[2])
-    oval(x, y, r, r * 0.98, shine)
-    oval(x - r * 0.45, y - r * 0.55, r * 0.23, r * 0.078, '#ffffffaa', -0.58)
-  }
   const gold = gradient(8, 0, 194, 0, '#966128', '#f9d871', '#fffdc3', '#c38b37', '#fff8a8')
   const ink = '#152339', cream = '#fff8dd'
-  const red = ['#ff6336', '#db1609', '#971816'], green = ['#f8ef5c', '#84c424', '#457526']
-  const citrus = ['#ffef49', '#ff9900', '#df490b']
   function juice() {
     const pale = color.startsWith('#ff')
-    const isGreen = fruit === 'green', isCitrus = fruit === 'orange'
-    const paint = isGreen ? green : isCitrus || fruit === 'peach' ? citrus : red
-    const band = isGreen ? '#4b8723' : isCitrus ? '#fe8d0c' : '#cd2212'
+    const band = ['green', 'pear', 'apple'].includes(fruit) ? '#4f8524' :
+      ['orange', 'mix', 'tropical'].includes(fruit) ? '#d4670d' : '#b41c27'
     if (brand === 'Мой') {
-      oval(99, 52, 93, 47, 'white', -0.14)
-      oval(99, 52, 89, 43, gradient(0, 0, 0, 92, '#168cd3', '#123a93'), -0.14)
-      rotate(100, 52, -0.14, () => type(brand, 0, 24, 85, 158, 'white', 'bold italic Georgia', '#113879'))
+      oval(99, 54, 93, 46, 'white', -0.14)
+      oval(99, 54, 89, 42, gradient(0, 0, 0, 92, '#168cd3', '#123a93'), -0.14)
+      rotate(100, 54, -0.14, () => type(brand, 0, 24, 85, 158, 'white', 'bold italic Georgia', '#113879'))
     } else if (brand === 'Global Village') {
       for (const [j, word] of brand.split(' ').entries())
         type(word, 100, 48 + j * 37, 44, 162, pale ? '#18191d' : 'white', 'bold italic Arial')
-      rect(49, 96, 102, 19, band)
-      type(flavour, 100, 111, 15, 96)
+      rect(32, 96, 136, 20, band)
+      type(flavour, 100, 111, 16, 126)
     } else if (brand === 'Красная цена') {
       path('M24 25 L154 7 L179 52 L70 76 Z', '#d72316')
       rotate(99, 35, -0.15, () => {
@@ -165,50 +154,40 @@ export function wrapper(c, family, key, brand, flavour, color, fruit) {
       rect(0, 81, 200, 33, '#fdfbef')
       type(flavour, 100, 107, 26, 172, '#236336')
     } else if (brand === 'Любимый') {
-      if (pale) path('M100 52 C40 -26 -20 57 100 152 C220 57 160 -26 100 52', '#e42212')
+      if (!pale) oval(107, 86, 149, 133, gradient(0, 15, 190, 178, '#ee42061f', '#ff81126b', '#66020022'))
+      path('M100 44 C33 -16 -13 47 100 137 C213 47 167 -16 100 44', pale ? '#e42212' : '#9f0f10b3')
       type(brand, 100, 67, 51, 181, 'white', 'bold italic Georgia', '#ac1716')
-      if (pale) type('100%', 100, 107, 37, 128, cream)
+      if (pale) type('100%', 100, 102, 30, 115, cream)
+      else path('M72 83 Q100 88 128 78 Q110 92 72 83', '#ffcb64')
+    } else if (key === 'mors') {
+      oval(131, 100, 22, 11, '#fff6c1')
+      path('M0 113 Q48 85 111 112 T200 99 V169 H0', '#a282aba9')
+      path('M0 117 Q54 148 114 125 T200 117 V177 H0', '#74547e8c')
+      for (let i = 0; i < 14; i++) {
+        const y = 106 + Math.sin(i * 1.37) * 12
+        rotate(13 + i * 14, y, 0, () => path('M0 0L-9 22H-6L-13 40H13L6 22H9Z', '#473663bb'))
+      }
+      rect(0, 129, 200, 60, gradient(0, 129, 0, 177, '#edbfdd00', color, color))
+      type(brand, 100, 70, 60, 175, '#412760', 'bold italic Georgia', cream, 3)
     } else {
+      oval(82, 121, 30, 15, '#ffc657')
+      path('M0 114 Q110 121 200 159 V180 Q96 137 0 130', '#d9a743')
+      path('M0 136 Q54 138 142 173 L0 160', '#e9c866')
+      path('M200 117 Q102 116 0 167 V180 Q89 144 200 132', '#87a644')
+      path('M200 137 Q149 138 22 182 L200 158', '#b4c53a')
       for (const [i, word] of brand.split(' ').entries())
-        type(word, 100, 56 + i * 36, 46, 168, key === 'mors' ? '#412760' : '#603426', 'bold italic Georgia')
+        type(word, 100, 56 + i * 36, 46, 168, '#603426', 'bold italic Georgia')
     }
-    const offset = brand === 'Мой' || (brand === 'Любимый' && !pale) ? -30 : 0
-    c.save()
-    c.translate(0, offset + 64)
-    c.scale(1, 0.66)
-    for (let i = 0; i < 5; i++)
-      oval(90 + i * 11, 154, 24, 51, gradient(57, 114, 102, 181, '#9ece34', '#21692b', '#153e23'), i - 2)
-    if (fruit === 'cherry') {
-      for (const [x, y, r] of [[138, 154, 34], [102, 180, 45], [48, 176, 32], [158, 206, 32],
-        [109, 230, 34], [62, 224, 35]]) {
-        c.strokeStyle = '#436718'
-        c.lineWidth = 3
-        c.beginPath()
-        c.moveTo(x, y)
-        c.quadraticCurveTo(x - 7, y - 58, 103, 104)
-        c.stroke()
-        roundFruit(x, y, r, ['#ff5a47', '#c00919', '#7a0212'])
-      }
-    } else {
-      roundFruit(73, 182, 56, paint)
-      roundFruit(133, 176, 45, fruit === 'apple' ? green : paint)
-      if (isCitrus) {
-        oval(129, 210, 52, 45, '#ffe695', -0.34)
-        for (let i = 0; i < 10; i++) rotate(129, 210, i * Math.PI / 5, () =>
-          path('M3 0 L41 -11 Q51 0 41 11 Z', i % 2 ? '#ff9613' : '#ffaf1a'))
-      } else if (fruit === 'tomato') {
-        path('M77 153 L35 161 L68 143 L51 126 L82 138 L113 116 L94 142 L135 150 Z', '#226426')
-      } else {
-        oval(84, 214, 57, 26, '#e8f38c', 0.32)
-        oval(87, 211, 54, 22, '#fff7cf', 0.32)
-        oval(92, 210, 4, 7, '#572b10', -1.11)
-      }
-    }
-    c.restore()
-    if (offset) {
+    const ribbon = brand === 'Мой' || (brand === 'Любимый' && !pale)
+    juiceFruit(c, fruit, ribbon ? 162 : 181)
+    if (ribbon) {
       rect(0, 219, 200, 41, brand === 'Мой' ? band : '#8f130d99')
-      type(flavour, 100, 244, 23, 174)
-    } else type('1 л', 174, 248, 14, 32, ink, 'bold Arial', 'white', 2)
+      type(flavour, 87, 244, 21, 144)
+      type('1 л', 179, 244, 14, 25)
+    } else {
+      if (brand === 'Дары Кубани' || brand === 'Морс') type(flavour, 86, 246, 18, 130, '#652423')
+      type('1 л', 174, 248, 14, 32, ink, 'bold Arial', 'white', 2)
+    }
   }
   function chips() {
     oval(99, 84, 58, 59, '#fff9ac')
