@@ -95,7 +95,47 @@ const tub = (c, badge) => tilt(9, shape(c, 'M5 13H43L36 39Q24 44 12 39Z') +
   paint(shade, 'M32 15H42L35 39L28 41Z') + oval(ivory, 24, 13, 21, 7, ink) +
   oval(c, 24, 12, 15, 4) + line(white, 'M14 11H24M11 21 14 33') + place(24, 30, 1, badge))
 
+// At shortcut size the film is a single highlight across the sealed rim.
+// Keep the same colour bands and the same portions as the chiller.
+function chilledArt(add) {
+  function tray(id, main, well, slices, title = white) {
+    foils.set(id, { main, rim: well })
+    add(id, tilt(-11, shape('#b5c6c9', 'M3 13Q3 8 8 8H40Q45 8 45 13V36L42 41H8Q3 41 3 36Z') +
+      shape(well, 'M6 12H42V36H6Z') + slices +
+      paint(main, 'M6 12H42V22H6Z') + line(title, 'M13 17H35', 3.4) +
+      line('#ffffffad', 'M6 11H28M8 14V29M34 37H41', 1.8)))
+  }
+  const repeat = (n, draw) => Array.from({ length: n }, (_, i) => draw(i)).join('')
+  const holes = (c, r) => oval(c, 16, 27, r) + oval(c, 33, 31, r * .86) + oval(c, 24, 32, r * .66)
+  tray('rossiysky', '#ac241e', '#f3c652', holes('#b27027', 2))
+  tray('gollandsky', '#174d91', '#ffcd4a', holes('#bd6d29', 3.4))
+  tray('kosichka', '#ac341a', '#642e12', repeat(5, i =>
+    place(11 + i * 6, 29, 1, line('#fabc5e', i % 2 ? 'M-3-4Q3-2 2 4' : 'M-3 4Q3 2 2-4', 4.8))))
+  tray('sosiski', '#b91d21', '#7a3726', repeat(5, i =>
+    place(10 + i * 7, 28, 1, line('#f8a48a', 'M0-5Q-1 0 0 5', 5.5) + line('#ffddbd', 'M-1-3V3', 1.2))))
+  tray('krab', '#bd221d', '#2780b5', repeat(6, i =>
+    place(9 + i * 6, 28, 1, line(white, 'M0-5V5', 4.8) + line('#f76241', 'M-1-5V4', 2.5))))
+  tray('salo', '#513525', '#fef4e0', repeat(5, i => place(0, 22 + i * 3, 1, line('#cb866e', 'M7 0Q16-1 25 0T41 0', 1.5))), ivory)
+  const fillets = (skin, flesh) => repeat(4, i => place(12 + i * 8, 28, 1,
+    line(skin, 'M0-5L-3 4', 6) + line(flesh, 'M1-4L-1 4', 4.4)))
+  tray('seld', '#1a5597', '#193350', fillets('#7099b6', '#e4c8af') + oval('none', 15, 29, 4, 3, white))
+  tray('skumbria', '#211d1b', '#512e15', fillets('#bc7331', '#ffd494'), gold)
+
+  function sausage(id, skin, band, lettering, net = '') {
+    foils.set(id, { main: skin, rim: band })
+    add(id, tilt(-28, line(ink, 'M3 24H45', 8) + line('#bec5c2', 'M3 24H45', 5) +
+      shape(skin, 'M5 24Q6 13 14 13H34Q42 13 43 24Q42 35 34 35H14Q6 35 5 24Z') + net +
+      shape(band, 'M15 17H33L35 24L33 31H15L13 24Z', lettering) + line(lettering, 'M18 24H30', 3) +
+      line('#ffeed681', 'M8 22L11 18M15 15H29') + line('#3d111933', 'M12 32Q24 35 36 32', 2.4)))
+  }
+  sausage('doktor', '#db8279', '#fff0c9', '#19367e')
+  sausage('lyubit', '#c96f64', '#832132', ivory)
+  sausage('molochnaya', '#efa49b', '#fff3db', '#a21d28')
+  sausage('servelat', '#64190f', '#501723', '#ffe08a', line('#ca8354', 'M9 18L15 31M9 30L15 17M33 17L39 30M33 31L39 18', 1.4))
+}
+
 export function addGroceries(add) {
+  chilledArt(add)
   function wrap(draw, products) {
     for (const [id, [c, mark, rim]] of Object.entries(products)) add(id, draw(c, label(id, c, mark, rim)))
   }
@@ -126,10 +166,10 @@ export function addGroceries(add) {
   }
   wrap(packet, {
     sushki: ['#f5ad37', 'ring'], ptichka: ['#589cbd', 'sweet'], zefir: ['#ed87a1', 'sweet'],
-    limon: ['#ffdf44', 'orange'], kosichka: ['#d4843c', 'cheese'], krab: ['#ea4a37', 'fish'],
+    limon: ['#ffdf44', 'orange'],
     kirieshki: ['#d83f22', 'crouton'], kartofel: ['#eeac24', 'chip'], palochki: ['#ec7c2a', 'grain'],
     semechki: ['#42515a', 'seed', gold], korochki: ['#8b3920', 'crouton'],
-    rafinad: ['#7cc7de', 'star'], sosiski: ['#e99e83', 'meat'],
+    rafinad: ['#7cc7de', 'star'],
     polosatik: ['#397bba', 'fish'], kalmar: ['#ab2466', 'fish'], fistashki: ['#608d39', 'grain'], arahis: ['#9e562b', 'grain'],
     lastochka: ['#6b8eb1', 'sweet'], burevestnik: ['#365989', 'cocoa'], shkolnye: ['#da512a', 'star'],
     trufel: ['#876236', 'cocoa'], grilyazh: ['#719f48', 'grain'], gusi: ['#c04737', 'sweet'],
@@ -139,8 +179,8 @@ export function addGroceries(add) {
   wrap(bar, {
     halva: ['#d39d5f', 'seed'], tvorog: ['#9bcbdc', 'milk'], massa: ['#6969a0', 'milk'],
     syrok: ['#42689a', 'cocoa'], aleksandrov: ['#5e3229', 'cocoa', gold],
-    druzhba: ['#e9963b', 'cheese'], volna: ['#3d9ebc', 'cheese'], rossiysky: ['#d84128', 'cheese'],
-    gollandsky: ['#f8bf34', 'cheese'], kozinaki: ['#d48e24', 'seed'], shcherbet: ['#d47557', 'grain'],
+    druzhba: ['#e9963b', 'cheese'], volna: ['#3d9ebc', 'cheese'],
+    kozinaki: ['#d48e24', 'seed'], shcherbet: ['#d47557', 'grain'],
     tort: ['#e67692', 'cherry'], artek: ['#5fb0c1', 'crouton'], babaev: ['#612d26', 'cocoa', gold],
     vdohnov: ['#29468c', 'star'], mishka: ['#559d89', 'cocoa'], sever: ['#87c7e5', 'star'],
   })
@@ -188,10 +228,20 @@ export function addGroceries(add) {
   })
   wrap(jar, {
     kabachok: ['#ca7025', 'leaf'], ogurtsy: ['#759c3f', 'green'], lecho: ['#c5421b', 'tomato'],
-    ikra: ['#ee5c22', 'fish'], honey: ['#eea52f', 'star'], jam: ['#b42950', 'cherry'],
+    ikra: ['#ee5c22', 'fish'],
     gorchitsa: ['#bd8427', 'grain'], hren: ['#decf99', 'leaf'],
     'dip-salsa': [range.dip.salsa[2], 'tomato'], 'dip-ranch': [range.dip.ranch[2], 'cheese'],
   })
+  const bee = oval('#a4deea', 20, 22, 5, 3.8, ink) + oval('#a4deea', 28, 22, 5, 3.8, ink) +
+    oval(gold, 24, 28, 8, 5.3, ink) + line(ink, 'M21 24V32M26 24V32', 2.8) + oval(ink, 32, 27, 3)
+  const berries = paint(green, 'M23 25Q13 24 15 18Q23 18 23 25Q24 17 34 19Q33 25 23 25Z') +
+    oval('#a61433', 24, 31, 4.2, 4, brown) + oval(red, 19, 27, 4, 4, brown) + oval('#d42032', 29, 26, 4, 4, brown)
+  for (const [id, main, rim, art] of [['honey', '#e39a26', white, bee], ['jam', '#8e1f2b', '#c8a24a', berries]]) {
+    foils.set(id, { main, rim })
+    add(id, tilt(8, shape(main, 'M10 9H38V13Q41 15 41 20V39Q41 45 24 45Q7 45 7 39V20Q7 15 10 13Z') +
+      shape(rim, 'M8 5Q24 1 40 5V11Q24 14 8 11Z') + line(shade, 'M12 6H35') +
+      paint(ivory, 'M8 16Q24 19 40 16V35Q24 39 8 35Z') + art + line('#fff9', 'M12 15L10 19V28M12 39H17')))
+  }
 }
 
 // Loose food has no label. Let the cut surface and the silhouette do
@@ -221,21 +271,6 @@ export function addSnacks(add) {
   add('borodinsky', loaf('#955334', '#512f27'))
   add('darnitsky', loaf('#d19453', '#8d4b24'))
   add('kirpich', loaf('#ffd884', '#bf7132'))
-
-  const cuts = (c, middle) => tilt(-24, shape(c, 'M13 10H34C49 10 49 39 34 39H13Z') +
-    line('#fff3d28f', 'M15 15H35', 3) + oval(middle, 14, 25, 10, 14, ink) +
-    oval('#fdd9a7', 12, 20, 2, 2.7) + oval(white, 17, 29, 2) + line('#6b281e', 'M26 12V37', 1.5))
-  add('doktor', cuts('#df7056', '#ffad94'))
-  add('lyubit', cuts('#b64830', '#ef856e'))
-  add('molochnaya', cuts('#e0a780', '#ffd2ac'))
-  add('servelat', cuts('#752d22', '#af5347'))
-  add('salo', tilt(10, shape('#a9613b', 'M5 16 29 8 43 14 42 34 14 41 5 34Z') +
-    shape(white, 'M5 15 30 8 43 14 14 22Z') + shape('#ffcfbb', 'M14 22 43 14V31L14 38Z') +
-    line('#cd614b', 'M15 28 42 21M16 34 41 27', 2.4)))
-  for (const [id, c] of [['seld', '#929eaa'], ['skumbria', '#4386a9']]) add(id, tilt(-27,
-    shape(c, 'M4 14 13 19Q31 7 45 23Q39 37 13 28L3 34 6 24Z') +
-    line(ink, 'M20 17 23 21M26 16 29 20M32 17 34 20') + line(ivory, 'M14 26Q24 30 37 26') +
-    oval(white, 39, 22, 3) + oval(ink, 40, 22, 1.6)))
 
   add('tomato', place(24, 24, 2.5, badges.tomato))
   add('mandarin', place(23, 24, 2.35, fruit('#ff8e2f')))
