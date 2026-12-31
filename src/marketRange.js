@@ -126,7 +126,13 @@ export const sodaIds = ['dushes', 'baikal', 'tarhun', 'chernoburatino']
 export const snacks = [
   ['snack-0', 'Чипсы', '#b32232', '#146799'],
   ['korochki', 'Курица карри'],
-  ['snack-2', 'Чеснок', '#216749', '#ae2128'],
-  ['snack-3', 'Сыр', '#e9911b', '#164479'],
-  ['snack-4', 'Сметана и лук', '#26769b', '#772e22'],
+  ['snack-2', 'Чеснок', '#216749', '#ae2128', 'garlic'],
+  ['snack-3', 'Сыр', '#e9911b', '#164479', 'cheese'],
+  ['snack-4', 'Сметана и лук', '#26769b', '#772e22', 'onion'],
 ]
+
+// Base and seasoning colours on both the crisps and the printed bag.
+export const seasonings = {
+  classic: [0xf1c35f, 0xffe2a7], crab: [0xf0b85e, 0xc36530], onion: [0xf3d07f, 0x85843e],
+  cheese: [0xf3b545, 0xd77520], salt: [0xeebe5b, 0xfff3c4], bbq: [0xde8c36, 0x8e4021], lime: [0xeccc68, 0x829442],
+}

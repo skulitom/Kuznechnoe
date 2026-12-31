@@ -1,6 +1,7 @@
 import { biscuitFace } from './biscuitPrint.js'
 import { paintEnd } from './shelfLids.js'
-import { range } from './marketRange.js'
+import { range, seasonings } from './marketRange.js'
+import { crispGarnish, hangingSnack, pegSlot } from './snackPrint.js'
 import { away } from './sheet.js'
 
 // One texture for the new packages and their matching shelf tickets.
@@ -216,10 +217,13 @@ export function wrapper(c, family, key, brand, flavour, color, fruit) {
     path('M7 90 Q55 59 95 60 T191 45 L186 96 C132 129 76 94 22 134 Z', gradient(10, 54, 60, 118, '#ff4939', '#c9070a'))
     rotate(97, 82, -0.18, () => type(brand, 0, 18, 65, 159, 'white', 'bold italic Georgia', '#a51d13', 3))
     type(flavour, 100, 157, 22, 178, '#fff', 'bold Arial', '#4f251699')
-    for (let i = 0; i < 4; i++) rotate(42 + 35 * i, 201 + 16 * Math.cos(i * 2), i * 0.53 - 1, () => {
-      path('M-43 -7 C-35 -39 40 -42 44 5 C34 42 -52 28 -43 -7', gradient(0, -35, 0, 29, '#c37810', '#fff0a1', '#ffd04c', '#a05416'))
-      for (let j = 0; j < 110; j++) rect(rand() * 63 - 32, rand() * 34 - 18, 1.3, 1.4, '#934b1260')
+    const [base, dust] = seasonings[key].map(color => '#' + color.toString(16).padStart(6, '0'))
+    for (let i = 0; i < 4; i++) rotate(42 + (key === 'classic' ? 35 : 25) * i, 200 + 11 * Math.cos(i * 2), i * .53 - 1, () => {
+      const edge = 'M-43 -7 C-35 -39 40 -42 44 5 C34 42 -52 28 -43 -7'
+      path(edge, gradient(0, -35, 0, 29, '#c37810', '#fff0a1', base, '#a05416'))
+      for (let j = 0; j < 86; j++) rect(rand() * 58 - 29, rand() * 34 - 18, 1.7, 1.6, j % 2 ? dust : '#934b1260')
     })
+    crispGarnish(c, key)
   }
   function beer() {
     const pale = ['seven', 'bud', 'krus', 'engelman', 'spaten', 'cider'].includes(key)
@@ -273,8 +277,7 @@ export function wrapper(c, family, key, brand, flavour, color, fruit) {
     } else {
       oval(100, 74, 97, 34, cream, -0.12)
       rotate(98, 74, -0.12, () => type(brand, 0, 9, 32, 165, '#652514', 'bold italic Georgia'))
-      for (let i = 0; i < 13; i++) rotate(40 + rand() * 120, 131 + rand() * 75, rand() * 4, () =>
-        rect(-11, -26, 23, 52, gradient(-11, 0, 11, 0, '#a0500f', '#ffde8b', '#a76720')))
+      hangingSnack(c, key)
       type(flavour, 100, 226, 25, 164, 'white', 'bold Arial', '#602514')
     }
   }
@@ -289,6 +292,7 @@ export function wrapper(c, family, key, brand, flavour, color, fruit) {
         path('M-6 0 L0 ' + (y === 16 ? 1 : -1) * rand() * 90 + ' L6 0', gradient(-6, 0, 6, 0, '#0000', '#fff5', '#0002')))
     }
   }
+  if (family === 'hanging') pegSlot(c)
   rect(0, 0, 200, 260, gradient(0, 0, 200, 0, '#0002', '#fff1', '#fff0', '#0000', '#0002'))
   for (let i = 0; i < 2100; i++) rect(rand() * 200, rand() * 260, 1.75, 1.2, i % 2 ? '#4b140914' : '#ffffff16')
 }

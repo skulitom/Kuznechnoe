@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { seasonings } from './marketRange.js'
 import { block, merge, part, round, speckle } from './foodParts.js'
 
 // A piece from a packet, between two fingers. Reuse the same small mesh
@@ -172,10 +173,6 @@ function lemonSlice() {
   return g.rotateX(PI / 2)
 }
 
-const seasonings = {
-  classic: [0xf1c35f, 0xffe2a7], crab: [0xf0b85e, 0xc36530], onion: [0xf3d07f, 0x85843e],
-  cheese: [0xf3b545, 0xd77520], salt: [0xeebe5b, 0xfff3c4], bbq: [0xde8c36, 0x8e4021], lime: [0xeccc68, 0x829442],
-}
 function chip([base, herb] = seasonings.classic) {
   return rings(20, both([[.44, 1], [.81, .92], [.86, .68], [.75, .4], [.84, .0001]]), (h, r, a) => {
     const wave = sin(3 * a) + .6 * cos(5 * a), n = grain(h, r, a)

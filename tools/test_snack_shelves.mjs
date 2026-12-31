@@ -86,3 +86,22 @@ test('the narrow biscuit shelf stands the same cartons on end and removes only o
   copy.take(false)
   assert.deepEqual(matrices, before)
 })
+
+test('the shared bag batch keeps the right printed flavour for each peg and crisp packet', () => {
+  const parent = new T.Group(), parts = batch(parent), { slots } = groceryPrint(() => null)
+  const stock = groceryShelves(parent, () => new T.Texture(), parts)
+  stock.fill('snack', 0, 2, 0, -1, 3.667, .48)
+  stock.fill('beer', 4, 2, 0, -1, 3.667, .48)
+  stock.finish()
+  parts.finish()
+  const bags = parent.getObjectByName('Пятёрочка · bag'), rect = bags.geometry.attributes.printRect
+  const items = stall(parent).goods.filter(g => /^(chips|hanging)-/.test(g.id))
+  assert.equal(items.length, bags.count)
+  const seen = new Set()
+  for (const [i, { id }] of items.entries()) {
+    const key = id.split('-')[1]
+    seen.add(key)
+    assert.deepEqual(rect.array.slice(4 * i, 4 * i + 4), new Float32Array(slots.get(key).wrap), id)
+  }
+  assert.deepEqual(seen, new Set([...Object.keys(range.chips), ...Object.keys(range.hanging)]))
+})
