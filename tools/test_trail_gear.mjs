@@ -5,9 +5,10 @@ import { flow } from '../src/liquid.js'
 import { packModel } from '../src/packModel.js'
 import { whistle } from '../src/whistleModel.js'
 import { trailWalker } from '../src/trailWalker.js'
-import { wool } from '../src/handWool.js'
+import { trimColor, wool, woolColor } from '../src/handWool.js'
 import { apparelIds } from '../src/apparel.js'
 import { apparelGeometry } from '../src/apparelModel.js'
+import { boot, gaiter, grip } from '../src/fittingMaterials.js'
 import { workGloves } from '../src/trailGear.js'
 import { sceneOutput } from '../src/sceneOutput.js'
 import { installCanvas } from './pageParts.mjs'
@@ -59,6 +60,39 @@ test('a companion wears one skin of equipment, shared with neither the first-per
   assert.equal(show({ shoes: 'street', receiver: 'day' }), null)
   assert.equal(show({ pack: true, receiver: 'day' }), model)
   assert.equal(show({ pack: true }), null)
+})
+
+test('fitting room cuffs, buckles and ice grips follow the companion wearing them', () => {
+  const { walker, show } = dressed()
+  for (const [shoes, { upper, rim }] of Object.entries(boot)) {
+    const plain = colours(show({ shoes }))
+    assert.ok(plain.has(upper) && plain.has(rim), shoes)
+    const worn = show({ shoes, gaiters: true, gloves: true,
+      gear: { neck: 'lens', watch: 'pogoda', map: 'karta', light: 'light', ear: 'token' }, pack: true, receiver: 'linked' })
+    const dyes = colours(worn)
+    assert.ok(!dyes.has(rim), 'the gaiter covers the boot collar')
+    for (const ink of [...Object.values(gaiter), woolColor, trimColor]) assert.ok(dyes.has(ink))
+    assert.ok(worn.geometry.index.count / 3 < 3200)
+  }
+  const pair = show({ shoes: 'studs' })
+  const { color, position } = pair.geometry.attributes
+  const ink = new T.Color(), straps = []
+  for (let i = 0; i < color.count; i++) {
+    if (ink.fromBufferAttribute(color, i).getHex() === grip)
+      straps.push([i, pair.getVertexPosition(i, new T.Vector3())])
+  }
+  // Roll only the right toe. Its front strap flexes around the same pivot,
+  // leaving the other shoe where it was.
+  walker.limbs.find(limb => limb.side === 1).foot.userData.toe = .4
+  walker.view.settle()
+  const moved = new Set()
+  for (const [i, before] of straps) {
+    const after = pair.getVertexPosition(i, new T.Vector3())
+    const distance = before.distanceTo(after)
+    if (position.getX(i) < 0) assert.ok(distance < 1e-6)
+    else if (distance > .002) moved.add(position.getZ(i) < -.15 ? 'front' : 'back')
+  }
+  assert.deepEqual(moved, new Set(['front', 'back']))
 })
 
 test('a tool moves off its clip into the hand and goes back without a second copy', () => {

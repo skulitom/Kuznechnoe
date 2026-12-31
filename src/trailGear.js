@@ -1,40 +1,45 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { bodyPieces, loft, restAt } from './bodyShape.js'
+import { fittedBoot } from './bootFittings.js'
+import { boot, gaiter, leather } from './fittingMaterials.js'
+import { trimColor, woolColor } from './handWool.js'
 import { drawRadio, drawTool } from './previewGear.js'
 import { deckId } from './tapeList.js'
 
-export const workGloves = 0xdb8840
-const boots = { studs: 0xb6734b, rubber: 0x51654d, felt: 0xc7a078, padded: 0xc7a078 }
+export const workGloves = leather
 
 // Bind each piece once, in the same joint frames as the bare walker. A
 // bent knee or a lifted heel then needs no work from the equipment code.
-function clothing(id) {
+function clothing(id, covered) {
   const { add, done } = bodyPieces()
   for (const side of ['L', 'R']) {
     const shin = 'shin' + side, foot = 'foot' + side, hand = 'hand' + side, fore = 'fore' + side
     const at = (joint, geometry, colour, bind = joint) => add(geometry.translate(...restAt[joint]), colour, bind)
     if (id === 'gloves') {
-      at(fore, loft([[-.309, .043, .045], [-.282, .061, .061], [-.24, .065, .065]], 12, 2), workGloves)
-      at(fore, loft([[-.26, .066, .066], [-.252, .067, .067]], 12, 2), 0x723d2a)
+      at(fore, loft([[-.309, .043, .045], [-.282, .061, .061], [-.24, .065, .065]], 12, 2), woolColor)
+      for (const y of [-.28, -.258]) at(fore, new T.CylinderGeometry(.066, .066, .006, 12, 1, true).translate(0, y, 0), trimColor)
       at(hand, new T.SphereGeometry(1, 12, 8).scale(.04, .071, .055).translate(0, -.029, -.003), workGloves)
       at(hand, new T.SphereGeometry(1, 8, 6).scale(.021, .041, .023).rotateX(-.55)
         .translate(side === 'L' ? .012 : -.012, -.013, -.047), workGloves)
     } else if (id === 'gaiters') {
-      at(shin, loft([[-.31, .091, .091], [-.21, .092, .092], [-.055, .096, .096]]), 0x738665)
-      for (const y of [-.273, -.084]) at(shin, loft([[y, .098, .098], [y + .018, .098, .098]]), 0xd4ae6d)
+      at(shin, loft([[-.31, .091, .091], [-.21, .092, .092], [-.055, .096, .096]]), gaiter.cloth)
+      at(shin, new T.BoxGeometry(.016, .21, .009).translate(0, -.174, -.094), gaiter.seam)
+      for (const y of [-.273, -.084]) {
+        at(shin, loft([[y, .1, .1], [y + .018, .1, .1]]), gaiter.strap)
+        at(shin, new T.BoxGeometry(.041, .029, .01).translate(0, y + .009, -.101), gaiter.buckle)
+        at(shin, new T.BoxGeometry(.025, .015, .004).translate(0, y + .009, -.107), gaiter.tongue)
+      }
     } else {
       const bends = (x, y, z) => {
+        const ankle = T.MathUtils.smoothstep(y, .086, .177) * (1 - T.MathUtils.smoothstep(-z, .104, .165))
         const toe = T.MathUtils.smoothstep(-z, .085, .125)
-        return [[foot, 1 - toe], ['toe' + side, toe]]
+        return [[foot, (1 - toe) * (1 - ankle)], ['toe' + side, toe * (1 - ankle)], [shin, ankle]]
       }
-      const colour = boots[id], high = id === 'rubber' ? -.185 : -.28
-      at(shin, loft([[-.413, .077, .079], [-.325, .082, .084], [high, .089, .089]], 12, 2), colour)
-      // Keep the same centre and flex point as the round toe underneath.
-      at(foot, loft([[-.093, .074, .146], [-.057, .078, .154],
-        [-.019, .076, .151], [.011, .064, .132], [.033, .046, .089]], 16, 2.8).translate(0, 0, -.05), colour, bends)
-      at(foot, loft([[-.11, .075, .151], [-.101, .081, .156], [-.079, .081, .156]], 16).translate(0, 0, -.05),
-        id === 'padded' ? 0x99e6d5 : id === 'studs' ? 0xd87142 : 0x352d31, bends)
+      const padded = id === 'padded'
+      fittedBoot(padded ? 'felt' : id, (shape, dye, high) => {
+        add(shape.translate(restAt[foot][0], 0, 0), dye, high ? shin : bends)
+      }, { padded, covered })
     }
   }
   return done()
@@ -79,16 +84,16 @@ const pieces = new Map()
 const places = ['ear', 'neck', 'watch', 'map', 'light']
 export function trailGear(view) {
   let mesh, shown = [], next = []
-  function include(place, id) {
-    const key = place ? place + ':' + id : id
-    if (!pieces.has(key)) pieces.set(key, place ? attachment(place, id) : clothing(id))
+  function include(place, id, covered = false) {
+    const key = place ? place + ':' + id : covered ? id + ':covered' : id
+    if (!pieces.has(key)) pieces.set(key, place ? attachment(place, id) : clothing(id, covered))
     next.push(pieces.get(key))
   }
   return (p, holding, torch, map) => {
     next.length = 0
     if (p.gloves) include(null, 'gloves')
     if (p.gaiters) include(null, 'gaiters')
-    if (p.shoes && Object.hasOwn(boots, p.shoes)) include(null, p.padded && p.shoes === 'felt' ? 'padded' : p.shoes)
+    if (p.shoes && Object.hasOwn(boot, p.shoes)) include(null, p.padded && p.shoes === 'felt' ? 'padded' : p.shoes, p.gaiters)
     if (p.pack && p.receiver && p.food !== deckId) include('strap', deckId)
     if (p.gear) for (const place of places) {
       const id = p.gear[place]

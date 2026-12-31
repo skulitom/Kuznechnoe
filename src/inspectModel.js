@@ -13,7 +13,8 @@ import { merge, part, plain } from './foodParts.js'
 import { food, fromFire, isFood, left } from './foodPlan.js'
 import { isFind } from './foragePlan.js'
 import { allGarments, originals, summerTee, trainers } from './garments.js'
-import { boot as boots, gaiter, glovePose, leather, grip } from './fittingMaterials.js'
+import { boot as boots, gaiter, glovePose, leather } from './fittingMaterials.js'
+import { fittedBoot } from './bootFittings.js'
 import { gestureGlove } from './handModel.js'
 import { addCuff, trimColor, woolColor } from './handWool.js'
 import { isHat } from './hats.js'
@@ -169,13 +170,6 @@ function garment(id, playerSlot = 0) {
     vertices.forEach((v, i) => a.copyAt(i, geometry.attributes[name], v))
     cloth.setAttribute(name, a)
   }
-  const shoe = { rubber: boots.rubber.upper, felt: boots.felt.upper }[id]
-  if (shoe) {
-    const paint = new T.Color(shoe), dye = cloth.attributes.color
-    for (let i = 0; i < dye.count; i++) {
-      if (swatch.fromBufferAttribute(dye, i).getHex() === 0x6a4a35) dye.setXYZ(i, paint.r, paint.g, paint.b)
-    }
-  }
   return new T.Mesh(cloth, new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }))
 }
 
@@ -292,24 +286,17 @@ function clothes(id, s) {
     }
     return group.rotateX(.3)
   }
-  group.add(garment(id))
+  if (Object.hasOwn(boots, id)) {
+    const parts = []
+    for (const x of [-.1, .1]) {
+      fittedBoot(id, (shape, dye) => parts.push(part(shape.translate(x, 0, 0), dye)), { open: true })
+      if (id === 'felt' && s.padded) group.add(paddedSole(x))
+    }
+    group.add(new T.Mesh(merge(parts), plain()))
+  } else group.add(garment(id))
   if (id === 'coat') {
     if (story()) group.add(liningPatch(s))
     return group.rotateY(Math.PI)
-  }
-  for (const x of [-.1, .1]) {
-    if (id === 'rubber') {
-      band(x, .2, .087, .191, boots.rubber.upper)
-      band(x, .286, .091, .025, boots.rubber.rim)
-    } else if (id === 'felt') {
-      band(x, .202, .085, .054, boots.felt.rim)
-      if (s.padded) group.add(paddedSole(x))
-    } else if (id === 'studs') {
-      for (const z of [-.12, .02]) {
-        block(x, .012, z, .15, .025, .046, grip)
-        for (const dx of [-.043, .043]) piece(new T.ConeGeometry(.016, .026, 6), x + dx, -.006, z, 0xb9cccd).rotation.z = Math.PI
-      }
-    }
   }
   return group.rotateX(.28).rotateY(Math.PI - .64)
 }

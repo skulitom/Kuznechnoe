@@ -1,9 +1,10 @@
 import * as T from 'three'
 import { loft, lookOf, sockShape } from './bodyShape.js'
 import { canvasPockets, elbowPatch } from './canvasTrim.js'
-import { canvasTrim } from './fittingMaterials.js'
+import { cuffHeight, fittedBoot } from './bootFittings.js'
+import { boot, canvasTrim, gaiter, leather } from './fittingMaterials.js'
 import { baseColors, baseLayers, garments, jacketIds, summerTee, trainers } from './garments.js'
-import { woolColor } from './handWool.js'
+import { trimColor, woolColor } from './handWool.js'
 import { hatColor } from './hats.js'
 import { canvasColor, jacketColor } from './partyPlayers.js'
 import { helmets } from './powerHousePlan.js'
@@ -270,11 +271,21 @@ function jacket({ add, ring, box, oval, profile }, { slot, pose, gloves, bareHan
         add(finger, skin, sign * .294, y, -.127 + i * .024, -sign * .35, .12)
       }
     } else {
-      const glove = gloves ? 0xdb8840 : woolColor
+      const glove = gloves ? leather : woolColor
       profile(glove, x, .799, -.082, [
         [-.068, .023, .039], [-.053, .045, .065], [-.023, .054, .074], [.039, .059, .067], [.073, .05, .054],
       ], 10, 2.4, 0, .21)
       oval(glove, sign * .272, .813, -.142, .029, .048, .032, -sign * .2, .45)
+      if (gloves) {
+        const cuff = fabricRows(woolColor, 10)
+        cuff.row(-.034, .067)
+        cuff.row(-.021, .078, trimColor)
+        cuff.row(-.014, .079, woolColor)
+        cuff.row(0, .081, trimColor)
+        cuff.row(.007, .082, woolColor)
+        cuff.row(.031, .083)
+        profile(cuff.colour, sign * .307, .879, -.06, cuff.rows, 10, 2.2, 0, .25)
+      }
     }
     if (!knit && !coat) {
       const z = puff ? -.157 : -.147
@@ -294,9 +305,6 @@ function jacket({ add, ring, box, oval, profile }, { slot, pose, gloves, bareHan
 
 function trousers({ add, ring, box, profile }, { pose: { bottom }, gaiters, pair, padded }) {
   const fabric = bottom === baseLayers.bottom ? baseColors.bottom : garments[bottom]?.color ?? navy
-  const boot = ({ rubber: 0x51654d, felt: 0xc7a078, studs: 0xb6734b })[pair] ?? 0x6a4a35
-  const tall = pair === 'rubber', felt = pair === 'felt', cuff = tall ? .306 : felt ? .258 : .219
-  const sole = padded ? 0x99e6d5 : pair === 'studs' ? 0xd87142 : 0x352d31
   for (const sign of sides) {
     const x = sign * .111, turn = -sign * .09
     profile(fabric, x, 0, 0, bottom === baseLayers.bottom ? [
@@ -305,18 +313,20 @@ function trousers({ add, ring, box, profile }, { pose: { bottom }, gaiters, pair
       [.187, .072, .08], [.255, .086, .087], [.288, .082, .088], [.387, .092, .091, .104],
       [.471, .09, .105, .089], [.524, .098, .108, .096], [.733, .11, .12], [.845, .111, .123],
     ], 12, 2.3)
-    if (bottom === 'jeans' && !gaiters && !tall) {
-      ring(0x87a1bd, x, cuff + .036, 0, .092, .093, .043, 1.05, 12)
+    if (bottom === 'jeans' && !gaiters && pair !== 'rubber') {
+      ring(0x87a1bd, x, cuffHeight(pair) + .036, 0, .092, .093, .043, 1.05, 12)
     }
     if (bottom === 'trousers') for (let i = gaiters ? 2 : 0; i < 5; i++) {
       const at = x + (i % 2 ? -.03 : .03)
       box(i % 2 ? 0xd7d4d0 : 0x8d87a2, at, .33 + i * .092, -.092 - i * .006, .036, .036, .014, .785)
     }
     if (gaiters) {
-      profile(0x738665, x, 0, 0, [[.226, .096, .101], [.319, .102, .112], [.44, .105, .115], [.47, .098, .107]])
-      for (const y of [.326, .451]) {
-        profile(0xd4ae6d, x, y, 0, [[-.01, .109, .12], [.01, .109, .12]])
-        box(0x775334, x + sign * .06, y, -.108, .027, .03, .013, 0, 0, -sign * .47)
+      profile(gaiter.cloth, x, 0, 0, [[.226, .096, .101], [.319, .102, .112], [.44, .105, .115], [.47, .098, .107]])
+      box(gaiter.seam, x, .36, -.113, .015, .2, .008, 0, -.05)
+      for (const y of [.28, .445]) {
+        profile(gaiter.strap, x, y, 0, [[-.01, .109, .12], [.01, .109, .12]])
+        box(gaiter.buckle, x, y, -.122, .041, .029, .01)
+        box(gaiter.tongue, x, y, -.128, .025, .016, .004)
       }
     }
 
@@ -337,25 +347,26 @@ function trousers({ add, ring, box, profile }, { pose: { bottom }, gaiters, pair
         -.15 + i * .023, .09, .008, .013, 0, -.58, turn)
       continue
     }
+    if (Object.hasOwn(boot, pair)) {
+      fittedBoot(pair, (shape, dye, high) => {
+        add(shape.scale(1.07, 1, high ? 1.04 : .96), dye, x, .002, 0, 0, 0, turn)
+      }, { padded: padded && pair === 'felt', covered: gaiters })
+      continue
+    }
     // A longer front than heel rounds off the toe. Turn the boots slightly
     // outwards, keeping their welts and laces on the same axis.
-    profile(sole, x, 0, 0, [
+    profile(0x352d31, x, 0, 0, [
       [.003, .083, .182, .087], [.015, .094, .196, .097], [.047, .094, .197, .097], [.053, .089, .193, .091],
     ], 12, 3, 0, 0, turn)
-    profile(boot, x, 0, 0, [
+    profile(0x6a4a35, x, 0, 0, [
       [.042, .087, .186, .091], [.067, .093, .192, .093], [.099, .089, .181, .089],
-      [.121, .085, .145, .088], [.153, .083, .104, .087], [.181, .085, .091], [cuff, .093, .094],
+      [.121, .085, .145, .088], [.153, .083, .104, .087], [.181, .085, .091], [.219, .093, .094],
     ], 12, 2.8, 0, 0, turn)
-    // Gaiters cover the tops of taller boots, including the folded rim.
-    if (!gaiters || !tall && !felt) {
-      profile(felt ? cream : tall ? 0xffca64 : 0x483022, x, cuff, 0, [
-        [-.025, .094, .098], [-.016, .101, .103], [.012, .099, .103], [.018, .091, .095],
-      ], 12)
-    }
-    if (!tall && !felt) {
-      box(0xd4aa78, x + sign * .011, .143, -.122, .097, .012, .014, sign * .09, .84, turn)
-      box(0xd4aa78, x + sign * .009, .173, -.097, .094, .011, .013, -sign * .09, .37, turn)
-    }
+    profile(0x483022, x, .219, 0, [
+      [-.025, .094, .098], [-.016, .101, .103], [.012, .099, .103], [.018, .091, .095],
+    ], 12)
+    box(0xd4aa78, x + sign * .011, .143, -.122, .097, .012, .014, sign * .09, .84, turn)
+    box(0xd4aa78, x + sign * .009, .173, -.097, .094, .011, .013, -sign * .09, .37, turn)
   }
 }
 

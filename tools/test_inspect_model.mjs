@@ -7,6 +7,7 @@ import { fishIds, rodId } from '../src/fishPlan.js'
 import { findOrder } from '../src/foragePlan.js'
 import { foodPhotos } from '../src/foodModel.js'
 import { food } from '../src/foodPlan.js'
+import { boot, grip, sole } from '../src/fittingMaterials.js'
 import { garments, summerTee, trainers } from '../src/garments.js'
 import { trimColor, woolColor } from '../src/handWool.js'
 import { hatIds } from '../src/hats.js'
@@ -166,6 +167,25 @@ test('inspecting summer clothes leaves the walker’s arms and socks behind', ()
       const { color } = mesh.geometry.attributes, paint = new Color()
       const palette = new Set(Array.from({ length: color.count }, (_, i) => paint.fromBufferAttribute(color, i).getHex()))
       assert.deepEqual(palette, new Set(colours))
+    })
+  }
+})
+
+test('the empty shop boots keep their turned cuffs and both sets of grip straps in one inspection mesh', () => {
+  for (const [id, { upper, rim }] of Object.entries(boot)) {
+    view(inspectSnapshot({}, null, id), id, meshes => {
+      assert.equal(meshes.length, 1)
+      const { color, position } = meshes[0].geometry.attributes
+      const ink = new Color(), dyes = new Set(), bands = new Set()
+      assert.ok(position.array.every(Number.isFinite))
+      for (let i = 0; i < color.count; i++) {
+        const dye = ink.fromBufferAttribute(color, i).getHex()
+        dyes.add(dye)
+        if (dye === grip && position.getY(i) > .09)
+          bands.add(Math.sign(position.getX(i)) * (position.getZ(i) < -.15 ? 2 : 1))
+      }
+      for (const dye of [upper, rim, sole]) assert.ok(dyes.has(dye), id)
+      assert.equal(bands.size, id === 'studs' ? 4 : 0)
     })
   }
 })
