@@ -591,13 +591,17 @@ function* salesFloor(parent, surface, assets) {
       }
     }
   }
+  const chairs = []
   for (const f of fixtures) {
     const { x, d, kind } = f
     if (kind === 'lockers' || kind === 'guide') continue
     yield
     if (kind === 'checkout') till(f)
-    else if (kind === 'chair') chair(x, d)
-    else if (kind === 'produce') produceIsland(f, parts, shelves.classics, offered, roll)
+    else if (kind === 'chair') {
+      const before = parts.mark()
+      chair(x, d)
+      chairs.push({ x, d, shape: parts.pickShape(parts.since(before), true) })
+    } else if (kind === 'produce') produceIsland(f, parts, shelves.classics, offered, roll)
     else if (kind === 'bakery') bread(f)
     else if (kind === 'pillar') {
       box(x, 2.46, d, 0.317, 4.79, 0.317, 0x83a07b)
@@ -610,6 +614,9 @@ function* salesFloor(parent, surface, assets) {
   const beforeStaff = parent.children.length
   const staff = checkoutStaff(parent, surface, parts)
   const cashiers = parent.children.slice(beforeStaff)
+  for (const { x, d, shape } of chairs)
+    shop.offer(null, x, .16, d, [.56, 1.08, .56], { open: true, ...shape })
+  coverTills(shop, cashiers)
   const first = parent.children.length
   yield* products.steps()
   yield* shelves.steps()
@@ -619,4 +626,26 @@ function* salesFloor(parent, surface, assets) {
     staff(eye, time)
     scan(time)
   }, { enclosure: { walls: parts.boxMesh, tiles: parent.children.find(mesh => mesh.material === glaze) } })
+}
+
+// The groceries on the belt can also be seen from behind the till.
+// The box covers the seated figure from the shoes to the top of the
+// head, with room in front for the hand as it reaches across the belt.
+function coverTills(shop, cashiers) {
+  const cast = new T.Raycaster(), hits = []
+  for (const body of cashiers) {
+    const { x, z } = body.position
+    shop.offer(null, x, .1, -z - .2, [.8, 1.8, 1.1], {
+      open: true,
+      pick(eye, look) {
+        body.updateWorldMatrix(false, true)
+        cast.set(eye, look)
+        cast.ray.applyMatrix4(shop.parent.matrixWorld)
+        cast.intersectObject(body, true, hits)
+        const near = hits[0]?.distance ?? Infinity
+        hits.length = 0
+        return near
+      },
+    })
+  }
 }

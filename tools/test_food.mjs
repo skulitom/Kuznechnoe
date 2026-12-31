@@ -79,9 +79,12 @@ function open(build, [x, z] = []) {
   const known = allStalls(), scene = new T.Scene(), update = build(scene)
   // Stand at eye height on this shop's floor, including the hillside shops.
   const at = x === undefined ? scene.children[0].position.clone() : new T.Vector3(x, update.furnish.at.position.y + 1.77, z)
-  update(at, { x: at.x, z: at.z, ...all }, 0)
-  scene.updateMatrixWorld(true)
-  return { scene, stalls: allStalls().filter(shop => !known.includes(shop)) }
+  const show = time => {
+    update(at, { x: at.x, z: at.z, ...all }, time)
+    scene.updateMatrixWorld(true)
+  }
+  show(0)
+  return { scene, show, stalls: allStalls().filter(shop => !known.includes(shop)) }
 }
 const middle = grocerPoint(shell.width / 2, shell.depth / 2), a = grocerAngle - Math.PI
 const local = (u, y, w) => new T.Vector3(middle[0] + Math.cos(a) * u - Math.sin(a) * w, lot.level + y, middle[1] + Math.sin(a) * u + Math.cos(a) * w)
@@ -205,6 +208,28 @@ test('the slanted rails at Solnyshko clear the tilted heels of both kinds of bre
     const from = new T.Vector3(g.x, g.y + .074, g.z + .17)
     const rail = rooms.touch({}, ...world(shop, from).toArray(), ...back.toArray(), .5)
     assert.ok(rail?.distance > from.z - g.bounds.min.z, `${g.id} at ${g.x} overlaps its rail`)
+  }
+})
+
+test('a shopper behind the till cannot pick groceries through the chair or cashier', () => {
+  const [shop] = shops.market.stalls
+  assert.equal(aimAt(shop, [2.30146, 1.1, -7.379338], [2.747677, 1.122592, -6.520174])?.id, undefined)
+  assert.equal(aimAt(shop, [2.296498, 1.77, -6.761526], [2.821436, 1.539192, -6.280641])?.id, undefined)
+})
+
+test('a scanning arm covers the tea and turning away uncovers the milk at the same till', () => {
+  const { stalls: [shop], show } = shops.market
+  const behind = (x, z, yaw, pitch) => aimedWare(world(shop, { x, y: 1.77, z }), yaw, pitch)?.ware.id
+  const tea = () => behind(2.288123, -7.21, -1.768988, .328741)
+  const milk = () => behind(2.510023, -7.131, -1.752446, .318154)
+  try {
+    for (const time of [0, 2.4, 4.8]) {
+      show(time)
+      assert.equal(tea(), time === 2.4 ? undefined : 'slon')
+      assert.equal(milk(), time === 2.4 ? 'treugolnik' : undefined)
+    }
+  } finally {
+    show(0)
   }
 })
 
