@@ -292,3 +292,32 @@ test('after an overloaded draw the next tick is free for input before rain or th
     assert.equal(timing.animationDue(now), true)
   }
 })
+
+test('a slow opening walk lets the player move before the first window animation', async () => {
+  let now = 0
+  const frames = softwareFrames(() => now)
+  const state = { mode: 'walk', weather: 'clear', x: 0, z: 0 }
+  const view = drawTiming(state, { frames, software: true, movingWindows: true, tv: {} }, false)
+  async function draw(ms) {
+    const done = Promise.resolve()
+    frames.sent(done, 'clear')
+    now += ms
+    await done
+  }
+  await draw(650)
+  frames.startWalk()
+  assert.equal(view.animationDue(now), true, 'one long draw is not enough')
+  await draw(700)
+  now += 80
+  frames.startWalk()
+  now += 649
+  assert.equal(view.animationDue(now), false)
+  assert.equal(frames.backgroundDue, false)
+  assert.equal(frames.busy('walk', 'clear'), false, 'the player can move')
+  now++
+  assert.equal(frames.backgroundDue, true, 'an idle window still animates')
+  frames.startWalk()
+  await draw(650)
+  now += 130
+  assert.equal(view.animationDue(now), true, 'the next draw restores normal timing')
+})

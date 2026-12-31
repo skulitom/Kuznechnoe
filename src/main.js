@@ -7089,6 +7089,7 @@ async function start(resumeView, intent, lobby) {
   freezes.ready(world?.software)
   if (primed) {
     waking = false
+    if (!lobby && s.mode === 'walk' && !s.target) world?.frames?.startWalk()
     loop.start()
   }
   expectWalk()

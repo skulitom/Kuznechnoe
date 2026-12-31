@@ -93,6 +93,11 @@ export function softwareFrames(now = () => performance.now()) {
     // A full view may take seconds even with the simpler water. Wait
     // for two such draws, then require sustained headroom to go back.
     get overloaded() { return heavy >= 2 },
+    // The windows can start another slow draw even before the browser
+    // captures the mouse. Let the first step or turn go ahead of them.
+    startWalk() {
+      if (heavy >= 2 && Number.isFinite(finished)) inputGap = now() - finished + 650
+    },
     // A train or a distant animal can otherwise claim the very first tick
     // after every slow draw. Count its usual gap from completion, remembering
     // even a final movement until the next picture. Input never waits here.
