@@ -499,11 +499,15 @@ test('action diagnostics observe late fences without moving the next input or co
     const { results } = await play({scenario, finger: {id: 1, x: 120, y: 240}})
     assert.equal(released, fences)
     assert.equal(browser.walkProfiler, undefined)
-    const timed = diagnostics && scenario !== 'bridge'
-    assert.equal(fences, timed ? scenario.endsWith('actions') ? 9 : 4 : 0)
+    const expected = scenario === 'bridge' ? 2 : scenario.endsWith('actions') ? 9 : 4
+    assert.equal(fences, diagnostics ? expected : 0)
     for (const [i, row] of Object.values(results).entries()) {
-      if (timed) {
-        assert.deepEqual(row.frames.slice(0, 3).map(f => f.calls), [0, 0, 1])
+      // On the bridge, time the first WebGL view after closing the map.
+      // The mock also submits pictures while the map is open.
+      const start = scenario === 'bridge' ? 29 : 0
+      if (start) assert.equal(row.closeAfterMs, 2900)
+      if (diagnostics) {
+        assert.deepEqual(row.frames.slice(start, start + 3).map(f => f.calls), [0, 0, 1])
         assert.equal(row.submitMs, 300)
         assert.equal(row.redrawMs, i === 0 ? 1900 : 500)
       } else assert.ok(!('redrawMs' in row) && !('submitMs' in row))

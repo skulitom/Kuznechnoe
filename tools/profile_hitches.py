@@ -331,6 +331,15 @@ def check_redraw(row, first, submit, redraw, name, offset=0):
             f'Invalid {name} redraw timing')
 
 
+def check_first_step(start, opening):
+    # Older builds did not supply camera positions to the profiler.
+    frames = opening.get('frames', [])
+    if any(f.get('pose') for f in frames) or 'firstStepMs' in opening:
+        step = next((i for i, f in enumerate(frames)
+                     if f['calls'] and f.get('pose') and distance(start, f['pose']) > .02), None)
+        check_redraw(opening, step, opening.get('stepSubmitMs', -1), opening.get('firstStepMs', -1), 'first step')
+
+
 def check_view(state, link):
     lat, lon, heading, *_ = map(float, link.split(','))
     target = {'x': (lon - 29.86) * 53890, 'z': (61.123 - lat) * 111430}
@@ -527,6 +536,7 @@ def validate(scenario, data, conditions=None):
         trips = ('first', 'repeat')
         expected = [f'{trip}-{leg}' for trip in trips for leg in ('poster', 'road', 'turn')]
         require(list(rows) == expected, 'Incomplete courtyard walk or wrong leg order')
+        check_first_step(start, rows['first-poster'])
         for trip in trips:
             poster, road, turn = (rows[f'{trip}-{leg}'] for leg in ('poster', 'road', 'turn'))
             require(min(len(poster['gaps']), len(road['gaps'])) >= 100, f'Incomplete {trip} walk')
@@ -540,6 +550,7 @@ def validate(scenario, data, conditions=None):
         trips = ('first', 'repeat')
         require(set(rows) == {f'{trip}-{leg}' for trip in trips for leg in ('up', 'in', 'out')}, 'Incomplete stair route')
         require(not start['front'] and not start['door'], 'Expected two closed doors')
+        check_first_step(start, rows['first-up'])
         for trip in trips:
             up, inside, yard = (rows[f'{trip}-{leg}']['end'] for leg in ('up', 'in', 'out'))
             require(up['front'] and up['step'] == 24 and not up['room'], f'Missed the top landing: {up}')
@@ -574,13 +585,7 @@ def validate(scenario, data, conditions=None):
                     f'{visit} did not return to the courtyard with the light off')
     elif scenario in returns:
         require(set(rows) == {'first', 'first-return', 'repeat', 'repeat-return'}, 'Incomplete walk after Settings')
-        opening = rows['first']
-        # Older builds did not supply camera positions to the profiler.
-        frames = opening.get('frames', [])
-        if any(f.get('pose') for f in frames) or 'firstStepMs' in opening:
-            step = next((i for i, f in enumerate(frames)
-                         if f['calls'] and f.get('pose') and distance(start, f['pose']) > .02), None)
-            check_redraw(opening, step, opening.get('stepSubmitMs', -1), opening.get('firstStepMs', -1), 'first step')
+        check_first_step(start, rows['first'])
         pitch, fov = map(float, starts[scenario].split(',')[-2:])
         # A walk link sets the starting lens. The first steps ease back
         # to the normal lens for the viewport (mouseLook.widen).

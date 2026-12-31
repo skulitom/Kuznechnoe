@@ -40,6 +40,20 @@ class TestHitches(unittest.TestCase):
         self.assertEqual(report['samples']['mobile/night']['settings']['viewport'], [390, 844])
         self.assertEqual(profile.screens['desktop'], (1280, 720))
 
+    def check_first_step(self, case, data, phase):
+        opening = data['results'][phase]
+        start = data['start']
+        frames = [{'calls': 1, 'pose': start}, {'calls': 0}, {'calls': 1, 'pose': opening['end']}]
+        timings = dict(frames=frames + [{'calls': 0}] * (len(opening['gaps']) - 3), submitMs=8, redrawMs=20,
+                       stepSubmitMs=35, firstStepMs=1012)
+        with patch.dict(opening, timings):
+            profile.validate(case, data)
+            for invalid in [dict(stepSubmitMs=8), dict(firstStepMs=34), dict(firstStepMs=float('nan'))]:
+                with patch.dict(opening, invalid), self.assertRaisesRegex(ValueError, 'first step'):
+                    profile.validate(case, data)
+            with patch.dict(frames[2], pose=dict(start, x=start['x'] + .01)), self.assertRaisesRegex(ValueError, 'first step'):
+                profile.validate(case, data)
+
     def test_road_turn_requires_a_walk_to_the_poster_and_a_reversal_in_place_twice(self):
         start = dict(walk(profile.starts['road-turn']), season='Summer', timeOfDay='night', weather='overcast')
         poster = dict(walk(profile.porch), season='Summer', timeOfDay='night', weather='overcast')
@@ -48,6 +62,7 @@ class TestHitches(unittest.TestCase):
                 for leg, point, count in [('poster', poster, 180), ('road', back, 170), ('turn', start, 12)]}
         data = {'start': start, 'results': rows}
         profile.validate('road-turn', data)
+        self.check_first_step('road-turn', data, 'first-poster')
         for leg, invalid in [('first-poster', dict(x=start['x'])), ('repeat-road', start),
                              ('first-turn', back), ('repeat-turn', dict(z=back['z'] + 1))]:
             with patch.dict(rows[leg]['end'], invalid), self.assertRaises(ValueError):
@@ -68,6 +83,7 @@ class TestHitches(unittest.TestCase):
                 for leg, point in [('up', landing), ('in', hall), ('out', yard)]}
         data = {'start': start, 'results': rows}
         profile.validate('stairs', data)
+        self.check_first_step('stairs', data, 'first-up')
         for leg, invalid in [('first-up', dict(step=8)), ('repeat-up', dict(front=0)),
                              ('first-in', dict(room=None)), ('repeat-in', dict(x=1215.2)),
                              ('first-out', dict(step=24)), ('repeat-out', dict(x=1209))]:
@@ -87,16 +103,7 @@ class TestHitches(unittest.TestCase):
             with self.subTest(case=case):
                 self.assertEqual(profile.starts[case], profile.street)
                 profile.validate(case, data)
-                frames = [{'calls': 1, 'pose': start}, {'calls': 0}, {'calls': 1, 'pose': turn}]
-                timings = dict(frames=frames + [{'calls': 0}] * 57, submitMs=8, redrawMs=20,
-                               stepSubmitMs=35, firstStepMs=1012)
-                with patch.dict(rows['first'], timings):
-                    profile.validate(case, data)
-                    for invalid in [dict(stepSubmitMs=8), dict(firstStepMs=34), dict(firstStepMs=float('nan'))]:
-                        with patch.dict(rows['first'], invalid), self.assertRaisesRegex(ValueError, 'first step'):
-                            profile.validate(case, data)
-                    with patch.dict(frames[2], pose=start), self.assertRaisesRegex(ValueError, 'first step'):
-                        profile.validate(case, data)
+                self.check_first_step(case, data, 'first')
                 for phase, invalid in [('first', start), ('repeat', dict(heading=0)), ('first-return', turn),
                                        ('repeat-return', dict(weather='clear')), ('repeat', dict(pitch=18))]:
                     with patch.dict(rows[phase]['end'], invalid), self.assertRaises(ValueError):

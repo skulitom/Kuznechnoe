@@ -102,12 +102,13 @@ async ({scenario, entrance, finger, courtyard, upstairs, arrivals}) => {
   // on the GPU. Fence the first real scene submission after input.
   function firstDraw(name, ready = () => true) {
     const gl = document.querySelector('#world').getContext('webgl2')
-    const walking = returning && name === 'first'
+    const walking = returning && name === 'first' ||
+      roadTurn && name === 'first-poster' || scenario === 'stairs' && name === 'first-up'
     let started, submitMs, redrawMs, pending
     let stepSubmitMs, stepDone
     function submitted(info, canvas) {
       const pose = profile?.submitted(info, canvas)
-      // Closing Settings can draw the old view before the first step.
+      // Settings and the first turn towards the flat can redraw at rest.
       // Poses are rounded to centimetres. Allow for rounding at rest.
       const first = submitMs == null
       const step = walking && stepSubmitMs == null && pose &&
@@ -162,7 +163,7 @@ async ({scenario, entrance, finger, courtyard, upstairs, arrivals}) => {
           Object.assign(results[name], {submitMs, redrawMs})
           if (stepSubmitMs != null) {
             const firstStepMs = await stepDone
-            if (!Number.isFinite(firstStepMs)) throw Error('Failed to measure first step after Settings')
+            if (!Number.isFinite(firstStepMs)) throw Error('Failed to measure first step in ' + name)
             Object.assign(results[name], {stepSubmitMs, firstStepMs})
           }
         })
