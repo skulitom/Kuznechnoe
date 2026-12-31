@@ -235,18 +235,30 @@ const cheese = (k) => {
 
 const meat = (k) => {
   const { H, rect, oval, path, say, lin, leaf, rand } = k
-  function sausage(casing, name, second, fleck, letter = 'white') {
+  function sausage(casing, name, second, label, letter, trim, fleck, netted = false) {
     rect(0, 0, 200, H, casing)
-    if (fleck) for (let i = 0; i < 120; i++) oval(rand() * 200, rand() * H, 1.6, 1.3, fleck)
-    path(`M10 0 V${H} M190 0 V${H}`, null, '#00000033', 3)
-    say(name, 100, 34, 22, letter, { font: 'black', width: 152 })
-    say(second, 100, 48, 10, letter, { width: 146 })
+    if (fleck) for (let i = 0; i < 160; i++) oval(rand() * 200, rand() * H, 1 + rand(), .75 + rand(), fleck)
+    if (netted) {
+      for (let i = -60; i <= 255; i += 11) {
+        path('M' + i + ' 0 l50 60 M' + i + ' 0 l-50 60', null, '#f0bb6e45', .9)
+      }
+    }
+    const silver = lin(0, 0, 0, H, '#777878', '#fbfff8', '#afb8bb', '#fff', '#8a817a')
+    for (const x of [4, 193]) rect(x, 0, 3, H, silver)
+    for (const x of [18, 179]) {
+      rect(x, 0, 3, H, trim)
+      rect(x + (x < 100 ? 4 : -2), 0, 1, H, label)
+    }
+    path('M26 14 Q100 5 174 14 V44 Q100 55 26 44 Z', label, trim, 1.7)
+    say(name, 100, 34, 21, letter, { font: 'black', width: 137 })
+    say(second, 100, 44, 9, letter, { width: 127 })
+    rect(0, 0, 200, H, lin(0, 0, 0, H, '#50101026', '#fff2', '#fff0', '#3c170829'))
   }
   return {
-    doktor: () => sausage('#d9837c', 'ДОКТОРСКАЯ', 'КОЛБАСА ВАРЁНАЯ • ГОСТ • ВЫСШИЙ СОРТ', null, '#1f3f8f'),
-    lyubit: () => sausage('#c96f64', 'ЛЮБИТЕЛЬСКАЯ', 'КОЛБАСА ВАРЁНАЯ • ГОСТ', '#f7d9cc'),
-    molochnaya: () => sausage('#e3a49a', 'МОЛОЧНАЯ', 'КОЛБАСА ВАРЁНАЯ • ГОСТ', null, '#8f1d24'),
-    servelat: () => sausage('#64190f', 'СЕРВЕЛАТ', 'ВАРЁНО-КОПЧЁНЫЙ • ГОСТ', '#a14a32', '#ffe08a'),
+    doktor: () => sausage('#d9837c', 'ДОКТОРСКАЯ', 'КОЛБАСА ВАРЁНАЯ • ГОСТ • ВЫСШИЙ СОРТ', '#fff0c9', '#19367e', '#1f438e'),
+    lyubit: () => sausage('#c96f64', 'ЛЮБИТЕЛЬСКАЯ', 'КОЛБАСА ВАРЁНАЯ • ГОСТ', '#832132', '#fff5d8', '#f1cf84', '#f7d9cc'),
+    molochnaya: () => sausage('#e3a49a', 'МОЛОЧНАЯ', 'КОЛБАСА ВАРЁНАЯ • ГОСТ', '#fff3db', '#8f1d24', '#b7291a'),
+    servelat: () => sausage('#64190f', 'СЕРВЕЛАТ', 'ВАРЁНО-КОПЧЁНЫЙ • ГОСТ', '#501723', '#ffe08a', '#deb756', '#ca8354', true),
     ...cuts(k),
     vetchina() {
       rect(0, 0, 200, H, lin(0, 0, 0, H, '#c62b28', '#8d1214'))

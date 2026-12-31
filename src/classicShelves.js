@@ -1,8 +1,8 @@
 import * as T from 'three'
 import { chilledPack } from './chilledPack.js'
 import { isFood } from './foodPlan.js'
-import { milkCarton } from './packetModel.js'
-import { bottleGlass, meshGrid, packages, packet, turned, wrappedBox } from './packShapes.js'
+import { deliRoll, milkCarton } from './packetModel.js'
+import { bottleGlass, packages, packet, turned, wrappedBox } from './packShapes.js'
 import { classicPrint } from './classicPrint.js'
 import { stall } from './wares.js'
 
@@ -86,18 +86,6 @@ function disc() {
   return folded(faces)
 }
 
-// A sausage lying along the shelf, tied at both ends.
-function chub() {
-  const ends = [[0, 0.17], [0.03, 0.1], [0.055, 0.62], [0.09, 0.93], [0.14, 1]]
-  const profile = [...ends, ...[...ends].reverse().map(([u, r]) => [1 - u, r])]
-  return meshGrid(11, profile.length - 1, (s, t, j) => {
-    const [u, r] = profile[j], a = (s - 0.5) * Math.PI * 2
-    const light = Math.max(0, Math.sin(a + 0.5))
-    return [u - 0.5, 0.5 + 0.5 * r * Math.sin(a), 0.5 * r * Math.cos(a), u, 0.5 - 0.48 * Math.sin(a),
-      0.56 + 0.36 * light + 0.3 * Math.pow(light, 18)]
-  })
-}
-
 // Seen from above, a round lid or the end of a tin.
 export function lid(sides, skirt) {
   const faces = [], at = i => [Math.sin(i * 2 * Math.PI / sides) / 2, Math.cos(i * 2 * Math.PI / sides) / 2]
@@ -121,7 +109,7 @@ const milk = [[1, 0.28], [0.95, 0.29], [0.93, 0.26], [0.84, 0.265], [0.73, 0.37]
 export const outlines = { glass: [...bottleGlass].reverse().slice(0, -1), pet: [[0, 0], ...[...pet].reverse()], milk: [[0, 0], ...[...milk].reverse()] }
 const outline = (profile, keep) => profile.filter((_, i) => keep.includes(i))
 export const packForms = (sides = 12, fine = 1) => ({
-  block: block(), gable: gable(), pyramid: pyramid(), disc: disc(), chub: chub(), pillow: packet(11 * fine, 7 * fine),
+  block: block(), gable: gable(), pyramid: pyramid(), disc: disc(), chub: deliRoll(), pillow: packet(11 * fine, 7 * fine),
   vacuum: chilledPack(2 * fine), 'vacuum, back': chilledPack(1),
   // One straight paper sleeve serves every tin, jar, bottle and roll.
   sleeve: turned([[1, 0.5, 0.005], [0, 0.5, 0.995]], sides),

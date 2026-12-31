@@ -135,18 +135,25 @@ export function milkCarton([w, h, d], open) {
   return part(g)
 }
 
-// Gather the casing into little pleats at both ends. Extra sections
-// across the length also give a bite enough vertices for the marbling.
-export function deliRoll([w, h, d]) {
-  const end = [[0, .17], [.013, .14], [.021, .072], [.029, .072], [.036, .31], [.048, .57], [.069, .84], [.09, .935], [.13, 1]]
-  const rows = [...end, ...Array.from({ length: 22 }, (_, i) => [.14 + .72 * i / 21, 1]),
-    ...end.map(([x, r]) => [1 - x, r]).reverse()]
-  const g = meshGrid(36, rows.length - 1, (u, t, i) => {
-    const [x, r] = rows[i], a = (u - .5) * PI * 2
-    const pinch = 1 - clamp(min(x, 1 - x) * 9)
-    const radius = .5 * r * (1 + .13 * pinch * cos(10 * a + x * 15) + .006 * sin(4 * a + 71 * x))
-    return [w * (x - .5), h * (.5 + radius * sin(a)), d * radius * cos(a), x, .5 - .48 * sin(a), 1]
+// Gather each end under a metal clip. The narrow collars line up with the
+// silver bands printed on the casing. Close up, more rings let the bite
+// travel down the length of the sausage without distorting the marbling.
+export function deliRoll(size) {
+  const [w, h, d] = size ?? [1, 1, 1]
+  const end = [[0, 0], [.001, .22], [.018, .103], [.021, .144], [.034, .144], [.047, .54], [.073, .86], [.098, .96], [.135, 1]]
+  const middle = size ? Array.from({ length: 22 }, (_, i) => [.14 + .72 * i / 21, 1]) : []
+  const rows = [...end, ...middle, ...end.map(([x, r]) => [1 - x, r]).reverse()]
+  const g = meshGrid(size ? 36 : 12, rows.length - 1, (u, t, i) => {
+    const [x, r] = rows[i], a = (u - .5) * PI * 2, near = min(x, 1 - x)
+    const clip = near > .02 && near < .035
+    const tuck = clip ? 0 : 1 - clamp(near / .11)
+    const pleat = tuck * cos(6 * a + 14 * near)
+    const radius = .5 * r * (1 + .18 * pleat + (size && !clip ? .004 * sin(4 * a + 71 * x) : 0))
+    const gleam = max(0, sin(a + .5))
+    const light = .57 + .37 * gleam + .23 * gleam ** 16 + .22 * pleat
+    return [w * (x - .5), h * (.5 + radius * sin(a)), d * radius * cos(a), x, .5 - .48 * sin(a), size ? 1 : light]
   })
+  if (!size) return g
   g.computeVertexNormals()
   return g.toNonIndexed()
 }

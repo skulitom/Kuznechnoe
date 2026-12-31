@@ -4,6 +4,7 @@ import * as T from 'three'
 import { chilledPack } from '../src/chilledPack.js'
 import { classicStock } from '../src/classicShelves.js'
 import { packs } from '../src/classicRange.js'
+import { deliRoll } from '../src/packetModel.js'
 import { food, softPacket } from '../src/foodPlan.js'
 import { aimedWare, restock, takeWare } from '../src/wares.js'
 
@@ -54,4 +55,23 @@ test('a gap beyond a rounded corner and a sale both reveal the pack behind it', 
   restock({ x: 100, z: 0 })
   for (const [i, id] of ids.entries()) assert.equal(aim(i).ware.id, id)
   parent.children.forEach((m, i) => assert.deepEqual(m.instanceMatrix.array, original[i]))
+})
+
+test('the sausage casing narrows under both metal clips on the shelf and in hand', () => {
+  const [w, h, d] = packs.chub.size
+  for (const g of [deliRoll().scale(w, h, d), deliRoll([w, h, d])]) {
+    const { position: p, uv } = g.attributes
+    let clips = 0
+    for (let i = 0; i < p.count; i++) {
+      const length = .5 + p.getX(i) / w
+      assert.ok(Math.abs(length - uv.getX(i)) < 1e-6)
+      const edge = Math.min(length, 1 - length)
+      const radius = Math.hypot(p.getY(i) - h / 2, p.getZ(i))
+      if (edge >= .02 && edge < .035) {
+        assert.ok(Math.abs(radius - .072 * h) < 1e-6)
+        clips++
+      } else if (edge > .14) assert.ok(radius > h * .49)
+    }
+    assert.ok(clips > 0)
+  }
 })
