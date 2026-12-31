@@ -522,20 +522,22 @@ const inReach = (a, b) => a && b && a.busy !== 'away' && b.busy !== 'away' &&
   Math.hypot(a.x - b.x, a.z - b.z) <= palReach && Math.abs(a.y - b.y) <= 1.1
 const dawnMessage = (word, round) => 'dawn ' + word + (round ? ' #' + round : '')
 
-// A short stall can deliver several separate launches in one frame. Only the
-// host meters them. Allow up to four together if the thrower spaced them out,
-// charging each against the same 300 ms interval on the host's own clock.
-function acceptShot(history, channel, shot, host) {
+// A short stall can deliver several throws in one frame. Only the host
+// meters them. Allow up to four together if the sender spaced them out,
+// charging each against the usual interval on the host's own clock.
+function acceptShot(history, channel, { seed, at }, host, interval = 300) {
   const last = history.get(channel) ?? { recent: [], next: 0 }
-  if (last.recent.some(q => q.seed === shot.seed && q.at === shot.at)) return false
+  if (last.recent.some(q => q.seed === seed && (q.at === at || q.at === undefined || at === undefined))) return false
   if (host) {
     const now = Date.now(), gap = last.next - now
-    if (gap > 0 && (gap > 900 || shot.at - last.at < 300)) return false
-    last.next = Math.max(now, last.next) + 300
-    last.at = shot.at
+    // A shorter throw can hit first. Without both times, use arrival alone.
+    const spaced = at !== undefined && last.at !== undefined && Math.abs(at - last.at) >= interval
+    if (gap > 0 && (gap > 3 * interval || !spaced)) return false
+    last.next = Math.max(now, last.next) + interval
+    last.at = at
   }
   // A delayed copy can turn up after a newer launch from this same player.
-  last.recent.push({ seed: shot.seed, at: shot.at })
+  last.recent.push({ seed, at })
   if (last.recent.length > 8) last.recent.shift()
   history.set(channel, last)
   return true
@@ -1722,23 +1724,14 @@ export function walkParty(game) {
         }
         if (data.startsWith('bur ')) {
           const shot = link.ready && readBur(data.slice(4))
-          if (!shot) return
-          const now = Date.now()
-          link.burs ??= new Map()
-          const previous = link.burs.get(source)
-          if (previous && (host && now < previous.next || previous.seed === shot.seed)) return
-          link.burs.set(source, { next: now + 150, seed: shot.seed })
+          if (!shot || !acceptShot(link.burs ??= new Map(), source, shot, host, 150)) return
           if (host) broadcast('bur ' + JSON.stringify(shot), source, true)
           game.onBur?.(shot, number(source))
           return
         }
         if (data.startsWith('blow ')) {
           const shot = link.ready && readBlow(data.slice(5))
-          if (!shot) return
-          const now = Date.now()
-          link.blows ??= new Map()
-          if (host && now < (link.blows.get(source) ?? 0)) return
-          link.blows.set(source, now + 600)
+          if (!shot || !acceptShot(link.blows ??= new Map(), source, shot, host, 600)) return
           if (host) broadcast('blow ' + JSON.stringify(shot), source, true)
           game.onBlow?.(shot, number(source))
           return
@@ -1758,10 +1751,10 @@ export function walkParty(game) {
         if (data.startsWith('stick ')) {
           const hit = link.ready && readStick(data.slice(6))
           if (!hit || hit.to === number(source)) return
-          const now = Date.now()
-          link.sticks ??= new Map()
-          if (host && now < (link.sticks.get(source) ?? 0)) return
-          link.sticks.set(source, now + 150)
+          // A hit carries the seed of its throw. Someone who joined during
+          // the flight can still see the hit without having seen the throw.
+          const flight = link.burs?.get(source)?.recent.find(q => q.seed === hit.seed)
+          if (!acceptShot(link.sticks ??= new Map(), source, flight ?? hit, host, 150)) return
           if (host) broadcast('stick ' + data.slice(6), source, true)
           if (hit.to === number(r.slot)) game.onStick?.(hit, number(source))
           return

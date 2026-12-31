@@ -632,12 +632,65 @@ function connection() {
   const c = new EventEmitter()
   return Object.assign(c, { serialization: 'raw', open: true, out: [], send: m => c.out.push(m), close() {} })
 }
+const base = { x: 100, y: 7, z: 0, yaw: 0, pitch: 0, crouch: 0, depth: 0, upper: false, roof: false, jumping: false, swimming: false, climbing: false }
+
+test('a delayed hit cannot put a picked bur back on a coat, and separate throws still count', t => {
+  t.mock.timers.enable({ apis: ['setInterval', 'Date'], now: 5000 })
+  const { play, s } = gatherer({ plants: [] })
+  const peer = Object.assign(new EventEmitter(), { destroy() {} }), throws = [], blows = []
+  let token
+  const party = walkParty({ makePeer: () => peer, sample: () => base, receive() {},
+    changed: (_, code) => { token = code }, onBur: shot => throws.push(shot.seed),
+    onStick: hit => play.wear(hit.bur, hit.seed), onBlow: shot => blows.push(shot.seed) })
+  t.after(() => party.leave())
+  party.start()
+  peer.emit('open')
+  function join() {
+    const c = connection()
+    peer.emit('connection', c)
+    c.emit('data', 'join ' + invitation(token).key)
+    c.emit('data', JSON.stringify(base))
+    return c
+  }
+  const a = join(), b = join()
+  const hit = (c, seed) => c.emit('data', 'stick 0 ' + seed + ' [3,1,1,1,0]')
+  const toss = (c, seed) => {
+    const at = 9000 + seed * 350
+    c.emit('data', 'bur ' + JSON.stringify({ x: 100, y: 8, z: 0, vx: 0, vy: 3, vz: -9, dry: 0, seed, at }))
+  }
+  toss(a, 1)
+  hit(a, 1)
+  assert.equal(play.pullOff(), 1)
+  t.mock.timers.tick(600)
+  hit(a, 1)
+  assert.equal(s.worn.length, 0, 'a repeat after the cooldown cannot give another bur')
+  toss(a, 2)
+  toss(a, 3)
+  toss(b, 1)
+  assert.deepEqual(throws, [1, 2, 3, 1])
+  hit(a, 3) // the shorter throw arrives first
+  hit(a, 2)
+  hit(b, 1)
+  assert.equal(play.pullOff(), 3, 'even if two friends happened to use the same seed')
+  assert.equal(s.burs, 4)
+  t.mock.timers.tick(800)
+  hit(b, 4) // joined while it was flying
+  hit(b, 5)
+  assert.equal(play.pullOff(), 1, 'unseen throws still obey the arrival limit')
+  t.mock.timers.tick(800)
+  hit(b, 4)
+  assert.equal(s.worn.length, 0)
+  for (const seed of [1, 2, 1]) {
+    a.emit('data', 'blow ' + JSON.stringify({ x: 100, y: 8, z: 0, yaw: 1, pitch: .2, n: 2, seed, at: 1000 + 1300 * seed }))
+  }
+  assert.deepEqual(blows, [1, 2])
+})
+
 test('the host passes burs on, and late joiners see who is wearing them', async t => {
   t.mock.timers.enable({ apis: ['setInterval', 'setTimeout', 'Date'], now: 1000 })
   const peer = Object.assign(new EventEmitter(), { open: true, destroyed: false, destroy() {} })
   let token
   const own = [], throws = [], hits = [], dressed = [], blows = []
-  const base = { x: 100, y: 7, z: 0, yaw: 0, pitch: 0, crouch: 0, depth: 0, upper: false, roof: false, jumping: false, swimming: false, climbing: false }
   const party = walkParty({ makePeer: () => peer, sample: () => base, receive() {}, worn: () => own,
     changed: (_, code) => { token = code ?? token }, onBur: (shot, slot) => throws.push([shot, slot]), onBlow: (shot, slot) => blows.push([shot, slot]),
     onStick: (hit, slot) => hits.push([hit.bur.part, slot]), onWorn: (burs, slot) => dressed.push([slot, burs.length]) })
