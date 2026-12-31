@@ -176,6 +176,22 @@ test('every view rejected on a flight or landing hits actual stair concrete or p
   }
 })
 
+test('the courtyard directly under the study window can hide behind the sill without hiding the flat or stairs', () => {
+  const lens = camera(), flat = flatSight()
+  flat.update(point(5.08, -1.33), lens)
+  const seen = here => !flat.hidden(new T.Box3(here, here))
+  assert.ok(!seen(point(4.98, -8.5, -3.8)), 'a passer-by under the sill')
+  assert.ok(seen(point(4.98, -8.5)), 'straight out of the window')
+  for (const [l, a, r, b] of Object.values(rooms)) {
+    for (const u of [l, r]) for (const d of [a, b]) for (const height of [0, 2.68]) {
+      assert.ok(seen(point(u, d, height)), 'keep the whole flat')
+    }
+  }
+  for (const height of [.05, 1.5, 9, 15]) assert.ok(seen(onStairs(-1, 5, height)), 'keep the stairwell')
+  const batch = new T.Box3().setFromPoints([point(4.98, -8.5, -3.8), point(4.98, -4.2, .3)])
+  assert.ok(!flat.hidden(batch), 'keep a group reaching back into the room')
+})
+
 test('the sill and lintel hide the street when looking just below or above the study window', () => {
   const lens = camera(), flat = flatSight()
   lens.fov = 2

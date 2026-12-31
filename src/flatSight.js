@@ -1,4 +1,4 @@
-import { Frustum, Matrix4 } from 'three'
+import { Box3, Frustum, Matrix4, Vector3 } from 'three'
 import { flatDepth, flatEntry, flatHeight, flatStep, openings, roomAt, rooms, windowSpans } from './flatPlan.js'
 import { back as stairBack, ceiling, halfWidth, pitch, rise, stairBay, stairEntry, stairLights, stairLocal, stairPoint } from './stairPlan.js'
 
@@ -58,6 +58,20 @@ const hallway = [...panes, ...stairExits.map(viaDoor)]
 // Only the outer walls must clear the near plane for this test. The
 // study is set back a little from the kitchen on the courtyard side.
 const shell = [flatEntry.x, rooms.computer[1], rooms.hall[2], rooms.balcony[3]]
+
+// Keep the rooms and the whole stairwell, including the outside faces
+// of the walls. The street immediately below a window is outside both.
+function building(plans, low, high) {
+  const bounds = new Box3()
+  for (const [l, a, r, b] of plans) for (const u of [l, r]) for (const d of [a, b]) {
+    const [x, z] = stairPoint(u + halfWidth, -flatDepth - d)
+    bounds.expandByPoint(new Vector3(x, low, z))
+    bounds.expandByPoint(new Vector3(x, high, z))
+  }
+  return bounds.expandByScalar(.65)
+}
+const apartment = building(Object.values(rooms), floor, floor + flatHeight)
+const stairwell = building([stairs], bottom, bottom + ceiling)
 
 // Four planes through the eye and the edges of the opening. The
 // landing door is only on one floor. A view straight ahead on the
@@ -129,11 +143,10 @@ export function flatSight() {
     return true
   }
 
-  function hidden({ min, max }) {
-    if (!room) return false
+  function hidden(box) {
+    if (!room || apartment.intersectsBox(box) || stairwell.intersectsBox(box)) return false
+    const { min, max } = box
     const left = min.x - x, right = max.x - x, front = min.z - z, rear = max.z - z
-    // Always keep the whole flat and anything that reaches into it.
-    if (left < 16 && right > -16 && front < 16 && rear > -16) return false
     const outside = p => p.x * (p.x > 0 ? right : left) + p.z * (p.z > 0 ? rear : front) +
       (p.y ? p.y * ((p.y > 0 ? max.y : min.y) - y) : 0) < 0
     for (const way of ways) if (!way.some(outside)) return false
