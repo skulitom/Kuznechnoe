@@ -43,6 +43,7 @@ import { indoors as inRoom } from './ambience.js'
 import { trackTexture } from './lakeWinter.js'
 import { snowCatch, snowField } from './snowDepth.js'
 import { snowDrifts } from './snowDrifts.js'
+import { iceSample } from './iceView.js'
 import { snowView } from './snowView.js'
 import { sandPrintView } from './sandPrints.js'
 import { sandcastleView } from './sandcastleView.js'
@@ -1113,7 +1114,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     if (freight?.prepare) effects.push(...freight.prepare(output.prepare))
     // The first turn or reach can need these programs before the
     // background queue reaches them. Draw one sample of each.
-    for (const object of [field.sample, cats.streetSample(), sleeveSample()]) {
+    for (const object of [field.sample, cats.streetSample(), sleeveSample(), iceSample()]) {
       known.add(object)
       output.prepare(object.material)
       queue.add(object, () => 0)

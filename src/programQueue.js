@@ -270,7 +270,9 @@ export function visiblePrograms(renderer, camera, scene, prepare) {
     while (pending.length) {
       if (++visited % 128 === 0) yield
       const object = pending.pop()
-      if (!object.visible) continue
+      // A change of weather can reveal these meshes in one frame. Link
+      // their programs now, leaving their buffers and visibility alone.
+      if (!object.visible && !object.userData.warmForWeather) continue
       for (let i = object.children.length - 1; i >= 0; i--) pending.push(object.children[i])
       if (!object.material || !shaped(object)) continue
       const kind = programKind(object)

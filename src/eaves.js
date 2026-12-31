@@ -31,6 +31,7 @@ export function eaves(scene, floor, roof, still) {
   const glint = new T.LineBasicMaterial({ color: 0xc1d9ed, transparent: true, depthWrite: false })
   const rain = new T.LineSegments(g, glint)
   rain.frustumCulled = rain.visible = false
+  rain.userData.warmForWeather = true
   scene.add(rain)
   let drops, fromX, fromZ, used
   return (s, time) => {

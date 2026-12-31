@@ -142,11 +142,17 @@ function twig(seed) {
   return merge(list).rotateZ(.09).rotateX(-.06)
 }
 
+const slush = () => new T.MeshBasicMaterial({ userData: late, vertexColors: true, transparent: true, depthWrite: false })
+
+// The fading edge uses four colour channels. One hole gives the renderer
+// the right program without building every fishing spot on a summer walk.
+export const iceSample = () => new T.Mesh(hole(0), slush())
+
 export function iceView() {
   const group = new T.Group(), made = {}
   group.name = 'ice-fishing'
   const paint = new T.MeshLambertMaterial({ userData: late, vertexColors: true, side: T.DoubleSide })
-  const powder = new T.MeshBasicMaterial({ userData: late, vertexColors: true, transparent: true, depthWrite: false })
+  const powder = slush()
   const seat = { log, box }
   icePlaces.forEach(({ level, holes, twig: [tx, tz] }, n) => {
     const [ox, oz] = holes[0], parts = [], snow = [], set = (g, x, z, yaw = 0, to = parts) => to.push(g.clone().rotateY(yaw).translate(x - ox, 0, z - oz))

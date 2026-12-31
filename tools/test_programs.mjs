@@ -6,6 +6,10 @@ import { calm, changePrograms, programKind } from '../src/warmUp.js'
 import { atmosphere, outdoorMaterials } from '../src/atmosphere.js'
 import { sceneOutput } from '../src/sceneOutput.js'
 import { play } from '../src/gameMode.js'
+import { eaves } from '../src/eaves.js'
+import { driftingLeaves } from '../src/forestFloor.js'
+import { snowDrifts } from '../src/snowDrifts.js'
+import { footsteps, pawSteps } from '../src/snowView.js'
 
 // A graphics card that makes two programs at a time, in the order in which it is asked for them. Each material takes
 // one program for single things and another one for copies.
@@ -145,6 +149,27 @@ test('a renderer without parallel compilation starts both directions in steps wi
   assert.equal([...link()].length, 2)
   assert.deepEqual(card.asked, ['street', 'street copies', 'shelf', 'not built'])
   assert.ok(card.info.programs.every(program => program.looked === 0))
+})
+
+test('a dry summer start prepares hidden seasonal effects once without showing them', () => {
+  const card = pretendCard(), scene = new T.Scene(), prepared = []
+  eaves(scene, null, null, true)
+  assert.equal(scene.children.length, 0, 'still weather has no drips to prepare')
+  eaves(scene, null, null, false)
+  driftingLeaves(scene, {}, {}, {})
+  snowDrifts(scene, null, null, {})
+  footsteps(scene, {}, { material: new T.MeshBasicMaterial() })
+  pawSteps(scene, {})
+  const effects = scene.children.slice()
+  const hidden = thing('unopened shop')
+  hidden.visible = false
+  scene.add(hidden)
+  const link = visiblePrograms(card, null, scene, object => prepared.push(object))
+  assert.equal([...link()].length, 5)
+  assert.deepEqual(prepared, effects)
+  assert.ok(scene.children.every(o => !o.visible))
+  for (const effect of effects) effect.visible = true
+  assert.equal([...link()].length, 0)
 })
 
 test('a batch stops at its time limit and resumes with the next program', t => {

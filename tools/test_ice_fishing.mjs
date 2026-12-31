@@ -11,7 +11,8 @@ import { fish, fishIds, lasts, lineOut, openWater, readLine, rodId, stages, writ
 import { fishView } from '../src/fishView.js'
 import { forageSounds } from '../src/forageSound.js'
 import { bareIce, byHoles, flapping, holeAt, iceHoles, iceLasts, iceLeash, icePlaces, iceReach, iceRodPose, iceSeats, jigging, layOn, nearHole, nodOf, quiet, seatBack, taken } from '../src/icePlan.js'
-import { iceView } from '../src/iceView.js'
+import { iceSample, iceView } from '../src/iceView.js'
+import { programKind } from '../src/warmUp.js'
 import { sampler } from '../src/paving.js'
 import { roadIndex } from '../src/roads.js'
 import { dice } from '../src/synth.js'
@@ -534,6 +535,20 @@ test('the line goes into the hole and the fish lies on the ice, for the angler a
   assert.ok(view.group.children.filter(o => o.isMesh && o.visible).length === 2, 'two floats')
   view.draw(null, [], time + 1, new T.Color(1, 1, 1), () => null, true)
   assert.ok(view.group.children.every(o => !o.visible))
+})
+
+test('the summer loading sample matches the fading edges at the winter fishing spots', () => {
+  const sample = iceSample()
+  assert.equal(sample.geometry.attributes.color.itemSize, 4)
+  assert.ok(sample.geometry.attributes.position.count < 500)
+  const snow = iceView().children.filter(o => o.material.transparent)
+  assert.equal(snow.length, icePlaces.length)
+  for (const mesh of snow) {
+    assert.equal(programKind(mesh), programKind(sample))
+    for (const key of ['type', 'vertexColors', 'transparent', 'depthWrite', 'side', 'userData']) {
+      assert.deepEqual(mesh.material[key], sample.material[key])
+    }
+  }
 })
 
 test('nothing by the holes floats over the ice or reaches far under it', () => {

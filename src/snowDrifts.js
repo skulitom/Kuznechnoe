@@ -17,6 +17,7 @@ export function snowDrifts(scene, depth, grits, shade) {
   const mesh = new T.Mesh(geometry, powder(grits, shade))
   mesh.renderOrder = -4 // write the banks before the path edges and prints
   mesh.visible = mesh.frustumCulled = false
+  mesh.userData.warmForWeather = true
   mesh.receiveShadow = true
   scene.add(mesh)
   let west, north, last, hollows

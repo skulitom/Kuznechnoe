@@ -221,6 +221,7 @@ export function driftingLeaves(scene, shade, { base, species }, { season, treeEy
   }))
   mesh.visible = mesh.frustumCulled = false
   mesh.name = 'autumn leaves'
+  mesh.userData.warmForWeather = true
   scene.add(mesh)
   return () => {
     let count = 0

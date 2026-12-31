@@ -130,6 +130,7 @@ export function footsteps(scene, roads, { material, life = printLife, turned = f
   const mesh = new T.Mesh(geometry, material)
   mesh.frustumCulled = false
   mesh.visible = false
+  mesh.userData.warmForWeather = true
   scene.add(mesh)
   const laid = new WeakMap()
   function lay(print) {
