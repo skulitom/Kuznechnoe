@@ -2,6 +2,7 @@
 // the same picture whichever way the eye is turned, so the spare edge can be
 // used for a turn of the head before the landscape has to be drawn again.
 export const spareView = 1.25
+export const distantWater = (clearance, fov) => clearance >= 64 && fov >= 50
 
 // The water shader projects a world point through the matrix saved with
 // its last texture. Between small steps the ripples can use that pair
@@ -10,7 +11,7 @@ export function reuseReflection(last, camera, age, clearance = 0, fov = camera.f
   // Far inland the same step moves the reflected landscape through
   // a much smaller angle. Still refresh for a zoom, a large turn,
   // or after half a second, even if the player has stopped.
-  const distant = clearance >= 64 && camera.fov >= 50
+  const distant = distantWater(clearance, camera.fov)
   if (age < 0 || age >= (distant ? .5 : .065)) return false
   if (fov !== camera.fov && (!distant || Math.abs(fov - camera.fov) > 1)) return false
   const a = last.elements, b = camera.matrixWorld.elements

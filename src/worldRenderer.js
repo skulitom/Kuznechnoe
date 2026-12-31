@@ -214,7 +214,9 @@ export function frameSizing({ renderer, camera, software, small, sharpest, resol
     // Still set up the lens and viewport on the first visit.
     const scaleOnCard = small || software ? ratio : full
     renderer.getSize(size)
-    if (size.x !== innerWidth || size.y !== innerHeight || renderer.getPixelRatio() !== scaleOnCard)
+    const resized = size.x !== innerWidth || size.y !== innerHeight
+    const scaleOnly = !small && !software && !resized && pixels.width > 0
+    if (resized || renderer.getPixelRatio() !== scaleOnCard)
       renderer.setDrawingBufferSize(innerWidth, innerHeight, scaleOnCard)
     else if (pixels.width && pixels.height) return
     if (small || software) {
@@ -223,7 +225,7 @@ export function frameSizing({ renderer, camera, software, small, sharpest, resol
     } else fitView()
     camera.aspect = innerWidth / innerHeight
     camera.updateProjectionMatrix()
-    lake.refresh()
+    lake.refresh({ scaleOnly })
   }
 
   return {

@@ -76,6 +76,7 @@ test('a stationary view restores even an ordinary slow-walk adjustment only once
 function display(t, { software = false, small = false, ratio = 1.5, resolution = 1, afterDraw } = {}) {
   let callback, now = 0
   const sizes = [], buffers = []
+  let refreshes = 0
   const globals = { innerWidth: 800, innerHeight: 600, requestAnimationFrame: fn => { callback = fn } }
   for (const [key, value] of Object.entries(globals)) {
     const before = Object.getOwnPropertyDescriptor(globalThis, key)
@@ -108,9 +109,10 @@ function display(t, { software = false, small = false, ratio = 1.5, resolution =
     },
   }
   const camera = { updateProjectionMatrix() {} }
-  const sizing = frameSizing({ renderer, camera, software, small, resolution, sharpest: () => ratio }, { refresh() {} }, afterDraw)
+  const sizing = frameSizing({ renderer, camera, software, small, resolution, sharpest: () => ratio }, { refresh({ scaleOnly } = {}) { if (!scaleOnly) refreshes++ } }, afterDraw)
   return {
     sizes, buffers, canvas, pixels: sizing.pixels,
+    get refreshes() { return refreshes },
     draw(state, ms = 33.34, overloaded = false) {
       callback?.(now += ms)
       sizing.beginFrame(state, overloaded)
@@ -256,6 +258,22 @@ for (const [motion, move] of [
   assert.deepEqual(view.sizes, [1.35], 'a brief stop does not resize')
   for (let n = 0; n < 12; n++) view.draw(state, 65)
   assert.deepEqual(view.sizes, [1.35, 1.5], 'the resting view returns to full detail')
+})
+
+test('the desktop distinguishes a pure scale change from opening or resizing a window', t => {
+  const view = display(t)
+  view.resize()
+  assert.equal(view.refreshes, 1)
+  view.resize(.75)
+  view.resize(1)
+  assert.equal(view.buffers.length, 2)
+  assert.equal(view.refreshes, 1)
+  globalThis.innerHeight += 20
+  view.resize(.75)
+  assert.equal(view.refreshes, 2)
+  globalThis.innerWidth += 10
+  view.resize()
+  assert.equal(view.refreshes, 3)
 })
 
 test('resolution scales the landscape and survives a resize on each kind of display', t => {

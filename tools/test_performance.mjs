@@ -2188,6 +2188,34 @@ test('water at the same viewpoint needs a fresh mirror and fresh queries after a
   assert.equal(render(), 2)
 })
 
+test('a density change preserves only a distant mirror and still follows the eye and light', () => {
+  const { camera, lake, render } = mirrorDraws([[12, [[-60, -180], [60, -180], [60, -280], [-60, -280]], []]])
+  const density = { scaleOnly: true }
+  camera.position.set(0, 25, 0)
+  camera.fov = 56
+  assert.equal(render(), 1)
+  lake.refresh(density)
+  assert.equal(render(), 1)
+  lake.relight()
+  lake.refresh(density)
+  assert.equal(render(), 2)
+  camera.position.z = -179
+  lake.refresh(density)
+  assert.equal(render(), 3)
+  lake.refresh(density)
+  assert.equal(render(), 4, 'near water')
+  camera.position.z = 0
+  camera.fov = 35
+  assert.equal(render(), 4, 'wait for water pixels after the jump inland')
+  assert.equal(render(), 5)
+  lake.refresh(density)
+  assert.equal(render(), 6, 'zoom lens')
+  camera.fov = 56
+  assert.equal(render(), 7)
+  lake.refresh()
+  assert.equal(render(), 8, 'geometry change')
+})
+
 test('walking past distant water reuses the view through head bob but respects changes in light and lens', () => {
   const { camera, lake, render } = mirrorDraws([[12, [[-60, -180], [60, -180], [60, -280], [-60, -280]], []]])
   camera.position.set(0, 25, 0)

@@ -8,7 +8,7 @@ import { lifeTexture, lilyPads, mireLilies, pondWater, waterReflection } from '.
 import { matPicture, matStep, matWater } from './railMat.js'
 import { noise } from './stoneSurface.js'
 import { runningWater } from './streams.js'
-import { waterVisibility, reuseReflection, spareView } from './waterVisibility.js'
+import { distantWater, waterVisibility, reuseReflection, spareView } from './waterVisibility.js'
 
 export function water(scene, lakes, shore, season, small, streams, overcast, tracks, flashlight, camera, fires, mist) {
   const { geometry, mainLevel } = lakeGeometry(lakes)
@@ -58,6 +58,7 @@ export function water(scene, lakes, shore, season, small, streams, overcast, tra
   const last = new T.Matrix4(), offset = new T.Matrix4()
   let lastFov = 0, lastNear, lastAspect, playerLevel = null, relight = false
   const findMirror = pondFinder(lakes)
+  let farMirror = false
   let warmed = false, walking = false, skyOnly = false, lastPlane, lastTime = -Infinity, now = 0
   lake.onBeforeRender = function (renderer, scene, camera) {
     // The lake and stream shaders replace the entire reflection with ice.
@@ -97,6 +98,7 @@ export function water(scene, lakes, shore, season, small, streams, overcast, tra
         return
       }
       relight = false
+      farMirror = inland && distantWater(pond?.clearance, camera.fov)
       last.copy(camera.matrixWorld)
       lastTime = now
       lastPlane = dy
@@ -174,8 +176,11 @@ export function water(scene, lakes, shore, season, small, streams, overcast, tra
     relight: () => {
       relight = true
     },
-    refresh: () => {
-      lastFov = 0
+    // The mirror has its own fixed-size texture. Keep a distant
+    // view when only the screen density changes. Near the bank a
+    // change of scale can expose new water pixels.
+    refresh: ({ scaleOnly = false } = {}) => {
+      if (!scaleOnly || !farMirror) lastFov = 0
     },
     // Restoration discards the reflected image and every pending or
     // reusable query, even if the player hasn't moved.
