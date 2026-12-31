@@ -36,6 +36,7 @@ import { keepGroup, lastGroup, townBook } from './resume.js'
 import { newestPage, page } from './pageVersion.js'
 import { waitingNote } from './waitingNote.js'
 import { evenPace, stay } from './evenPace.js'
+import { finishArrival } from './partyLanding.js'
 import { carrying, onShouldersOf } from './carrying.js'
 import { tune, tuning } from './tuning.js'
 import { longest } from './names.js'
@@ -1492,6 +1493,9 @@ export function together({ lobby, journal, bagSaved, keepSky, watch, world, s, p
     moved(action) {
       framed = timeline()
       party.moved(action)
+    },
+    arrived() {
+      finishArrival(s, others, p => visitors.get(p.slot).pace)
     },
     stopWave() {
       waving = 0

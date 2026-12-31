@@ -1731,6 +1731,7 @@ function travel(position, capture = false) {
   s.passenger = null
   leave()
   startWalk({ position, capture })
+  if (s.mode === 'walk') friends?.arrived()
 }
 function startHost() {
   if (s.mode !== 'walk') {

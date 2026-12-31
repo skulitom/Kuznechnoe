@@ -3,9 +3,11 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { indoors } from '../src/ambience.js'
 import { tickets } from '../src/daySheet.js'
+import { evenPace, stay } from '../src/evenPace.js'
 import { play } from '../src/gameMode.js'
 import { toggleLanguage } from '../src/language.js'
 import { mapperId } from '../src/mapperPlan.js'
+import { finishArrival } from '../src/partyLanding.js'
 import { partySize } from '../src/partyPlayers.js'
 import { places } from '../src/places.js'
 import { pocket } from '../src/pocket.js'
@@ -155,6 +157,52 @@ test('two walkers choose the church together while one is already a step away', 
     const [a, b] = pair.map(p => returnLanding('church', bag, player, [pair[1 - p.slot]], p.slot, p))
     assert.ok(a && b && Math.hypot(a.x - b.x, a.z - b.z) >= 1, [near, offset].join(' '))
   }
+})
+
+test('the last step before opening the map does not reserve a second place at the pin', () => {
+  const { bag, player } = visit({ neural: true, food: { [mapperId]: 1 }, visited: ['church'] })
+  const [x, z] = returnStop('church', bag).walk
+  const far = { slot: 0, x: x + 25, z: z - 25 }
+  for (const busy of ['map', 'bag', 'phone']) {
+    const pace = evenPace()
+    const before = { slot: 1, x, z: z + .86, y: 0, yaw: 0, pitch: 0, crouch: 0, depth: 0 }
+    const latest = { ...before, z: z + 1.04, busy }
+    const visible = { ...latest, told: latest }
+    pace.hear(before, 0, 135)
+    pace.step(.04, 135, before)
+    if (pace.hear(latest, 40, 175, before)) stay(before, visible)
+    pace.step(.016, 191, visible)
+    assert.ok(visible.z < z + 1 && latest.z > z + 1)
+    const a = returnLanding('church', bag, player, [visible], 0, far)
+    const b = returnLanding('church', bag, player, [far], 1, latest)
+    assert.ok(a && b && Math.hypot(a.x - b.x, a.z - b.z) >= 1)
+    finishArrival(far, [visible], () => pace)
+    assert.ok(visible.z < z + 1)
+    finishArrival(a, [visible], () => pace)
+    assert.equal(visible.z, latest.z)
+    assert.equal(pace.step(.016, 207, visible), false)
+    assert.ok(Math.hypot(a.x - visible.x, a.z - visible.z) >= 1)
+  }
+})
+
+test('arriving leaves a moving or unavailable friend and their next step alone', () => {
+  const { bag, player } = visit({ neural: true, food: { [mapperId]: 1 }, visited: ['church'] })
+  const here = returnLanding('church', bag, player, [], 0)
+  const friend = { ...here, slot: 1, busy: 'map' }
+  const step = { ...friend, x: here.x + 1.25 }
+  const untouched = () => assert.fail('interrupted a friend')
+  for (const change of [{ busy: null }, { busy: 'away' }, { jumping: true }, { climbing: true },
+    { seatYaw: 0 }, { ride: 0 }, { onShoulders: true }, { swimming: true }, { sliding: true }, { slot: undefined }]) {
+    const p = { ...friend, ...change, told: { ...step, ...change } }
+    const at = returnLanding('church', bag, player, [p], 0)
+    assert.ok(at && [p, p.told].every(q => Math.hypot(at.x - q.x, at.z - q.z) >= 1))
+    finishArrival(here, [p], untouched)
+  }
+  finishArrival(here, [
+    { ...friend, busy: 'away', told: step },
+    { ...friend, told: { ...step, slot: 2 } },
+    { ...friend, told: { ...step, x: here.x + .5 } },
+  ], untouched)
 })
 
 test('inventory lists only visited destinations, with distinct names for the two footbridges', t => {
