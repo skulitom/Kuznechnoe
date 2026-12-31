@@ -1,4 +1,5 @@
 import { makeEntry, notebooks, reach, readEntry, topOf, tops, wallClock, writeEntry } from './summitPlan.js'
+import { partySize } from './partyPlayers.js'
 
 const { sin, cos, hypot, abs, floor } = Math
 // Signing twice within the hour is only writing on the page.
@@ -8,10 +9,12 @@ export const company = 15, arm = 8
 
 // Cairns on the tops: open the tin, read what others wrote, sign and put it back.
 // The notebooks belong to the town of the host, like the fires, so everybody reads the same page.
-export function summitPlay({ s, player, bag, friends = () => [], guest = () => false, send = () => {}, ask = () => {}, name = () => '', signed = () => {}, random = Math.random }) {
+export function summitPlay({ s, player, bag, friends = () => [], slot = () => 0, guest = () => false, send = () => {}, ask = () => {}, name = () => '', signed = () => {}, random = Math.random }) {
   const own = notebooks(), shared = notebooks()
   const book = () => guest() ? shared : own
-  const hand = floor(36 * random()).toString(36)
+  // Share the 36 pen marks between the four players. Even before anybody
+  // hears the others sign, their lines cannot be mistaken for one another.
+  const pen = floor(36 * random() / partySize) * partySize
   const add = (book, text) => {
     const entry = readEntry(text)
     return entry && book.add(entry) && entry
@@ -33,9 +36,10 @@ export function summitPlay({ s, player, bag, friends = () => [], guest = () => f
     const top = topOf(id)
     if (!top || !ready(id)) return false
     const level = player.surface(top.x, top.z), beside = friends().filter(p => hypot(p.x - top.x, p.z - top.z) < company && abs(p.y - level) < 6)
+    const hand = (pen + slot()).toString(36)
     const entry = makeEntry({ top: id, state: s, crowd: 1 + beside.length, hand, name: name() })
-    // Friends without a name may have the same hand. Both of their lines belong on the page.
-    while (!book().add(entry)) entry.hand = ((parseInt(entry.hand, 36) + 1) % 36).toString(36)
+    // A page holds eight lines, so one of this player's nine marks is free.
+    while (!book().add(entry)) entry.hand = ((parseInt(entry.hand, 36) + partySize) % 36).toString(36)
     // Your own notebook has the line as well when you are back in your own town.
     if (guest()) own.add(entry)
     const text = writeEntry(entry)
@@ -49,7 +53,11 @@ export function summitPlay({ s, player, bag, friends = () => [], guest = () => f
   function noticed(entry) {
     const { x, z } = topOf(entry.top)
     if (!ready(entry.top) && s.mode === 'walk' && hypot(x - s.x, z - s.z) < company) bag.unlock('samePen')
-    signed(entry, friends().find(p => hypot(p.x - x, p.z - z) < company))
+    // A fresh line carries its writer's slot. Older pens can only be
+    // matched by proximity when a single friend is beside the notebook.
+    const nearby = friends().filter(p => hypot(p.x - x, p.z - z) < company)
+    const writer = parseInt(entry.hand, 36) % partySize
+    signed(entry, nearby.find(p => p.slot === writer) ?? (nearby.length === 1 ? nearby[0] : undefined))
   }
   // Lines that are on both lists keep the order in which they were written there.
   function restore(texts) {

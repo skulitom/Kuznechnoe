@@ -224,7 +224,7 @@ function makePeer(id) {
 function walkerAt(id, name, side) {
   let party
   const me = reader(id, { crouch: 0, immersion: 0, jump: 0, fling: Infinity, mealAge: Infinity, eating: Infinity, blowing: Infinity }, {
-    name: () => name, friends: () => [...me.seen].map(([slot, p]) => ({ ...p, slot })), guest: () => me.guest, send: text => party.tellSummit(text), ask: text => party.askSummit(text) })
+    name: () => name, slot: () => party.slot, friends: () => [...me.seen].map(([slot, p]) => ({ ...p, slot })), guest: () => me.guest, send: text => party.tellSummit(text), ask: text => party.askSummit(text) })
   me.s.x += side
   me.seen = new Map()
   me.party = party = walkParty({
@@ -292,6 +292,28 @@ test('two friends without a name and with the same pen both get their line', asy
   assert.ok(host.summits.ready('west') && host.summits.sign('west'))
   await until(() => one.page().length === 2)
   for (const { summits } of [host, one]) assert.deepEqual(summits.entries('west').map(summits.mine).sort(), [false, true], 'one of the two lines is your own')
+})
+
+test('four unnamed friends sign at once before any of the other lines arrive', async () => {
+  // The same random pen on all four pages, the same minute and the same view.
+  const pages = [-.9, -.3, .3, .9].map(x => walkerAt('west', '', x))
+  const [host, ...guests] = pages
+  host.party.start()
+  await until(() => host.code)
+  for (const [i, guest] of guests.entries()) {
+    guest.guest = true
+    guest.party.start(host.code)
+    await until(() => host.seen.size === i + 1)
+  }
+  await until(() => pages.every(p => p.seen.size === 3))
+  for (const p of pages) assert.ok(p.summits.sign('west'))
+  await until(() => pages.every(p => p.page().length === 4))
+  for (const { summits, party, writers } of pages) {
+    const lines = summits.entries('west')
+    assert.equal(lines.filter(summits.mine).length, 1)
+    assert.deepEqual(lines.map(writeEntry), host.summits.entries('west').map(writeEntry))
+    assert.deepEqual(writers.toSorted(), [0, 1, 2, 3].filter(n => n !== party.slot))
+  }
 })
 
 test('of a friend who signs without end the host only takes the first lines', async () => {
