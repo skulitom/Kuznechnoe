@@ -7,6 +7,7 @@ import { classicPrint, prepareClassics } from '../src/classicPrint.js'
 import { classicStock } from '../src/classicShelves.js'
 import { groceryShelves } from '../src/marketShelves.js'
 import { installMarket } from '../src/marketInterior.js'
+import { marketSight } from '../src/marketSight.js'
 import { drawAgain } from '../src/sameAgain.js'
 import { endBay, shopPosition } from '../src/marketPlan.js'
 import { batch } from '../src/shopBatch.js'
@@ -394,6 +395,32 @@ test('the full shops stay light enough for a phone', () => {
   assert.ok(market.meshes.length < 100, market.meshes.length)
   assert.ok(sun.triangles < 3e5, sun.triangles)
   assert.ok(sun.meshes.length < 50, sun.meshes.length)
+})
+
+test('detailed packages trim to the last visible pair and come back on the next turn', () => {
+  const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(50, 1, .1, 100)
+  const renderer = { software: true, getRenderTarget: () => null }
+  const fixtures = new THREE.Mesh(), shape = new THREE.CylinderGeometry(.08, .08, .23, 16)
+  for (const geometry of [shape, shape.toNonIndexed()]) {
+    const stock = new THREE.InstancedMesh(geometry, new THREE.MeshBasicMaterial(), 18)
+    for (let i = 0; i < stock.count; i++)
+      stock.setMatrixAt(i, new THREE.Matrix4().makeTranslation(.45 * i / 4, 0, -1))
+    for (const _ of marketSight([stock], fixtures, [], []));
+    const before = stock.instanceMatrix.array.slice()
+    function visible(x) {
+      camera.lookAt(x, 0, -1)
+      camera.updateMatrixWorld()
+      stock.onBeforeRender(renderer, scene, camera)
+      const count = stock.count
+      stock.onAfterRender()
+      assert.equal(stock.count, 18)
+      assert.deepEqual(stock.instanceMatrix.array, before)
+      return count
+    }
+    assert.equal(visible(0), 6)
+    assert.equal(visible(-.25), 4)
+    assert.equal(visible(2), 18)
+  }
 })
 
 test('turns in the supermarket skip only stock outside the view or behind solid shelf backs', () => {

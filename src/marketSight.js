@@ -11,6 +11,9 @@ function runs(mesh, sections, whole, start, end) {
   const { min, max } = shape.boundingBox
   const height = (max.y + min.y) * .5
   const w = Math.max(-min.x, max.x), h = (max.y - min.y) * .5, d = Math.max(-min.z, max.z)
+  // Six cartons cost little to draw. A bottle or packet can have
+  // hundreds of triangles, so trim those rows a pair at a time.
+  const groupSize = (shape.index ?? shape.attributes.position).count >= 180 ? 2 : 6
   const a = mesh.instanceMatrix.array
   let box, group
   const low = new Vector3(), high = new Vector3()
@@ -24,7 +27,7 @@ function runs(mesh, sections, whole, start, end) {
       box.start = i
       sections.push(box)
       group = box
-    } else if (i - group.start >= 6) {
+    } else if (i - group.start >= groupSize) {
       // A single visible packet near the door can keep an entire row
       // in the picture. Subdivide long rows, keeping short ones intact.
       if (!box.parts) box.parts = [Object.assign(box.clone().expandByScalar(.003), { start: box.start })]
