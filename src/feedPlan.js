@@ -49,10 +49,11 @@ export function readFeed(text) {
   let p
   try { p = JSON.parse(text) } catch { return }
   if (!p) return
-  const { x, z, yaw, far, seed } = p
+  const { x, z, yaw, far, seed, at } = p
   if (![x, z, yaw, far].every(Number.isFinite) || x < bounds.west || x > bounds.east || z < bounds.north || z > bounds.south ||
       abs(yaw) > 7 || far < least || far > farthest || !Number.isSafeInteger(seed) || seed < 0 || seed > 0xffffffff) return
-  return { x, z, yaw, far, seed }
+  // Older players send only the spread. The host can time those by arrival.
+  return { x, z, yaw, far, seed, ...(Number.isSafeInteger(at) && at >= 0 && { at }) }
 }
 export const middle = ({ x, z, yaw, far }) => [x - sin(yaw) * far, z - cos(yaw) * far]
 

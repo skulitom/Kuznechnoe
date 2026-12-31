@@ -41,7 +41,7 @@ export function seedPlay({ s, player, meals, inside = () => false, carried = () 
     if (!spent) return meals.next(null)
     next = spent.next
     handfuls++
-    const shot = handful(s, open, random)
+    const shot = { ...handful(s, open, random), at: Date.now() }
     strew(shot)
     send(shot)
     sound('strew', s)

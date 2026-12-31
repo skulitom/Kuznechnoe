@@ -1738,11 +1738,7 @@ export function walkParty(game) {
         }
         if (data.startsWith('feed ')) {
           const shot = link.ready && readFeed(data.slice(5))
-          if (!shot) return
-          const now = Date.now()
-          link.feeds ??= new Map()
-          if (host && now < (link.feeds.get(source) ?? 0)) return
-          link.feeds.set(source, now + strewRest)
+          if (!shot || !acceptShot(link.feeds ??= new Map(), source, shot, host, strewRest)) return
           if (host) broadcast('feed ' + JSON.stringify(shot), source, true)
           game.onFeed?.(shot, number(source))
           return

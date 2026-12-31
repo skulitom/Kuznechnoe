@@ -102,6 +102,7 @@ test('one press throws one handful, and an empty packet is left after six', () =
   assert.ok(!seeds.target() && !seeds.use())
   assert.deepEqual(sent, strewn)
   assert.equal(new Set(sent.map(p => p.seed)).size, 6)
+  assert.ok(sent.every(p => Number.isSafeInteger(p.at) && p.at >= 0))
   assert.equal(heard.filter(name => name === 'strew').length, 6)
   assert.equal(seeds.handfuls, 6)
 })
@@ -192,6 +193,7 @@ test('a handful falls the same way for everybody, in front of the feet', () => {
   for (const bad of [{ x: 1e5 }, { z: null }, { yaw: 9 }, { far: 12 }, { far: 0 }, { seed: -1 }, { seed: .5 }, { x: 'a' }]) assert.equal(readFeed(JSON.stringify({ ...good, ...bad })), undefined)
   assert.equal(readFeed('{'), undefined)
   assert.equal(readFeed('null'), undefined)
+  for (const at of [-1, 1.5, '123', null, 1e20]) assert.deepEqual(readFeed(JSON.stringify(shot({ at }))), shot())
 })
 
 test('seeds from a neighbour start at the window and bring pigeons down to the pavement', () => {
@@ -459,6 +461,15 @@ test('a handful goes through the host to everybody else, and no faster than a ha
   a.emit('data', 'feed ' + JSON.stringify(shot({ seed: 4 })))
   b.emit('data', 'feed ' + JSON.stringify(shot({ seed: 6 })))
   assert.deepEqual(got.map(([p]) => p.seed), [good.seed, 4, 6])
+  // The guest may be a few seconds ahead. Only the gap between handfuls
+  // matters when two throws come through together after a stall.
+  t.mock.timers.tick(strewRest)
+  const first = shot({ seed: 7, at: 12000 }), second = shot({ seed: 8, at: 13000 })
+  for (const p of [first, shot({ seed: 10, at: 12001 }), second]) a.emit('data', 'feed ' + JSON.stringify(p))
+  t.mock.timers.tick(strewRest * 2)
+  a.emit('data', 'feed ' + JSON.stringify(first))
+  assert.deepEqual(got.slice(3).map(([p]) => p), [first, second])
+  assert.deepEqual(fed(b).slice(-2), [first, second].map(p => 'from 1 feed ' + JSON.stringify(p)))
   // The host throws as well.
   host.strewSeeds(shot({ seed: 9 }))
   for (const c of [a, b]) assert.ok(fed(c).at(-1).endsWith('feed ' + JSON.stringify(shot({ seed: 9 }))))
