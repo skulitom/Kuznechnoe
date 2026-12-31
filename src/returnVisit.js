@@ -1,6 +1,6 @@
 import { Mountain, Printer, Scale } from 'lucide'
 import { indoors } from './ambience.js'
-import { partyLanding } from './partyLanding.js'
+import { clearArrival, mapArrival, partyLanding } from './partyLanding.js'
 import { dialId } from './dialPlan.js'
 import { story } from './gameMode.js'
 import { tr } from './language.js'
@@ -94,14 +94,15 @@ export function returnObstacle(s, player, health, carrying, ticket = false) {
     return ticket ? tr('Для посадки встань на твёрдую землю.', 'Stand on firm ground to board.') : tr('Карта и полы не ладят. Встаньте на твёрдую землю на улице.', 'The map insists on firm ground outside.')
 }
 
-export function returnLanding(id, bag, player, others, slot) {
+export function returnLanding(id, bag, player, others, slot, from) {
   const stop = returnStop(id, bag)
   if (stop === press) {
-    const at = sidingLanding(1, player, others, slot)
+    const arrive = (busy, i) => sidingLanding(1, player, busy, i)
+    const at = from ? mapArrival(others, slot, from, arrive) : arrive(others, slot)
     if (at) return { x: at.x, z: at.z, yaw: at.yaw, pitch: at.pitch, stairStep: 0 }
     return
   }
-  return landing(stop, player, others, slot)
+  return landing(stop, player, others, slot, from)
 }
 
 // A punched transfer brings one person to the bench without adding a map pin.
@@ -109,7 +110,7 @@ export function benchLanding(player, others, slot) {
   return landing(bench, player, others, slot)
 }
 
-function landing(place, player, others, slot) {
+function landing(place, player, others, slot, from) {
   if (!place) return
   // Use the first ring around the stones so everyone faces the notebook
   // within arm's reach, even on a summit with a steep drop on one side.
@@ -118,8 +119,38 @@ function landing(place, player, others, slot) {
     Math.abs(player.surface(x, z) - player.surface(cx, cz)) < .4) &&
     (!place.bench || z > scalePoint.z + .5 && Math.hypot(x - scalePoint.x, z - scalePoint.z) < 2.15) &&
     !indoors(x, z)
-  return partyLanding(others, slot, cx, cz, free => {
+  function face(at) {
+    const { x, z } = at
+    const pitch = place.bench && from ? Math.atan2(player.surface(x, z) + 1.77 - scalePoint.y,
+      Math.hypot(x - scalePoint.x, z - scalePoint.z)) : place.tilt ?? .018
+    return { x, z, yaw: facing(place, at), pitch, stairStep: 0 }
+  }
+  function find(free, walker) {
+    // The scales are accessible only from the front. Keep a reader who
+    // is in reach there, or bring them in from their side of the counter.
+    if (place.bench && walker) {
+      let { x, z } = walker
+      const dx = x - scalePoint.x, dz = z - scalePoint.z
+      if (!open(x, z) && Math.hypot(dx, dz) < 3.15) {
+        const angle = Math.max(-1.32, Math.min(1.32, Math.atan2(dx, dz)))
+        x = scalePoint.x + 2.14 * Math.sin(angle)
+        z = scalePoint.z + 2.14 * Math.cos(angle)
+      }
+      if (free(x, z) && open(x, z) && !player.start(x, z, 0).error) return face({ x, z })
+    }
     const at = player.start(cx, cz, place.summit ? 1 : 2, false, false, 0, (x, z) => open(x, z) && free(x, z))
-    if (!at.error) return { x: at.x, z: at.z, yaw: facing(place, at), pitch: place.tilt ?? .018, stairStep: 0 }
-  })
+    if (!at.error) return face(at)
+    if (!from || !place.summit && !place.bench) return
+    // The next whole metre can put the tin or scales out of reach.
+    // Try the ground in between, without snapping past an obstruction.
+    const radii = place.summit ? [1.5, 1.8] : [2.14, 1.5, 1, .54]
+    const side = place.summit ? Math.PI : Math.acos(.5 / 2.15)
+    for (const r of radii) for (let i = -64; i <= 64; i++) {
+      const angle = i * side / 64
+      const x = cx + r * Math.sin(angle), z = (place.bench ? scalePoint.z : cz) + r * Math.cos(angle)
+      if (free(x, z) && open(x, z) && !player.start(x, z, 0).error) return face({ x, z })
+    }
+  }
+  if (from) return mapArrival(others, slot, from, (busy, i, walker) => find((x, z) => clearArrival(busy, x, z), walker))
+  return partyLanding(others, slot, cx, cz, find)
 }

@@ -153,6 +153,24 @@ test('four separate map arrivals face the scale and can reach it in every season
   }
 })
 
+test('four friends around the scales can all use the shortcut again and reach the counter', () => {
+  const bag = load({ neural: true, food: { [mapperId]: 1 }, weighbill: 1, signed: ['cliff'], stamped: ['cliff'] })
+  const { player, s } = visitor(1), arrived = []
+  const group = [[570.494, -1481.889], [573.102, -1481.369], [574.182, -1482.088], [571.608, -1481.834]]
+    .map(([x, z], slot) => ({ x, z, slot }))
+  for (const p of group) {
+    const at = returnLanding('bench', bag, player, group.filter(q => q !== p), p.slot, p)
+    assert.ok(at && !quarryBlocks(at.x, at.z) && arrived.every(other => distance(other, at) >= 1))
+    Object.assign(s, at)
+    player.reset()
+    player.step(dt, 0, 0, false)
+    const dy = player.surface(s.x, s.z) + eyeHeight(s) - scalePoint.y, d = distance(s, scalePoint)
+    assert.ok(s.z > scalePoint.z + .5 && Math.hypot(d, dy) < 2.4)
+    assert.ok(Math.abs(Math.atan2(dy, d) - s.pitch) < .09 + Math.atan2(.46, Math.hypot(d, dy)))
+    arrived.push(at)
+  }
+})
+
 test('the live bearings take ordinary shoes around the lip and back out between the ponds', () => {
   const cliff = topOf('cliff')
   const approaches = [{ x: cliff.x - 1.35, z: cliff.z }, { x: 953, z: -1519 }]

@@ -1939,7 +1939,7 @@ function returnTo(id, via) {
   if (rail && (bag.railway !== 3 || !bag.neural || id !== 'station' && id !== 'home')) return
   const blocked = (map ? blockedOnEntry : blockedInBag) || returnBlocked()
   if (blocked) return blocked
-  const at = returnLanding(id, bag, player, friends.others, friends.slot)
+  const at = returnLanding(id, bag, player, friends.others, friends.slot, s)
   if (!at) return tr('Здесь пока нельзя встать.', 'No safe place to stand here right now.')
   const previous = bag.seatReturn
   if (rail && id === 'station') {

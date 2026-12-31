@@ -74,6 +74,10 @@ test('only my own proof puts the bend on an equipped map, with four places facin
   }
   const moved = returnLanding('press', again, player, [{ ...spots[0], told: spots[1] }], 1)
   assert.equal(moved.z, spots[2].z)
+  // A reader standing on another walker's step also chooses the press.
+  const pair = [{ slot: 0, x: 0, z: 0 }, { ...spots[0], slot: 1 }]
+  const [a, b] = pair.map(p => returnLanding('press', again, player, [pair[1 - p.slot]], p.slot, p))
+  assert.ok(a && b && Math.hypot(a.x - b.x, a.z - b.z) >= 1)
   assert.ok(again.clip('map', null))
   assert.equal(returnLanding('press', again, player, [], 0), undefined)
   play('explore')
@@ -135,6 +139,16 @@ test('every destination leaves the whole party on dry, unoccupied ground in summ
     }
   }
   assert.equal(returnLanding('quarry', bag, { start: () => ({ error: 'blocked' }) }, []), undefined)
+})
+
+test('two walkers choose the church together while one is already a step away', () => {
+  const { bag, player } = visit({ neural: true, food: { [mapperId]: 1 }, visited: ['church'] })
+  const [x, z] = returnStop('church', bag).walk
+  for (const near of [0, 1]) for (const offset of [0, .5, 1.3, 1.9]) {
+    const pair = [0, 1].map(slot => ({ slot, x, z: z + (slot === near ? offset : 25) }))
+    const [a, b] = pair.map(p => returnLanding('church', bag, player, [pair[1 - p.slot]], p.slot, p))
+    assert.ok(a && b && Math.hypot(a.x - b.x, a.z - b.z) >= 1, [near, offset].join(' '))
+  }
 })
 
 test('inventory lists only visited destinations, with distinct names for the two footbridges', t => {

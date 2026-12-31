@@ -51,6 +51,24 @@ test('a stamp grants just its own map destination and survives dawn', () => {
   assert.deepEqual(returnStops(bag), [])
 })
 
+test('returning to the school rock from three sides still leaves room to read the tin', () => {
+  const bag = withMap({ signed: ids, stamped: ids })
+  const s = { mode: 'walk', season: 1, weather: 'clear' }
+  const player = walker(town, s, true, floor, terrain, [], undefined, { round })
+  const summits = summitPlay({ s, player, bag })
+  const group = [[963.259, -542.723], [962.2, -543.382], [964.95, -543.797]].map(([x, z], slot) => ({ x, z, slot }))
+  const arrived = []
+  for (const p of group) {
+    const at = returnLanding('top-school', bag, player, group.filter(q => p !== q), p.slot, p)
+    assert.ok(at && arrived.every(q => Math.hypot(at.x - q.x, at.z - q.z) >= 1))
+    Object.assign(s, at)
+    player.reset()
+    player.step(.05, 0, 0, false)
+    assert.equal(summits.target()?.id, 'school')
+    arrived.push(at)
+  }
+})
+
 test('four walkers arrive on firm ground facing each of the twelve tins in every season', () => {
   const bag = withMap({ signed: ids, stamped: ids })
   const s = { mode: 'walk', x: 948, z: -1523, weather: 'clear', freshSnow: 1 }
