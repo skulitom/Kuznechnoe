@@ -17,6 +17,7 @@ import { dishModel, inTins, openTin } from './dishModel.js'
 import { fizzy, food, glasses, pinchAt, plated, sealBreak, openTime, softPacket } from './foodPlan.js'
 import { foil, gloss, merge, milky, oval, paperBack, part, plain, smeared, solid, swatch } from './foodParts.js'
 import { cap, seal, spout, spread, tinLining, tinTop, tubPrint } from './packageDetails.js'
+import { frontShare, sidePanel } from './packPaper.js'
 import { arrange, deliRoll, foldedPack, milkCarton, outside, sweetTin } from './packetModel.js'
 import { scraps } from './foodRemains.js'
 import { counterDrinks, glassware } from './glassware.js'
@@ -71,9 +72,9 @@ function photo(name) {
 }
 
 const familyOf = id => Object.keys(classics).find(name => classics[name][id])
-function printed(id, tall, draw) {
+function printed(id, tall, draw, width = 420) {
   if (paper[id]) return paper[id]
-  const canvas = document.createElement('canvas'), wide = min(420, 640 / tall)
+  const canvas = document.createElement('canvas'), wide = min(width, 640 / tall)
   canvas.width = Math.round(wide)
   canvas.height = Math.round(wide * tall)
   // Small labels enter WebGL in the first frame an item is held. Paint
@@ -252,13 +253,21 @@ function dipJar(id) {
 function marketPack(id) {
   if (id.startsWith('dip-')) return dipJar(id)
   const [family, key] = id.split('-'), product = range[family][key], shape = { juice: 'carton', chips: 'bag', sweets: 'box', hanging: 'hook' }[family], size = sizes[shape], [w, h, d] = size
-  const skin = printed(id, shape === 'box' ? h / w : 1.3, (c, wide, tall) => {
-    c.scale(wide / 200, tall / 260)
+  const boxed = shape === 'carton' || shape === 'box', share = boxed ? frontShare : 1
+  const skin = printed(id, (shape === 'box' ? h / w : 1.3) * share, (c, wide, tall) => {
+    c.save()
+    c.scale(wide * share / 200, tall / 260)
     wrapper(c, family, key, product[0], product[1], product[2], product[4])
-  })
-  const boxed = shape === 'carton' || shape === 'box'
+    c.restore()
+    if (boxed) {
+      c.translate(wide * share, 0)
+      c.scale(wide * (1 - share) / 200, tall / 260)
+      sidePanel(c)
+    }
+  }, boxed ? 512 : 420)
   return {
-    size, skin, shape: boxed ? 'block' : 'pillow', label: readable(foldedPack(boxed ? 'block' : 'pillow', size)),
+    size, skin, shape: boxed ? 'block' : 'pillow',
+    label: boxed ? foldedPack('carton', size) : readable(foldedPack('pillow', size)),
     solid: shape === 'carton' && spout(h),
     lid: shape === 'carton' && cap('juice', .0288, .014, h + .0035, juiceLid(key)).clone().translate(0, 0, .008),
   }

@@ -1,5 +1,6 @@
 import { biscuitFace } from './biscuitPrint.js'
 import { juiceFruit } from './juicePrint.js'
+import { paperEdges, sidePanel } from './packPaper.js'
 import { paintEnd } from './shelfLids.js'
 import { range, seasonings } from './marketRange.js'
 import { crispGarnish, hangingSnack, pegSlot } from './snackPrint.js'
@@ -48,20 +49,7 @@ export function groceryPrint(surface) {
     // Reserve the last cell for the side panels of the cartons and biscuit boxes.
     c.save()
     c.translate(1800, 1680)
-    c.fillStyle = '#fffcf3'
-    c.fillRect(0, 0, 200, 260)
-    c.fillStyle = '#293448'
-    c.font = 'bold 11px Arial'
-    c.fillText('ПИЩЕВАЯ ЦЕННОСТЬ', 14, 27)
-    for (let i = 0; i < 6; i++) {
-      c.fillRect(14, 36 + i * 14, 172, 1)
-      c.fillRect(14, 42 + i * 14, 53 + i * 8, 3)
-      c.fillRect(148, 42 + i * 14, 32, 3)
-    }
-    for (let i = 0; i < 9; i++) c.fillRect(14, 125 + i * 6, i % 4 === 1 ? 132 : 170, 2)
-    for (let i = 0; i < 49; i++) c.fillRect(17 + i * 2.5, 197, i % 3 ? 1 : 2, 39)
-    c.font = 'bold 18px Arial'
-    c.fillText('EAC', 146, 233)
+    sidePanel(c)
     c.restore()
   })
   return { map, slots, lids }
@@ -272,6 +260,7 @@ export function wrapper(c, family, key, brand, flavour, color, fruit) {
     }
   }
   if (family === 'hanging') pegSlot(c)
+  if (family === 'juice' || family === 'sweets') paperEdges(c, width, height)
   rect(0, 0, 200, 260, gradient(0, 0, 200, 0, '#0002', '#fff1', '#fff0', '#0000', '#0002'))
   for (let i = 0; i < 2100; i++) rect(rand() * 200, rand() * 260, 1.75, 1.2, i % 2 ? '#4b140914' : '#ffffff16')
 }

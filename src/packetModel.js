@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { meshGrid, sealedPacket } from './packShapes.js'
+import { frontShare } from './packPaper.js'
 import { merge, part, solid } from './foodParts.js'
 
 const { PI, sin, cos, min, max, sqrt } = Math
@@ -8,13 +9,19 @@ const clamp = x => min(1, max(0, x))
 
 // Close-up versions of shelf packages. Fold the print over softened
 // corners and press a seam into the side where the ends of the paper meet.
-function box(w, h, d) {
+function box([w, h, d], panel) {
   const bevel = min(.0022, d * .12)
   const skin = part(new RoundedBoxGeometry(w, h, d, 1, bevel).translate(0, h / 2, 0))
-  const { position: p, uv, normal } = skin.attributes
+  const { position: p, uv } = skin.attributes
+  // Keep the two halves of a rounded corner on their own printed face.
+  // RoundedBoxGeometry keeps the six box faces in +x, -x, +y, -y, +z, -z order.
+  const front = u => (panel ? frontShare : 1) * (.01 + .98 * clamp(u))
+  const side = (s, z) => panel ? frontShare + (1 - frontShare) * (.5 - .96 * s * z / d) : s > 0 ? .985 : .015
   for (let i = 0; i < p.count; i++) {
-    const x = p.getX(i) / w, y = p.getY(i) / h, nz = normal.getZ(i)
-    uv.setXY(i, clamp(.5 + (nz < 0 ? -x : x)), clamp(y))
+    const face = Math.floor(i * 6 / p.count)
+    const x = p.getX(i) / w, y = p.getY(i) / h
+    const u = face < 2 ? side(face === 0 ? 1 : -1, p.getZ(i)) : front(.5 + (face === 5 ? -x : x))
+    uv.setXY(i, u, Math.max(.012, Math.min(.988, y)))
   }
   // Overlapping end flaps. Keep each seam on the corresponding strip
   // of the original print, even on very thin wrappers.
@@ -22,11 +29,14 @@ function box(w, h, d) {
   for (const s of [-1, 1]) {
     const flap = part(new T.BoxGeometry(.00068, h - 2 * bevel, .41 * d).translate(s * w / 2, h / 2, .25 * d))
     const { uv, position } = flap.attributes
-    for (let i = 0; i < uv.count; i++) uv.setXY(i, s > 0 ? .97 : .03, position.getY(i) / h)
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, side(s, position.getZ(i)), position.getY(i) / h)
     parts.push(flap)
     const seam = part(new T.BoxGeometry(w * .92, .00065, d * .47).translate(0, s === 1 ? h : 0, -.19 * d))
     const edge = seam.attributes
-    for (let i = 0; i < edge.uv.count; i++) edge.uv.setXY(i, .5 + edge.position.getX(i) / w, s > 0 ? .97 : .03)
+    for (let i = 0; i < edge.uv.count; i++) {
+      const x = edge.position.getX(i) / w
+      edge.uv.setXY(i, front(.5 + (edge.normal.getZ(i) < 0 ? -x : x)), s > 0 ? .985 : .015)
+    }
     parts.push(seam)
   }
   return merge(parts)
@@ -42,7 +52,7 @@ function packet(w, h, d) {
 const stock = new Map()
 export function foldedPack(shape, size) {
   const key = shape + size
-  if (!stock.has(key)) stock.set(key, shape === 'block' ? box(...size) : packet(...size))
+  if (!stock.has(key)) stock.set(key, shape === 'pillow' ? packet(...size) : box(size, shape === 'carton'))
   return stock.get(key)
 }
 

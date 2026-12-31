@@ -9,6 +9,8 @@ import { groceryShelves, sizes } from '../src/marketShelves.js'
 import { batch } from '../src/shopBatch.js'
 import { stall } from '../src/wares.js'
 import { printStock } from '../src/marketStock.js'
+import { frontShare } from '../src/packPaper.js'
+import { foldedPack } from '../src/packetModel.js'
 import { packet } from '../src/packShapes.js'
 
 globalThis.Path2D ??= class { rect() {} ellipse() {} moveTo() {} }
@@ -104,4 +106,27 @@ test('the shared bag batch keeps the right printed flavour for each peg and cris
     assert.deepEqual(rect.array.slice(4 * i, 4 * i + 4), new Float32Array(slots.get(key).wrap), id)
   }
   assert.deepEqual(seen, new Set([...Object.keys(range.chips), ...Object.keys(range.hanging)]))
+})
+
+test('carton folds do not pull the nutrition panel across the front or reverse it on the other side', () => {
+  for (const size of [sizes.carton, sizes.box]) {
+    const { position, normal, uv } = foldedPack('carton', size).attributes
+    const ends = new Set()
+    for (let i = 0; i < uv.count; i += 3) {
+      const u = [0, 1, 2].map(j => uv.getX(i + j))
+      assert.ok(Math.min(...u) >= 0 && Math.max(...u) <= 1)
+      assert.ok(u.every(x => x < frontShare) || u.every(x => x > frontShare))
+      // The large flat triangles between the softened corners.
+      if (Math.max(...u) - Math.min(...u) < .21) continue
+      const side = Math.abs(normal.getX(i)) > .99
+      if (!side && Math.abs(normal.getZ(i)) < .99) continue
+      const sign = Math.sign(side ? normal.getX(i) : normal.getZ(i))
+      const right = j => sign * (side ? -position.getZ(j) : position.getX(j))
+      assert.equal(u[0] > frontShare, side)
+      const a = u.indexOf(Math.min(...u)), b = u.indexOf(Math.max(...u))
+      assert.ok(right(i + a) < right(i + b))
+      ends.add((side ? 'side' : 'face') + sign)
+    }
+    assert.equal(ends.size, 4)
+  }
 })
