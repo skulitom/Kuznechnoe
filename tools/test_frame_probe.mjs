@@ -266,7 +266,7 @@ test('inventory timing pairs trusted keys with their own presentation, including
       assert.equal(type, 'keydown')
       listener = fn
     },
-    set inventoryCue(number) {
+    set inputCue(number) {
       const key = 'iiiizz'[number - 1]
       keys.push(key)
       listener({key, isTrusted: true, timeStamp: clock})
@@ -286,6 +286,65 @@ test('inventory timing pairs trusted keys with their own presentation, including
   assert.equal(results['first-close'].keyEventMs, undefined)
   assert.equal(results.repeat.keyEventMs, 24)
   assert.equal(results.phone.shortcut, 'z')
+  assert.equal(stopped, true)
+})
+
+test('food actions wait for the actual key or click and count a slow release in the same interaction', async () => {
+  let clock = 0, listener, send, polls = [], stopped = false
+  const entries = [], names = [], now = () => clock
+  const gl = {
+    CONDITION_SATISFIED: 1, getExtension: () => null, isContextLost: () => false, flush() {},
+    fenceSync: () => ({}), clientWaitSync: () => gl.CONDITION_SATISFIED, deleteSync() {},
+  }
+  const browser = {
+    walkReady: 0, walkProfiler: probe(gl, now),
+    PerformanceObserver: class {
+      static supportedEntryTypes = ['event']
+      observe() {}
+      takeRecords() { return entries }
+      disconnect() { stopped = true }
+    },
+    addEventListener(type, fn) { names.push(type); listener = fn },
+    set inputCue(n) {
+      send = () => {
+        const key = 'e1**12**2'[n - 1], type = key === '*' ? 'pointerdown' : 'keydown'
+        const startTime = clock - 6, interactionId = n === 2 ? 0 : n
+        listener({type, isTrusted: true, timeStamp: startTime, key, button: 0})
+        if (n !== 5) entries.push({name: type, startTime, interactionId,
+          processingStart: startTime + 4, processingEnd: clock, duration: 24})
+        if (n === 3) entries.push({name: 'click', startTime: clock, interactionId, duration: 1200})
+        entries.push({name: 'mousemove', startTime: clock, interactionId: 0, duration: 2000})
+      }
+    },
+  }
+  function frame(done) {
+    clock += 20
+    for (const poll of polls.splice(0)) poll()
+    const trace = browser.walkProfiler
+    trace.begin(clock)
+    trace.updated()
+    trace.submit({}, {mode: 'walk', x: 1, z: 2, yaw: 0, pitch: 0})
+    trace.submitted({calls: 1, triangles: 1}, {width: 10, height: 10})
+    trace.end()
+    // A previous picture can finish during the round trip to the browser.
+    if (send) { send(); send = null }
+    done(clock)
+  }
+  const doc = {querySelector: () => ({getContext: () => gl})}
+  const play = run(browser, doc, {now}, frame, fn => polls.push(fn), null,
+    () => JSON.stringify({phone: {}, posters: {}, food: {}}))
+  const {results} = await play({scenario: 'actions', browserInput: true})
+  assert.equal(names.join(','), 'e1**12**2'.split('').map(key => key === '*' ? 'pointerdown' : 'keydown').join(','))
+  const open = results['open-stakan']
+  assert.equal(open.frames[0].pose.afterPress, undefined)
+  assert.equal(open.frames[1].pose.afterPress, true)
+  assert.equal(open.submitMs, 40)
+  assert.equal(open.redrawMs, 60)
+  assert.equal(open.browserEvent.leadMs, 14)
+  assert.equal(open.browserEvent.responseMs, 46)
+  assert.equal(open.browserEvent.longestMs, 1200)
+  assert.equal(results['hold-stakan'].browserEvent.longestMs, 24)
+  assert.equal(results['stow-stakan'].browserEvent.longestMs, undefined)
   assert.equal(stopped, true)
 })
 

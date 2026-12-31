@@ -204,6 +204,15 @@ class TestHitches(unittest.TestCase):
                                    (rows['bite-lakomka']['end'], dict(left=3)), (rows['stow-lakomka']['end'], dict(held='lakomka'))]:
                 with patch.dict(point, invalid), self.assertRaises(ValueError):
                     profile.validate(name, data)
+            for action, row in rows.items():
+                kind = 'pointerdown' if action.startswith(('open-', 'bite-')) else 'keydown'
+                row.update(gaps=[20] * 10, submitMs=35, redrawMs=90, frames=[
+                    dict(calls=1), dict(calls=1, pose={'afterPress': True})] + [dict(calls=0)] * 8,
+                    browserEvent=dict(type=kind, leadMs=14, submitMs=21, responseMs=76))
+            profile.validate(name, data, browser_input=True)
+            for invalid in (dict(type='keydown'), dict(responseMs=65), dict(longestMs=-1), dict(leadMs=40)):
+                with patch.dict(rows['open-lakomka']['browserEvent'], invalid), self.assertRaises(ValueError):
+                    profile.validate(name, data, browser_input=True)
             del rows['open-lakomka']
             with self.assertRaises(ValueError):
                 profile.validate(name, data)
@@ -424,6 +433,28 @@ class TestHitches(unittest.TestCase):
                 profile.check_gpu(value)
         for value in ('ANGLE (NVIDIA, GeForce RTX 4090, D3D11)', 'Intel Iris Xe Graphics', 'AMD Radeon'):
             profile.check_gpu(value)
+
+    def test_browser_input_needs_desktop_food_cases_with_diagnostics(self):
+        with patch.object(profile, 'sync_playwright') as runner, contextlib.redirect_stderr(io.StringIO()):
+            for flags in ('--case actions --device desktop', '--case actions --diagnostics',
+                          '--case inventory --device desktop --diagnostics', '--device desktop --diagnostics'):
+                with patch('sys.argv', ['profile_hitches', '--browser-input', *flags.split()]), \
+                        self.assertRaises(SystemExit):
+                    profile.main()
+            runner.assert_not_called()
+
+    def test_real_food_inputs_include_the_mouse_and_the_strict_gap_limit(self):
+        browser = MagicMock()
+        page = browser.new_page.return_value
+        page.wait_for_function.return_value.json_value.return_value = {}
+        page.evaluate.side_effect = lambda js, *_: [320, 76] if 'elementFromPoint' in js else 'Card'
+        profile.visit(browser, 'https://example.test/', 'tuesday-actions', 'desktop', 1, 60,
+                      diagnostics=True, browser_input=True)
+        self.assertEqual([c.args[0] for c in page.keyboard.press.call_args_list], list('e1122'))
+        self.assertEqual((page.mouse.down.call_count, page.mouse.up.call_count), (4, 4))
+        for key in ('pressDrawMs', 'pressEventMs'):
+            report = {'samples': {'open': {'runs': [{'metrics': {key: 1000}}]}}}
+            self.assertEqual(profile.gap_failures(report, 1000), [{'sample': 'open', 'run': 1, key: 1000}])
 
     def test_capturing_the_mouse_avoids_the_poster_button_on_short_screens(self):
         browser = MagicMock()

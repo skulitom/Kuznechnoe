@@ -1,6 +1,6 @@
 // Evaluated by profile_hitches.py after the walk is ready. Drive the page
 // from inside the frame loop so the test runner's IPC never paces the walk.
-async ({scenario, entrance, finger, courtyard, upstairs, arrivals}) => {
+async ({scenario, entrance, finger, courtyard, upstairs, arrivals, browserInput}) => {
   const frame = () => new Promise(requestAnimationFrame)
   const gestures = scenario === 'stadium' || scenario === 'church'
   const snacks = scenario === 'actions' || scenario === 'tuesday-actions'
@@ -87,6 +87,62 @@ async ({scenario, entrance, finger, courtyard, upstairs, arrivals}) => {
       const end = await previous
       if (end > input) results[name].priorDrawMs = end - input
     })
+  }
+
+  // The test can request an input while the browser is still painting.
+  // Mark delivery synchronously, before the next picture can be submitted.
+  function watchInput() {
+    if (!window.PerformanceObserver?.supportedEntryTypes?.includes('event'))
+      throw Error('This browser does not report input through Event Timing')
+    const entries = [], presses = new Map()
+    const observer = new window.PerformanceObserver(list => entries.push(...list.getEntries()))
+    observer.observe({type: 'event', durationThreshold: 16})
+    return {
+      async press(name, key, step) {
+        const type = key === 'click' ? 'pointerdown' : 'keydown'
+        let down
+        window.addEventListener(type, e => {
+          down = e
+          presses.set(name, {key, type, at: e.timeStamp})
+        }, {capture: true, once: true})
+        window.inputCue = presses.size + 1
+        const start = performance.now()
+        while (!down && performance.now() - start < 60000) await step()
+        if (!down?.isTrusted || (key === 'click' ? down.button !== 0 : down.key !== key))
+          throw Error('Unexpected input for ' + name)
+      },
+      received(name, pose) {
+        if (!presses.has(name)) return false
+        if (pose) pose.afterPress = true
+        return true
+      },
+      stop() {
+        entries.push(...observer.takeRecords())
+        observer.disconnect()
+        delete window.inputCue
+        completions.push(() => {
+          for (const [name, {key, type, at}] of presses) {
+            // Fast presses may have no entry. Never borrow the next one's timing.
+            const e = entries.find(e => e.name === type && Math.abs(e.startTime - at) < 1)
+            const row = results[name]
+            if (inventory) {
+              Object.assign(row, {shortcut: key, keyAfterReadyMs: at - window.walkReady})
+              if (e) Object.assign(row, {keyEventMs: e.duration,
+                keyQueueMs: e.processingStart - e.startTime, keyHandlerMs: e.processingEnd - e.processingStart})
+              continue
+            }
+            const leadMs = at - window.walkReady - row.inputAfterReadyMs
+            row.browserEvent = {type, leadMs, submitMs: row.submitMs - leadMs, responseMs: row.redrawMs - leadMs}
+            if (e) {
+              const related = e.interactionId ? entries.filter(v => v.interactionId === e.interactionId) : [e]
+              Object.assign(row.browserEvent, {waitMs: e.processingStart - e.startTime,
+                handlerMs: e.processingEnd - e.processingStart, paintMs: e.duration,
+                longestMs: Math.max(...related.map(v => v.duration))})
+            }
+          }
+        })
+      },
+    }
   }
 
   async function enterShop(hold) {
@@ -280,47 +336,20 @@ async ({scenario, entrance, finger, courtyard, upstairs, arrivals}) => {
   } else if (inventory) {
     // These panels are painted by the browser. The world can stop
     // drawing while they are open, so measure the callback gaps.
-    const entries = [], stamps = new Map()
-    if (scenario === 'inventory-keys' && !window.PerformanceObserver?.supportedEntryTypes?.includes('event'))
-      throw Error('This browser does not report key events through Event Timing')
-    const observer = scenario === 'inventory-keys'
-      ? new window.PerformanceObserver(list => entries.push(...list.getEntries())) : null
-    observer?.observe({type: 'event', durationThreshold: 16})
+    const input = scenario === 'inventory-keys' && watchInput()
     try {
       for (const name of ['first', 'repeat', 'phone']) {
         const shortcut = name === 'phone' ? 'z' : 'i'
         for (const phase of [name, name + '-close']) {
           await measure(phase, async (step, hold) => {
-            if (observer) {
-              let down
-              window.addEventListener('keydown', e => { down = e }, {capture: true, once: true})
-              window.inventoryCue = stamps.size + 1
-              // Keep sampling frames during the round trip to Playwright.
-              while (!down) await step()
-              if (!down.isTrusted || down.key !== shortcut) throw Error('Unexpected key for ' + phase)
-              stamps.set(phase, down.timeStamp)
-            } else tap(shortcut)
+            if (input) await input.press(phase, shortcut, step)
+            else tap(shortcut)
             await hold(1800)
-          })
-          if (observer) Object.assign(results[phase], {
-            shortcut, keyAfterReadyMs: stamps.get(phase) - window.walkReady,
-          })
-        }
-      }
-      if (observer) {
-        entries.push(...observer.takeRecords())
-        for (const [phase, at] of stamps) {
-          // A fast press may have no entry. Never borrow the next key's timing.
-          const e = entries.find(e => e.name === 'keydown' && Math.abs(e.startTime - at) < 1)
-          if (e) Object.assign(results[phase], {
-            keyEventMs: e.duration, keyQueueMs: e.processingStart - e.startTime,
-            keyHandlerMs: e.processingEnd - e.processingStart,
           })
         }
       }
     } finally {
-      observer?.disconnect()
-      if (observer) delete window.inventoryCue
+      if (input) input.stop()
     }
   } else if (bottles) {
     const canvas = document.querySelector('#world'), button = document.querySelector('#throw')
@@ -362,22 +391,31 @@ async ({scenario, entrance, finger, courtyard, upstairs, arrivals}) => {
       pointer('pointerup')
       if (!finger) canvas.dispatchEvent(new MouseEvent('mouseup', {bubbles: true, button: 0}))
     }
-    async function act(name, press, length) {
+    const input = browserInput && watchInput()
+    async function act(name, key, length) {
       let pose
-      await measure(name, async (_, hold) => {
-        press()
+      // Ignore any background draw during the trip to Playwright and back.
+      const response = input ? firstDraw(name, view => input.received(name, view)) : undefined
+      await measure(name, async (step, hold) => {
+        if (input) await input.press(name, key, step)
+        else if (key === 'click') bite()
+        else tap(key)
         await hold(400)
         pose = state()
         await hold(length - 400)
-      })
+      }, 0, response)
       results[name].pose = pose
     }
-    await act('poster', () => tap('e'), 2600)
-    for (const [slot, food] of [['1', 'stakan'], ['2', 'lakomka']]) {
-      await act('hold-' + food, () => tap(slot), 1300)
-      await act('open-' + food, bite, 2600)
-      await act('bite-' + food, bite, 1900)
-      await act('stow-' + food, () => tap(slot), 1100)
+    try {
+      await act('poster', 'e', 2600)
+      for (const [slot, food] of [['1', 'stakan'], ['2', 'lakomka']]) {
+        await act('hold-' + food, slot, 1300)
+        await act('open-' + food, 'click', 2600)
+        await act('bite-' + food, 'click', 1900)
+        await act('stow-' + food, slot, 1100)
+      }
+    } finally {
+      if (input) input.stop()
     }
   } else if (returning) {
     const locked = !!document.pointerLockElement

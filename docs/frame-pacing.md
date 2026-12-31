@@ -79,6 +79,13 @@ For the walk after Settings and the front door actions in both games, run
 `python tools/profile_hitches.py dist --case resume --case actions --case tuesday-actions --case stairs --device desktop --diagnostics --gap-limit-ms 1000 --timeout 600`.
 The two food cases seed the same two unopened packs in each fresh context. They drive the normal poster interaction, numbered shortcuts and primary action. The first bite includes opening the wrapper.
 
+To time the poster and both ice creams from real browser keypresses and clicks, run
+`python tools/profile_hitches.py dist --device desktop --case actions --case tuesday-actions --browser-input --diagnostics --channel chrome --gap-limit-ms 1000 --output presses.json`.
+
+This option uses the same actions and fresh inventory in each mode. Playwright sends the input to the headless browser. The test keeps sampling frames while the message travels. A background draw sent before the press reaches the game cannot count as the response. `redrawMs` starts at the request to Playwright. `pressDrawMs` starts at the browser event timestamp and ends when that same new picture finishes on the card. Neither measures the duration of the whole animation.
+
+When Chrome supplies an Event Timing entry, `pressEventMs` gives the longest event in that interaction, including a slow click after a short pointer press. Chrome rounds durations to multiples of 8 ms and may omit short events. `browserEvent` in each run includes the request delay, the graphics timings and, when available, the queue and handler times. The gap limit checks each reported duration. Use the same input option for the baseline and candidate.
+
 To repeat the Settings walk and the poster test on a snowy winter night, run
 `python tools/profile_hitches.py dist --device desktop --case resume --case actions --conditions winter snow night --diagnostics --require-warm-shaders --gap-limit-ms 1000 --timeout 600`.
 

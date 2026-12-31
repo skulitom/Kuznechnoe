@@ -128,7 +128,7 @@ def save_recording(page, path):
 
 
 def visit(browser, base, scenario, device, cpu, timeout, diagnostics=False, require_gpu=False, viewport=None,
-          *, recording=None, conditions=None):
+          *, recording=None, conditions=None, browser_input=False):
     mobile = device == 'mobile'
     width, height = viewport or screens[device]
     page = browser.new_page(viewport={'width': width, 'height': height},
@@ -206,16 +206,21 @@ def visit(browser, base, scenario, device, cpu, timeout, diagnostics=False, requ
           result => window.measurement = result, error => window.measurement = {error:String(error)}) }""",
                       {'scenario': scenario, 'finger': finger, 'entrance': entrance,
                        'courtyard': starts['flat'], 'upstairs': upstairs,
-                       'arrivals': circuits.get(scenario)})
-        if scenario == 'inventory-keys':
+                       'arrivals': circuits.get(scenario), 'browserInput': browser_input})
+        if browser_input or scenario == 'inventory-keys':
             # Browser Event Timing omits dispatchEvent. Let the page start
-            # measuring each phase before sending its real key to Chromium.
-            for number, key in enumerate('iiiizz', 1):
-                cue = page.wait_for_function("n => window.measurement ? 'done' : window.inventoryCue === n",
+            # measuring each phase before sending its key or click to Chromium.
+            sequence = ('e', '1', 'click', 'click', '1', '2', 'click', 'click', '2') if browser_input else 'iiiizz'
+            for number, key in enumerate(sequence, 1):
+                cue = page.wait_for_function("n => window.measurement ? 'done' : window.inputCue === n",
                                              arg=number, polling=10)
                 if cue.json_value() == 'done':
                     break
-                page.keyboard.press(key)
+                if key == 'click':
+                    page.mouse.down()
+                    page.mouse.up()
+                else:
+                    page.keyboard.press(key)
         result = page.wait_for_function('window.measurement', polling=250).json_value()
         if errors or 'error' in result:
             raise ValueError(errors or result['error'])
@@ -346,7 +351,22 @@ def check_view(state, link):
     require(distance(state, target) < 2 and abs(state['heading'] - heading) < 1, f'Wrong walk location: {state}')
 
 
-def validate(scenario, data, conditions=None):
+def check_press(name, row):
+    press = row.get('browserEvent', {})
+    kind = 'pointerdown' if name.startswith(('open-', 'bite-')) else 'keydown'
+    require(press.get('type') == kind, f'Missed browser input for {name}')
+    # A frame sent during the round trip to Playwright cannot show this action.
+    first = next((i for i, f in enumerate(row['frames']) if f['calls'] and f.get('pose', {}).get('afterPress')), None)
+    lead = press['leadMs']
+    check_redraw(row, first, press['submitMs'], press['responseMs'], name, lead)
+    require(-1 <= lead and abs(lead + press['submitMs'] - row['submitMs']) < .001
+            and abs(lead + press['responseMs'] - row['redrawMs']) < .001, f'Invalid {name} input timing')
+    if 'longestMs' in press:
+        duration = press['longestMs']
+        require(math.isfinite(duration) and duration >= 0, f'Invalid {name} event duration')
+
+
+def validate(scenario, data, conditions=None, browser_input=False):
     start, rows = data['start'], data['results']
     season, sky, hour = walk_conditions(scenario, conditions)
     require(start['mode'] == 'walk' and start['timeOfDay'] == hour, f'Expected {hour} walk: {start}')
@@ -357,7 +377,9 @@ def validate(scenario, data, conditions=None):
                     f'Changed test conditions: {point}')
     for name, row in rows.items():
         require(row['end']['mode'] == 'walk' and len(row['gaps']) >= 10, f'Incomplete {name} sample')
-        if scenario in ('swim', 'quarry', 'stadium', 'church', 'night', 'storm-shop', 'stairs', 'road-turn') + snacks + returns and 'frames' in row:
+        if browser_input:
+            check_press(name, row)
+        elif scenario in ('swim', 'quarry', 'stadium', 'church', 'night', 'storm-shop', 'stairs', 'road-turn') + snacks + returns and 'frames' in row:
             first = next((i for i, frame in enumerate(row['frames']) if frame['calls']), None)
             check_redraw(row, first, row.get('submitMs', -1), row.get('redrawMs', -1), name)
     if scenario == 'turn':
@@ -673,7 +695,7 @@ def compare(report, baseline, fields, tolerance):
         defaults = ['p95', 'p99', 'max']
         if 'redrawMs' in sample['median']:
             defaults.append('redrawMs')
-        for field in ('firstStepMs', 'keyEventMs', 'maxDrawMs', 'maxGpuMs'):
+        for field in ('firstStepMs', 'keyEventMs', 'pressDrawMs', 'pressEventMs', 'maxDrawMs', 'maxGpuMs'):
             if field in sample['median'] and field in previous['median']:
                 defaults.append(field)
         for field in fields or defaults:
@@ -686,7 +708,8 @@ def compare(report, baseline, fields, tolerance):
     return checks
 
 
-gap_metrics = ('max', 'redrawMs', 'firstStepMs', 'keyEventMs', 'maxDrawMs', 'maxGpuMs', 'maxRecordedMs')
+gap_metrics = ('max', 'redrawMs', 'firstStepMs', 'keyEventMs', 'pressDrawMs', 'pressEventMs',
+               'maxDrawMs', 'maxGpuMs', 'maxRecordedMs')
 
 
 def gap_failures(report, limit):
@@ -714,7 +737,7 @@ def shader_lookups(report):
     return found
 
 
-def measure(browser, base, args, freeze_reports=None, conditions=None):
+def measure(browser, base, args, freeze_reports=None, conditions=None, browser_input=False):
     samples = {}
     recordings = []
     for run in range(args.runs):
@@ -734,11 +757,14 @@ def measure(browser, base, args, freeze_reports=None, conditions=None):
                             'Write the benchmark and freeze report to different files')
                 print(f'Run {run + 1}/{args.runs} {label}', file=sys.stderr, flush=True)
                 data = visit(browser, base, scenario, device, settings['cpu'], args.timeout,
-                             args.diagnostics, args.require_gpu, viewport, recording=recording, conditions=conditions)
-                validate(scenario, data, conditions)
+                             args.diagnostics, args.require_gpu, viewport, recording=recording,
+                             conditions=conditions, browser_input=browser_input)
+                validate(scenario, data, conditions, browser_input)
                 if recording:
                     recordings.append({'sample': label, 'run': run + 1, **data['recording']})
                 current = {**settings, 'renderer': data['renderer']}
+                if browser_input:
+                    current['browserInput'] = True
                 if args.diagnostics:
                     current['diagnostics'] = True
                 for phase, row in data['results'].items():
@@ -752,6 +778,13 @@ def measure(browser, base, args, freeze_reports=None, conditions=None):
                         timings['redrawMs'] = row['redrawMs']
                         print(f"  First 3D frame submitted at {row['submitMs']:.1f} ms, "
                               f"completed by {row['redrawMs']:.1f} ms", file=sys.stderr)
+                    if 'browserEvent' in row:
+                        press = row['browserEvent']
+                        timings['pressDrawMs'] = press['responseMs']
+                        print(f"  Input to completed draw {press['responseMs']:.1f} ms", file=sys.stderr)
+                        if 'longestMs' in press:
+                            timings['pressEventMs'] = press['longestMs']
+                            print(f"  Longest browser event {press['longestMs']:.1f} ms", file=sys.stderr)
                     if 'shortcut' in row:
                         if 'keyEventMs' in row:
                             timings['keyEventMs'] = row['keyEventMs']
@@ -812,6 +845,8 @@ def main():
     capture.add_argument('--diagnostics', action='store_true', help='Record frame details, software draw completions and selected action redraws')
     capture.add_argument('--freeze-reports', type=Path, metavar='DIR',
                          help='Save in-game JSON reports from Settings walks')
+    parser.add_argument('--browser-input', action='store_true',
+                        help='Send desktop actions and tuesday-actions through the browser and time the response')
     parser.add_argument('--require-gpu', action='store_true', help='Reject known software or undisclosed renderers')
     parser.add_argument('--require-warm-shaders', action='store_true',
                         help='Fail on any first uniform lookup inside a measured render. Requires --diagnostics.')
@@ -832,6 +867,11 @@ def main():
                                                    'morning daytime evening night')):
             if value not in choices.split():
                 parser.error(f'Unknown condition {value!r}. Choose from {choices}')
+    if args.browser_input:
+        if not args.diagnostics or set(args.device or []) != {'desktop'}:
+            parser.error('--browser-input needs --device desktop --diagnostics')
+        if not args.case or any(case not in snacks for case in args.case):
+            parser.error('--browser-input needs --case actions or tuesday-actions')
     if args.require_warm_shaders and not args.diagnostics:
         parser.error('--require-warm-shaders needs --diagnostics')
     if args.freeze_reports and not any(key in returns for key in args.case or ()):
@@ -848,7 +888,7 @@ def main():
         with sync_playwright() as pw:
             with pw.chromium.launch(headless=True, channel=args.channel, executable_path=args.executable_path,
                                     args=['--mute-audio']) as browser:
-                report = measure(browser, base, args, args.freeze_reports, args.conditions)
+                report = measure(browser, base, args, args.freeze_reports, args.conditions, args.browser_input)
         if args.baseline:
             report['comparison'] = compare(report, baseline, args.metric, args.tolerance)
         pauses = []
