@@ -1,3 +1,4 @@
+import { face } from './classicPrint.js'
 import { blocks, boxes } from './presents.js'
 import { dollFace, soapLabel, topPrint } from './toyPrint.js'
 import { coverPrint, letterPrint } from './presentPrint.js'
@@ -34,7 +35,7 @@ export const outSize = 576
 export const outCrops = pack({ sign: [560, 480], address: [250, 90], scrap: [60, 80] }, outSize)
 export const umkaSigns = surface => paint(surface, outSize, outCrops, (t, id, w, h) => drawings[id](t, w, h))
 
-const sizes = { hours: [150, 210], frieze: [640, 110], ball: [128, 96], hoop0: [128, 128], hoop1: [128, 128], hoop2: [128, 128], ice: [300, 110], sew: [330, 64], kids: [330, 64], badge: [150, 47], price: [44, 24],
+const sizes = { istochnik: [164, 180], hours: [150, 210], frieze: [640, 110], ball: [128, 96], hoop0: [128, 128], hoop1: [128, 128], hoop2: [128, 128], ice: [300, 110], sew: [330, 64], kids: [330, 64], badge: [150, 47], price: [44, 24],
   buttons0: [100, 130], buttons1: [100, 130], buttons2: [100, 130], pattern0: [130, 180], pattern1: [130, 180], growth: [100, 640], rug: [256, 256], face: [128, 128], yula: [224, 56], soap: [160, 60] }
 for (const id of Object.keys(garments)) sizes[id] = [200, 250]
 for (const id of Object.keys(games)) sizes[id] = [180, 120]
@@ -119,6 +120,7 @@ const weave = [
 ]
 const card = (t, w, h, back) => { t.rect(0, 0, w, h, back); t.g.strokeStyle = '#00000030'; t.g.lineWidth = 3; t.g.strokeRect(0, 0, w, h) }
 const drawings = {
+  istochnik({ g }, w, h) { face(g, 'istochnik', 'water', w, h) },
   sign(t, w, h) {
     t.rect(0, 0, w, h, '#b7b0dc')
     t.rect(0, 0, w, 205, '#f2dd3b')

@@ -1,6 +1,8 @@
 import * as T from 'three'
 import { body, labelled, outlines, packForms } from './classicShelves.js'
 import { classics, packs } from './classicRange.js'
+import { preserveLabel, preserves, preserveSize } from './forestLabels.js'
+import { tools } from './sheet.js'
 import { face } from './classicPrint.js'
 import { dipFinish, juiceLid, range } from './marketRange.js'
 import { sizes } from './marketShelves.js'
@@ -194,22 +196,14 @@ const bare = {
 const crumb = {}
 
 // The jars from the woods and gardens have a paper label from somebody's home.
-const homely = { honey: ['МЁД', 0xe39a26, 0xf4efe2, '#8a5312'], jam: ['ВАРЕНЬЕ', 0x8e1f2b, 0xc8a24a, '#8d2036'] }
 function homeJar(id) {
-  const [title, inside, cover, ink] = homely[id], size = [.092, .134, .092], [w, h, d] = size, form = shapes()
-  const skin = printed(id, .32, (c, wide, tall) => {
-    c.fillStyle = '#fbf3d9'
-    c.fillRect(0, 0, wide, tall)
-    c.strokeStyle = c.fillStyle = ink
-    c.lineWidth = 4
-    c.strokeRect(8, 8, wide - 16, tall - 16)
-    c.textAlign = 'center'
-    c.textBaseline = 'middle'
-    c.font = `bold ${Math.round(tall * .4)}px Georgia`
-    for (const x of [.25, .75]) c.fillText(title, wide * x, tall * .52, wide * .42)
-  })
+  const { filling, lid: cover } = preserves[id], [w, h] = preserveSize, form = shapes()
+  const skin = printed(id, .32, (c, w, h) => preserveLabel(tools(c), id, w, h))
   const lid = cap('jar', w * .9, h * .13, h * .885, cover)
-  return { size, skin, label: readable(part(fit(form.sleeve, [w * 1.012, .046, d * 1.012], h * .22))), solid: part(fit(form.jar, size), inside), lid, shape: 'jar' }
+  return {
+    size: preserveSize, skin, shape: 'jar', lid, solid: part(fit(form.jar, preserveSize), filling),
+    label: readable(part(fit(form.sleeve, [w * 1.012, .046, w * 1.012], h * .22))),
+  }
 }
 // Printed packs: everything on the shelves with a label, whole or opened.
 function classicPack(id) {
@@ -305,7 +299,7 @@ function photoPack(id) {
     }),
   }
 }
-const packFor = id => homely[id] ? homeJar(id) : familyOf(id) ? classicPack(id) : id.includes('-') && range[id.split('-')[0]] ? marketPack(id) : id.startsWith('snack-') || id === 'korochki' || sodaIds.includes(id) ? photoPack(id) : undefined
+const packFor = id => preserves[id] ? homeJar(id) : familyOf(id) ? classicPack(id) : id.includes('-') && range[id.split('-')[0]] ? marketPack(id) : id.startsWith('snack-') || id === 'korochki' || sodaIds.includes(id) ? photoPack(id) : undefined
 
 // Which way things are held: a bottle or cup in the fist, a bar or a packet
 // by its edge, and a warm bun between the thumb and the fingers.

@@ -1,3 +1,5 @@
+import { preserveJar } from './shelfVessels.js'
+import { preserveSize } from './forestLabels.js'
 import { counterGlass, dispenser } from './counterDrinks.js'
 import { displayCrop, fillCrate } from './shelfProduce.js'
 import * as T from 'three'
@@ -294,14 +296,18 @@ function forestTable(kit) {
   }
   // Honey and lingonberry jam, two jars high. Both sides of this table
   // have labels and prices, and the gaps between the jars stay open.
-  const jar = (u, y, v, r, h, inside, lid) => { cylinder(u, y + h / 2, v, r, h, inside); cylinder(u, y + h + 0.008, v, r * 0.9, 0.022, lid) }
-  for (const [id, inside, lid, at] of [['honey', 0xe0962a, 0xf4efe2, left + 0.24], ['jam', 0x9c2430, 0xc8a24a, left + 0.66]]) for (let k = 0; k < 9; k++) {
-    const high = k > 5, u = at + ((high ? k - 6 : k % 3) - 1) * 0.115, v = d + (high ? 0 : k < 3 ? -0.06 : 0.06), y = top + (high ? 0.142 : 0)
-    offered(kit, id, [u, y, v], [0.092, 0.142, 0.092], () => {
-      jar(u, y, v, 0.046, 0.12, inside, lid)
-      for (const s of [-1, 1]) print(id, u, y + 0.055, v + s * 0.0475, 0.066, 0.05, 0, s)
-    }, { open: true, loose: true })
-    if (!k) for (const s of [-1, 1]) print('tag_' + id, at, top - 0.05, d + s * (deep / 2 + 0.03), 0.22, 0.077, 0, s)
+  const [w, h] = preserveSize, tall = h * 1.015
+  for (const [id, at] of [['honey', left + .24], ['jam', left + .66]]) {
+    // A thin birch stand keeps the top three supported when the lower jars sell.
+    box(at, top + tall + .004, d, .348, .007, .115, honey)
+    for (const s of [-1, 1]) box(at + s * .169, top + tall / 2, d, .008, tall, .103, wood)
+    for (let k = 0; k < 9; k++) {
+      const high = k > 5, u = at + (k % 3 - 1) * .115, v = d + (high ? 0 : k < 3 ? -.06 : .06)
+      const y = top + (high ? tall + .0075 : 0)
+      offered(kit, id, [u, y, v], [w, tall, w], () =>
+        preserveJar(kit, id, u, y, v, .15 * sin(k * 4 + at)), { open: true, loose: true })
+    }
+    for (const s of [-1, 1]) print('tag_' + id, at, top - .05, d + s * (deep / 2 + .03), .22, .077, 0, s)
   }
   // A basket of ceps and one of apples from the garden.
   for (const [n, u] of [right - 0.5, right - 0.17].entries()) {

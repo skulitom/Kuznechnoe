@@ -1,3 +1,6 @@
+import { springWater } from './shelfVessels.js'
+import { packs } from './classicRange.js'
+import { sugarPop } from './sweetModel.js'
 import * as T from 'three'
 import { pair } from './clothesStock.js'
 import { offered } from './wares.js'
@@ -373,13 +376,18 @@ function counterTop(kit) {
   w.box(2.35, 1.06, 0.22, 0.3, 0.22, 0.035, 0x2c3034, 0.12)
   w.rod(2.35, 0.945, 0.2, 0.05, 0.045, 0x2c3034)
   w.box(1.92, 0.94, 0.2, 0.2, 0.035, 0.24, 0x3a3f46)
-  w.rod(2.78, 0.99, 0.4, 0.06, 0.13, 0xd9ecec)
+  turnedToy(w, 2.78, .923, .4, 1, [[0, .047], [.005, .053], [.098, .061],
+    [.102, .058], [.115, .057], [.12, .063], [.129, .062], [.129, .054], [.1, .052]], 0xd9ecec)
+  w.rod(2.78, 1.021, .4, .054, .004, 0x82a3a4)
+  for (const h of [.94, .948, 1.012]) w.rod(2.78, h, .4, h > 1 ? .061 : .056, .003, 0xcc3651)
   for (let i = 0; i < 9; i++) {
     const a = i * 2.4, r = 0.034
     const x = 2.78 + 1.7 * r * Math.sin(a), y = 1.13 + 0.014 * (i % 3), v = 0.4 + 1.7 * r * Math.cos(a)
     sell(kit, w, 'ledenets', x, y - 0.045, v, [0.045, 0.07, 0.045], () => {
-      w.rod(2.78 + r * Math.sin(a), 1.06, 0.4 + r * Math.cos(a), 0.0025, 0.12, 0xf6f2e6, 0.2 * Math.cos(a), -0.2 * Math.sin(a))
-      w.ball(x, y, v, 0.0175, 0.0175, 0.0175, cycle([0xe0457f, 0xf0c23a, 0x4f9a63, 0xe58b3a, 0xd8443c], i))
+      // Every stick passes through the jar opening and reaches its own sweet.
+      const tilt = .2 * Math.cos(a), roll = -.2 * Math.sin(a)
+      w.rod(2.78 + r * Math.sin(a), 1.06, .4 + r * Math.cos(a), .0025, (y - 1.06) * 2 / Math.cos(.2), 0xf6f2e6, tilt, roll)
+      kit.shape(sugarPop(), ...w.at(x, y, v), 1, 1, 1, 0xffffff, a, tilt, roll)
     }, { loose: true })
   }
   // Soap bubbles, for the walk home.
@@ -402,11 +410,8 @@ function corner(kit) {
     w.art('ice', long / 2, 0.52, deep + 0.004, 0.86, 0.315)
     for (let i = 0; i < 8; i++) {
       const t = 0.1 + (i % 4) * 0.09, v = 0.12 + (i >> 2) * 0.1
-      sell(kit, w, 'istochnik', t, 0.875, v, [0.075, 0.22, 0.075], () => {
-        w.rod(t, 0.965, v, 0.033, 0.18, 0xa9d5ea)
-        w.rod(t, 0.96, v, 0.034, 0.06, 0x3f86c0)
-        w.rod(t, 1.075, v, 0.013, 0.03, 0x2f66a8)
-      })
+      sell(kit, w, 'istochnik', t, .872, v, packs.pet.size, () =>
+        springWater(kit, ...w.at(t, .872, v), faces(w) + .18 * Math.sin(i * 4)), { loose: true })
     }
     w.box(0.76, 0.882, 0.24, 0.42, 0.018, 0.32, 0xb98f62)
     for (let i = 0; i < 9; i++) {

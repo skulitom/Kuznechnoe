@@ -345,11 +345,18 @@ function rooster() {
   return { skin: roosterCast(), flesh: 0xe95419, material: sugar(), size: [.018, .118, .018] }
 }
 
+const swirl = (x, y, z) => mix(0xd9164a, 0xfff3e4, clamp((sin(4 * Math.atan2(x, z) + y * 308) - .04) * 3))
+let pop
+export function sugarPop() {
+  if (!pop) {
+    const candy = oval(0, 0, 0, .0165, .0165, .0165, swirl, undefined, .75)
+    pop = mergeVertices(candy.deleteAttribute('uv'))
+  }
+  return pop
+}
+
 function lollipop() {
-  const candy = oval(0, .03, 0, .0165, .0165, .0165, (x, y, z) => {
-    const bands = sin(4 * Math.atan2(x, z) + (y - .03) * 308)
-    return mix(0xd9164a, 0xfff3e4, clamp((bands - .04) * 3))
-  })
+  const candy = oval(0, .03, 0, .0165, .0165, .0165, (x, y, z) => swirl(x, y - .03, z))
   return { skin: merge([candy, stick(.074, -.022)]), flesh: 0xf48aa5, material: sugar(), size: [.018, .108, .018] }
 }
 

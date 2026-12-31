@@ -1,3 +1,4 @@
+import { preserveLabel } from './forestLabels.js'
 import { draw as common } from './everestPrint.js'
 import { away, pack, paint, printer } from './sheet.js'
 
@@ -142,7 +143,7 @@ export const tags = {
 const sizes = {
   mural: [1980, 218], food: [470, 78], home: [470, 78], order: [300, 214], woods: [420, 72], taps: [560, 78], ice: [440, 78], chest: [420, 148], notices: [620, 420], calendar: [240, 340],
   kvass: [96, 96], dark: [96, 96], pale: [96, 96], blocks: [330, 110], clock: [128, 128], badge: [150, 47], till: [150, 45], dial: [160, 160], push: [120, 40], window: [330, 440],
-  crate: [200, 72], bulb: [64, 88], flowers: [240, 80], berries: [240, 80], check: [128, 128], daisies: [128, 128], plaid: [128, 128], leaves: [128, 128], book: [96, 124], saw: [230, 60], label: [96, 72], honey: [96, 72], jam: [96, 72],
+  crate: [200, 72], bulb: [64, 88], flowers: [240, 80], berries: [240, 80], check: [128, 128], daisies: [128, 128], plaid: [128, 128], leaves: [128, 128], book: [96, 124], saw: [230, 60], label: [96, 72], honey: [300, 96], jam: [300, 96],
 }
 const seeds = ['Укроп', 'Редис', 'Морковь', 'Огурец', 'Томат', 'Бархатцы', 'Свёкла', 'Горох']
 const pots = ['white', 'red', 'green', 'blue']
@@ -263,8 +264,8 @@ export const draw = {
     t.text('ВУЛКАН', w * 0.4, h / 2 - 2, 'italic bold 21px Arial', '#7c868b', 120)
   },
   label(t, w, h) { t.rect(0, 0, w, h, '#fffaf0'); t.rect(0, 0, w, 14, lava); t.text('ВУЛКАН', w / 2, 38, 'bold 20px Arial', night, w - 10); t.text('хозяйственный', w / 2, 58, '12px Arial', '#33393d', w - 10) },
-  honey(t, w, h) { t.rect(0, 0, w, h, '#fff3c4'); for (const x of [16, 80]) { t.disc(x, 18, 8, '#e0a02f', 6); t.disc(x - 4, 11, 6, '#ffffff', 4); t.disc(x + 4, 11, 6, '#ffffff', 4) } t.text('МЁД', w / 2, 36, 'bold 27px Georgia', '#8a5312', w - 14); t.text('лесной', w / 2, 58, 'italic 17px Georgia', '#8a5312', w - 14) },
-  jam(t, w, h) { t.rect(0, 0, w, h, '#fffaf0'); for (let i = 0; i < 7; i++) t.disc(10 + i * 13, 10 + (i % 2) * 5, 6, '#b3262f'); t.text('Брусника', w / 2, 40, 'italic bold 20px Georgia', '#7a1f2b', w - 10); t.text('домашняя', w / 2, 60, 'italic 15px Georgia', '#33393d', w - 14) },
+  honey(t, w, h) { preserveLabel(t, 'honey', w, h) },
+  jam(t, w, h) { preserveLabel(t, 'jam', w, h) },
 }
 
 let sheet
