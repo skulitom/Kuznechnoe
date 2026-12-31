@@ -108,8 +108,21 @@ export function addKitchenArt(add) {
   carton('yachmen', '#87391d', '#5b2a1a', oval(gold, 20, 29, 10, 10) + seed)
   carton('yarlyk', '#703119', '#522114', path('#ad2220', 'M20 18 30 23V34L20 40 10 34V23Z', gold) +
     line(cream, 'M14 27H26M15 31H25'))
-  packs('gerkules grechka ris manka makfa perya shebek muka', seed,
-    [red, '#9b6033', mint, '#e6b26f', green, '#527bb5', '#b2312e', '#83adc6'])
+  carton('gerkules', '#e9a52b', '#9f281c', teacup)
+  carton('manka', '#b82c1d', '#c52018', paint(cream, 'M7 18H33V36H7Z') +
+    path('#397bae', 'M10 25H30Q28 34 20 34T10 25Z') + oval(red, 22, 23, 3, 3))
+  carton('muka', white, '#294a89', seed + line('#294a89', 'M8 39H33', 4))
+  packet('grechka', '#82441d', oval('#b76428', 19, 23, 3, 4) + oval('#7a3816', 27, 22, 3, 3) +
+    path('#bf792e', 'M21 31 25 24 29 31Z', brown))
+  packet('ris', '#e9e1c4', oval(green, 24, 24, 10, 9) + line(cream, 'M19 25L22 21M25 27L29 23', 3))
+  const pasta = (id, color, band, art) => add(id, turn(-8,
+    path(gold, 'M9 4H39L37 13L40 43H8L11 13Z') +
+    paint(color, 'M10 5H38L36 16Q24 22 12 16Z') +
+    oval(band, 24, 11, 11, 4) + line(white, 'M16 11H32') +
+    paint(color, 'M13 35H35V40H13Z') + art))
+  pasta('makfa', '#154994', red, line(brown, 'M14 29Q17 17 23 26M25 32Q28 21 34 27', 3))
+  pasta('perya', '#154994', red, line(brown, 'M14 30L20 23M21 31L28 23M28 32L34 25', 3))
+  pasta('shebek', '#226c46', '#e2af1d', line(brown, 'M14 29L18 23L20 31L25 23L27 31L33 24', 3))
   const curls = line('#bb6733', 'M17 22q4 -5 7 0t7 0M17 27q4 -5 7 0t7 0')
   packs('rollton bigbon', curls, ['#f7bd26', '#c9311c'])
   for (const [id, colour] of [['doshirak', red], ['kurochka', gold]]) {

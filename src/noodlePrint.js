@@ -46,3 +46,48 @@ export function noodleLid(k, chicken) {
   path('M171 121 L193 100 V109 Q193 121 181 121Z', '#fff2d6', '#dfc69b', 1.1)
   path('M180 115 L188 107 M188 107 H182 M188 107 V113', null, red, 1.5)
 }
+
+// Small packets keep the familiar logo and foil seams. Draw the serving
+// suggestion low on the bag, clear of the two folds at the shoulders.
+export function noodlePacket(k, chicken) {
+  const { H, rect, path, oval, at, say, lin, leaf, ball, sealed } = k
+  const bg = chicken ? ['#ffcf22', '#ffe971', '#db7610'] : ['#940d09', '#f3511a', '#b3100d']
+  rect(0, 0, 200, H, lin(0, 0, 200, H, ...bg))
+  if (chicken) {
+    oval(100, 43, 84, 26, '#d3261d', -.05, 'white', 4)
+    say('РОЛЛТОН', 100, 54, 33, 'white', { font: 'black', width: 144, tilt: -.05 })
+  } else {
+    path('M14 27 L182 14 L190 56 L19 70 Z', '#1a1512', '#ffba27', 2)
+    say('БИГБОН', 100, 56, 42, '#ffd62f', { font: 'black', width: 158, tilt: -.068 })
+  }
+  const bowl = chicken ? '#a71810' : '#211b18'
+  oval(99, 120, 62, 11, '#7a1c1380')
+  path('M24 90 H176 Q172 129 101 129 T24 90', bowl)
+  oval(100, 90, 76, 18, '#fffbe5')
+  oval(100, 89, 72, 16, chicken ? '#e29a15' : '#b7340c')
+  for (let i = 0; i < 4; i++) at(41 - i, 81 + i * 5, .014, () => {
+    const curls = 'M0 0 q8 -8 16 0 t15 -1 t15 0 t15 1 t15 -1 t15 1 t15 0 t12 -2'
+    path(curls, null, '#ae5517', 5)
+    path(curls, null, i % 2 ? '#fff5ae' : '#fcd461', 3.2)
+  })
+  for (const [x, y, a] of [[68, 86, -.3], [92, 92, .16], [124, 83, .55]]) at(x, y, a, () => {
+    path('M-12 -5 L6 -6 L11 -1 L10 4 L-6 6 L-12 2Z', chicken ? '#fbbc5a' : '#943a1b', '#882e0d', 1.6)
+    path('M-12 -5 L6 -6 L11 -1 L-4 0Z', chicken ? '#ffefae' : '#d45b2d')
+  })
+  for (const [x, y] of [[47, 90], [79, 94], [104, 83], [130, 93]]) {
+    oval(x, y, 4, 2.6, '#d3e583', -.21, '#428328', 2)
+    rect(x + 5, y - 4, 6, 4, '#fe6f0d')
+  }
+  leaf(59, 86, 16, -1)
+  leaf(114, 88, 16, .32)
+  if (chicken) {
+    oval(145, 90, 16, 12, '#fff9dd', -.46)
+    oval(145, 90, 9, 7, '#ffb821', -.46)
+  } else {
+    ball(154, 93, 12, '#ff9a6a', '#d82a12', '#7e0d06')
+    path('M153 83 L145 79 L152 80 L156 75 L155 81 L163 84Z', '#4a8b29')
+    path('M47 91 C69 79 83 99 95 88 S120 85 139 92', null, '#bb210d', 3)
+  }
+  say(chicken ? 'на домашнем бульоне' : 'говядина + соус', 100, 121, 13, '#ffeeb4', { width: 110 })
+  sealed()
+}

@@ -1,4 +1,5 @@
-import { noodleLid } from './noodlePrint.js'
+import { noodleLid, noodlePacket } from './noodlePrint.js'
+import { pastaWindow } from './pastaWindow.js'
 
 // Tins, jars, cereals, pasta, tea, coffee, sweets and bottles. Faces are
 // 200 units wide. Each department shares one drawing kit.
@@ -298,20 +299,7 @@ const cereal = (k) => {
 }
 
 const pasta = (k) => {
-  const { H, rect, oval, path, at, say, lin, rand, sealed, wheat, leaf, ball } = k
-  function noodles(kind) {
-    rect(0, 0, 200, H, '#d79a35')
-    for (let i = 0; i < 150; i++) at(rand() * 200, 70 + rand() * (H - 70), rand() * 6, () => {
-      if (kind === 'horn') path('M-13 5 Q0 -14 13 5', null, '#a8691b', 11), path('M-13 5 Q0 -14 13 5', null, '#f8cd68', 8)
-      else if (kind === 'pen') {
-        path('M-17 -5 L13 -5 L18 5 L-12 5 Z', '#f8cf6e', '#a8691b', 1.4)
-        path('M-13 -1.6 H14 M-12 1.8 H15', null, '#d99c37', 1.2)
-      } else {
-        path('M-18 -6 L-10 6 M-4 -6 L4 6 M10 -6 L18 6', null, '#dc9f37', 4.6)
-        path('M-11 -6 L-3 6 M3 -6 L11 6', null, '#f9d77e', 4.6)
-      }
-    })
-  }
+  const { rect, oval, path, say, sealed, wheat } = k
   function makfa(title) {
     path('M0 0 H200 V92 Q100 128 0 92 Z', '#16499a')
     path('M0 92 Q100 128 200 92 V102 Q100 138 0 102 Z', '#f4c728')
@@ -323,15 +311,15 @@ const pasta = (k) => {
   }
   return {
     makfa() {
-      noodles('horn')
+      pastaWindow(k, 'horn')
       makfa('РОЖКИ')
     },
     perya() {
-      noodles('pen')
+      pastaWindow(k, 'pen')
       makfa('ПЕРЬЯ')
     },
     shebek() {
-      noodles('spiral')
+      pastaWindow(k, 'spiral')
       path('M0 0 H200 V84 H0 Z', '#f5d02c')
       path('M0 84 H200 V94 H0 Z', '#1d7b43')
       say('ЩЕБЕКИНСКИЕ', 100, 52, 25, '#1d7b43', { font: 'black', width: 184 })
@@ -349,24 +337,10 @@ const pasta = (k) => {
       noodleLid(k, true)
     },
     rollton() {
-      rect(0, 0, 200, H, lin(0, 0, 0, H, '#ffd732', '#f29b1d'))
-      path('M30 86 H170 Q160 142 100 142 T30 86 Z', '#d3261d')
-      oval(100, 86, 70, 17, '#ffe79b', 0, '#fff', 3)
-      for (let i = 0; i < 10; i++) path(`M${40 + i * 12} 88 q8 -16 16 0 t12 -2`, null, i % 2 ? '#fff6c5' : '#e2a531', 3.4)
-      oval(100, 40, 84, 25, '#d3261d', -0.05, 'white', 4)
-      say('РОЛЛТОН', 100, 52, 33, 'white', { font: 'black', width: 144, tilt: -0.05 })
-      leaf(120, 88, 26, -0.5)
-      say('на домашнем бульоне', 100, 122, 13, 'white', { width: 118 })
-      sealed()
+      noodlePacket(k, true)
     },
     bigbon() {
-      rect(0, 0, 200, H, lin(0, 0, 200, H, '#b2120f', '#ef4b17'))
-      for (let i = 0; i < 9; i++) path(`M${-10 + i * 24} 146 q18 -34 2 -56 t18 -30`, null, i % 2 ? '#ffd55b' : '#f3a529', 5)
-      path('M12 26 L188 12 L182 66 L20 74 Z', '#1a1512')
-      say('БИГБОН', 100, 60, 43, '#ffd62f', { font: 'black', width: 158, tilt: -0.06 })
-      say('говядина + соус', 100, 108, 19, 'white', { font: 'script', edge: '#7a0d08', weight: 4 })
-      ball(162, 122, 13, '#ff9a6a', '#d82a12', '#7e0d06')
-      sealed()
+      noodlePacket(k, false)
     },
   }
 }
