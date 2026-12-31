@@ -143,8 +143,11 @@ export function fireworkView(scene, reduced) {
   function draw(shells, local, others) {
     used.length = 0
     for (const p of local ?? []) place(p)
-    for (const { planted } of others ?? []) for (const q of planted ?? []) {
-      if (!shells?.some(h => h.fuse && Math.hypot(h.x - q.x, h.z - q.z) < .03)) place(q)
+    for (const { planted, slot } of others ?? []) for (const q of planted ?? []) {
+      // A launch can reach us before its owner's shorter row. Only the
+      // burning fuse replaces that model. The spot is free at lift-off.
+      if (!shells?.some(h => h.fuse && h.age < 0 && h.slot === slot && h.rare === q.rare &&
+          Math.hypot(h.x - q.x, h.y - q.y, h.z - q.z) < .03)) place(q)
     }
     for (const shot of shells ?? []) if (shot.fuse && shot.age < liftTime && shot.age < (shot.peakAt ?? ascent)) place(shot, shot.age)
     planted.forEach((all, kind) => { for (let i = used[kind] ?? 0; i < all.length; i++) all[i].model.visible = false })

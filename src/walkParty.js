@@ -1662,7 +1662,7 @@ export function walkParty(game) {
           if (previous && (host && now < previous.next || previous.seed === shot.seed && previous.at === shot.at)) return
           link.rockets.set(channel, { next: now + 300, seed: shot.seed, at: shot.at })
           if (host) broadcast('rocket ' + JSON.stringify(shot), source, true)
-          game.onRocket?.(shot)
+          game.onRocket?.(shot, number(source))
           return
         }
         // Everything a player has planted. The host passes on the latest list.

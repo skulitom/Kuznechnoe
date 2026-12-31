@@ -142,7 +142,7 @@ export function fireworks({ s, player, bag, inside, sound, send, ringEars }) {
     const distance = Math.hypot(peak.x - s.x, up, peak.z - s.z)
     if (distance < 12) ringEars(distance < 5)
   }
-  function receive(shot) {
+  function receive(shot, slot) {
     // A small allowance for transit on synchronised clocks. If the clocks
     // differ substantially, begin on receipt instead of skipping the show.
     const delay = (Date.now() - shot.at) / 1000
@@ -153,7 +153,7 @@ export function fireworks({ s, player, bag, inside, sound, send, ringEars }) {
     if (!peakAt) Object.assign(peak, { x: shot.x, z: shot.z })
     if (!shot.rare) recent.push(paletteOf(shot.seed))
     if (recent.length >= apart) recent.shift()
-    const shell = { ...shot, age: age - (shot.fuse ? fuseTime : 0), peak, peakAt }
+    const shell = { ...shot, slot, age: age - (shot.fuse ? fuseTime : 0), peak, peakAt }
     if (peakAt < ascent) shell.edge = edgeNormal(peak.x, peak.z)
     shells.push(shell)
     sound(shot.fuse ? 'fuse' : 'launch', shot)

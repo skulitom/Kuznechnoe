@@ -4,7 +4,7 @@ import * as T from 'three'
 import { plantedModel, rocketModel } from '../src/rocketModel.js'
 import { rareIds } from '../src/rarePlan.js'
 import { fireworkView } from '../src/fireworkView.js'
-import { rocketPath } from '../src/fireworks.js'
+import { fireworks, rocketPath } from '../src/fireworks.js'
 import { hush } from '../src/quietShapes.js'
 
 // Nothing is painted here.
@@ -59,6 +59,32 @@ test('every rocket in a row has its whole shape, also after others have been dra
       hush(geometry)
     }
     hush(hand.geometry)
+  }
+})
+
+test('a burning fuse only replaces its own planted rocket and a friend can replant before the burst fades', t => {
+  canvas(t)
+  for (const reduced of [false, true]) {
+    const scene = new T.Scene(), draw = fireworkView(scene, reduced)
+    const show = fireworks({ sound() {} })
+    const at = { x: 103, y: 6, z: 91, rare: 2 }
+    show.receive({ ...at, fuse: true, yaw: 1, angle: 1.48, seed: 135, at: Date.now() }, 1)
+    const visible = others => {
+      draw(show.shells, [], others)
+      return scene.children.filter(o => o.isMesh && o.visible)
+    }
+    const friend = { slot: 1, planted: [at] }
+    assert.equal(visible([friend]).length, 1, 'the old row arrived just before the fuse')
+    assert.equal(visible([friend, { ...friend, slot: 2 }]).length, 2, 'different owner')
+    for (const extra of [{ ...at, y: 10 }, { ...at, rare: 3 }]) {
+      assert.equal(visible([{ slot: 1, planted: [at, extra] }]).length, 2)
+    }
+    show.step(2.5)
+    assert.equal(visible([]).length, 0)
+    assert.equal(show.shells.length, 1)
+    const row = visible([friend])
+    assert.equal(row.length, 1, 'a replacement on the same spot')
+    assert.equal(row[0].geometry.drawRange.start, 0)
   }
 })
 

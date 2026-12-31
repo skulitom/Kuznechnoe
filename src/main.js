@@ -6381,7 +6381,7 @@ async function start(resumeView, intent, lobby) {
       dirty = true
     },
     onTown: keepsakes,
-    onRocket: shot => { if (!document.hidden) fireworkShow.receive(shot) },
+    onRocket: (shot, slot) => { if (!document.hidden) fireworkShow.receive(shot, slot) },
     onCracker: shot => { if (!document.hidden) petards.receive(shot) },
     onBur: (shot, slot) => { if (!document.hidden) wild.receive(shot, slot) },
     onStick: (bur, seed) => wild.wear(bur, seed),

@@ -1637,7 +1637,7 @@ test('four walkers share rocket bursts and ground items with a single winner per
   const host = walkParty({
     makePeer: () => peer, changed: (_, key) => { ticket = key },
     sample: () => base, receive() {},
-    onRocket: shot => launches.push(shot), onPickup: () => collected++,
+    onRocket: (shot, slot) => launches.push([shot, slot]), onPickup: () => collected++,
   })
   t.after(() => host.leave())
   const point = { x: 0, y: 0, z: -1 }
@@ -1662,7 +1662,7 @@ test('four walkers share rocket bursts and ground items with a single winner per
   a.emit('data', 'rocket ' + JSON.stringify({ ...shot, celebration: true }))
   a.emit('data', message)
   a.emit('data', message)
-  assert.deepEqual(launches, [shot])
+  assert.deepEqual(launches, [[shot, 1]])
   assert.ok(!a.out.some(m => m.includes('rocket ')))
   const prefix = 'from 1 rocket '
   assert.deepEqual(b.out.filter(m => m.startsWith(prefix)).map(m => JSON.parse(m.slice(prefix.length))), [shot])
