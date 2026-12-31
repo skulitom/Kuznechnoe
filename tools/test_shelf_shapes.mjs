@@ -110,6 +110,24 @@ test('a near miss cannot bring a whole packet through the thin back of a shelf',
   }
 })
 
+test('the folded carton keeps the side table off the bevel and the seam behind the spout', () => {
+  const paper = new T.Mesh(wrappedBox({ flap: true }), new T.MeshBasicMaterial())
+  const at = (x, y, z, dx, dy, dz) => new T.Raycaster(new T.Vector3(x, y, z), new T.Vector3(dx, dy, dz)).intersectObject(paper)[0]
+  for (const side of [-1, 1]) {
+    const edge = at(.49 * side, .5, 2, 0, 0, -1)
+    assert.ok(edge.point.z < .5 && edge.point.z > .46)
+    assert.ok(edge.uv.x >= 0 && edge.uv.x <= 1)
+    const label = at(side, .5, 0, -side, 0, 0)
+    assert.ok(label.uv.x > 2 && label.uv.x < 3)
+  }
+  const top = z => at(0, 2, z, 0, -1, 0).point.y
+  assert.equal(top(.09), 1)
+  assert.ok(top(-.2) > 1 && top(-.2) < 1.002)
+  const hidden = wrappedBox({ panel: false, back: true })
+  assert.equal(hidden.index.count, 36)
+  for (const u of hidden.attributes.uv.array) assert.ok(u >= 0 && u <= 1)
+})
+
 test('a carton keeps its target through sorting, purchase and restocking', () => {
   const store = packages(new T.Group(), 'cartons', new T.Texture())
   const carton = x => store.add('box', {

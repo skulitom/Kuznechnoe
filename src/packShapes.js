@@ -26,18 +26,52 @@ export function meshGrid(n, m, point) {
 
 // Package shapes one unit high, wide and deep, standing on y=0 with the front
 // towards +z. The shops scale them to the real sizes.
-export function wrappedBox() {
-  const g = new T.BoxGeometry().translate(0, 0.5, 0)
-  const { position, normal, uv } = g.attributes
-  const colors = []
-  for (let i = 0; i < position.count; i++) {
-    const y = position.getY(i)
-    const light = (0.55 + Math.abs(normal.getZ(i)) * 0.44 + normal.getY(i) * 0.23) * (0.69 + y * 0.31)
-    colors.push(light, light, light)
-    if (normal.getY(i)) uv.setY(i, 0.99)
-    if (normal.getX(i)) uv.setX(i, 2 + uv.getX(i))
+// Clip only the two corners facing the shopper. Keep the nutrition panel
+// off the bevel and on the wide, flat part of the side. A box behind the
+// front row needs just four corners.
+export function wrappedBox({ back = false, panel = true, flap = false } = {}) {
+  const p = [], uv = [], colors = [], triangles = []
+  function face(light, points) {
+    const start = p.length / 3
+    for (const [x, y, z, u, v] of points) {
+      p.push(x, y, z)
+      uv.push(u, v)
+      const gain = light * (.69 + y * .31)
+      colors.push(gain, gain, gain)
+    }
+    for (let i = 2; i < points.length; i++) triangles.push(start, start + i - 1, start + i)
   }
+  const corners = back
+    ? [[-.5, -.5], [-.5, .5], [.5, .5], [.5, -.5]]
+    : [[-.5, -.5], [-.5, .464], [-.48, .5], [.48, .5], [.5, .464], [.5, -.5]]
+  for (const [i, a] of corners.entries()) {
+    const b = corners[(i + 1) % corners.length]
+    const side = a[0] === b[0], rear = a[1] === -.5 && b[1] === -.5
+    const at = ([x, z], y, end) => {
+      const edge = x > 0 ? .985 : .015
+      const u = side ? (panel ? 2 + end : edge) : .5 + (rear ? -x : x)
+      return [x, y, z, u, y]
+    }
+    const light = side ? .56 : a[1] === b[1] ? .99 : a[0] < 0 ? 1.14 : .75
+    face(light, [at(a, 0, 0), at(b, 0, 1), at(b, 1, 1), at(a, 1, 0)])
+  }
+  face(.78, corners.map(([x, z]) => [x, 1, z, x + .5, .985]))
+  face(.32, corners.map(([x, z]) => [x, 0, z, x + .5, .015]).reverse())
+  if (flap) {
+    // The tucked top flap and the fine ridge along its overlapping edge.
+    const across = (z, y, w) => [[-w, y, z, .5 - w, .985], [w, y, z, .5 + w, .985]]
+    const [a, b] = across(-.425, 1.0006, .43)
+    const [c, d] = across(.027, 1.0014, .46)
+    const [e, f] = across(.045, 1, .46)
+    face(.89, [a, c, d, b])
+    face(.49, [c, e, f, d])
+  }
+  const g = new T.BufferGeometry()
+  g.setAttribute('position', new T.Float32BufferAttribute(p, 3))
+  g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
   g.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
+  g.setIndex(triangles)
+  g.computeVertexNormals()
   return g
 }
 

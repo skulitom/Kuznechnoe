@@ -17,9 +17,10 @@ export const sizes = {
 }
 
 function shelfShapes() {
+  const carton = () => wrappedBox({ flap: true })
   return {
-    carton: wrappedBox(), box: wrappedBox(), bag: packet(),
-    upright: wrappedBox().translate(0, -.5, 0).rotateZ(Math.PI / 2).translate(0, .5, 0),
+    carton: carton(), box: carton(), bag: packet(),
+    upright: carton().translate(0, -.5, 0).rotateZ(Math.PI / 2).translate(0, .5, 0),
     jar: turned([[.75, .506, .4], [.13, .506, 1]]),
     preserve: turned(jar), cap: lid(12, true),
     can: turned([[1, 0.44], [0.952, 0.44], [0.9, 0.5], [0.09, 0.5], [0.02, 0.43], [0, 0.43]], 12),

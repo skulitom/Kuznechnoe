@@ -27,18 +27,6 @@ function folded(faces) {
   return geo
 }
 
-// Carton or film-wrapped brick. The colours at the edges of the front carry
-// round on to the sides and the top.
-function block() {
-  const geo = wrappedBox()
-  const { normal, uv } = geo.attributes
-  for (let i = 0; i < uv.count; i++) {
-    if (normal.getX(i)) uv.setX(i, normal.getX(i) > 0 ? 0.985 : 0.015)
-    if (normal.getY(i)) uv.setY(i, normal.getY(i) > 0 ? 0.985 : 0.015)
-  }
-  return geo
-}
-
 // The same pinched seams and folded-in side triangles as a closed carton
 // in hand. Shade the sloping roof and recesses for the aisle light.
 function gable() {
@@ -109,7 +97,8 @@ const milk = [[1, 0.28], [0.95, 0.29], [0.93, 0.26], [0.84, 0.265], [0.73, 0.37]
 export const outlines = { glass: [...bottleGlass].reverse().slice(0, -1), pet: [[0, 0], ...[...pet].reverse()], milk: [[0, 0], ...[...milk].reverse()] }
 const outline = (profile, keep) => profile.filter((_, i) => keep.includes(i))
 export const packForms = (sides = 12, fine = 1) => ({
-  block: block(), gable: gable(), pyramid: pyramid(), disc: disc(), chub: deliRoll(), pillow: packet(11 * fine, 7 * fine),
+  block: wrappedBox({ panel: false }), 'block, back': wrappedBox({ panel: false, back: true }),
+  gable: gable(), pyramid: pyramid(), disc: disc(), chub: deliRoll(), pillow: packet(11 * fine, 7 * fine),
   vacuum: chilledPack(2 * fine), 'vacuum, back': chilledPack(1),
   // One straight paper sleeve serves every tin, jar, bottle and roll.
   sleeve: turned([[1, 0.5, 0.005], [0, 0.5, 0.995]], sides),
@@ -131,7 +120,7 @@ export const body = { tin: 'rim', jar: 'jar', glass: 'bottle', pet: 'pet', milk:
 // A short chiller has only a few rows of milk and deli packs. Keep the full
 // profile in one batch at those counters. A long aisle warrants two batches.
 const shortRows = new Set(['pillow', 'sleeve', 'jar', 'pet', 'bottle'])
-const longRows = new Set([...shortRows, 'milk', 'vacuum'])
+const longRows = new Set([...shortRows, 'milk', 'vacuum', 'block'])
 
 // Keep only the parts that belong to this copy when the shelves are finished.
 const takePack = (hide, parts) => gone => hide(parts, gone)
@@ -201,8 +190,8 @@ export function classicStock(parent, surface, { label }, name, { deepChiller = f
       at.y += depth / 2
     }
     for (let i = 0; i < pieces.length; i++) parts[i] = packs.add(pieces[i].shape, at, pieces[i])
-    // Only bricks fill their box. A neighbour can show through the corners
-    // of a round tin, beside a bottle neck or past the seams of a packet.
+    // A brick's narrow score stays inside its normal box target. A
+    // neighbour can show beside a bottle neck or past a packet seam.
     const target = shape === 'block' ? null : packs.target(parts)
     shop.offer(key, x, y, d, flat ? [w, depth, h] : size, {
       ...target, angle, open: flat, behind: back || under, take: takePack(packs.hide, parts),
