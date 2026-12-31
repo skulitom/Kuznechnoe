@@ -73,12 +73,13 @@ export function programQueue(renderer, camera, lit, cores = navigator.hardwareCo
       return false
     })
   }
-  function next() {
+  function next(reserve) {
     if (!sorted) left.sort((a, b) => a.when - b.when)
     sorted = true
     // Leave some of the computer to the visit once it has begun, but less while something is lacking.
     const few = Math.max(2, Math.min(8, cores / 2)), most = loading ? lanes : missed.size > 0 ? Math.max(few, cores - 1) : few
-    if (making.size < most || loading && left[0]?.when <= 0) return left.shift()
+    if (making.size < most || loading && left[0]?.when <= 0 ||
+        making.size < Math.min(reserve, most + 1) && left[0]?.when <= priority) return left.shift()
   }
   // The thing wears only this material for a moment. A copy made with Object.create would leave it alone, but
   // the browser reads whatever others are made from more slowly, and each picture reads every thing again.
@@ -105,9 +106,9 @@ export function programQueue(renderer, camera, lit, cores = navigator.hardwareCo
   // Linking is asynchronous. A new material often shares a program
   // already checked for another mesh, so it can be in the next frame
   // without a trip to the graphics card to ask about it again.
-  function submit(end) {
+  function submit(end, reserve = 0) {
     let any = false, entry
-    while (performance.now() < end && (entry = next())) {
+    while (performance.now() < end && (entry = next(reserve))) {
       entry.programs = compile(entry)
       entry.object = null
       note(entry.programs)
@@ -180,6 +181,7 @@ export function programQueue(renderer, camera, lit, cores = navigator.hardwareCo
   // fresh uniforms. Record the object here but let its lighting, maps
   // and geometry settle before asking Three which program it needs.
   const newcomers = new Set()
+  let priority = 0
   function arrived(object) {
     if (!loading && !self.whole && object.material?.isMaterial &&
         !known.has(object.material) && newcomers.size < 128) newcomers.add(object)
@@ -189,15 +191,21 @@ export function programQueue(renderer, camera, lit, cores = navigator.hardwareCo
     const end = performance.now() + 1.5
     // Leave the rest to the usual guard if a whole room appears
     // at once. Submit only, without polling the card for a result.
+    // After a turn, try this street before objects from the last one
+    // that never came into view. Actual holes in a picture come first.
+    const now = --priority
     let fresh = false
     for (const object of newcomers) {
       if (self.whole || performance.now() >= end) break
       if (!object.material?.visible || known.has(object.material) || !shaped(object)) continue
-      add(object, () => -1, true)
+      add(object, () => now, true)
       fresh = true
     }
     newcomers.clear()
-    if (fresh) submit(end)
+    // A previous street can still be linking. A new coat may share
+    // an already checked program. Allow one extra link to find out,
+    // within the same time budget. Keep that limit across frames.
+    if (fresh) submit(end, making.size + 1)
   }
   function lacks(material, object) {
     // Many newly visible objects share a program. Ask only for a missing
@@ -211,7 +219,7 @@ export function programQueue(renderer, camera, lit, cores = navigator.hardwareCo
     if (!entry || entry.ready) return false
     if (!missed.has(entry)) {
       missed.add(entry)
-      entry.when = -1
+      entry.when = -Infinity
       sorted = false
     }
     return true
