@@ -220,7 +220,19 @@ def visit(browser, base, scenario, device, cpu, timeout, diagnostics=False, requ
         if browser_input or scenario == 'inventory-keys':
             # Browser Event Timing omits dispatchEvent. Let the page start
             # measuring each phase before sending its key or click to Chromium.
-            sequence = ('e', '1', 'click', 'click', '1', '2', 'click', 'click', '2') if browser_input else 'iiiizz'
+            if scenario in returns:
+                button = page.wait_for_function("window.resumePoint || (window.measurement && 'done')",
+                                                polling=10).json_value()
+                if button != 'done':
+                    page.mouse.click(*button)
+                    # Direct Settings can leave the mouse free. Give the
+                    # street the same click as at the start of the visit.
+                    if page.wait_for_function("window.captureNeeded || ((window.measurement || window.inputCue) && 'done')",
+                                              polling=10).json_value() is True:
+                        page.mouse.click(*point)
+                sequence = 'wsws'
+            else:
+                sequence = ('e', '1', 'click', 'click', '1', '2', 'click', 'click', '2') if browser_input else 'iiiizz'
             for number, key in enumerate(sequence, 1):
                 cue = page.wait_for_function("n => window.measurement ? 'done' : window.inputCue === n",
                                              arg=number, polling=10)
@@ -229,6 +241,13 @@ def visit(browser, base, scenario, device, cpu, timeout, diagnostics=False, requ
                 if key == 'click':
                     page.mouse.down()
                     page.mouse.up()
+                elif scenario in returns:
+                    page.keyboard.down(key)
+                    try:
+                        page.wait_for_function("n => window.measurement || window.releaseCue === n",
+                                               arg=number, polling=10)
+                    finally:
+                        page.keyboard.up(key)
                 else:
                     page.keyboard.press(key)
         result = page.wait_for_function('window.measurement', polling=250).json_value()
@@ -351,7 +370,8 @@ def check_first_step(start, opening):
     frames = opening.get('frames', [])
     if any(f.get('pose') for f in frames) or 'firstStepMs' in opening:
         step = next((i for i, f in enumerate(frames)
-                     if f['calls'] and f.get('pose') and distance(start, f['pose']) > .02), None)
+                     if f['calls'] and f.get('pose') and distance(start, f['pose']) > .02
+                     and ('browserEvent' not in opening or f['pose'].get('afterPress'))), None)
         check_redraw(opening, step, opening.get('stepSubmitMs', -1), opening.get('firstStepMs', -1), 'first step')
 
 
@@ -624,7 +644,12 @@ def validate(scenario, data, conditions=None, browser_input=False):
                     f'{visit} did not return to the courtyard with the light off')
     elif scenario in returns:
         require(set(rows) == {'first', 'first-return', 'repeat', 'repeat-return'}, 'Incomplete walk after Settings')
-        check_first_step(start, rows['first'])
+        opening = rows['first']
+        check_first_step(start, opening)
+        if browser_input:
+            require(-1 <= opening.get('resumeLeadMs', -2) <= opening['browserEvent']['leadMs']
+                    and opening.get('stepSubmitMs', -1) >= opening['submitMs']
+                    and opening.get('firstStepMs', -1) >= opening['redrawMs'], 'Invalid walk after Resume')
         pitch, fov = map(float, starts[scenario].split(',')[-2:])
         # A walk link sets the starting lens. The first steps ease back
         # to the normal lens for the viewport (mouseLook.widen).
@@ -712,7 +737,7 @@ def compare(report, baseline, fields, tolerance):
         defaults = ['p95', 'p99', 'max']
         if 'redrawMs' in sample['median']:
             defaults.append('redrawMs')
-        for field in ('firstStepMs', 'keyEventMs', 'pressDrawMs', 'pressEventMs', 'handDrawMs', 'maxDrawMs', 'maxGpuMs'):
+        for field in ('firstStepMs', 'keyEventMs', 'pressDrawMs', 'pressEventMs', 'pressStepMs', 'resumeStepMs', 'handDrawMs', 'maxDrawMs', 'maxGpuMs'):
             if field in sample['median'] and field in previous['median']:
                 defaults.append(field)
         for field in fields or defaults:
@@ -725,7 +750,7 @@ def compare(report, baseline, fields, tolerance):
     return checks
 
 
-gap_metrics = ('max', 'redrawMs', 'firstStepMs', 'keyEventMs', 'pressDrawMs', 'pressEventMs', 'handDrawMs',
+gap_metrics = ('max', 'redrawMs', 'firstStepMs', 'keyEventMs', 'pressDrawMs', 'pressEventMs', 'pressStepMs', 'resumeStepMs', 'handDrawMs',
                'maxDrawMs', 'maxGpuMs', 'maxRecordedMs')
 
 
@@ -799,6 +824,11 @@ def measure(browser, base, args, freeze_reports=None, conditions=None, browser_i
                         press = row['browserEvent']
                         timings['pressDrawMs'] = press['responseMs']
                         print(f"  Input to completed draw {press['responseMs']:.1f} ms", file=sys.stderr)
+                        if 'resumeLeadMs' in row:
+                            timings['pressStepMs'] = row['firstStepMs'] - press['leadMs']
+                            timings['resumeStepMs'] = row['firstStepMs'] - row['resumeLeadMs']
+                            print(f"  Resume to first step {timings['resumeStepMs']:.1f} ms, "
+                                  f"W to first step {timings['pressStepMs']:.1f} ms", file=sys.stderr)
                         if 'handDrawMs' in press:
                             timings['handDrawMs'] = press['handDrawMs']
                             print(f"  Input to first hand draw {press['handDrawMs']:.1f} ms", file=sys.stderr)
@@ -866,7 +896,7 @@ def main():
     capture.add_argument('--freeze-reports', type=Path, metavar='DIR',
                          help='Save in-game JSON reports from Settings walks')
     parser.add_argument('--browser-input', action='store_true',
-                        help='Send desktop poster and ice cream inputs through the browser and time the response')
+                        help='Send desktop poster, ice cream and Settings return inputs through the browser')
     parser.add_argument('--require-gpu', action='store_true', help='Reject known software or undisclosed renderers')
     parser.add_argument('--require-warm-shaders', action='store_true',
                         help='Fail on any first uniform lookup inside a measured render. Requires --diagnostics.')
@@ -890,8 +920,8 @@ def main():
     if args.browser_input:
         if not args.diagnostics or set(args.device or []) != {'desktop'}:
             parser.error('--browser-input needs --device desktop --diagnostics')
-        if not args.case or any(case not in snacks for case in args.case):
-            parser.error('--browser-input needs --case ' + ', '.join(snacks))
+        if not args.case or any(case not in snacks + returns for case in args.case):
+            parser.error('--browser-input needs --case ' + ', '.join(snacks + returns))
     if args.require_warm_shaders and not args.diagnostics:
         parser.error('--require-warm-shaders needs --diagnostics')
     if args.freeze_reports and not any(key in returns for key in args.case or ()):

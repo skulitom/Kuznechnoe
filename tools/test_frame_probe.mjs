@@ -376,7 +376,8 @@ test('food actions wait for the actual key or click and count a slow release in 
 })
 
 test('returning from Settings times the first step even if the game draws the old street first', async () => {
-  for (const still of [true, false]) {
+  for (const mode of ['still', 'moving', 'keyboard']) {
+    const still = mode !== 'moving', browserInput = mode === 'keyboard'
     let clock = 0, speed = 0, polls = [], freed = 0
     const now = () => clock, walker = {mode: 'walk', x: 10.004, z: 5, yaw: 0, pitch: 0}
     const gl = {
@@ -409,9 +410,57 @@ test('returning from Settings times the first step even if the game draws the ol
       trace.end()
       done(clock)
     }
-    const document = { querySelector: () => ({click() {}, getAttribute: () => 'true', getContext: () => gl}) }
+    const listeners = {}
+    const button = {
+      click() {}, getAttribute: () => 'true', getContext: () => gl,
+      scrollIntoView() {}, contains: el => el === button, getBoundingClientRect: () => ({x: 0, y: 0, width: 6, height: 2}),
+      addEventListener(type, fn) { listeners[type] = fn },
+    }
+    const document = {querySelector: () => button, elementFromPoint: () => button}
+    if (browserInput) {
+      browser.PerformanceObserver = class {
+        static supportedEntryTypes = ['event']
+        observe() {}
+        takeRecords() { return [] }
+        disconnect() {}
+      }
+      browser.addEventListener = button.addEventListener
+      Object.defineProperties(browser, {
+        resumePoint: {set(point) {
+          assert.deepEqual(point, [3, 1])
+          polls.push(() => {
+            listeners.pointerdown({isTrusted: true, button: 0, timeStamp: clock - 12})
+            listeners.click({isTrusted: true})
+          })
+        }},
+        inputCue: {configurable: true, set(n) {
+          polls.push(() => {
+            const key = 'wsws'[n - 1]
+            listeners.keydown({key, isTrusted: true, timeStamp: clock - 7})
+            speed = key === 'w' ? .1 : -.1
+          })
+        }},
+        releaseCue: {configurable: true, set(n) {
+          polls.push(() => {
+            listeners.keyup({key: 'wsws'[n - 1], isTrusted: true})
+            speed = 0
+          })
+        }},
+      })
+    }
     const play = run(browser, document, {now}, frame, fn => polls.push(fn), Key, () => JSON.stringify(walker))
-    const { results } = await play({scenario: 'resume'})
+    const { results } = await play({scenario: 'resume', browserInput})
+    if (browserInput) {
+      const row = results.first
+      assert.equal(row.resumeLeadMs, 8)
+      assert.equal(row.browserEvent.leadMs, 33)
+      assert.equal(row.browserEvent.responseMs, 67)
+      assert.equal(row.firstStepMs, 100)
+      assert.equal(row.frames[0].pose.afterPress, undefined)
+      assert.equal(row.frames[1].pose.afterPress, true)
+      assert.equal(freed, 4)
+      continue
+    }
     assert.equal(results.first.submitMs, still ? 20 : 40)
     assert.equal(results.first.redrawMs, still ? 80 : 100)
     assert.equal(results.first.stepSubmitMs, 40)

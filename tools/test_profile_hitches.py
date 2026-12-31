@@ -458,7 +458,49 @@ class TestHitches(unittest.TestCase):
         for value in ('ANGLE (NVIDIA, GeForce RTX 4090, D3D11)', 'Intel Iris Xe Graphics', 'AMD Radeon'):
             profile.check_gpu(value)
 
-    def test_browser_input_needs_desktop_food_cases_with_diagnostics(self):
+    def test_resume_times_the_first_visible_step_after_an_actual_key(self):
+        start = dict(walk(profile.street), season='Summer', timeOfDay='night', weather='overcast', fov=56, pitch=4)
+        turn = dict(start, x=start['x'] - 6.45, z=start['z'] + 4.03, fov=73)
+        rows = {}
+        for name in ('first', 'first-return', 'repeat', 'repeat-return'):
+            row = sample(start if 'return' in name else turn)
+            # A picture before delivery and one stationary picture afterwards.
+            row.update(frames=[dict(calls=1, pose=start), dict(calls=1, pose=dict(start, afterPress=True)),
+                               dict(calls=1, pose=dict(turn, afterPress=True))],
+                       submitMs=30, redrawMs=41, browserEvent=dict(type='keydown', leadMs=22,
+                                                                submitMs=8, responseMs=19))
+            rows[name] = row
+        first = rows['first']
+        first.update(resumeLeadMs=9, stepSubmitMs=36, firstStepMs=59)
+        data = dict(start=start, results=rows)
+        for case in profile.returns:
+            profile.validate(case, data, browser_input=True)
+            for bad in [dict(resumeLeadMs=-5), dict(resumeLeadMs=28), dict(stepSubmitMs=30), dict(firstStepMs=39)]:
+                with patch.dict(first, bad), self.assertRaises(ValueError):
+                    profile.validate(case, data, browser_input=True)
+            with patch.dict(first['frames'][2]['pose'], afterPress=False), self.assertRaises(ValueError):
+                profile.validate(case, data, browser_input=True)
+
+    def test_resume_sends_browser_click_and_two_round_trips(self):
+        for case in profile.returns:
+            browser = MagicMock()
+            page = browser.new_page.return_value
+            page.evaluate.side_effect = lambda js, *_: [320, 76] if 'elementFromPoint' in js else 'Card'
+            def value(js, **kwargs):
+                reply = MagicMock()
+                reply.json_value.return_value = [11, 21] if 'resumePoint' in js else {}
+                return reply
+            page.wait_for_function.side_effect = value
+            profile.visit(browser, 'https://example.test/', case, 'desktop', 1, 60,
+                          diagnostics=True, browser_input=True)
+            self.assertIn((11, 21), [c.args for c in page.mouse.click.call_args_list])
+            for events in (page.keyboard.down, page.keyboard.up):
+                self.assertEqual([c.args[0] for c in events.call_args_list], list('wsws'))
+        for metric in ('pressStepMs', 'resumeStepMs'):
+            report = {'samples': {'first': {'runs': [{'metrics': {metric: 1000}}]}}}
+            self.assertTrue(profile.gap_failures(report, 1000))
+
+    def test_browser_input_needs_supported_desktop_cases_with_diagnostics(self):
         with patch.object(profile, 'sync_playwright') as runner, contextlib.redirect_stderr(io.StringIO()):
             for flags in ('--case actions --device desktop', '--case actions --diagnostics',
                           '--case inventory --device desktop --diagnostics', '--device desktop --diagnostics'):

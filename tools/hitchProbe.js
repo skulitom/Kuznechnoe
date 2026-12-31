@@ -113,6 +113,14 @@ async ({scenario, entrance, finger, courtyard, upstairs, arrivals, browserInput}
         if (!down?.isTrusted || (key === 'click' ? down.button !== 0 : down.key !== key))
           throw Error('Unexpected input for ' + name)
       },
+      async release(key, step) {
+        let up
+        window.addEventListener('keyup', e => { up = e }, {capture: true, once: true})
+        window.releaseCue = presses.size
+        const start = performance.now()
+        while (!up && performance.now() - start < 60000) await step()
+        if (!up?.isTrusted || up.key !== key) throw Error('Expected release of ' + key)
+      },
       received(name, pose) {
         if (!presses.has(name)) return false
         if (pose) pose.afterPress = true
@@ -122,6 +130,7 @@ async ({scenario, entrance, finger, courtyard, upstairs, arrivals, browserInput}
         entries.push(...observer.takeRecords())
         observer.disconnect()
         delete window.inputCue
+        delete window.releaseCue
         completions.push(() => {
           for (const [name, {key, type, at}] of presses) {
             // Fast presses may have no entry. Never borrow the next one's timing.
@@ -481,28 +490,71 @@ async ({scenario, entrance, finger, courtyard, upstairs, arrivals, browserInput}
       document.querySelector('#dismiss').click()
       await frame()
     }
-    for (const pass of ['first', 'repeat']) {
-      for (const go of ['w', 's']) {
-        const name = pass + (go === 's' ? '-return' : '')
-        await measure(name, async (step, hold) => {
-          if (name === 'first') {
-            // Include the resize itself even if it blocks before the next frame.
-            if (resizing && resolution(1) <= reduced) throw Error('3D resolution did not increase')
-            document.querySelector(paused ? '.resumeWalk #menuExplore' : '#dismiss').click()
-            await step()
-            if (locked) {
-              const world = document.querySelector('#world')
-              if (!paused) world.dispatchEvent(new PointerEvent('pointerdown', {bubbles: true, pointerType: 'mouse', button: 0}))
-              for (let i = 0; i < 30 && document.pointerLockElement !== world; i++) await step()
-              if (document.pointerLockElement !== world) throw Error('Did not resume the walk')
-            }
-          }
-          key(go, true)
-          await hold(1950)
-          key(go, false)
-          await hold(450)
+    const button = document.querySelector(paused ? '.resumeWalk #menuExplore' : '#dismiss')
+    async function resume(step) {
+      if (!browserInput) {
+        button.click()
+        await step()
+      } else {
+        button.scrollIntoView({block: 'center'})
+        const {x, y, width, height} = button.getBoundingClientRect()
+        const point = [x + width / 2, y + height / 2]
+        if (!button.contains(document.elementFromPoint(...point))) throw Error('Covered Resume control')
+        let down, click
+        button.addEventListener('pointerdown', e => { down = e }, {once: true})
+        const pressed = new Promise(resolve => {
+          button.addEventListener('click', e => { click = e; resolve() }, {once: true})
+        })
+        window.resumePoint = point
+        // There are no game frame diagnostics while paused. Include that
+        // wait in the first interval, starting the samples on return.
+        if (paused) {
+          await pressed
+          await step()
+        } else {
+          const start = performance.now()
+          while (!click && performance.now() - start < 60000) await step()
+        }
+        if (!down?.isTrusted || down.button !== 0 || !click?.isTrusted) throw Error('Missing Resume click')
+        completions.push(() => {
+          results.first.resumeLeadMs = down.timeStamp - window.walkReady - results.first.inputAfterReadyMs
         })
       }
+      if (locked) {
+        const world = document.querySelector('#world')
+        if (!paused && document.pointerLockElement !== world) {
+          if (browserInput) window.captureNeeded = true
+          else world.dispatchEvent(new PointerEvent('pointerdown', {bubbles: true, pointerType: 'mouse', button: 0}))
+        }
+        for (let i = 0; i < 30 && document.pointerLockElement !== world; i++) await step()
+        if (document.pointerLockElement !== world) throw Error('Did not resume the walk')
+      }
+    }
+    const input = browserInput && watchInput()
+    try {
+      for (const pass of ['first', 'repeat']) {
+        for (const go of ['w', 's']) {
+          const name = pass + (go === 's' ? '-return' : '')
+          // Redrawing on close is not a response to W. Keep the whole
+          // wait in the phase and measure the key separately too.
+          const response = input ? firstDraw(name, pose => input.received(name, pose)) : undefined
+          await measure(name, async (step, hold) => {
+            if (name === 'first') {
+              // Include the resize itself even if it blocks before the next frame.
+              if (resizing && resolution(1) <= reduced) throw Error('3D resolution did not increase')
+              await resume(step)
+            }
+            if (input) await input.press(name, go, step)
+            else key(go, true)
+            await hold(1950)
+            if (input) await input.release(go, step)
+            else key(go, false)
+            await hold(450)
+          }, 0, response)
+        }
+      }
+    } finally {
+      if (input) input.stop()
     }
   } else if (scenario === 'sprint') {
     await measure('sprint', async (_, hold) => {

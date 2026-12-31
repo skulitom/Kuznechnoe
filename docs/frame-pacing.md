@@ -89,6 +89,13 @@ On the two number keys that take out ice cream, `handDrawMs` times the first com
 
 When Chrome supplies an Event Timing entry, `pressEventMs` gives the longest event in that interaction, including a slow click after a short pointer press. Chrome rounds durations to multiples of 8 ms and may omit short events. `browserEvent` in each run includes the request delay, the graphics timings and, when available, the queue and handler times. The gap limit checks each reported duration. Use the same input option for the baseline and candidate.
 
+To time the return from Settings with browser input, run
+`python tools/profile_hitches.py dist --device desktop --case resume --case pause-resume --case resize-resume --browser-input --diagnostics --channel chrome --require-warm-shaders --gap-limit-ms 1000 --output settings-keys.json`
+
+The test sets up the display controls as usual. Playwright clicks the button that returns control, clicks the street if needed, then holds and releases W and S twice. The test still uses the simulated pointer lock. On the opening leg, `resumeStepMs` runs from pressing the return button to the first completed picture more than 2 cm from the starting point. `pressStepMs` times that same step from W. Both include any wait behind an older picture. `firstStepMs` covers the whole phase from the automation request, including the live resolution change in `resize-resume`. On each leg `pressDrawMs` measures the first completed picture submitted after the movement key, even if the camera is still near the starting point.
+
+The gap limit checks all three step times. Compare runs with the same input method. The default scripted walk measures from the start of the phase and can count a stationary redraw after closing Settings before W arrives.
+
 To repeat the Settings walk and the poster test on a snowy winter night, run
 `python tools/profile_hitches.py dist --device desktop --case resume --case actions --conditions winter snow night --diagnostics --require-warm-shaders --gap-limit-ms 1000 --timeout 600`.
 
