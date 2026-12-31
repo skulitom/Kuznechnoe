@@ -1,4 +1,5 @@
 import { FramebufferTexture, Matrix4, Scene } from 'three'
+import { pickupTime } from './carryMotion.js'
 import { drawFirstRoom } from './warmUp.js'
 
 // A hand drawn on top of a saved picture loses the street's depth.
@@ -66,7 +67,7 @@ export function gestureView(renderer, scene, camera, ambient, sun) {
     taken = time
   }
 
-  function draw(state, time, active, allowed, overloaded = false, bite = 0, hasSnack) {
+  function draw(state, time, active, allowed, overloaded = false, bite = 0, hasSnack, lift = Infinity) {
     const { width, height } = renderer.domElement
     const expected = active ? 1 : bite
     if (!allowed || !width || !height || state.nightVision || state.shocked || state.handoff || active && bite ||
@@ -100,10 +101,13 @@ export function gestureView(renderer, scene, camera, ambient, sun) {
     const same = still() &&
       weather === state.weather && season === state.season && hour === state.timeOfDay &&
       flash === state.flashlight && picture?.image.width === width && picture.image.height === height
-    // A first lift can use the same clear view as a bite. Once the
-    // hands are up, keep the street fresh for opening the wrapper.
-    const holding = bite && !wasEmpty && !Number.isFinite(state.mealAge)
-    const refresh = !same || time < taken || holding || time - taken > (bite ? .28 : overloaded ? 1.5 : .55)
+    // The hand can still be below the screen on the first draw.
+    // Use the ordinary gesture limit during the lift. Refresh the
+    // street once the hand settles, and more often during a bite.
+    const holding = bite && !Number.isFinite(state.mealAge)
+    const lifting = holding && lift < pickupTime
+    const maxAge = lifting ? .55 : bite ? .28 : overloaded ? 1.5 : .55
+    const refresh = !same || time < taken || holding && !lifting && !wasEmpty || time - taken > maxAge
     if (refresh && lowering) {
       renderer.render(scene, camera)
       heavy = dense()

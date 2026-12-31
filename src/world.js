@@ -993,7 +993,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
         const bite = hands && !cats.closeMotion && !cats.action(state, walkSurface) &&
           roomForBite(state, player, camera.position.y) ? hands : 0
         gesture.draw(state, time, !!(wave || wrist || state.restGrip), quiet,
-          frames.overloaded && !cats.closeMotion, bite, reduced ? undefined : features.meals?.hasSnack)
+          frames.overloaded && !cats.closeMotion, bite, reduced ? undefined : features.meals?.hasSnack, snow?.lift)
       } else renderer.render(scene, camera)
     } finally {
       stop?.()

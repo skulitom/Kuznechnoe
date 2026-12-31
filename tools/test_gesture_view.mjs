@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
+import { pickupTime } from '../src/carryMotion.js'
 import { gestureView, roomForBite } from '../src/gestureView.js'
 
 function fixture(hasSnack) {
@@ -40,9 +41,9 @@ function fixture(hasSnack) {
     },
   }
   const { draw } = gestureView(renderer, scene, camera, ambient, sun), passes = []
-  const render = (time, active = true, allowed = true, overloaded = false, bite = 0) => {
+  const render = (time, active = true, allowed = true, overloaded = false, bite = 0, lift) => {
     arm.visible = active || !!bite
-    draw(state, time, active, allowed, overloaded, bite, hasSnack)
+    draw(state, time, active, allowed, overloaded, bite, hasSnack, lift)
     assert.ok(renderer.info.autoReset)
     return passes.splice(0)
   }
@@ -190,6 +191,27 @@ test('a settled street can supply the first lift without copying each passing vi
   render(1.4, false)
   render(1.45, false, false)
   assert.deepEqual(lift(1.5), ['street', 'save', 'arm'], 'a change of scene cancels the clean view')
+})
+
+test('a snack can come into view after the first lift frame without drawing the town again', () => {
+  const { render, renderer, state, camera } = fixture(() => true)
+  renderer.cost = 550000
+  state.mealAge = Infinity
+  render(0, false)
+  render(.1, false)
+  const raise = (time, lift) => render(time, false, true, true, 1, lift)
+  assert.deepEqual(raise(.16, .03), ['arm'])
+  assert.deepEqual(raise(.24, .11), ['arm'])
+  assert.deepEqual(raise(.39, .26), ['arm'], 'the hand can enter after 280 ms')
+  assert.deepEqual(raise(.45, .32), ['arm'])
+  assert.deepEqual(raise(.49, pickupTime), ['street', 'save', 'arm'], 'when settled the street stays live')
+  camera.rotation.y += .01
+  assert.deepEqual(raise(.53, .04), ['street', 'save', 'arm'], 'every turn updates the view')
+  state.flashlight = true
+  assert.deepEqual(raise(.55, .06), ['street', 'save', 'arm'])
+  assert.deepEqual(raise(1.12, .15), ['street', 'save', 'arm'], 'use no picture older than the gesture limit')
+  state.mealAge = -.2
+  assert.deepEqual(raise(1.41, .32), ['street', 'save', 'arm'], 'the wrapper restores the 280 ms limit')
 })
 
 test('a light street needs no copy for a snack that is no longer in the bag', () => {
