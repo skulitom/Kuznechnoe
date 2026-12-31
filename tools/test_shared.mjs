@@ -268,6 +268,25 @@ test('a busy store cannot reset the private town, even on a forced save', () => 
   }
 })
 
+test('a visit only stores the private fields that differ, but checks the entire town on disk', () => {
+  for (const changed of [false, true]) {
+    const { tab } = browserOf(), guest = tab(), owner = tab()
+    const mine = { items: ['hat'], doors: '102', tea: 'full' }
+    const visit = { items: ['hat'], doors: '001', tea: 'empty', sketch: 'lake', watch: '2 50', own: { doors: '102', tea: 'full' } }
+    assert.ok(townBook(guest('navigate')).keep(visit, mine))
+    const other = townBook(owner('navigate'))
+    other.begin(other.last())
+    const newer = { ...mine, items: ['cap'] }
+    if (changed) assert.ok(other.keep(newer))
+    const back = townBook(guest('reload'))
+    assert.deepEqual(back.last(), visit)
+    back.begin(mine)
+    const after = { ...mine, tea: 'empty' }
+    assert.equal(back.keep(after, after, true), !changed)
+    assert.deepEqual(townBook(owner('navigate')).last(), changed ? newer : after)
+  }
+})
+
 test('a guest can refresh the shared town without writing an older private one back', () => {
   const { tab } = browserOf(), guest = tab(), owner = tab()
   const mine = { doors: '102' }, shared = { doors: '001', own: mine, watch: '2 50' }

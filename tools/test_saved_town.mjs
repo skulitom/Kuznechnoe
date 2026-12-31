@@ -380,6 +380,28 @@ test('numbered solo slots use the same bin defaults and personal leads as the or
   }
 })
 
+test('refresh during a visit still lets the guest save changes made back at home', async () => {
+  const host = browser(0).open(), home = browser(6)
+  host.use('baikal', 105)
+  let guest = home.open()
+  guest.use('sticks', 106)
+  const mine = guest.town()
+  guest.join(await invite(host))
+  await reunited(host, guest)
+  await same(guest, host.town())
+  guest = home.refresh()
+  await reunited(host, guest)
+  await same(guest, host.town())
+  host.press('endWalk')
+  await until(() => guest.friends.state().status === 'ended')
+  assert.deepEqual(guest.town(), mine)
+  guest.s.sunOpen = false
+  guest.plays.tea.match('- 2 00000')
+  assert.ok(guest.friends.toss({ x: 6, y: 10, z: 2, k: 'leaves', n: 1, a: 0, s: 2 }))
+  await wait(120)
+  assert.deepEqual(home.open().town(), { ...mine, sun: false, tea: 2, things: ['leaves', 'sticks'] })
+})
+
 test('a shared story waits through a refresh, shares finds both ways and stays with the next host', async () => {
   gameMode.play('tuesday', '012345abcdef')
   const one = browser(0), two = browser(6), first = one.open()

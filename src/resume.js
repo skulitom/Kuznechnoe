@@ -170,11 +170,12 @@ export function townBook(browser = window) {
   return {
     last(back = returned(browser)) {
       const tab = back && read(townKey, browser)
-      // A friend's town carries our private one in 'own'. The tab's
-      // sketch is stored separately from the private town on disk.
-      const { own, sketch, ...town } = tab || {}
+      // A visit keeps the fields that differ in 'own'. Rebuild the same
+      // private town that was written to disk before checking for edits
+      // from another tab. The shared clock and sketch belong to this tab.
+      const { own, sketch, watch, ...town } = tab || {}
       try {
-        const text = home.read(tab ? JSON.stringify(own ?? town) : undefined)
+        const text = home.read(tab ? JSON.stringify({ ...town, ...own }) : undefined)
         return tab || JSON.parse(text) || {}
       } catch {
         saved = false
