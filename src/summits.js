@@ -11,8 +11,8 @@ const besideTin = (top, level, p, feet = p.y) =>
 
 // Cairns on the tops: open the tin, read what others wrote, sign and put it back.
 // The notebooks belong to the town of the host, like the fires, so everybody reads the same page.
-export function summitPlay({ s, player, bag, friends = () => [], slot = () => 0, guest = () => false, send = () => {}, ask = () => {}, name = () => '', signed = () => {}, random = Math.random }) {
-  const own = notebooks(), shared = notebooks()
+export function summitPlay({ s, player, bag, friends = () => [], slot = () => 0, guest = () => false, send = () => {}, ask = () => {}, name = () => '', signed = () => {}, synced = () => {}, random = Math.random }) {
+  const own = notebooks(), shared = notebooks(), pending = new Map()
   const book = () => guest() ? shared : own
   // Share the 36 pen marks between the four players. Even before anybody
   // hears the others sign, their lines cannot be mistaken for one another.
@@ -43,7 +43,12 @@ export function summitPlay({ s, player, bag, friends = () => [], slot = () => 0,
     // A page holds eight lines, so one of this player's nine marks is free.
     while (!book().add(entry)) entry.hand = ((parseInt(entry.hand, 36) + partySize) % 36).toString(36)
     // Your own notebook has the line as well when you are back in your own town.
-    if (guest()) own.add(entry)
+    if (guest()) {
+      own.add(entry)
+      // The older lines may still be arriving. Make room for this line on
+      // the page until the host tells us where it belongs.
+      pending.set(id, entry)
+    }
     const text = writeEntry(entry)
     bag.sign(id, text)
     if (beside.length) bag.unlock('samePen')
@@ -63,6 +68,7 @@ export function summitPlay({ s, player, bag, friends = () => [], slot = () => 0,
     const nearby = friends().filter(p => besideTin(top, level, p))
     const writer = parseInt(entry.hand, 36) % partySize
     signed(entry, nearby.find(p => p.slot === writer) ?? (nearby.length === 1 ? nearby[0] : undefined))
+    synced(entry.top, true)
   }
   // Lines that are on both lists keep the order in which they were written there.
   function restore(texts) {
@@ -75,7 +81,10 @@ export function summitPlay({ s, player, bag, friends = () => [], slot = () => 0,
     for (const entry of [...before.filter(entry => !there.has(writeEntry(entry))), ...written]) own.add(entry)
   }
   function step() {
-    if (!guest() && shared.list.length) shared.clear()
+    if (!guest() && shared.list.length) {
+      shared.clear()
+      pending.clear()
+    }
   }
   return {
     target, ready, sign, step, mine,
@@ -93,9 +102,14 @@ export function summitPlay({ s, player, bag, friends = () => [], slot = () => 0,
     receive(text) {
       const entry = readEntry(text)
       if (!entry) return false
+      // Our own line appears at once. Another line may have reached the host
+      // first, so its echo can change an open page without being news.
+      const last = shared.at(entry.top).at(-1), waiting = pending.get(entry.top)
       const known = shared.drop(entry)
-      shared.add(entry)
+      if (waiting && writeEntry(waiting) === writeEntry(entry)) pending.delete(entry.top)
+      shared.add(entry, waiting)
       if (!known && !entry.old) noticed(entry)
+      else if (!last || writeEntry(last) !== writeEntry(entry)) synced(entry.top, false)
       return true
     },
     // Everything on the pages of this town, for somebody who joins and for a refresh.

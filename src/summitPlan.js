@@ -129,11 +129,12 @@ export function notebooks() {
   return {
     get list() { return list },
     at: id => list.filter(entry => entry.top === id),
-    add(entry) {
+    add(entry, keep) {
       const text = writeEntry(entry)
       if (list.some(other => writeEntry(other) === text)) return false
       list.push(entry)
-      if (list.filter(other => other.top === entry.top).length > mostPerTop) list.splice(list.findIndex(other => other.top === entry.top), 1)
+      if (list.filter(other => other.top === entry.top).length > mostPerTop)
+        list.splice(list.findIndex(other => other.top === entry.top && other !== keep), 1)
       return true
     },
     // Whether it was there.

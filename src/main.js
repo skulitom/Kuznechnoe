@@ -3916,12 +3916,12 @@ function useRope(what) {
   }
   friends.moved()
 }
-function writeNotebook(by) {
+function writeNotebook({ remote = false, fresh = false } = {}) {
   const id = modal.dataset.top, top = topOf(id), held = modal.querySelector('.held'), page = held.querySelector('ol')
   // A receipt or rubbing sits on top. Lift it to see a friend's new line.
-  if (by === 'friend' && !page) return
+  if (remote && !page) return
   // Whoever is reading further up stays there while a friend writes.
-  const place = by === 'friend' && page.scrollTop + page.clientHeight < page.scrollHeight - 8 ? page.scrollTop : null, reading = !!page && document.activeElement === page
+  const place = remote && page.scrollTop + page.clientHeight < page.scrollHeight - 8 ? page.scrollTop : null, reading = !!page && document.activeElement === page
   held.innerHTML = notebookPage({ top, level: player.surface(top.x, top.z), entries: summits.entries(id), mine: summits.mine, ready: summits.ready(id), named: !!tuning.name })
   const canRead = () => readingNotebook() && !turningDay && !friends.waiting
   const day = s.watch?.day
@@ -3960,12 +3960,12 @@ function writeNotebook(by) {
   }
   const lines = held.querySelector('ol')
   if (summits.entries(id).length) lines.scrollTop = place ?? lines.scrollHeight
-  if (by) lines.lastElementChild.classList.add('fresh')
+  if (fresh) lines.lastElementChild.classList.add('fresh')
   const sign = held.querySelector('[data-sign]'), shut = held.querySelector('[data-shut]')
   if (sign) sign.onclick = () => {
     if (!summits.sign(id)) return
     ambience.forage('scratch', s)
-    writeNotebook('me')
+    writeNotebook({ fresh: true })
   }
   else shut.onclick = e => {
     // A double click on the button that was here a moment ago would shut the book on the new line.
@@ -6172,9 +6172,9 @@ async function start(resumeView, intent, lobby) {
   mapper = onFoot() ? mapperPlay({ s, data, bag, friends: () => friends?.shown ?? [], company, things: () => friends ? [...friends.drops.values()] : [] }) : null
   summits = summitPlay({ s, player, bag, friends: company, slot: mySlot, guest, name: () => tuning.name,
     send: text => friends.tellSummit(text), ask: text => friends.askSummit(text),
-    signed({ top }, by) {
-      if (by) friends.mark(by.slot, 'signed', 3.6)
-      if (readingNotebook() && modal.dataset.top === top) writeNotebook('friend')
+    signed(entry, by) { if (by) friends.mark(by.slot, 'signed', 3.6) },
+    synced(top, fresh) {
+      if (readingNotebook() && modal.dataset.top === top) writeNotebook({ remote: true, fresh })
     } })
   snowmen = snowmanPlay({ s, player, offBy, reduced, friends: company, slot: mySlot, guest,
     soft: (x, z) => deepSnow(x, z) && snow.loose(x, z),

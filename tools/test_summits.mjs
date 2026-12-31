@@ -161,6 +161,44 @@ test('one press signs, once, and the page is still there after a reload', () => 
   for (const place of ['climbing', 'onRoof']) assert.equal(reader('south', {}, { player: { surface: () => 40, [place]: true } }).summits.target(), undefined, place)
 })
 
+test('an open page follows the host when two lines cross without announcing your own pen', () => {
+  let page, fresh, refreshes = 0
+  const me = reader('west', {}, {
+    guest: () => true, slot: () => 1, name: () => 'Боря',
+    synced(id, news) {
+      refreshes++
+      page = me.summits.entries(id).map(entry => entry.name)
+      fresh = news
+    },
+  })
+  const line = name => writeEntry(makeEntry({ top: 'west', state: me.s, name }))
+  me.summits.receive('old ' + line('Вера'))
+  assert.deepEqual([page, fresh], [['Вера'], false])
+  assert.ok(me.summits.sign('west'))
+  const own = writeEntry(me.summits.entries('west').at(-1))
+  me.summits.receive(line('Аня'))
+  assert.deepEqual([page, fresh], [['Вера', 'Боря', 'Аня'], true])
+  me.summits.receive(own)
+  assert.deepEqual([page, fresh], [['Вера', 'Аня', 'Боря'], false])
+  me.summits.receive(own)
+  assert.deepEqual([me.told, refreshes], [['Аня'], 3], 'no announcement or redraw on a repeat')
+})
+
+test('signing before a full page has arrived never opens the pen twice', () => {
+  const me = reader('west', {}, { guest: () => true, slot: () => 1 })
+  assert.ok(me.summits.sign('west'))
+  const own = writeEntry(me.summits.entries('west')[0]), old = []
+  for (let i = 0; i < mostPerTop; i++) {
+    const line = writeEntry(makeEntry({ top: 'west', state: me.s, name: 'А' + i }))
+    old.push(line)
+    me.summits.receive('old ' + line)
+    assert.ok(!me.summits.ready('west'))
+  }
+  me.summits.receive(own)
+  assert.deepEqual(me.told, [])
+  assert.deepEqual(me.summits.entries('west').map(writeEntry), [...old.slice(1), own])
+})
+
 test('three signed tops and all of them are achievements, and a friend beside you is one', () => {
   const me = reader('south')
   for (const [i, { id }] of tops.entries()) {
