@@ -70,9 +70,9 @@ export function pathsOverlap(a, toA, b, toB = b) {
 // Heights come in whole millimetres and places in centimetres. What lies on a car or a cushion can
 // be a little lower than its highest place.
 const hair = .006, brim = .012
-// A shove can put the middle of a sled past the edge while its runners still
-// overlap the crate. Don't let either end fall through the side.
-const over = (b, at) => away(b, at.x, at.z) < brim || b.solid && at.of && out(at, b)
+// A shove can move a sled's middle past the edge of a crate. A throw
+// wedged against a wall can also come to rest on just one end.
+const over = (b, at) => away(b, at.x, at.z) < brim || (b.solid || b.of) && at.of && out(at, b)
 // Saves made before portion sizes used the last slice for every loaf.
 // Recognise that exact height and footprint when its support moves.
 function oldSupport(b, at) {
@@ -137,7 +137,8 @@ export function solidThings() {
     for (;;) {
       let met, way
       for (const o of near(b.x, b.z)) {
-        if (o.base || b.y >= o.top - .004 || b.top <= o.y + .004) continue
+        // Even the last four millimetres of a sweet can support something.
+        if (o.base || b.y >= o.top - .0005 || b.top <= o.y + .0005) continue
         const off = out(b, o)
         if (off && !(off.far <= way?.far)) [met, way] = [o, off]
       }
@@ -198,7 +199,15 @@ export function solidThings() {
     // Whether a point is inside something.
     inside: (x, y, z) => near(x, z).some(b => !b.base && y > b.y && y < b.top - .02 && away(b, x, z) < .03),
     // The one that a thing lies on.
-    under: at => near(at.x, at.z).find(b => !b.base && on(b, at)),
+    under(at) {
+      const item = at.k ? { ...box(at.k, at), of: at } : at
+      // Several very thin layers can be within a hair. Follow the one
+      // just below, never the thing itself or one higher up the pile.
+      let best
+      for (const b of near(at.x, at.z)) if (!b.base && b.y < at.y && on(b, item) &&
+        (!best || abs(at.y - b.top) < abs(at.y - best.top))) best = b
+      return best
+    },
     // The same for something that stands on the drawn ground, such as the cassette player.
     carrier: ({ x, y, z }) => near(x, z).find(b => !b.base && b.id !== 'deck' && abs(b.top + lift(b) - y) < .05 && away(b, x, z) < brim),
     // What the eyes meet first, and where.

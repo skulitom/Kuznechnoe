@@ -125,6 +125,35 @@ test('a throw settling at the foot of a tall pile clears every layer', () => {
   assert.equal(solid.rest('jockey', at).y, 15 * .125)
 })
 
+test('a last lollipop stick can support the next one, even at four millimetres', () => {
+  const solid = solidThings(), at = { k: 'ledenets', r: 1, x: 0, y: 0, z: -.9, s: 7 }
+  for (let id = 1; id <= 25; id++) {
+    const item = readThing(writeThing({ ...at, ...solid.rest(at.k, at) }))
+    assert.equal(item.y, (id - 1) * 4 / 1000)
+    solid.add(id, { ...solid.box(item.k, item), of: item })
+    assert.equal(solid.under(item)?.id, id > 1 ? id - 1 : undefined)
+  }
+  const moves = solid.falling([solid.remove(1)], () => 0)
+  assert.equal(moves.length, 24)
+  for (const { id, y } of moves) assert.ok(Math.abs(y - (id - 2) * .004) < .0005)
+})
+
+test('a loaf wedged against a wall rests on the edge below and falls with it', () => {
+  const { lay, lying, toss, run, items } = thrower()
+  const loaf = { k: 'kirpich', r: 5, x: 0, y: 0, z: -.9, s: 1 }
+  lay(loaf)
+  run(.1)
+  // The centre is beyond the support. A wall stops the sideways slide.
+  const at = toss.solid.rest(loaf.k, { ...loaf, x: .18 }, () => Infinity)
+  assert.equal(at.y, .133)
+  lay({ ...loaf, ...at, s: 2 })
+  run(.1)
+  assert.equal(toss.solid.under(items()[1])?.id, 1)
+  lying.delete(1)
+  run(.1)
+  assert.deepEqual(items().map(o => o.y), [0])
+})
+
 test('things thrown on one place come to rest on or beside each other, never in each other', () => {
   let n = 0
   const { throwOne, items } = thrower({ random: () => (n = (n + .618034) % 1) })
