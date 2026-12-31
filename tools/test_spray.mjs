@@ -186,6 +186,38 @@ test('a scene refresh yields between groups, keeping the last complete list unti
   assert.equal(front(2), undefined)
 })
 
+test('changing streets between slices prepares the new street before calling it ready', () => {
+  const scene = new T.Scene(), index = surfaces(scene), far = wall()
+  far.geometry.translate(300, 0, 0)
+  scene.add(wall(), far)
+  assert.equal(index.prepareNear(0, 0, 32, 0), false)
+  assert.ok(index.prepareNear(300, 0, 32, Infinity))
+  assert.ok(index.measured(300, 0))
+  assert.ok(cast(index.collect(299, 0, -3, 301, 2, 0), 300, 1, 0, 0, 0, -1, 5))
+  assert.equal(index.size, 1, 'the old street can wait')
+})
+
+test('a wider search includes walls beyond the first circle even after a small move', () => {
+  const scene = new T.Scene(), index = surfaces(scene), far = wall()
+  far.geometry.translate(11, 0, 0)
+  scene.add(wall(), far)
+  assert.ok(index.prepareNear(0, 0, 4, Infinity))
+  assert.equal(index.size, 1)
+  assert.ok(index.prepareNear(11, 0, 32, Infinity))
+  assert.ok(index.measured(11, 0))
+  assert.ok(cast(index.collect(10, 0, -3, 12, 2, 0), 11, 1, 0, 0, 0, -1, 5))
+})
+
+test('changing streets repeatedly keeps the shared work on a long row of trees', () => {
+  const scene = new T.Scene(), index = surfaces(scene)
+  const row = new T.InstancedMesh(new T.BoxGeometry(), solid(), 2048)
+  scene.add(row)
+  for (let i = 0; i < 16 && !row.boundingSphere; i++) index.prepareNear(i % 2 ? 300 : 0, 0, 32, 0)
+  assert.ok(row.boundingSphere)
+  assert.ok(index.prepareNear(300, 0, 32, Infinity))
+  assert.ok(index.measured(300, 0))
+})
+
 test('unused loading time can measure a distant street without holding up the next step', () => {
   const scene = new T.Scene(), index = surfaces(scene)
   const distant = wall(200), more = new T.Mesh(new T.PlaneGeometry(200, 10, 150, 100), solid())

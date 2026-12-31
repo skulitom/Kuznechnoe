@@ -188,24 +188,23 @@ export function surfaces(scene, root = scene) {
       yield* list()
       yield
     }
-    const found = []
-    for (const [mesh, known] of later) {
-      if (circle) {
-        if (!known && mesh.isInstancedMesh && !mesh.boundingSphere && mesh.count > 512) yield* measureRow(mesh)
-        const at = known ?? extent(mesh)
-        if (!known) {
-          later.set(mesh, at)
-          if ((done += mesh.isInstancedMesh ? 1 + Math.min(mesh.count, 512) : 1) >= 512) {
-            done = 0
-            yield
-          }
+    // These bounds work for any street. Someone can change destinations
+    // while even the first row of trees is being measured.
+    if (circle) {
+      for (const [mesh, known] of later) {
+        if (known) continue
+        if (mesh.isInstancedMesh && !mesh.boundingSphere && mesh.count > 512) yield* measureRow(mesh)
+        later.set(mesh, extent(mesh))
+        if ((done += mesh.isInstancedMesh ? 1 + Math.min(mesh.count, 512) : 1) >= 512) {
+          done = 0
+          yield
         }
-        if (Math.hypot(at.x - circle.x, at.z - circle.z) > at.r + circle.r) continue
       }
-      found.push(mesh)
+      circle.started = true
     }
     done = 0
-    for (const mesh of found) {
+    for (const [mesh, at] of later) {
+      if (circle && Math.hypot(at.x - circle.x, at.z - circle.z) > at.r + circle.r) continue
       const g = mesh.geometry, index = faceList(g)
       const place = mesh.matrixWorld.equals(still) ? null : mesh.matrixWorld.clone()
       let box, shape
@@ -302,10 +301,14 @@ export function surfaces(scene, root = scene) {
   // Hands only need what is close. That takes a moment, and more follows on the way.
   function prepareNear(x, z, r = 32, ms = 2) {
     if (ready || (work && !work.circle)) return prepare(ms)
-    if (!work && listed && round && Math.hypot(x - round.x, z - round.z) < r / 2) return true
-    if (!work) {
+    const covers = circle => circle && circle.r >= r && Math.hypot(x - circle.x, z - circle.z) < circle.r / 2
+    if (!work && listed && covers(round)) return true
+    if (!work || !covers(work.circle)) {
+      // Redirect the shared preparation in place. Once a street has
+      // been chosen, keep only the boxes already measured there.
       const circle = { x, z, r }
-      work = { circle, steps: measure(circle) }
+      if (work && !work.circle.started) Object.assign(work.circle, circle)
+      else work = { circle, steps: measure(circle) }
     }
     const { circle } = work
     if (!forward(ms)) return false
