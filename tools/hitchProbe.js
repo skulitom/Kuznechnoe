@@ -1,6 +1,6 @@
 // Evaluated by profile_hitches.py after the walk is ready. Drive the page
 // from inside the frame loop so the test runner's IPC never paces the walk.
-async ({scenario, entrance, finger, courtyard, upstairs, arrivals, browserInput}) => {
+async ({scenario, entrance, finger, courtyard, upstairs, arrivals, seasons, browserInput}) => {
   const frame = () => new Promise(requestAnimationFrame)
   const gestures = scenario === 'stadium' || scenario === 'church'
   const checkSleeves = scenario === 'tuesday-summer-actions' || scenario === 'puffer-actions'
@@ -15,6 +15,7 @@ async ({scenario, entrance, finger, courtyard, upstairs, arrivals, browserInput}
     const game = JSON.parse(render_game_to_text())
     const {mode, heading, x, z, timeOfDay, shop, apartment, flashlight, weather, elevation} = game
     const view = {mode, heading, x, z, timeOfDay, shop}
+    if (seasons) Object.assign(view, {season: game.season, weather, event: game.event})
     if (snacks || bottles || returning || roadTurn || arrivals || inventory || scenario === 'stairs') Object.assign(view, {weather, season: game.season})
     if (arrivals) view.room = apartment.room
     if (inventory) {
@@ -828,6 +829,26 @@ async ({scenario, entrance, finger, courtyard, upstairs, arrivals, browserInput}
         location.hash = 'walk=' + courtyard
         for (let i = 0; i < 12; i++) await step()
       })
+    }
+  } else if (seasons) {
+    const menu = document.querySelector('#menu')
+    if (menu.hidden) document.querySelector('#season').click()
+    function choose(key, value) {
+      const button = menu.querySelector(`[data-${key}="${value}"]`)
+      if (!button || button.closest('[hidden]') || button.disabled) throw Error('Unavailable ' + key + ' ' + value)
+      button.click()
+      if (button.getAttribute('aria-pressed') !== 'true' || menu.querySelectorAll('[aria-pressed=true]').length !== 4)
+        throw Error('Unexpected menu selection after ' + key + ' ' + value)
+    }
+    // Change all four controls before the next frame, then insist on a
+    // completed picture so a slower renderer cannot skip an entire season.
+    for (const [name, [season, weather, time, event]] of Object.entries(seasons)) {
+      await throughRedraw(name, () => {
+        choose('season', ['Spring', 'Summer', 'Autumn', 'Winter'].indexOf(season))
+        choose('weather', weather)
+        choose('time', time)
+        choose('event', event)
+      }, 18)
     }
   } else if (scenario === 'night') {
     await measure('night', async (_, hold) => {

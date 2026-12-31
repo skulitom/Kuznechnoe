@@ -22,6 +22,7 @@ condition_cases = ('actions', 'puffer-actions', 'bottles', 'stairs', 'road-turn'
 summer_night = ('summer', 'overcast', 'night')
 porch = '61.12222657,29.88245054,111.801,15.255,65'  # the missing-cat poster at the front door
 street = '61.120568,29.881136,238,4,56'  # southwest walk after Settings
+night_view = '61.12220847,29.88232697,206.7,4,72'
 entrance = '61.12283027,29.88452301,311.6177,1.2,68'  # Pyaterochka
 upstairs = '61.12212793,29.88260168,211.8,12,73,25'  # Nyusha’s room
 starts = {
@@ -50,7 +51,17 @@ starts = {
     'sprint': views['pine'],
     'shop': views['town'],
     'storm-shop': entrance,
-    'night': '61.12220847,29.88232697,206.7,4,72',
+    'night': night_view,
+    'seasons': night_view,
+}
+season_changes = {
+    'storm': ('Summer', 'thunderstorm', 'evening', 'none'),
+    'freeze': ('Winter', 'snow', 'night', 'new-year'),
+    'mist': ('Spring', 'mist', 'morning', 'none'),
+    'rain': ('Summer', 'rain', 'evening', 'none'),
+    'leaves': ('Autumn', 'overcast', 'daytime', 'none'),
+    'repeat': ('Winter', 'snow', 'night', 'new-year'),
+    'thaw': ('Summer', 'clear', 'daytime', 'none'),
 }
 arrivals = {name: starts[name] for name in ('station', 'storefront', 'power', 'church', 'swim', 'quarry')}
 arrivals.update(upstairs=upstairs, porch=porch, street=street)
@@ -218,6 +229,7 @@ def visit(browser, base, scenario, device, cpu, timeout, diagnostics=False, requ
           result => window.measurement = result, error => window.measurement = {error:String(error)}) }""",
                       {'scenario': scenario, 'finger': finger, 'entrance': entrance,
                        'courtyard': starts['flat'], 'upstairs': upstairs,
+                       'seasons': season_changes if scenario == 'seasons' else None,
                        'arrivals': circuits.get(scenario), 'browserInput': browser_input})
         if browser_input or scenario == 'inventory-keys':
             # Browser Event Timing omits dispatchEvent. Let the page start
@@ -420,7 +432,7 @@ def validate(scenario, data, conditions=None, browser_input=False):
         require(row['end']['mode'] == 'walk' and len(row['gaps']) >= 10, f'Incomplete {name} sample')
         if browser_input:
             check_press(name, row)
-        elif scenario in ('swim', 'quarry', 'stadium', 'church', 'night', 'storm-shop', 'stairs', 'road-turn') + snacks + returns and 'frames' in row:
+        elif scenario in ('swim', 'quarry', 'stadium', 'church', 'night', 'seasons', 'storm-shop', 'stairs', 'road-turn') + snacks + returns and 'frames' in row:
             first = next((i for i, frame in enumerate(row['frames']) if frame['calls']), None)
             check_redraw(row, first, row.get('submitMs', -1), row.get('redrawMs', -1), name)
     if scenario == 'turn':
@@ -728,6 +740,21 @@ def validate(scenario, data, conditions=None, browser_input=False):
             require(end['held'] == held and end['left'] == left, f'Missed {name}: {end}')
             if phase in ('open', 'bite'):
                 require(row['pose']['eating'] and row['pose']['held'] == food, f'Missing {name} animation')
+    elif scenario == 'seasons':
+        require(list(rows) == list(season_changes), 'Incomplete sequence of seasons')
+
+        def conditions_at(point):
+            return tuple(point[key] for key in ('season', 'weather', 'timeOfDay', 'event'))
+
+        previous = season_changes['thaw']
+        require(conditions_at(start) == previous, f'Expected a clear summer day: {start}')
+        for name, expected in season_changes.items():
+            row = rows[name]
+            require(conditions_at(row['start']) == previous and conditions_at(row['end']) == expected
+                    and distance(start, row['end']) < .1, f'{name} did not switch in place')
+            require(0 <= row['submitMs'] <= row['redrawMs'] <= sum(row['gaps']) + 1
+                    and row['redrawMs'] > 0, f'Invalid {name} redraw timing')
+            previous = expected
     elif scenario == 'night':
         require(rows['night']['inputAfterReadyMs'] >= 3000, 'Premature night switch')
         end = rows['night']['end']

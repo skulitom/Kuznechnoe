@@ -797,6 +797,28 @@ class TestHitches(unittest.TestCase):
             with patch.dict(rows[key]['end'], change), self.assertRaises(ValueError):
                 profile.validate('storm-shop', case)
 
+    def test_seasons_requires_each_choice_in_place_and_a_completed_draw(self):
+        start = dict(walk(profile.starts['seasons']), season='Summer', weather='clear', event='none')
+        previous = start
+        rows = {}
+        for name, (season, weather, hour, event) in profile.season_changes.items():
+            end = dict(start, season=season, weather=weather, timeOfDay=hour, event=event)
+            rows[name] = dict(sample(end), start=previous, submitMs=23, redrawMs=75)
+            previous = end
+        data = dict(start=start, results=rows)
+        profile.validate('seasons', data)
+        freeze = rows['freeze']
+        for change in (dict(season='Summer'), dict(weather='rain'), dict(event='none'),
+                       dict(timeOfDay='daytime'), dict(x=start['x'] + 1)):
+            with patch.dict(freeze['end'], change), self.assertRaises(ValueError):
+                profile.validate('seasons', data)
+        for change in (dict(redrawMs=0), dict(redrawMs=1000), dict(frames=[{'calls': 0}] * 60)):
+            with patch.dict(freeze, change), self.assertRaises(ValueError):
+                profile.validate('seasons', data)
+        del rows['repeat']
+        with self.assertRaises(ValueError):
+            profile.validate('seasons', data)
+
     def test_station_requires_both_walks_and_all_three_completed_switches(self):
         start = dict(walk(profile.starts['station']), elevation=11.55, weather='clear')
         turn = dict(start, x=797.392, z=1094.862)

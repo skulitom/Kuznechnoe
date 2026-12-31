@@ -72,6 +72,9 @@ Each case starts in a fresh browser context. Unless specified below, the walk st
 | `storm-shop` | Switch from clear weather to a storm at the closed Pyaterochka door. Enter, turn the flashlight on and off, then restore clear weather inside. |
 | `church` | Check the same gestures twice on the church ridge facing across town. This view puts more of the landscape in each frame. |
 | `night` | Start at [the courtyard](http://127.0.0.1:5177/#walk=61.12220847,29.88232697,206.7,4,72). After three seconds in the daytime walk, select Night and record the next three seconds. Verify the time changed in place. |
+| `seasons` | In the same courtyard, start a thunderstorm, switch to a snowy New Year, cycle through spring mist, summer rain and autumn leaves, repeat New Year, then thaw. Each change uses the four menu controls in a single frame. Verify every selection and wait for a completed picture before continuing. |
+
+Run `python tools/profile_hitches.py dist --case seasons --device desktop --diagnostics --require-warm-shaders` to catch programs that first read their uniforms while the season is changing. The report includes the first submission and completion times for each change, even without diagnostics.
 
 Run the optional shore, quarry, map and gesture checks together with
 `python tools/profile_hitches.py dist --case swim --case quarry --case bridge --case stadium --case church --case storm-shop --device desktop --diagnostics --gap-limit-ms 1000 --timeout 600`.
