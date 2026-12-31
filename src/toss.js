@@ -24,7 +24,7 @@ import { blowTime, puffs } from './dandelion.js'
 import { strewTime } from './feedPlan.js'
 import { layTime } from './remedy.js'
 import { stokeTime } from './campfire.js'
-import { along, canPickUp, flingTime, gliders, handoffGrace, isThing, knocks, loft, mostNumbers, power, share, speedOf, standing, tapTime } from './tossPlan.js'
+import { along, canPickUp, dropPose, flingTime, gliders, handoffGrace, isThing, knocks, loft, mostNumbers, power, share, speedOf, standing, tapTime } from './tossPlan.js'
 import { aimHoop, meetRim, shootFrom } from './basketball.js'
 import { hand, meets, rebound } from './rooms.js'
 import { leavesAt, throwWay } from './throwPose.js'
@@ -365,7 +365,7 @@ export function tossPlay({ s, player, bag, rooms, basketball, hold, recycled = (
   s.pull = s.flung = 0
   s.fling = Infinity
   let held, pressed, late = false, after, thrown = 0, waiting = false, swept = 0, trod
-  const solid = solidThings()
+  const solid = solidThings(dropPose)
   const throwSurface = (x, z) => player.throwSurface ? player.throwSurface(x, z) : player.surface(x, z)
   const time = () => held ?? 0
   const quiet = () => s.mode === 'walk' && !s.swimming && !player.climbing && !s.wave && !s.binoculars

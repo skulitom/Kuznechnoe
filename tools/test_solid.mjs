@@ -154,6 +154,42 @@ test('a loaf wedged against a wall rests on the edge below and falls with it', (
   assert.deepEqual(items().map(o => o.y), [0])
 })
 
+test('a drop that just grazes a pile uses the same edge on both sides of a save', () => {
+  // A wall prevents a sideways slide. Rounding can lose the last few
+  // millimetres of support, or bring an apparently clear throw onto it.
+  for (const [base, k, x, y] of [['sanki', 'jockey', .2055, 0], ['kirpich', 'kirpich', .2349, .133]]) {
+    const { lay, run, toss, items } = thrower()
+    lay({ k: base, r: food(base).portions, x: 0, y: 0, z: -.9, s: 1 })
+    run(.1)
+    const at = { k, r: food(k).portions, x, y: 0, z: -.9, a: 0, s: 2 }
+    lay({ ...at, ...toss.solid.rest(k, at, () => Infinity) })
+    run(.1)
+    const item = items()[1]
+    assert.equal(item.y, y, k)
+    assert.equal(!!toss.solid.under(item), y > 0, k)
+  }
+})
+
+test('rounding a clear landing for friends does not add a hop to the flight', () => {
+  const { toss } = thrower()
+  const end = { x: -.164, y: 0, z: -2.375 }
+  assert.deepEqual(toss.solid.rest('sanki', { ...end, a: 1.691 }), end)
+})
+
+test('sliding down onto a slightly shorter support leaves no gap after a save', () => {
+  const { lay, run, toss, items } = thrower()
+  const loaf = { k: 'kirpich', r: 5, x: .29, y: 0, z: -.9, s: 2 }
+  lay({ k: 'sanki', r: 1, x: 0, y: 0, z: -.9, s: 1 })
+  lay(loaf)
+  run(.1)
+  // Slide past the sled onto a loaf 14 mm below the initial contact.
+  const at = toss.solid.rest(loaf.k, { ...loaf, x: .2, y: .147 }, (x, z) => toss.solid.top(x, z, .18))
+  lay({ ...loaf, ...at, s: 3 })
+  run(.1)
+  assert.equal(items()[2].y, .133)
+  assert.equal(toss.solid.under(items()[2])?.id, 2)
+})
+
 test('things thrown on one place come to rest on or beside each other, never in each other', () => {
   let n = 0
   const { throwOne, items } = thrower({ random: () => (n = (n + .618034) % 1) })

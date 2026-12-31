@@ -84,7 +84,7 @@ const on = (b, at) => b.base ? at.y > b.y + .08 && at.y < b.top + .06 && over(b,
   abs(at.y - b.top) < hair && over(b, at) || oldSupport(b, at)
 const cell = v => floor(v / 1.5), key = (i, j) => i * 65536 + j
 
-export function solidThings() {
+export function solidThings(pose = (k, at) => at) {
   // Every box is kept in all the squares where somebody could touch it.
   const boxes = new Map(), squares = new Map(), margin = .6
   let changes = 0
@@ -131,7 +131,10 @@ export function solidThings() {
   // on top of what is under its middle, and otherwise beside it. `level(x, z)` is the height of the
   // floor there, so that nothing is pushed into a wall, and nothing further down than `drop`.
   function rest(k, at, level = () => at.y, drop = .05) {
-    const b = box(k, at), pushed = new Set()
+    // Test the stored footprint, but keep the flight endpoint until it
+    // actually slides. Rounding alone shouldn't add a little hop.
+    let spot = at
+    const b = box(k, { ...at, ...pose(k, at) }), pushed = new Set()
     // At most six sideways steps. Between them every step clears at least
     // one more box, even if the pile is taller than a dozen things.
     for (;;) {
@@ -146,20 +149,24 @@ export function solidThings() {
       if ((met.round || away(met, b.x, b.z) > 0) && pushed.size < 6 && !pushed.has(met)) {
         // It slides off to the side, unless there is something else there.
         pushed.add(met)
-        const x = b.x + way.nx * (way.far + .005), z = b.z + way.nz * (way.far + .005)
-        const low = level(x, z)
+        // Carry the unrounded position between slides. Check the footprint
+        // where it will be saved, including a small change of support height.
+        const point = { x: spot.x + way.nx * (way.far + .005), z: spot.z + way.nz * (way.far + .005), a: b.a }
+        const next = pose(k, point)
+        const low = level(next.x, next.z)
         if (low < b.y + .05 && low > b.y - drop) {
-          if (abs(low - b.y) > .02) b.y = low
+          b.y = low
           b.top = b.y + sizeOf(k, at.r).high
-          b.x = x
-          b.z = z
+          spot = point
+          b.x = next.x
+          b.z = next.z
           continue
         }
       }
       b.y = met.top
       b.top = met.top + sizeOf(k, at.r).high
     }
-    return { x: b.x, y: b.y, z: b.z }
+    return { x: spot.x, y: b.y, z: spot.z }
   }
 
   // Whether it lies still, in the way of a walker.
