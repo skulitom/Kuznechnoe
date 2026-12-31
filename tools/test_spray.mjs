@@ -9,6 +9,7 @@ import { capSound, canRattle, sprayHiss } from '../src/ambience.js'
 import { workshops, workshopSlab } from '../src/garages.js'
 import { cast, stamp, surfaces, within } from '../src/surfaces.js'
 import { sprayPaint } from '../src/spray.js'
+import { batch } from '../src/shopBatch.js'
 import { sprayView, maxFaces } from '../src/sprayView.js'
 import { carryView } from '../src/carryHand.js'
 import { snowPlay } from '../src/snowPlay.js'
@@ -429,6 +430,73 @@ test('a narrowed set gives the same result as the full one', () => {
   const all = everything(index), part = within(all, -.2, 1, -3, .2, 1.8, 0)
   assert.ok(part.count < all.count / 4)
   assert.deepEqual(cast(part, 0, 1.5, 0, 0, 0, -1, 3), cast(all, 0, 1.5, 0, 0, 0, -1, 3))
+})
+
+test('a swinging door can interrupt a held spray and a tap between frames', () => {
+  const leaf = new T.Mesh(new T.BoxGeometry(1.4, 2.4, .05).translate(.7, 1.2, 0), solid())
+  leaf.position.set(-.7, 0, -1)
+  const { s, spray, view } = painter([wall(), leaf])
+  s.can = 'sprayGreen'
+  assert.equal(spray.aim().holds, false)
+  const open = yes => {
+    leaf.rotation.y = yes ? Math.PI / 2 : 0
+    leaf.updateMatrixWorld(true)
+  }
+  open(true)
+  spray.step(1 / 60)
+  assert.equal(spray.aim().holds, true)
+  spray.press()
+  assert.equal(view.paint.dabs, 1)
+  open(false)
+  s.yaw = .12
+  spray.step(1 / 60)
+  assert.equal(spray.aim().holds, false)
+  spray.release()
+  assert.equal(view.paint.dabs, 1)
+  open(true)
+  spray.step(1 / 60)
+  assert.equal(spray.aim().holds, true)
+  open(false)
+  spray.press()
+  spray.release()
+  assert.equal(view.paint.dabs, 1, 'a tap checks the door again before painting')
+  open(true)
+  spray.press()
+  open(false)
+  s.yaw = -.12
+  spray.release()
+  assert.equal(view.paint.dabs, 2, 'the end of the stroke respects a door that just closed')
+})
+
+test('a mirrored obstacle can enter the spray even when its pivot is still far away', () => {
+  const leaf = new T.Mesh(new T.BoxGeometry(.4, 2.4, .15).translate(6, 1.2, 0), solid())
+  leaf.position.set(40, 0, -1)
+  const { s, spray } = painter([wall(), leaf])
+  s.can = 'sprayRed'
+  assert.equal(spray.aim().holds, true)
+  leaf.position.x = 12
+  leaf.scale.x = -2
+  leaf.updateMatrixWorld(true)
+  spray.step(1 / 60)
+  assert.equal(spray.aim().holds, false)
+})
+
+test('the spray sees a purchase and a refill without waiting for the walker to move', () => {
+  const room = new T.Group(), parts = batch(room)
+  room.position.z = .5
+  const mark = parts.mark()
+  parts.box(0, 1.77, 1.5, .3, .4, .25, 0xffffff)
+  const sale = parts.since(mark)
+  parts.finish()
+  const { s, spray, view } = painter([wall(), room])
+  s.can = 'sprayBlue'
+  for (const gone of [false, true, false]) {
+    parts.hide(sale, gone)
+    assert.equal(spray.aim().holds, gone)
+    spray.press()
+    spray.release()
+  }
+  assert.equal(view.paint.dabs, 1)
 })
 
 test('holding the button paints a solid line, a tap one dab, and letting go stops', () => {

@@ -343,7 +343,39 @@ export function surfaces(scene, root = scene) {
   // never use a cat, a friend or an apple on a market stall as a step. `moved` hears of every thing
   // with a transform of its own. At street level doors and room interiors already
   // have their own rules. Skip their faces before transforming and copying them.
-  function collect(x0, y0, z0, x1, y1, z1, nets, rocky = true, moved, street = false, crosses) {
+  function collect(x0, y0, z0, x1, y1, z1, nets, rocky, moved, street, crosses) {
+    return gather(x0, y0, z0, x1, y1, z1, { nets, rocky, moved, street, crosses })
+  }
+  // Keep a wall for many frames, but look again for a door, a cat or
+  // someone passing in front of it without copying the entire street.
+  function layers(x0, y0, z0, x1, y1, z1) {
+    const part = options => gather(x0, y0, z0, x1, y1, z1, options)
+    // A moving mesh can enter from outside the initial search. Test its
+    // current translation against a sphere about its own origin first.
+    const checks = []
+    for (const mesh of moving.keys()) {
+      const g = mesh.geometry
+      if (!g.boundingSphere) g.computeBoundingSphere()
+      const { center, radius } = g.boundingSphere
+      checks.push({ mesh, g: mesh.userData.shifts ? null : g, e: mesh.matrixWorld.elements, square: (center.length() + radius) ** 2 })
+    }
+    function passing() {
+      const near = []
+      for (const { mesh, g, e, square } of checks) {
+        if (mesh.geometry === g) {
+          // Each matrix row scales the radius along one world axis.
+          const x = Math.max(x0 - e[12], e[12] - x1, 0)
+          if (x * x > square * (e[0] ** 2 + e[4] ** 2 + e[8] ** 2)) continue
+          const z = Math.max(z0 - e[14], e[14] - z1, 0)
+          if (z * z > square * (e[2] ** 2 + e[6] ** 2 + e[10] ** 2)) continue
+        }
+        near.push(mesh)
+      }
+      return part({ fixed: false, mobile: near })
+    }
+    return { fixed: part({ mobile: false }), moving: passing }
+  }
+  function gather(x0, y0, z0, x1, y1, z1, { nets, rocky = true, moved, street, crosses, fixed = true, mobile = moving.keys() }) {
     let n = 0
     const c = new Float32Array(9), v = [0, 0, 0]
     const apart = (a, i) => a[i] > x1 || a[i + 3] < x0 || a[i + 2] > z1 || a[i + 5] < z0 || a[i + 1] > y1 || a[i + 4] < y0 ||
@@ -396,7 +428,7 @@ export function surfaces(scene, root = scene) {
       out[o + 20] = nz
       out[o + 21] = kind
     }
-    for (const { mesh, geometry, box, index, blocks, place, shape, fine, flipped } of neighbourhood(x0, z0, x1, z1)) {
+    if (fixed) for (const { mesh, geometry, box, index, blocks, place, shape, fine, flipped } of neighbourhood(x0, z0, x1, z1)) {
       if (mesh.material.userData.net && !nets) continue
       const g = shape ?? mesh.geometry, kind = (mesh.material.side === DoubleSide ? twoSided : 0) + (place ? unpainted : 0)
       let visible
@@ -437,12 +469,12 @@ export function surfaces(scene, root = scene) {
         }
       }
     }
-    if (!street) for (const [mesh, living] of moving) {
+    if (!street && mobile) for (const mesh of mobile) {
       if (!mesh.parent) {
         moving.delete(mesh)
         continue
       }
-      if (living && !rocky) continue
+      if (!rocky && moving.get(mesh)) continue
       const g = mesh.geometry
       if (!g.boundingSphere) g.computeBoundingSphere()
       const { center, radius } = g.boundingSphere, e = mesh.matrixWorld.elements
@@ -461,7 +493,7 @@ export function surfaces(scene, root = scene) {
     return { data: out.slice(0, n * fields), count: n }
   }
   return {
-    prepare, prepareNear, ahead, limitPreparation, collect,
+    prepare, prepareNear, ahead, limitPreparation, collect, layers,
     // Look for furniture added since the last pass.
     refresh() {
       listed = false

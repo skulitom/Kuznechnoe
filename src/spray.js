@@ -22,7 +22,7 @@ const apart = (a, b) => hypot(a.x - b.x, a.y - b.y, a.z - b.z)
 // lasts until the page is reloaded.
 export function sprayPaint({ s, player, view, surfaces, found, bag, blocked = () => false, needed = () => false }) {
   const log = paintLog()
-  let set, centre, age = 0
+  let set, centre, revision, moving, age = 0
   let stroke = null, tokens = 0, soaked = 0, pressed = false
   let nozzle = 1, shown = null
   let batch = [], held = 0
@@ -36,18 +36,25 @@ export function sprayPaint({ s, player, view, surfaces, found, bag, blocked = ()
 
   // Keep the faces around the walker, and search those for every droplet.
   function around(x, y, z) {
-    if (!set || age > .5 || hypot(x - centre.x, y - centre.y, z - centre.z) > .45) {
-      set = surfaces.collect(x - room, y - room, z - room, x + room, y + room, z + room)
+    if (!set || revision !== surfaces.revision || age > .5 || hypot(x - centre.x, y - centre.y, z - centre.z) > .45) {
+      set = surfaces.layers(x - room, y - room, z - room, x + room, y + room, z + room)
+      revision = surfaces.revision
+      moving = null
       centre = { x, y, z }
       age = 0
     }
-    return set
+    moving ??= set.moving()
+    return set.fixed
   }
-  function look({ x, y, z, yaw, pitch }, reach = sprayReach) {
-    const c = cos(pitch), dx = -sin(yaw) * c, dy = -sin(pitch), dz = -cos(yaw) * c
+  function trace(x, y, z, dx, dy, dz, reach) {
     const a = x + dx * reach, b = y + dy * reach, e = z + dz * reach
     const path = within(around(x, y, z), min(x, a), min(y, b), min(z, e), max(x, a), max(y, b), max(z, e))
     const hit = cast(path, x, y, z, dx, dy, dz, reach)
+    return cast(moving, x, y, z, dx, dy, dz, hit?.distance ?? reach) ?? hit
+  }
+  function look({ x, y, z, yaw, pitch }, reach = sprayReach) {
+    const c = cos(pitch), dx = -sin(yaw) * c, dy = -sin(pitch), dz = -cos(yaw) * c
+    const hit = trace(x, y, z, dx, dy, dz, reach)
     // The bed of a lake can be seen through the water but not painted.
     if (hit && player.waterAt(hit.x, hit.z)?.level > hit.y + .02) return
     return hit
@@ -63,7 +70,7 @@ export function sprayPaint({ s, player, view, surfaces, found, bag, blocked = ()
       const p = view.place(id)
       if (!aimedAt(s, y, p)) continue
       const dx = p.x - s.x, dy = p.y + canTall / 2 - y, dz = p.z - s.z, d = hypot(dx, dy, dz)
-      if (!cast(around(s.x, y, s.z), s.x, y, s.z, dx / d, dy / d, dz / d, d - .06)) return id
+      if (!trace(s.x, y, s.z, dx / d, dy / d, dz / d, d - .06)) return id
     }
   }
   function take(id) {
@@ -97,7 +104,7 @@ export function sprayPaint({ s, player, view, surfaces, found, bag, blocked = ()
     // The first few dabs swell to the full width, so a line starts rounded.
     const dab = { x, y, z, nx, ny, nz, r: dabRadius(distance, nozzle) * stroke.swell, color: canIds.indexOf(stroke.can) }
     stroke.swell = min(1, stroke.swell + .08)
-    lay(dab, set)
+    lay(dab, set.fixed)
     batch.push(dab)
     if (batch.length === packetDabs) send()
   }
@@ -147,6 +154,7 @@ export function sprayPaint({ s, player, view, surfaces, found, bag, blocked = ()
   function release() {
     // Finish the line where the hand stopped.
     if (stroke && s.can === stroke.can && free() && ready()) {
+      moving = null
       const now = line(), hit = look(now)
       if (!hit || !stroke.hit || apart(hit, stroke.hit) > spacing * dabRadius(hit.distance, nozzle) || stroke.end !== stroke.corner)
         follow(stroke.corner, now, hit, hit?.distance)
@@ -218,6 +226,8 @@ export function sprayPaint({ s, player, view, surfaces, found, bag, blocked = ()
   }
   let refreshed = 0
   function step(dt) {
+    // Share the moving faces between all the dabs made in this frame.
+    moving = null
     age += dt
     if (s.mode !== 'walk') {
       if (pressed || s.spraying) release()
@@ -261,6 +271,7 @@ export function sprayPaint({ s, player, view, surfaces, found, bag, blocked = ()
     // A quick tap still leaves one dab.
     press() {
       if (!s.can || !free()) return false
+      moving = null
       shake(0)
       pressed = true
       s.capDial = nozzle
