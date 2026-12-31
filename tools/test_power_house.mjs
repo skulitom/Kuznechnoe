@@ -117,6 +117,20 @@ test('the outer wall leaves out the door and the windows and nothing else', () =
   for (const [a, b] of [[q, e], [e, q]]) assert.ok(Math.abs(area(yardWall(a, b, low, foot, high)) + (mainOpening.right - mainOpening.left) * mainOpening.pane - wide * (high - low)) < 0.02)
 })
 
+test('a call passes to someone entering the duty room and ends when the last person steps out', () => {
+  const desk = at(3.25, 1.89), hall = at(6.1, 1.1)
+  const here = at(3.8, 1.9, { dutyPhoneOpen: true })
+  advanceHouse(here, .05, false)
+  Object.assign(here, at(7.6, 4.85))
+  advanceHouse(here, .05, false, [{ ...hall, told: desk }])
+  assert.ok(here.dutyPhoneOpen)
+  advanceHouse(here, .05, false, [{ ...desk, told: hall }])
+  assert.ok(!here.dutyPhoneOpen)
+  here.dutyPhoneOpen = true
+  advanceHouse(here, .05, false, [hall])
+  assert.ok(!here.dutyPhoneOpen)
+})
+
 test('the telephone is lifted, dialled and put back', () => {
   const s = looking(3.25, 1.75, call), act = () => houseAction(s, eye)?.act, run = seconds => { for (let t = 0; t < seconds; t += 0.05) advanceHouse(s, 0.05, false) }
   assert.equal(act(), 'lift')

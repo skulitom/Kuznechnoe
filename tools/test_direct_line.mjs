@@ -116,6 +116,18 @@ test('no unsolicited answers on mains, in Explore or standing outside, and no dr
   }
 })
 
+test('crossing the partition into the hall puts back the ivory phone even while a friend is dialling', () => {
+  const { line, s } = setup({ dutyPhoneOpen: true, feederOn: true, dutyDialOpen: true, dutyDialSwing: .8 })
+  line.step(.05)
+  assert.ok(s.direct)
+  const [x, z] = powerHouse.point(6.1, 1.1)
+  Object.assign(s, { x, z })
+  line.step(.05)
+  assert.equal(s.direct, null)
+  line.step(.05)
+  assert.equal(s.direct, null)
+})
+
 test('two subscribers hear the shared dial, only an answerer sees the chair in the notebook', () => {
   const pair = [setup({ feederOn: true }), setup({ feederOn: true })]
   for (const p of pair) {

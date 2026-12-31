@@ -7,10 +7,10 @@ import { inTicketOffice } from './ticketPlan.js'
 // The landings share a footprint, and the duty room shares a wall with
 // the entrance hall. Check which side the reader is on before aiming.
 function beside(s, note) {
-  if (note.wall === 'duty') return powerHouse.coords(s.x, s.z)[0] < inner[0].left
+  if (note.wall === 'duty') return inDutyRoom(s.x, s.z)
   if (!note.indoors) return true
   if (note.wall === 'tickets') return inTicketOffice(s.x, s.z)
-  if (note.wall === 'hall') return inDutyRoom(s.x, s.z)
+  if (note.wall === 'hall') return powerHouse.inside(s.x, s.z) && powerHouse.coords(s.x, s.z)[1] < inner[2].front
   if (s.stairStep !== (note.step ?? 0)) return false
   const [u, w] = stairLocal(s.x, s.z)
   return Math.abs(u) < halfWidth && w < 0 && w >= -front

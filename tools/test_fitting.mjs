@@ -9,7 +9,7 @@ import { apply, deckId, fresh, home, listening, playing, readDeck, readDeed, wri
 import { tapePlay } from '../src/tapePlay.js'
 import { play } from '../src/gameMode.js'
 import { clockHands } from '../src/powerHouse.js'
-import { advanceHouse, groups, houseAction, onLine, phoneAt, useHouse } from '../src/powerHousePlan.js'
+import { advanceHouse, groups, houseAction, onLine, phoneAt, powerHouse, useHouse } from '../src/powerHousePlan.js'
 import { deckHeard } from '../src/tapeMusic.js'
 import { airRate, airWave } from '../src/airSound.js'
 
@@ -185,6 +185,16 @@ test('the first two sets share a reading, then return to the live settings', () 
   assert.deepEqual(counts(heard).slice(0, 9), [2, 3, 3, 2, 1, 3, 4, 4, 1])
   assert.deepEqual(s.lastCall, [2, 3, 3])
 })
+test('the partition keeps both a listener and an aerial in the entrance hall off the duty line', () => {
+  const [x, z] = powerHouse.point(6.1, 1.1)
+  const { s } = call({ x, z }, 0)
+  for (let n = 0; n < 500; n++) advanceHouse(s, .05, false, [phoneAt], undefined, sockets.length)
+  assert.ok(s.dutyPhoneOpen && s.dutyLine)
+  assert.ok(!s.dutyLine.listened && !s.lastCall)
+  Object.assign(s.deck, { x, z })
+  assert.ok(!onLine(s))
+})
+
 test('a friend can keep the line open without bringing the tones home to a distant walker', () => {
   const { s } = call({ x: phoneAt.x + 30 }, 0)
   let changed = false

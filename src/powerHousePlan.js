@@ -92,7 +92,13 @@ export function zoneOf(x, d) {
 // Floor boards in the front rooms, tiles in the corridors and behind them.
 export const powerHouse = { ...plan, floorAt(x, z) { const p = plan.coords(x, z); return p && zoneOf(...p) !== 'front' ? 'tile' : 'boards' } }
 
-export const inDutyRoom = (x, z) => powerHouse.inside(x, z) && powerHouse.coords(x, z)[1] < 3.4
+// The entrance hall shares the floor and lighting, but sits on the
+// other side of the partition from both phones.
+export function inDutyRoom(x, z) {
+  if (!powerHouse.inside(x, z)) return false
+  const [u, d] = powerHouse.coords(x, z)
+  return u < inner[0].left && d < inner[0].back
+}
 
 // The bank behind the building would come up through its floor. The survey's grid is 4 m wide.
 export function gradePowerHouse(raw) {
@@ -281,7 +287,7 @@ function speak(s, dt, sound, dial) {
 export function advanceHouse(s, dt, reduced, friends = [], sound = () => {}, dial) {
   const before = moving.map(key => s[key]).join(), hour = s.dutyLine?.hour, busy = s.dutyLine?.full
   const lit = s.dutyLine?.lit > 0
-  if (s.dutyPhoneOpen && ![s, ...friends].some(atPhone)) s.dutyPhoneOpen = false
+  if (s.dutyPhoneOpen && !atPhone(s) && !friends.some(p => atPhone(p.told ?? p))) s.dutyPhoneOpen = false
   if (!s.dutyPhoneOpen) s.dutyDialOpen = s.dutyDialled = false
   const go = (key, open, rate) => {
     const old = s[key] || 0, target = open ? 1 : 0
