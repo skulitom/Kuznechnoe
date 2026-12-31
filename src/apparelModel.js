@@ -3,7 +3,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { hatModel, loft } from './bodyShape.js'
 import { merge, part, plain } from './foodParts.js'
 import { gearShape, packPaint } from './gearModel.js'
-import { boot, gaiter, grip, leather, sole } from './fittingMaterials.js'
+import { boot, canvasTrim, gaiter, grip, leather, sole } from './fittingMaterials.js'
 import { gearNames } from './apparel.js'
 import { allGarments, isJacket, originals, summerTee, trainers } from './garments.js'
 import { woolColor, trimColor } from './handWool.js'
@@ -75,8 +75,9 @@ function folded(id, slot) {
           panel(56 * side, 64, 43, 9, 9, 24, 0xef7d23, 3, side * .09)
         }
         if (id === 'coat') {
-          panel(79 * side, 62, 24, 70, 9, 73, 0xa98649, 4)
-          panel(79 * side, 67, -2, 73, 8, 24, 0xc5a971, 4)
+          panel(79 * side, 62, 24, 70, 9, 73, canvasTrim.pocket, 4)
+          panel(79 * side, 67, -2, 73, 8, 24, canvasTrim.flap, 4)
+          add(new T.CylinderGeometry(6, 6, 3, 8).translate(79 * side, 72, 0), canvasTrim.leather)
         }
       }
     }

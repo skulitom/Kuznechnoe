@@ -2,7 +2,8 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { Color, MeshLambertMaterial } from 'three'
 import { installCanvas } from './pageParts.mjs'
-import { bodyShape, lookOf } from '../src/bodyShape.js'
+import { bodyShape, boneNames, lookOf } from '../src/bodyShape.js'
+import { canvasTrim } from '../src/fittingMaterials.js'
 import { bottomIds, garments, summerTee, topIds } from '../src/garments.js'
 import { dressSleeve } from '../src/handWool.js'
 import { canvasColor, jacketColor } from '../src/partyPlayers.js'
@@ -51,6 +52,30 @@ test('the preview keeps the chosen trousers when a canvas jacket covers the shop
   const colours = palette(shape)
   assert.ok(colours.has(garments.jeans.color) && colours.has(canvasColor))
   assert.ok(!colours.has(garments.puffer.color))
+})
+
+test('canvas pockets follow the chest and both elbow patches bend with their own forearms', () => {
+  const shape = bodyShape(0, { coat: canvasColor }).geometry
+  const { color, position, skinIndex, skinWeight } = shape.attributes
+  const tint = new Color(), leather = new Set(), trims = new Set(Object.values(canvasTrim))
+  assert.ok(shape.index.count / 3 < 7000)
+  for (let i = 0; i < color.count; i++) {
+    const dye = tint.fromBufferAttribute(color, i).getHex()
+    if (!trims.has(dye)) continue
+    const joint = boneNames[skinIndex.getX(i)]
+    assert.equal(skinWeight.getX(i), 1)
+    if (dye === canvasTrim.leather) {
+      leather.add(joint)
+      const x = position.getX(i)
+      assert.equal(joint, Math.abs(x) < .12 ? 'chest' : x < 0 ? 'foreL' : 'foreR')
+    } else assert.equal(joint, 'chest')
+  }
+  assert.deepEqual(leather, new Set(['chest', 'foreL', 'foreR']))
+  const plain = palette(bodyShape(0).geometry), canvas = palette(shape)
+  for (const dye of trims) {
+    assert.ok(canvas.has(dye))
+    assert.ok(!plain.has(dye))
+  }
 })
 
 test('close-up sleeves share knit patterns, with the canvas and original jacket available again', () => {

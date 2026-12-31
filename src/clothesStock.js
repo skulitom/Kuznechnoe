@@ -14,6 +14,7 @@ import { fittingRack, layerNames, shoeNames } from './shoes.js'
 import { purse } from './shelfBags.js'
 import { knitHat, peakedCap, sunHat } from './shelfHats.js'
 import { fittingShoes, fittingWorkwear } from './fittingDisplay.js'
+import { canvasTrim } from './fittingMaterials.js'
 import { canvasColor } from './partyPlayers.js'
 import { hatNames } from './hats.js'
 import { story } from './gameMode.js'
@@ -311,28 +312,38 @@ function ticket(w, t, card, edge = .389) {
 function canvasJacket(w, t, y, card) {
   // Heavy plain canvas falls in broad folds. Reuse the dim silhouettes
   // behind it on the rail, but keep the front free of the cable knit.
-  const brown = 0x924e30, fold = new T.Color(canvasColor).multiplyScalar(.62)
+  const fold = new T.Color(canvasColor).multiplyScalar(.62)
   for (let k = 1; k <= 4; k++) w.art('whiteKnit', t, y - .42 - .006 * k, .43 - k * .035, .58, .84, fold)
   w.rod(t, y - .03, .418, .0055, .18, chrome)
-  const panel = rows => w.cloth(w.plain, rows.map(([below, offset, width, depth]) =>
+  const panel = (rows, dye = canvasColor) => w.cloth(w.plain, rows.map(([below, offset, width, depth, cover = 1]) =>
     Array.from({ length: 9 }, (_, i) => {
-      const f = i / 4 - 1
-      return [t + offset + width * f, y - below, .43 + depth * (1 - f * f) + .003 * Math.sin(i * 3.6 + below)]
-    })), canvasColor)
+      const f = (i / 4 - 1) * cover
+      const surface = .43 + depth * (1 - f * f) + .003 * Math.sin((f + 1) * 14.4 + below)
+      return [t + offset + width * f, y - below, surface + (dye === canvasColor ? 0 : .005)]
+    })), dye)
   panel([[.07, 0, .064, .023], [.13, 0, .174, .035], [.23, 0, .143, .044],
     [.64, 0, .142, .044], [.775, 0, .146, .04], [.79, 0, .14, .034]])
   for (const s of [-1, 1]) {
     panel([[.13, s * .16, .014, .014], [.174, s * .173, .043, .023],
       [.45, s * .205, .041, .031], [.68, s * .22, .032, .022], [.703, s * .221, .03, .015]])
-    w.box(t + s * .205, y - .445, .465, .063, .106, .016, brown, 0, s * .12)
-    w.box(t + s * .076, y - .394, .479, .103, .134, .016, 0xa98649)
-    w.box(t + s * .076, y - .347, .49, .11, .044, .01, 0xc5a971)
-    w.ball(t + s * .076, y - .352, .497, .008, .008, .003, brown)
+    panel([[.393, s * .198, .041, .03, .57], [.408, s * .2, .041, .03, .8],
+      [.49, s * .208, .04, .03, .8], [.504, s * .209, .039, .029, .56]], canvasTrim.leather)
+    panel([[.659, s * .219, .033, .023], [.698, s * .221, .03, .017]], fold)
+    // Wrap each pocket onto the front panel, including its outer corners.
+    const front = x => .43 + .044 * (1 - (x / .143) ** 2)
+    const pocket = (rows, dye) => w.cloth(w.plain, rows.map(([below, width, lift, curve = 0]) =>
+      [-1, -.5, 0, .5, 1].map(u => {
+        const x = s * .076 + u * width
+        return [t + x, y - below + curve * Math.abs(u), front(x) + lift - .005 * u * u]
+      })), dye)
+    pocket([[.337, .051, .009], [.44, .051, .013], [.461, .046, .009, .004]], canvasTrim.pocket)
+    pocket([[.325, .054, .009], [.356, .054, .019], [.372, .054, .018, .009]], canvasTrim.flap)
+    w.ball(t + s * .076, y - .352, front(.076) + .02, .008, .008, .003, canvasTrim.leather)
     w.box(t + s * .043, y - .119, .467, .048, .104, .01, fold, 0, s * .65)
   }
   w.box(t, y - .44, .479, .018, .619, .012, 0x1b242d)
   w.box(t, y - .44, .486, .004, .619, .003, 0x826d50)
-  w.box(t, y - .173, .491, .013, .041, .006, 0xe9bf82)
+  w.box(t, y - .173, .491, .013, .041, .006, canvasTrim.pull)
   ticket(w, t, card, .492)
 }
 

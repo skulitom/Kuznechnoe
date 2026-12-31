@@ -1,6 +1,6 @@
 import { lookOf } from './bodyShape.js'
 import { fittingArt } from './fittingArt.js'
-import { boot as boots, gaiter, grip, leather as gloveLeather } from './fittingMaterials.js'
+import { boot as boots, canvasTrim, gaiter, grip, leather as gloveLeather } from './fittingMaterials.js'
 import { bagArt } from './bagArt.js'
 import { allGarments, baseColors, baseLayers, garments, jacketIds, summerTee, trainers } from './garments.js'
 import { trimColor, woolColor } from './handWool.js'
@@ -200,7 +200,7 @@ function front(top) {
       <path stroke="#ef7d23" stroke-width="4" d="M103 141V145M128 136V140"/><path fill="#ef7d23" stroke="none" d="M131 131H139V148H131Z"/>` : ''}`
 }
 
-function jacket(bag, top) {
+function jacket(bag, top, coat) {
   const body = `<path fill="currentColor" d="M89 97Q62 104 62 126L69 158L64 202Q67 212 106 212Q143 212 153 200L149 151L156 118Q155 103 130 96Z"/>${bands(top, 'M66 118Q106 130 154 115M66 135Q111 146 152 132M70 152Q113 161 148 149M69 169Q113 180 148 166M68 186Q108 197 150 183')}
     <path fill="#122c44" opacity=".33" stroke="none" d="M70 126L86 139L89 166L81 187Q107 202 147 183L150 199Q113 214 66 201L72 158Z"/>
     <path stroke="none" fill="#fff6d9" opacity=".21" d="M91 116Q94 143 91 161L108 160L108 141L102 144L105 123ZM123 119L126 143L134 142L136 114Z"/>
@@ -212,12 +212,12 @@ function jacket(bag, top) {
     <path fill="#2b3947" d="M85 92Q99 85 133 90L140 106L115 126L86 114Z"/>
     <path fill="none" stroke="#141f2c" stroke-width="6" d="M85 107L116 123L137 106M116 121L116 209"/>
     <path fill="none" stroke="#ffe5ab" stroke-width="2.5" d="M85 107L116 123L137 106M116 124L116 210"/>
-    <path fill="#ffba56" d="M112 122L117 122L116 135L110 133Z"/>
+    <path fill="${coat ? paint(canvasTrim.pull) : '#ffba56'}" d="M112 122L117 122L116 135L110 133Z"/>
     ${bag.pack ? straps : ''}
-    <path fill="currentColor" d="M125 159L148 155L150 182Q138 190 126 186ZM75 161L104 165L102 189Q82 190 73 183Z"/>
-    <path fill="#13283d" opacity=".28" stroke="none" d="M127 160L147 156L147 166L127 171ZM76 163L103 167L103 176L76 173Z"/>
+    <path fill="${coat ? paint(canvasTrim.pocket) : 'currentColor'}" d="M125 159L148 155L150 182Q138 190 126 186ZM75 161L104 165L102 189Q82 190 73 183Z"/>
+    <path fill="${coat ? paint(canvasTrim.flap) : '#13283d'}" opacity="${coat ? 1 : .28}" stroke="none" d="M127 160L147 156L147 166L127 171ZM76 163L103 167L103 176L76 173Z"/>
     <path fill="none" d="M126 168L138 169L148 164M75 170L90 176L103 174"/>
-    <g fill="#ffe7a3" stroke-width="1.5"><circle cx="138" cy="164" r="2.4"/><circle cx="91" cy="171" r="2.4"/></g>
+    <g fill="${coat ? paint(canvasTrim.leather) : '#ffe7a3'}" stroke-width="1.5"><circle cx="138" cy="164" r="2.4"/><circle cx="91" cy="171" r="2.4"/></g>
     <path fill="none" stroke="#ffedbf" stroke-width="1.7" opacity=".7" d="M126 161L145 158M80 164L101 167"/>`
 }
 
@@ -277,7 +277,7 @@ export function equipmentPortrait({ s, bag, slot = 0, helmet, hurt, resting, gea
       ${legs(s, layers)}
       <g color="${coat ? canvas : 'inherit'}">
         ${arm(s.flashlight, gloves, top, bareHands && skin, forearm)}
-        ${jacket(bag, top)}
+        ${jacket(bag, top, coat)}
         ${sleeve(gloves, top, bareHands && skin, forearm)}
         ${coat ? patches : ''}
       </g>
@@ -380,7 +380,7 @@ export function garmentArt(id, slot = 0, layer = false) {
 }
 
 const patches = `
-  <path fill="#924e30" d="M36 161L48 165Q44 174 52 185Q31 187 36 161ZM158 147L171 147L178 161L171 165Z"/>
+  <path fill="${paint(canvasTrim.leather)}" d="M36 161L48 165Q44 174 52 185Q31 187 36 161ZM158 147L171 147L178 161L171 165Z"/>
   <path fill="none" stroke-width="1.5" stroke="#ffd58e" stroke-dasharray="2 4" d="M39 166Q37 180 46 181M166 150L173 161"/>`
 
 const tools = {

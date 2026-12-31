@@ -22,6 +22,7 @@ const { paperIds } = await import('../src/paperPlan.js')
 const { paperStock } = await import('../src/paperStock.js')
 const { apparelIds } = await import('../src/apparel.js')
 const { apparelGeometry } = await import('../src/apparelModel.js')
+const { canvasTrim } = await import('../src/fittingMaterials.js')
 
 function colours(geometry) {
   const { color } = geometry.attributes, paint = new Color(), set = new Set()
@@ -237,7 +238,7 @@ test('the model wears the equipped layers and clips, and never duplicates an ite
   const portrait = gear => equipmentPortrait({ s: {}, bag, gear })
   assert.equal(portrait(legacy), portrait(kit.gear))
   const palette = paletteOf(figure)
-  for (const hex of [0xb5975a, 0x51654d, 0xdb8840]) assert.ok(palette.has(hex))
+  for (const hex of [0xb5975a, 0x51654d, 0xdb8840, ...Object.values(canvasTrim)]) assert.ok(palette.has(hex))
   figure.dispose()
   const drawn = outfit({ flashlight: true, food: 'kryuk', foodLeft: 1, packedHelmet: 3 }, bag, 1)
   assert.equal(drawn.pose.torch, true)

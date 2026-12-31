@@ -1,7 +1,9 @@
 import * as T from 'three'
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
 import { baseColors, baseLayers, garments, jacketIds, summerTee, trainers } from './garments.js'
-import { jacketColor, skinColor } from './partyPlayers.js'
+import { canvasColor, jacketColor, skinColor } from './partyPlayers.js'
+import { canvasPockets, elbowPatch } from './canvasTrim.js'
+import { canvasTrim } from './fittingMaterials.js'
 import { trimColor, woolColor } from './handWool.js'
 import { hatColor, hatForSlot } from './hats.js'
 
@@ -245,7 +247,10 @@ export function bodyShape(slot = 0, { own = false, hatless = false, hat, coat, c
     const zip = new T.BoxGeometry(.02, .666, .021, 1, 12, 1).translate(0, .212, 0)
     add(raise(each(zip, v => { v.z -= section(v.y)[1] + (puff || v.y < -.075 ? .006 : 0) })), hoodie ? 0x82878e : dark, drapes)
   }
-  if (hoodie || puff) {
+  if (coat === canvasColor) {
+    canvasPockets((shape, dye) => add(shape, dye, drapes), y => section(y - hipHeight))
+    trim(0, .448, .014, .046, canvasTrim.pull, 0, .013)
+  } else if (hoodie || puff) {
     const accent = hoodie ? 0xef7d23 : 0xffdf9e
     trim(0, .448, .012, .046, accent, 0, .013)
     for (const side of [-1, 1]) {
@@ -303,6 +308,10 @@ export function bodyShape(slot = 0, { own = false, hatless = false, hat, coat, c
     into(0)
     if (tee) add(from('fore', tube(.052, .035, .27)), skin, 'fore' + s)
     else sleeve('fore', .069, .058, .225)
+    if (coat === canvasColor) {
+      const patch = elbowPatch(side, y => .071 + y * .011 / .225)
+      add(from('fore', patch), canvasTrim.leather, 'fore' + s)
+    }
     // The cuff and wrist stay on the forearm when a gesture replaces the hand.
     if (!bareHands) {
       add(from('fore', loft([[-.292, .04, .04], [-.286, .055, .055], [-.243, .061, .061], [-.236, .052, .052]], 10, 2)), woolColor, 'fore' + s)

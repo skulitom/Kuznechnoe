@@ -1,4 +1,4 @@
-import { gaiter, leather } from './fittingMaterials.js'
+import { canvasTrim, gaiter, leather } from './fittingMaterials.js'
 import { trimColor, woolColor } from './handWool.js'
 import { canvasColor } from './partyPlayers.js'
 
@@ -27,13 +27,13 @@ const shapes = {
     <g transform="translate(30 22) rotate(5)">${wrap}</g>`,
   coat: `
     <path fill="${paint(canvasColor)}" d="M14 4L7 8Q5 10 4 15L1 31L8 32L10 22V36H30V22L32 32L39 31L35 11Q34 9 31 7L26 4Z"/>
-    <path fill="#924e30" stroke="#583722" d="M4 16L9 17L8 23L3 22ZM31 17L36 16L37 22L32 23Z"/>
+    <path fill="${paint(canvasTrim.leather)}" stroke="#583722" d="M4 16L9 17L8 23L3 22ZM31 17L36 16L37 22L32 23Z"/>
     <path fill="#645132" d="M14 3H26L20 12Z"/>
     <path d="M20 11V36" stroke-width="2.4"/>
-    <path stroke="#f2cb80" d="M21 11V15"/>
-    <path fill="#a98649" stroke="#57452b" d="M11 19H18V28H11ZM22 19H29V28H22Z"/>
-    <path stroke="#e0bd82" stroke-width="2.7" d="M12 20H17M23 20H28"/>
-    <path stroke="#724128" stroke-width="2.3" d="M14 21h1M25 21h1"/>`,
+    <path stroke="${paint(canvasTrim.pull)}" d="M21 11V15"/>
+    <path fill="${paint(canvasTrim.pocket)}" stroke="#57452b" d="M11 19H18V28H11ZM22 19H29V28H22Z"/>
+    <path stroke="${paint(canvasTrim.flap)}" stroke-width="2.7" d="M12 20H17M23 20H28"/>
+    <path stroke="${paint(canvasTrim.leather)}" stroke-width="2.3" d="M14 21h1M25 21h1"/>`,
 }
 
 export function fittingArt(id) {

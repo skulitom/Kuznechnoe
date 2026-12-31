@@ -295,10 +295,6 @@ function clothes(id, s) {
   group.add(garment(id))
   if (id === 'coat') {
     if (story()) group.add(liningPatch(s))
-    for (const side of [-1, 1]) {
-      block(.09 * side, 1.225, -.128, .104, .095, .022, 0xa98649).rotation.y = -.35 * side
-      block(.09 * side, 1.265, -.136, .112, .035, .02, 0xc5a971).rotation.y = -.35 * side
-    }
     return group.rotateY(Math.PI)
   }
   for (const x of [-.1, .1]) {

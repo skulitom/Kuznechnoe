@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { equipmentPortrait, garmentArt, seatPortrait } from '../src/equipmentPortrait.js'
-import { boot, gaiter, grip, leather } from '../src/fittingMaterials.js'
+import { boot, canvasTrim, gaiter, grip, leather } from '../src/fittingMaterials.js'
 import { garments, summerTee, trainers } from '../src/garments.js'
 import { canvasColor, jacketColor } from '../src/partyPlayers.js'
 
@@ -56,7 +56,7 @@ test('canvas covers the shirt while the chosen trousers remain visible', () => {
 test('shop fittings have their own pictures before you buy them and keep their dyes when worn', () => {
   const hex = n => '#' + n.toString(16).padStart(6, '0')
   const colours = {
-    hands: [leather], legs: [gaiter.cloth, gaiter.strap, gaiter.buckle], coat: [canvasColor],
+    hands: [leather], legs: [gaiter.cloth, gaiter.strap, gaiter.buckle], coat: [canvasColor, ...Object.values(canvasTrim)],
     rubber: [boot.rubber.upper, boot.rubber.rim], felt: [boot.felt.upper, boot.felt.rim],
     studs: [boot.studs.upper, boot.studs.rim, grip],
   }

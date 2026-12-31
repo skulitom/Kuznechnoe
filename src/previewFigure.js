@@ -1,5 +1,7 @@
 import * as T from 'three'
 import { loft, lookOf, sockShape } from './bodyShape.js'
+import { canvasPockets, elbowPatch } from './canvasTrim.js'
+import { canvasTrim } from './fittingMaterials.js'
 import { baseColors, baseLayers, garments, jacketIds, summerTee, trainers } from './garments.js'
 import { woolColor } from './handWool.js'
 import { hatColor } from './hats.js'
@@ -124,10 +126,11 @@ function head({ profile, oval, box }, { slot, pose: { hat, helmet } }) {
 
 // Two coincident rows at a change of dye keep stripes sharp as they
 // follow the curve of a sleeve or shirt.
+const sleeveDepth = 1.09
 function fabricRows(first, columns) {
   const rows = [], colours = []
   let cloth = first
-  function row(y, width, next = cloth, depth = width * 1.09) {
+  function row(y, width, next = cloth, depth = width * sleeveDepth) {
     const course = [y, width, depth]
     rows.push(course)
     colours.push(cloth)
@@ -141,7 +144,7 @@ function fabricRows(first, columns) {
   return { rows, row, colour }
 }
 
-function sleeve(add, side, top, dye, trim, accent, skin) {
+function sleeve(add, side, top, dye, trim, accent, skin, coat) {
   const short = top === summerTee.id, columns = 12
   const { row, rows, colour } = fabricRows(short ? skin : trim, columns)
   if (short) {
@@ -174,7 +177,7 @@ function sleeve(add, side, top, dye, trim, accent, skin) {
     row(1.051, .086)
     row(1.099, .089)
     row(1.125, .083)
-    if (!top) {
+    if (!top && !coat) {
       row(1.222, .092, trim)
       row(1.245, .094, accent)
       row(1.265, .096, trim)
@@ -185,14 +188,21 @@ function sleeve(add, side, top, dye, trim, accent, skin) {
   row(1.39, .092)
   row(1.418, .06)
   row(1.428, .025)
-  const shape = loft(rows, columns, 2.2), p = shape.attributes.position
-  for (let i = 0; i < p.count; i++) {
-    const y = p.getY(i), forearm = Math.max(0, 1.112 - y)
-    p.setX(i, p.getX(i) + side * (.291 - .192 * (y - 1.112) - .122 * forearm))
-    p.setZ(i, p.getZ(i) - .26 * forearm)
+  function bend(shape, colour) {
+    const p = shape.attributes.position
+    for (let i = 0; i < p.count; i++) {
+      const y = p.getY(i), forearm = Math.max(0, 1.112 - y)
+      p.setX(i, p.getX(i) + side * (.291 - .192 * (y - 1.112) - .122 * forearm))
+      p.setZ(i, p.getZ(i) - .26 * forearm)
+    }
+    shape.computeVertexNormals()
+    add(shape, colour)
   }
-  shape.computeVertexNormals()
-  add(shape, colour)
+  bend(loft(rows, columns, 2.2), colour)
+  if (coat) {
+    const patch = elbowPatch(side, y => .095 + y * .053)
+    bend(patch.scale(1, 1, sleeveDepth).translate(0, 1.112, 0), canvasTrim.leather)
+  }
 }
 
 function jacket({ add, ring, box, oval, profile }, { slot, pose, gloves, bareHands, coat }) {
@@ -243,11 +253,12 @@ function jacket({ add, ring, box, oval, profile }, { slot, pose, gloves, bareHan
     box(dark, 0, 1.086, -.159 - lift, .022, .524, .018, 0, .033)
     box(hoodie ? accent : 0x95a3a4, 0, 1.088, -.169 - lift, .007, .52, .004, 0, .033)
     box(dark, 0, 1.386, -.14 - lift, .022, .087, .021, 0, .29)
-    box(0xf1c06d, 0, 1.344, -.163 - lift, .02, .046, .016, -.08)
+    box(coat ? canvasTrim.pull : 0xf1c06d, 0, 1.344, -.163 - lift, .02, .046, .016, -.08)
   }
+  if (coat) canvasPockets(add, y => [.217 + .07 * Math.max(0, y - 1.219), .153 - .02 * (y - 1.219)])
   for (const sign of sides) {
     const x = sign * .304
-    sleeve(add, sign, top, dye, trim, accent, skin)
+    sleeve(add, sign, top, dye, trim, accent, skin, coat)
     if (bareHands) {
       profile(skin, x, .799, -.082, [
         [-.035, .024, .043], [-.009, .036, .054], [.017, .038, .052], [.052, .031, .038], [.076, .034, .04],
@@ -265,7 +276,7 @@ function jacket({ add, ring, box, oval, profile }, { slot, pose, gloves, bareHan
       ], 10, 2.4, 0, .21)
       oval(glove, sign * .272, .813, -.142, .029, .048, .032, -sign * .2, .45)
     }
-    if (!knit) {
+    if (!knit && !coat) {
       const z = puff ? -.157 : -.147
       box(dark, sign * .126, .974, z, .024, .135, .017, sign * .438, .06, -sign * .38)
       box(accent, sign * .107, 1.019, z - .016, .018, .029, .012, sign * .21)
