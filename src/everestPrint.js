@@ -1,3 +1,4 @@
+import { icePicture, waferCup } from './iceSigns.js'
 import { discPrint, soapLabel } from './toyPrint.js'
 import { food } from './foodPlan.js'
 import { away, pack, paint, printer } from './sheet.js'
@@ -67,28 +68,11 @@ function peak(t, x, y, w, h, random, { rock = '#7f93a8', dark = '#5c7089', snow 
 const waves = (t, x, y, w, rows, step, color, random) => { for (let j = 0; j < rows; j++) for (let i = 0; i < w / 34; i++) t.rect(x + random() * w, y + (j + random()) * step, 12 + random() * 26, 1.6, color) }
 
 // Ice creams for the freezer, each about r tall and standing at x, y.
-const cone = (t, x, y, r, cream = '#fff3d9') => {
-  t.shape('#d99a4e', [x - r * 0.24, y - r * 0.5], [x + r * 0.24, y - r * 0.5], [x, y])
-  for (let k = -2; k < 3; k++) t.line('#b4742f', r * 0.014, [x + k * r * 0.09, y - r * 0.5], [x + k * r * 0.02, y - r * 0.08])
-  t.disc(x, y - r * 0.55, r * 0.27, cream, r * 0.14)
-  t.disc(x, y - r * 0.7, r * 0.21, cream, r * 0.14)
-  t.disc(x, y - r * 0.84, r * 0.12, cream, r * 0.12)
-  t.line('#d8c39a', r * 0.02, [x - r * 0.2, y - r * 0.6], [x + r * 0.2, y - r * 0.66])
-}
-const lolly = (t, x, y, r, coat = '#5a2f1c') => {
-  t.rect(x - r * 0.05, y - r * 0.25, r * 0.1, r * 0.25, '#e8c993')
-  t.g.fillStyle = coat
-  t.g.beginPath()
-  t.g.roundRect?.(x - r * 0.2, y - r, r * 0.4, r * 0.78, r * 0.18)
-  t.g.fill()
-  t.rect(x - r * 0.13, y - r * 0.86, r * 0.05, r * 0.5, '#ffffff38')
-  t.disc(x + r * 0.13, y - r * 0.95, r * 0.09, '#fff7e4', r * 0.07)
-}
-const paperCup = (t, x, y, r) => {
-  t.shape('#f3f5f7', [x - r * 0.28, y - r * 0.55], [x + r * 0.28, y - r * 0.55], [x + r * 0.2, y], [x - r * 0.2, y])
-  t.shape('#2f77b8', [x - r * 0.26, y - r * 0.42], [x + r * 0.26, y - r * 0.42], [x + r * 0.22, y - r * 0.14], [x - r * 0.22, y - r * 0.14])
-  t.disc(x, y - r * 0.6, r * 0.27, '#fff6e2', r * 0.14)
-}
+export const iceMenu = [
+  ['kopeek', 'Пломбир «48 копеек»'], ['leningrad', 'Ленинградское'], ['lakomka', 'Лакомка'],
+  ['lasunka', 'Ласунка'], ['stakan', 'В стаканчике'], ['vafli', 'На вафлях'],
+  ['fruktovoe', 'Фруктовое'], ['sovcup', 'Советский'],
+]
 
 const boats = (t, x, y, k, sail) => { t.shape('#6d4630', [x - 26 * k, y], [x + 26 * k, y], [x + 17 * k, y + 9 * k], [x - 19 * k, y + 9 * k]); t.shape(sail, [x + 2 * k, y - 4 * k], [x + 2 * k, y - 52 * k], [x + 24 * k, y - 4 * k]); t.shape('#ffffff', [x - 2 * k, y - 4 * k], [x - 2 * k, y - 42 * k], [x - 17 * k, y - 4 * k]) }
 
@@ -116,9 +100,9 @@ export const draw = {
     for (let i = 0; i < 26; i++) flake(t, random() * w, random() * h, 4 + random() * 9, '#ffffff55', 1.4)
     peak(t, 500, h, 260, 88, random, { rock: '#5f9ac9', dark: '#3f7cb0', line: 0.62 })
     peak(t, 610, h, 200, 68, random, { rock: '#5f9ac9', dark: '#3f7cb0', line: 0.55 })
-    lolly(t, 66, 206, 150)
-    cone(t, 140, 214, 168)
-    paperCup(t, 220, 206, 128)
+    icePicture(t, 'lakomka', 72, 116, 84, 155, -.22)
+    waferCup(t, 157, 187, 158)
+    icePicture(t, 'kopeek', 159, 171, 137, 88, -.09)
     t.g.save()
     t.g.translate(392, 92)
     t.g.rotate(-0.07)
@@ -139,24 +123,24 @@ export const draw = {
   chestEnd(t, w, h, random) {
     fade(t, 0, 0, w, h, [0, '#2b7fc2'], [1, '#174f8b'])
     for (let i = 0; i < 8; i++) flake(t, random() * w, random() * h, 5 + random() * 8, '#ffffff55', 1.4)
-    cone(t, w * 0.32, h - 16, 138)
-    lolly(t, w * 0.68, h - 20, 118, '#d6477b')
+    icePicture(t, 'lasunka', 59, 84, 85, 125, -.15)
+    icePicture(t, 'sovcup', 148, 72, 77, 106, .16)
+    icePicture(t, 'vafli', 121, 125, 118, 72, -.1)
   },
-  menu(t, w, h, random) {
+  menu(t, w, h) {
     frame(t, w, h, '#eef7fc', '#2b74b0', 9)
     t.rect(9, 9, w - 18, 62, '#2b74b0')
     t.text('Мороженое', w / 2, 42, 'italic bold 37px Georgia', '#ffffff', w - 40)
-    ;[['Пломбир «48 копеек»', 65], ['Ленинградское', 62], ['Лакомка', 58], ['Ласунка', 64], ['В стаканчике', 45], ['На вафлях', 52], ['Фруктовое', 35], ['Советское', 49]].forEach(([name, price], i) => {
-      const y = 98 + i * 29
-      t.text(name, 22, y, 'bold 17px Arial', '#24364a', 196, 'left')
-      t.line('#9db7c9', 1.4, [22, y + 12], [w - 22, y + 12])
-      t.text(price + ' ₽', w - 22, y, 'bold 18px Arial', '#c4322c', 60, 'right')
-    })
-    cone(t, 66, 388, 66)
-    lolly(t, 122, 388, 62)
-    paperCup(t, 180, 386, 62)
-    lolly(t, 236, 388, 62, '#e0762f')
-    for (let i = 0; i < 6; i++) flake(t, 24 + random() * (w - 48), 84 + random() * 6, 4, '#8fc3e2', 1.2)
+    for (const [i, [id, name]] of iceMenu.entries()) {
+      const y = 99 + i * 34
+      if (i % 2 === 0) t.rect(14, y - 16, w - 28, 32, '#dcecf6')
+      icePicture(t, id, 34, y, 30, 26)
+      t.text(name, 56, y, 'bold 17px Arial', '#24364a', 164, 'left')
+      t.line('#9db7c9', 1.4, [18, y + 16], [w - 18, y + 16])
+      t.text(food(id).price + ' ₽', w - 22, y, 'bold 18px Arial', '#b32523', 54, 'right')
+    }
+    for (const x of [32, 88, 150, 212, 268]) flake(t, x, 372, 9, '#6ca1cb', 2)
+    for (const x of [26, w - 26]) flake(t, x, 40, 9, '#aedcff', 2)
   },
   // A summer day on the lake, between granite and pines.
   lakeside(t, w, h, random) {

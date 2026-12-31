@@ -4,11 +4,28 @@ import * as T from 'three'
 import { batch } from '../src/shopBatch.js'
 import { side } from '../src/shopKit.js'
 import { stockKit } from '../src/stockKit.js'
+import { tools } from '../src/sheet.js'
 import { stall } from '../src/wares.js'
-import { tags, everestPrint } from '../src/everestPrint.js'
-import { fitOut } from '../src/everestStock.js'
+import { draw, iceMenu, tags, everestPrint } from '../src/everestPrint.js'
+import { fitOut, flavours } from '../src/everestStock.js'
 import { snowSlider } from '../src/shopGear.js'
 import { hangingRope, ropeInHand } from '../src/ropeModel.js'
+
+test('the Everest board pictures all eight frozen treats at their checkout prices', () => {
+  assert.deepEqual(new Set(iceMenu.map(([id]) => id)), new Set(flavours.flat(2)))
+  const parent = new T.Group(), surface = () => new T.Texture()
+  for (const _ of stockKit(parent, surface, new T.MeshBasicMaterial(), everestPrint, 3.3, 'Эверест', kit => fitOut(kit, surface()))) {}
+  const stock = stall(parent).goods
+  const prices = []
+  globalThis.Path2D ??= class {}
+  const gradient = () => ({ addColorStop() {} })
+  const ctx = new Proxy({
+    fillText(label) { if (String(label).endsWith(' ₽')) prices.push(label) },
+    createLinearGradient: gradient, createRadialGradient: gradient,
+  }, { get: (g, key) => g[key] ?? (() => {}) })
+  draw.menu(tools(ctx), 300, 400)
+  assert.deepEqual(prices, iceMenu.map(([id]) => stock.find(g => g.id === id).price + ' ₽'))
+})
 
 test('the Everest pegboard and rod bin keep the same prices and pickable parts after a sale', () => {
   const room = new T.Group(), surface = () => new T.Texture()
