@@ -6,13 +6,13 @@ import { pocket } from '../src/pocket.js'
 import { invitation, walkParty } from '../src/walkParty.js'
 import { bounds } from '../src/walk.js'
 
-function launcher(count) {
+function launcher(count, friends) {
   const bag = pocket(undefined, () => null)
   const s = { mode: 'walk', x: 100, z: 0, yaw: 0, pitch: 0, crouch: 0, jump: 0, rocket: true }
   const player = { surface: () => 7, snowBlocked: () => false, climbing: false, onRoof: false,
     dropPoint: () => ({ x: s.x - Math.sin(s.yaw) * 1.1, z: s.z - Math.cos(s.yaw) * 1.1, y: 7 }) }
   const sent = []
-  const show = fireworks({ s, player, bag, inside: () => false, sound: () => {}, send: shot => sent.push(shot) })
+  const show = fireworks({ s, player, bag, friends, inside: () => false, sound: () => {}, send: shot => sent.push(shot) })
   if (count) bag.takeRockets(count)
   return { bag, s, player, show, sent }
 }
@@ -90,6 +90,26 @@ test('a free hand lights the nearest rocket without careful aim', () => {
   assert.equal(show.target(), s.planted[0])
   s.yaw = Math.PI
   assert.equal(show.target(), undefined)
+})
+
+test("leave space for friends' rockets, even when their row changes under your aim", () => {
+  const friends = [{ slot: 1 }, { slot: 2 }]
+  const { s, player, show, bag } = launcher(3, () => friends)
+  const spot = turn => ({ x: s.x - Math.sin(turn) * 1.2, z: s.z - Math.cos(turn) * 1.2, y: 7 })
+  player.dropPoint = spot
+  friends[1].planted = [{ ...spot(0), rare: 3 }]
+  assert.equal(show.target(), undefined, "can't light someone else's rocket")
+  assert.equal(show.launch(), 'planted')
+  assert.deepEqual(s.planted, [spot(.35)], 'try the open side')
+  show.take(s.planted[0])
+
+  friends[0].planted = [.35, -.35, .7, -.7].map(spot)
+  assert.equal(show.launch(), 'blocked')
+  assert.equal(bag.rockets, 2)
+  assert.deepEqual(s.planted, [])
+  friends[1].planted = [{ ...spot(0), y: 11 }]
+  assert.equal(show.launch(), 'planted')
+  assert.deepEqual(s.planted, [spot(0)], 'a rocket upstairs leaves the ground free')
 })
 
 test('planted rockets fit one message and bad lists are ignored', () => {

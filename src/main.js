@@ -5982,7 +5982,10 @@ async function start(resumeView, intent, lobby) {
     needed: () => petards.live.length > 0 || snow.balls.length > 0 || tosses.needed || friends.others.some(p => p.cracker || p.food === popperId) || s.food === popperId || s.food === deckId ||
       s.finds === 'burs' || (s.snowball && indoors(s.x, s.z)),
   })
-  fireworkShow = fireworks({ s, player, bag, ringEars, inside: indoors,
+  // These features start before Together connects. Read the current group
+  // on each use, including after a visitor becomes the host.
+  const company = () => friends?.others ?? []
+  fireworkShow = fireworks({ s, player, bag, ringEars, inside: indoors, friends: company,
     sound(kind, at, rare, seed) {
       reactions.firework(kind, at)
       ambience.firework(kind, at, rare, seed)
@@ -6030,9 +6033,6 @@ async function start(resumeView, intent, lobby) {
     onSnag: () => aid?.applyEffect('entangled'),
     onFreed: () => aid?.clearEffect('entangled'),
     drawn: groundSeen })
-  // These features start before Together connects. Read the current group
-  // on each use, including after a visitor becomes the host.
-  const company = () => friends?.others ?? []
   const guest = () => !!friends && !friends.schedulesBlasts
   const homeMessages = kind => ({
     send: text => friends?.tellHome(kind + ' ' + text),

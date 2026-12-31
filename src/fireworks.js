@@ -128,7 +128,7 @@ function burstTime(shot) {
   return ascent
 }
 
-export function fireworks({ s, player, bag, inside, sound, send, ringEars }) {
+export function fireworks({ s, player, bag, inside, sound, send, ringEars, friends = () => [] }) {
   const shells = [], recent = []
   if (s) s.planted ??= []
   let cooldown = 0
@@ -182,8 +182,11 @@ export function fireworks({ s, player, bag, inside, sound, send, ringEars }) {
     return nearest
   }
   // Leaves room around those still standing and those about to take off.
-  const crowded = p => [...s.planted, ...shells.filter(h => h.age < 0)].some(q =>
-    Math.abs(q.y - p.y) < 1 && Math.hypot(q.x - p.x, q.z - p.z) < .35)
+  function crowded(p) {
+    const near = q => Math.abs(q.y - p.y) < 1 && Math.hypot(q.x - p.x, q.z - p.z) < .35
+    return s.planted.some(near) || shells.some(h => h.age < 0 && near(h)) ||
+      friends().some(f => f.planted?.some(near))
+  }
   function take(p) {
     s.planted = s.planted.filter(q => q !== p)
   }
