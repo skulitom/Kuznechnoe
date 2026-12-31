@@ -1,12 +1,44 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
-import { chilledPack } from '../src/chilledPack.js'
+import { chilledPack, noodleTray } from '../src/chilledPack.js'
 import { classicStock } from '../src/classicShelves.js'
 import { packs } from '../src/classicRange.js'
 import { deliRoll } from '../src/packetModel.js'
 import { food, softPacket } from '../src/foodPlan.js'
-import { aimedWare, restock, takeWare } from '../src/wares.js'
+import { aimedWare, restock, stall, takeWare } from '../src/wares.js'
+
+test('a noodle tray has a rigid rim, a peel-back lid and a single removable shelf slot', () => {
+  const ray = new T.Raycaster(new T.Vector3(0, .8, 2), new T.Vector3(0, 0, -1))
+  for (const open of [false, true]) {
+    const shape = noodleTray(4, open)
+    const mesh = new T.Mesh(shape, new T.MeshBasicMaterial({ side: T.DoubleSide }))
+    const hits = ray.intersectObject(mesh)
+    assert.ok(hits.length && Math.abs(hits[0].point.z - (open ? -.5 : .49)) < 1e-5)
+    const { position, uv } = shape.attributes
+    for (let i = 0; i < position.count; i++) {
+      assert.ok(uv.getX(i) >= 0 && uv.getX(i) <= 1 && uv.getY(i) >= 0 && uv.getY(i) <= 1)
+      if (position.getZ(i) < 0) assert.ok(Math.abs(position.getX(i)) < .42)
+    }
+  }
+  const group = new T.Group(), stock = classicStock(group, () => new T.Texture(), {}, 'Лапша')
+  for (const [i, id] of ['doshirak', 'kurochka'].entries()) {
+    assert.equal(stock.slots.get(id).pack, packs.tray)
+    assert.equal(softPacket(id), false)
+    stock.place(id, 0, 1, 1 + i * .06, 0, { back: !!i })
+  }
+  stock.finish()
+  const [front, rear] = stall(group).goods
+  const hit = (ware, x = 0) => ware.pick(new T.Vector3(x, 1.07, 0), new T.Vector3(0, 0, -1))
+  const first = hit(front), second = hit(rear)
+  assert.ok(first < second && second < Infinity)
+  assert.equal(hit(front, .0569), Infinity)
+  front.take(true)
+  assert.equal(hit(front), Infinity)
+  assert.equal(hit(rear), second)
+  front.take(false)
+  assert.equal(hit(front), first)
+})
 
 test('the seal stays thin, flat on the shelf and within the printed area at all three detail levels', () => {
   for (const detail of [1, 2, 4]) {

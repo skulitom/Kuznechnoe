@@ -1,3 +1,5 @@
+import { noodleLid } from './noodlePrint.js'
+
 // Tins, jars, cereals, pasta, tea, coffee, sweets and bottles. Faces are
 // 200 units wide. Each department shares one drawing kit.
 const cream = '#fff8e2', ink = '#1d2230'
@@ -319,18 +321,6 @@ const pasta = (k) => {
     say(title, 100, 260, 24, 'white')
     sealed()
   }
-  function cup(bg, dark, second) {
-    rect(0, 0, 200, H, bg)
-    path('M0 0 H200 V42 L0 62 Z', dark)
-    say('Доширак', 98, 42, 42, 'white', { font: 'slant', width: 182, edge: '#7a0d10', weight: 5 })
-    path('M88 76 H190 Q186 122 139 122 T88 76 Z', '#fdfcf6')
-    oval(139, 76, 51, 14, '#f4c75c')
-    for (let i = 0; i < 7; i++) path(`M${94 + i * 12} 77 q8 -13 16 0 t14 -1`, null, i % 2 ? '#fff0a8' : '#dc9a2c', 3)
-    path('M150 74 L190 48 M156 77 L196 54', null, '#7a4a21', 3)
-    for (const [x, y] of [[112, 72], [138, 80], [164, 73]]) oval(x, y, 7, 3.6, '#4f9a2c')
-    say('КВИСТИ ЛАПША', 45, 82, 11, 'white', { width: 78 })
-    say(second, 45, 104, 16, '#fff0a8', { font: 'script', width: 82 })
-  }
   return {
     makfa() {
       noodles('horn')
@@ -353,10 +343,10 @@ const pasta = (k) => {
       sealed()
     },
     doshirak() {
-      cup('#c4161c', '#7a0d10', 'говядина')
+      noodleLid(k, false)
     },
     kurochka() {
-      cup('#e8a317', '#c4161c', 'курица')
+      noodleLid(k, true)
     },
     rollton() {
       rect(0, 0, 200, H, lin(0, 0, 0, H, '#ffd732', '#f29b1d'))

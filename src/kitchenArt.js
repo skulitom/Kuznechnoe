@@ -76,7 +76,18 @@ export function addKitchenArt(add) {
     ['#398695', '#39613e', red, '#531e2e', '#81c2de', gold, '#7cc89f'])
   packs('gerkules grechka ris manka makfa perya shebek muka', seed,
     [red, '#9b6033', mint, '#e6b26f', green, '#527bb5', '#b2312e', '#83adc6'])
-  packs('doshirak kurochka rollton bigbon', line('#bb6733', 'M17 22q4 -5 7 0t7 0M17 27q4 -5 7 0t7 0'), [red, gold, '#43914c', '#613f34'])
+  const curls = line('#bb6733', 'M17 22q4 -5 7 0t7 0M17 27q4 -5 7 0t7 0')
+  packs('rollton bigbon', curls, ['#f7bd26', '#c9311c'])
+  for (const [id, colour] of [['doshirak', red], ['kurochka', gold]]) {
+    add(id, turn(-8,
+      path(cream, 'M8 12H40Q45 12 45 17V34Q45 39 39 39H9Q3 39 3 34V17Q3 12 8 12Z') +
+      path(white, 'M8 9H40Q45 9 45 14V31Q45 36 39 36H9Q3 36 3 31V14Q3 9 8 9Z') +
+      paint(colour, 'M6 14Q6 12 9 12H39Q42 12 42 14V30Q42 33 39 33H9Q6 33 6 30Z') +
+      paint('#a32120', 'M6 14Q6 12 9 12H39Q42 12 42 14V17L6 21Z') +
+      line(white, 'M10 17L30 15', 2.6) +
+      path(white, 'M15 24H39Q37 31 27 31Q17 31 15 24Z', brown) +
+      line('#ffe992', 'M18 23q3 -5 6 0t6 0t6 0', 2.4)))
+  }
   packs('russkie sibirskie vareniki', path('#e7bd75', 'M16 27Q21 11 32 22Q29 30 16 27Z', brown), [red, '#548bbc', green])
   packet('kisel', '#a33459', oval(red, 21, 21, 5, 5, brown) + oval(red, 27, 27, 5, 5, brown))
   add('potato', turn(26, oval('#ce9248', 24, 24, 15, 20, ink) + line('#87552e', 'M22 9h1M32 18h1M19 26h1M27 37h1', 3) +

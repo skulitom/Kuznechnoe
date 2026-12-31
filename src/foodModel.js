@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { noodleTray } from './chilledPack.js'
 import { body, labelled, outlines, packForms } from './classicShelves.js'
 import { classics, packs } from './classicRange.js'
 import { preserveLabel, preserves, preserveSize } from './forestLabels.js'
@@ -445,7 +446,8 @@ export function foodModel(id) {
     torn.add(skinOnly)
     if (pack.shape === 'disc') mesh(skinOnly, sweetTin(), gloss())
     else {
-      const { skin } = cut(pack.label, { axis: 'y', way: 1, share: boxed ? .02 : .1, teeth: boxed ? 0 : .004, open: true })
+      const skin = pack.shape === 'tray' ? fit(noodleTray(4, true), size)
+        : cut(pack.label, { axis: 'y', way: 1, share: boxed ? .02 : .1, teeth: boxed ? 0 : .004, open: true }).skin
       mesh(skinOnly, skin, outside(pack.skin))
       mesh(skinOnly, skin, foil())
     }

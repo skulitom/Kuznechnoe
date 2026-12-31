@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { chilledPack } from './chilledPack.js'
+import { chilledPack, noodleTray } from './chilledPack.js'
 import { isFood } from './foodPlan.js'
 import { deliRoll, milkCarton } from './packetModel.js'
 import { bottleGlass, packages, packet, turned, wrappedBox } from './packShapes.js'
@@ -100,6 +100,7 @@ const outline = (profile, keep) => profile.filter((_, i) => keep.includes(i))
 export const packForms = (sides = 12, fine = 1) => ({
   block: wrappedBox({ panel: false }), 'block, back': wrappedBox({ panel: false, back: true }),
   gable: gable(), pyramid: pyramid(), disc: disc(), chub: deliRoll(), pillow: packet(11 * fine, 7 * fine),
+  tray: noodleTray(2 * fine),
   vacuum: chilledPack(2 * fine), 'vacuum, back': chilledPack(1),
   // One straight paper sleeve serves every tin, jar, bottle and roll.
   sleeve: turned([[1, 0.5, 0.005], [0, 0.5, 0.995]], sides),
@@ -114,14 +115,14 @@ export const packForms = (sides = 12, fine = 1) => ({
   'milk, back': turned(outline(milk, [0, 3, 5, 6]), 7), 'bottle, back': turned(outline(bottleGlass, [1, 3, 5, 7]), 7),
 })
 const bare = new Set(['rim', ...['jar', 'pet', 'milk', 'bottle'].flatMap(name => [name, name + ', back'])])
-const gloss = { sleeve: 0.24, rim: 0.5, top: 0.3, cap: 0.16, disc: 0.4, pillow: 0.33, vacuum: 0.37, chub: 0.36, tub: 0.24, cup: 0.12, jar: 0.5, pet: 0.52, milk: 0.42, bottle: 0.68, gable: 0.09, pyramid: 0.12 }
+const gloss = { sleeve: 0.24, rim: 0.5, top: 0.3, cap: 0.16, disc: 0.4, pillow: 0.33, tray: 0.23, vacuum: 0.37, chub: 0.36, tub: 0.24, cup: 0.12, jar: 0.5, pet: 0.52, milk: 0.42, bottle: 0.68, gable: 0.09, pyramid: 0.12 }
 // Where the paper label sits, as a fraction of the height of the package.
 export const labelled = { tin: 0.05, jar: 0.17, glass: 0.153, pet: 0.385, milk: 0.19, drum: 0.06, roll: 0 }
 export const body = { tin: 'rim', jar: 'jar', glass: 'bottle', pet: 'pet', milk: 'milk', drum: 'rim' }
-// A short chiller has only a few rows of milk and deli packs. Keep the full
+// Smaller shops have short rows of jars, milk and deli packs. Keep the full
 // profile in one batch at those counters. A long aisle warrants two batches.
-const shortRows = new Set(['pillow', 'sleeve', 'jar', 'pet', 'bottle'])
-const longRows = new Set([...shortRows, 'milk', 'vacuum', 'block'])
+const shortRows = new Set(['pillow', 'sleeve', 'pet', 'bottle'])
+const longRows = new Set([...shortRows, 'jar', 'milk', 'vacuum', 'block'])
 
 // Keep only the parts that belong to this copy when the shelves are finished.
 const takePack = (hide, parts) => gone => hide(parts, gone)

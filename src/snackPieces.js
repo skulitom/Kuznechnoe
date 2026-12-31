@@ -232,11 +232,14 @@ function pistachio() {
 // Dry instant noodles snapped off in a piece. One continuous strand in
 // each row, with the cut ends and the folds at slightly different depths.
 function noodles() {
-  return merge([-1, 0, 1].map(i => {
-    const points = round(24, t => new T.Vector3(.046 * (t - .5) + .0009 * i,
-      .0047 * i + .0055 * sin(4 * PI * t + .19 * i) + .0007 * sin(11 * PI * t + i), .0012 * cos(6 * PI * t + i)))
-    return part(new T.TubeGeometry(new T.CatmullRomCurve3(points), 24, .00136, 5),
-      (x, y, z) => z < -.001 ? 0xd6a34a : y < -.008 ? 0xe6b856 : 0xf2d17f)
+  // A broken quarter of a pressed cake. Keep the ripples mostly parallel,
+  // with darker strands tucked behind the ridges.
+  return merge([-2, -1, 0, 1, 2, 3].map(i => {
+    const points = round(24, t => new T.Vector3(.044 * (t - .5) + .00085 * sin(11 * PI * t + i),
+      .00265 * (i - .5) + .0031 * sin(8 * PI * t + .15 * i) + .00065 * cos(13 * PI * t + i),
+      .0011 * cos(7 * PI * t + i) + .0014 * cos(PI * i)))
+    return part(new T.TubeGeometry(new T.CatmullRomCurve3(points), 24, .00133, 4),
+      (x, y, z) => z < -.001 ? 0xca9034 : z < .0007 ? 0xeab64a : 0xffdf85)
   }))
 }
 

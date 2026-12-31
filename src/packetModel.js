@@ -74,6 +74,12 @@ export function arrange(bit, i, count, [w, h, d], shape, id) {
     bit.rotation.set(.12 * cos(i), .16 * sin(i), a + PI / 2)
     return
   }
+  if (shape === 'tray') {
+    const row = i % 2 ? 1 : -1
+    bit.rotation.set(.07 * row, .08 * Math.sin(i), .09 * row)
+    bit.position.set(w * .198 * row, h * (i < 2 ? .626 : .788), d * (.26 + .045 * row))
+    return
+  }
   const boxed = shape === 'block', long = ['krab', 'sosiski', 'kosichka', 'solomka', 'polosatik', 'kalmar'].includes(id)
   const x = (i + .5) / count - .5, row = i % 2 ? 1 : -1
   // Keep the long pieces in the pack and leave the top end in reach.

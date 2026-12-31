@@ -1243,8 +1243,8 @@ test('steam leaves with the tea cup and respects reduced motion', () => {
   assert.equal(passing(false, .68, true), 0)
 })
 
-test('open tins and packets show the remaining sweets down to the last one', () => {
-  for (const id of ['limon', 'monpanse', 'chips-crab', 'sweets-oreo', 'sosiski']) {
+test('open tins, packets and noodle trays show each remaining portion', () => {
+  for (const id of ['limon', 'monpanse', 'chips-crab', 'sweets-oreo', 'sosiski', 'doshirak', 'kurochka']) {
     const { group, show, piece } = foodModel(id), morsel = piece().geometry
     const contents = (left, open) => {
       show(left, open)

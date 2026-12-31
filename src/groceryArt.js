@@ -2,7 +2,7 @@
 // and one large ingredient, with different silhouettes for tins, bottles,
 // cartons, packets and food that is already out of its wrapper.
 import { presents } from './presents.js'
-import { range } from './marketRange.js'
+import { range, snacks } from './marketRange.js'
 
 const ink = '#25353b', ivory = '#fff4d4', white = '#fffef1', shade = '#13293240'
 const red = '#de422e', green = '#46944d', gold = '#ffbd40', brown = '#80431f', blue = '#478bc9'
@@ -49,7 +49,7 @@ const badges = {
 // The torn label on an empty uses the same colours as the full container.
 const foils = new Map(Object.entries({
   alenka: red, vafli: '#db9650', kisel: '#a33459', barbaris: '#c32546',
-  doshirak: '#da5335', kurochka: '#ffbe44', rollton: '#43914c', bigbon: '#613f34',
+  doshirak: '#da5335', kurochka: '#ffbe44', rollton: '#f7bd26', bigbon: '#c9311c',
   buratino: '#ec5027', tarhun: '#419445', baikal: '#66341d',
   semerenko: '#86b545', aport: '#ec4a2e', mandarin: '#ff9635', lemon: '#fdd64b',
 }).map(([id, main]) => [id, { main, rim: ivory }]))
@@ -116,12 +116,16 @@ export function addGroceries(add) {
     const accent = rims[brand] || (fruit === 'cherry' ? '#ff9ea0' : '#b6e680')
     add(id, carton(c, label(id, c, fruit, accent)))
   }
+  for (const [id, , color, stripe, flavour] of snacks) {
+    if (!color) continue
+    const mark = { garlic: 'crouton', cheese: 'cheese', onion: 'leaf' }[flavour] ?? 'chip'
+    add(id, packet(color, label(id, color, mark, stripe)))
+  }
   wrap(packet, {
     sushki: ['#f5ad37', 'ring'], ptichka: ['#589cbd', 'sweet'], zefir: ['#ed87a1', 'sweet'],
     limon: ['#ffdf44', 'orange'], kosichka: ['#d4843c', 'cheese'], krab: ['#ea4a37', 'fish'],
     kirieshki: ['#d83f22', 'crouton'], kartofel: ['#eeac24', 'chip'], palochki: ['#ec7c2a', 'grain'],
-    semechki: ['#42515a', 'seed', gold], korochki: ['#8b3920', 'crouton'], 'snack-0': ['#e6c931', 'chip'],
-    'snack-2': ['#398048', 'crouton'], 'snack-3': ['#f9902b', 'cheese'], 'snack-4': ['#8bb439', 'leaf'],
+    semechki: ['#42515a', 'seed', gold], korochki: ['#8b3920', 'crouton'],
     rafinad: ['#7cc7de', 'star'], sosiski: ['#e99e83', 'meat'], askorbinka: ['#f2e242', 'orange'],
     polosatik: ['#397bba', 'fish'], kalmar: ['#ab2466', 'fish'], fistashki: ['#608d39', 'grain'], arahis: ['#9e562b', 'grain'],
     lastochka: ['#6b8eb1', 'sweet'], burevestnik: ['#365989', 'cocoa'], shkolnye: ['#da512a', 'star'],
