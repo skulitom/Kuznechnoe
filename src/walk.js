@@ -384,7 +384,8 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
   // step that the feet have come to, at that very place.
   let roofY = -Infinity, grip = null
   const laid = { x: 0, z: 0, y: -Infinity }
-  let awaitingPaving = false
+  const pavingTolerance = .02
+  let awaitingPaving = null
   function iceAt(x, z) {
     if (s.season !== 3) return -Infinity
     return waterAt(x, z)?.level ?? (hasStation && onRink(x, z) ? iceLevel : frozen(x, z))
@@ -969,7 +970,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     // A seat or a return to the walk can reuse the same coordinates
     // after the support under the last pair of footprints has moved.
     Object.assign(laid, { x: undefined, z: undefined, y: -Infinity })
-    awaitingPaving = false
+    awaitingPaving = null
     stretch = stepHeight
     lastDrop = 0
     grip = null
@@ -2031,9 +2032,22 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       if (!put) return changed
       // Measuring a new street can take several updates. Retry the
       // footing without reporting another step while nothing has moved.
-      if (!changed && shifted === changes && tops.under(s.x, s.z, surface(s.x, s.z), stepHeight) === undefined) return false
+      if (!changed && shifted === changes && awaitingPaving.x === s.x && awaitingPaving.z === s.z) {
+        const feet = surface(s.x, s.z)
+        if (feet === awaitingPaving.y) {
+          const paved = tops.under(s.x, s.z, feet, stepHeight)
+          if (paved === undefined) return false
+          // As in go(), a flush surface leaves the boots where they are.
+          // Remember the check without sending a step or drawing it again.
+          if (paved <= feet + pavingTolerance) {
+            Object.assign(laid, { x: s.x, z: s.z, y: -Infinity })
+            awaitingPaving = null
+            return false
+          }
+        }
+      }
     }
-    awaitingPaving = false
+    awaitingPaving = null
     let ground = surface(s.x, s.z)
     const startX = s.x, startZ = s.z
     const shoes = s.shoes, cleats = s.cleatsGrade
@@ -2253,7 +2267,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
         // Feet stand on what is drawn there, and not in it. For a moment after a jump on the map
         // nobody knows what that is.
         paved = outside && tops ? tops.under(x, z, feet, allowed) : -Infinity
-        if (paved > top + .02) top = paved
+        if (paved > top + pavingTolerance) top = paved
         else if (paved !== undefined) paved = -Infinity
         // On top of whatever lies there, if there is room for the head.
         const pile = movable?.footing(x, z, feet + allowed) ?? -Infinity
@@ -2381,7 +2395,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
         }
       } else if (put) {
         if (!go(s.x, s.z)) Object.assign(laid, { x: s.x, z: s.z, y: -Infinity })
-        else awaitingPaving = placing && paved === undefined
+        else if (placing && paved === undefined) awaitingPaving = { x: s.x, z: s.z, y: next }
       }
 
       if (hands) {

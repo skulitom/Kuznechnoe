@@ -162,6 +162,41 @@ test('an unmeasured street settles once without sending or drawing idle steps', 
   assert.ok(s.crouch > 0)
 })
 
+test('finishing the street measurement at the current height does not send a second step', () => {
+  for (const support of [-Infinity, ground, ground + .01, ground + .02]) {
+    const { p, s, feet, tops } = yard([], [])
+    let ready = false, calls = 0
+    tops.under = () => {
+      calls++
+      return ready ? support : undefined
+    }
+    const step = () => p.step(1 / 60, 0, 0, false)
+    p.reset()
+    Object.assign(s, { x: 20, z: 1 })
+    assert.ok(step())
+    assert.equal(step(), false)
+    ready = true
+    assert.equal(step(), false)
+    const done = calls
+    assert.equal(step(), false)
+    assert.equal(calls, done)
+    assert.equal(feet(), 0)
+    s.z = 2
+    assert.ok(step(), 'moving to a new location still needs a picture')
+  }
+})
+
+test('a new position while waiting for the paving still needs a step at the same height', () => {
+  const { p, s, tops } = yard([], [])
+  tops.under = () => undefined
+  p.reset()
+  Object.assign(s, { x: 20, z: 1 })
+  assert.ok(p.step(1 / 60, 0, 0, false))
+  assert.equal(p.step(1 / 60, 0, 0, false), false)
+  s.x++
+  assert.ok(p.step(1 / 60, 0, 0, false))
+})
+
 test('jumping and moved supports still take effect while the street is measured', () => {
   let at = -Infinity
   const movable = { changes: 0, stops() {}, car() {}, beside() {}, footing: () => at }
