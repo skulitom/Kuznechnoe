@@ -199,6 +199,26 @@ test('signing before a full page has arrived never opens the pen twice', () => {
   assert.deepEqual(me.summits.entries('west').map(writeEntry), [...old.slice(1), own])
 })
 
+test('the page can stay open when a walk ends, even if either town has no recent lines', () => {
+  for (const home of [false, true]) for (const away of [false, true]) {
+    let visiting = false, page = []
+    const me = reader('west', {}, {
+      guest: () => visiting, name: () => 'Вера',
+      synced(id) { page = me.summits.entries(id).map(entry => entry.name) },
+    })
+    if (home) assert.ok(me.summits.sign('west'))
+    visiting = true
+    me.summits.step()
+    if (away) me.summits.receive('old ' + writeEntry(makeEntry({ top: 'west', state: me.s, name: 'Аня' })))
+    assert.deepEqual(page, away ? ['Аня'] : [])
+    visiting = false
+    me.summits.step()
+    assert.deepEqual(page, home ? ['Вера'] : [])
+    assert.equal(me.summits.ready('west'), !home)
+    assert.deepEqual(me.told, [])
+  }
+})
+
 test('three signed tops and all of them are achievements, and a friend beside you is one', () => {
   const me = reader('south')
   for (const [i, { id }] of tops.entries()) {

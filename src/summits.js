@@ -89,8 +89,17 @@ export function summitPlay({ s, player, bag, friends = () => [], slot = () => 0,
     own.clear()
     for (const entry of [...before.filter(entry => !there.has(writeEntry(entry))), ...written]) own.add(entry)
   }
+  let current = own
   function step() {
-    if (book() === own && shared.list.length) {
+    const next = book()
+    // A friend can end the walk while the tin is open. A page with no
+    // signatures in the new town still needs to lose the old town's lines.
+    if (next !== current) {
+      current = next
+      const changed = new Set([...own.list, ...shared.list].map(entry => entry.top))
+      for (const top of changed) synced(top, false)
+    }
+    if (current === own && shared.list.length) {
       shared.clear()
       pending.clear()
     }
