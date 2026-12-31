@@ -1508,6 +1508,8 @@ with sync_playwright() as pw:
         assert p.locator('[data-page=inventory] .slots').is_visible()
         check_backdrop()
         if p.locator('#app.software').count():
+            shadow = p.locator('dialog.phone').evaluate('e => getComputedStyle(e).boxShadow')
+            assert 'inset' in shadow and '72px' not in shadow, shadow
             assert p.locator('.mirrorWear .worn > svg:first-of-type, .inventoryBag svg.bagArt').evaluate_all(
                 "icons => icons.length > 0 && icons.every(icon => getComputedStyle(icon).filter === 'none')")
         key('Shift+Tab')

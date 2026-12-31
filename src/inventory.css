@@ -79,6 +79,9 @@ dialog.glass.phone:has([data-page=inventory])::backdrop { background: #061619a8 
     background: #0d252b;
     box-shadow: 0 22px 72px #031e2866, inset 0 1px 0 #dbfaff0a;
   }
+  .software dialog.glass.phone:has([data-page=inventory]) {
+    box-shadow: 0 0 0 1px #031e2866, inset 0 1px 0 #dbfaff0a;
+  }
   .screen[data-page=inventory] {
     border-radius: inherit;
     --highlight: #82e8d4;
