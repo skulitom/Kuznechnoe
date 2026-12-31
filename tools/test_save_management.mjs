@@ -97,6 +97,61 @@ test('closing a paused story preserves the other tab’s Resume position and man
   assert.deepEqual(lastPlace(b), moved)
 })
 
+test('the standalone watch keeps a blocked morning on reload only while the same save is on disk', () => {
+  play('tuesday', solo)
+  const key = prefix(solo) + 'watch.v1'
+  for (const other of [undefined, '7 900', null]) {
+    const b = { ...browser(), location: { protocol: 'file:' } }
+    const { localStorage: disk, sessionStorage: tab } = b
+    const write = disk.setItem
+    write(key, '9 0')
+    const watch = storyClock(b)
+    disk.setItem = () => { throw Error('full') }
+    watch.dawn()
+    assert.equal(watch.saved, false)
+    assert.equal(disk.getItem(key), '9 0')
+    disk.setItem = write
+    if (other === null) disk.removeItem(key)
+    else if (other) write(key, other)
+    const resumed = storyClock(b)
+    assert.equal(resumed.row(), other === undefined ? '10 0' : other ?? '1 0')
+    assert.equal(resumed.saved, other !== undefined)
+    assert.equal(menuSaves(b).find(row => row.id === solo).day, resumed.day)
+    if (other === undefined) {
+      resumed.save()
+      assert.ok(resumed.saved)
+      assert.equal(tab.getItem(key), null)
+      assert.equal(disk.getItem(key), '10 0')
+    }
+  }
+})
+
+test('a pending standalone watch cannot leak to the website or overwrite a later save', () => {
+  play('tuesday', solo)
+  const key = prefix(solo) + 'watch.v1'
+  const b = { ...browser(), location: { protocol: 'file:' } }
+  const { localStorage: disk, sessionStorage: tab } = b
+  const write = disk.setItem
+  const watch = storyClock(b)
+  disk.setItem = () => { throw Error('full') }
+  watch.step(100)
+  watch.step(100)
+  disk.setItem = write
+  const resumed = storyClock(b)
+  assert.equal(resumed.row(), watch.row())
+  const website = { ...b, location: { protocol: 'https:' } }
+  assert.equal(storyClock(website).row(), '2 750')
+  assert.equal(menuSaves(website).find(row => row.id === solo).time, '11:00')
+  write(key, '4 5')
+  resumed.save()
+  assert.equal(resumed.saved, false)
+  assert.equal(disk.getItem(key), '4 5')
+  for (const damaged of ['{', JSON.stringify({ from: '4 5', row: '9 2700' })]) {
+    tab.setItem(key, damaged)
+    assert.equal(storyClock(b).row(), '4 5')
+  }
+})
+
 test('an unchanged watch can recover from a failed read but cannot revive a deleted story', () => {
   play('tuesday', solo)
   const b = browser(), watch = storyClock(b), store = b.localStorage

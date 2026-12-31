@@ -47,7 +47,7 @@ import { allGarments, baseLayers, garments, jacketFor, originals, summerTee, wor
 import { noteValues } from './roublePlan.js'
 import { hatForSlot, hatIds, isHat } from './hats.js'
 import { crew, story, ownKey } from './gameMode.js'
-import { progressRecord } from './progressRecord.js'
+import { offlineTab, progressRecord } from './progressRecord.js'
 import { badges, collected, goals, sealed } from './badges.js'
 import { readEntry, tops } from './summitPlan.js'
 
@@ -237,16 +237,6 @@ const mostSignatures = 60
 export const longThrow = 5.6
 const point = at => Array.isArray(at) && at.length === 2 && at.every(v => Number.isFinite(v) && Math.abs(v) < 5000)
 const known = (values, ids) => new Set(ids.filter((id) => Array.isArray(values) && values.includes(id)))
-
-// Chrome can give the standalone file a fresh localStorage on reload.
-// Keep a tab copy there, without shadowing shared progress on the website.
-function offlineTab() {
-  try {
-    if (globalThis.location?.protocol === 'file:') return sessionStorage
-  } catch {
-    // Some browser profiles disable both storage APIs.
-  }
-}
 
 function readVisits(v) {
   if (v?.met !== true) return null

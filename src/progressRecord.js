@@ -1,3 +1,13 @@
+// Standalone copies may lose local storage on refresh. Keep their fallback
+// in this tab only, separate from the website's shared records.
+export function offlineTab(browser = globalThis) {
+  try {
+    if (browser.location?.protocol === 'file:') return browser.sessionStorage
+  } catch {
+    // Some browser profiles disable both storage APIs.
+  }
+}
+
 // A whole progress record cannot be merged like separate documents. Check
 // what this walk opened before replacing it with a snapshot of its own.
 export function progressRecord(key, storage) {

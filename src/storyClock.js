@@ -1,7 +1,7 @@
 import { canSet, dialId } from './dialPlan.js'
 import { ownKey, storyKey } from './gameMode.js'
 import { tr } from './language.js'
-import { progressRecord } from './progressRecord.js'
+import { offlineTab, progressRecord } from './progressRecord.js'
 
 // A save and a peer both describe the hands' position on the same 2700-tick
 // dial. A different watch changes the rate from now on, never the position.
@@ -27,11 +27,21 @@ function read(row) {
   if (elapsed < ticks) return { day, elapsed }
 }
 
+// A standalone refresh may bring back a morning the disk could not fit.
+// Don't use it if another window has advanced or deleted that save.
+function pendingWatch(tab, key, from) {
+  if (!tab) return
+  try {
+    const copy = JSON.parse(tab.getItem(key))
+    if (copy && copy.from === from && read(copy.row)) return copy.row
+  } catch { /* Ignore a damaged or unavailable tab copy. */ }
+}
+
 // Explore can show the main story's watch without switching saves.
 export function savedStoryWatch(browser = window, key = storyKey + 'watch.v1') {
   let row
-  try { row = browser.localStorage.getItem(key) } catch { return }
-  const watch = read(row)
+  try { row = browser.localStorage.getItem(key) ?? null } catch { return }
+  const watch = read(pendingWatch(offlineTab(browser), key, row) ?? row)
   if (watch) return { day: watch.day, time: timeOf(watch.elapsed), period: phase(watch.elapsed) }
 }
 
@@ -39,6 +49,7 @@ const validTier = value => value === 1 || value === 2 ? value : 0
 
 export function storyClock(browser = window, equipped = () => 0, others = () => []) {
   const key = ownKey('watch.v1'), progress = progressRecord(key, () => browser.localStorage)
+  const tab = offlineTab(browser)
   let day, elapsed, last, saved = true, carry = 0
   function tier() {
     let best = validTier(equipped())
@@ -68,11 +79,13 @@ export function storyClock(browser = window, equipped = () => 0, others = () => 
       text = progress.read()
       saved = true
     } catch { saved = false }
-    if (!receive(text)) {
+    last = text
+    const pending = saved && pendingWatch(tab, key, last)
+    if (pending) saved = false
+    if (!receive(pending || text)) {
       day = 1
       elapsed = carry = 0
     }
-    last = text
   }
   // Even a stopped watch can be out of date. A different tab may have
   // advanced or deleted the story while this one was in the background.
@@ -84,10 +97,16 @@ export function storyClock(browser = window, equipped = () => 0, others = () => 
     const text = row()
     if (text === last) {
       saved = matchesSave()
-      return
+    } else {
+      saved = progress.write(text)
+      if (saved) last = text
     }
-    saved = progress.write(text)
-    if (saved) last = text
+    if (!tab) return
+    try {
+      if (saved) tab.removeItem(key)
+      else if (!progress.changed && last !== undefined && last !== text)
+        tab.setItem(key, JSON.stringify({ from: last, row: text }))
+    } catch { /* The hands still move in memory. */ }
   }
   restore()
   return {
