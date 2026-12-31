@@ -121,7 +121,7 @@ test('carton spouts follow the front, and buying a dip leaves no lid, filling or
   shelves.finish()
   parts.finish()
   const mesh = name => room.getObjectByName('Пятёрочка · ' + name)
-  const carton = mesh('carton'), cap = mesh('cap'), m = new T.Matrix4(), top = new T.Matrix4()
+  const carton = mesh('box'), cap = mesh('cap'), m = new T.Matrix4(), top = new T.Matrix4()
   let sideways = 0
   for (let i = 0; i < carton.count; i++) {
     carton.getMatrixAt(i, m)

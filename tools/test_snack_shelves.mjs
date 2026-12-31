@@ -89,6 +89,36 @@ test('the narrow biscuit shelf stands the same cartons on end and removes only o
   assert.deepEqual(matrices, before)
 })
 
+test('biscuits and juice share a draw but keep their own prints, sizes and places when sold', () => {
+  const parent = new T.Group(), parts = batch(parent), { slots } = groceryPrint(() => null)
+  const stock = groceryShelves(parent, () => new T.Texture(), parts)
+  stock.fill('sweet', 0, 2, 0, -1, 3.667, .48)
+  stock.fill('juice', 4, 2, 0, -1, 3.667, .48)
+  stock.finish()
+  parts.finish()
+  const boxes = parent.getObjectByName('Пятёрочка · box'), rect = boxes.geometry.attributes.printRect
+  const items = stall(parent).goods.filter(g => g.id.startsWith('juice-') ||
+    g.id.startsWith('sweets-') && g.w === sizes.box[0] / 2)
+  assert.equal(items.length, boxes.count)
+  const m = new T.Matrix4()
+  for (const [i, { id }] of items.entries()) {
+    boxes.getMatrixAt(i, m)
+    const size = id.startsWith('juice-') ? sizes.carton : sizes.box
+    assert.ok(new T.Vector3().setFromMatrixScale(m).distanceTo(new T.Vector3(...size)) < 1e-6, id)
+    const key = id.split('-')[1]
+    assert.deepEqual(rect.array.slice(4 * i, 4 * i + 4), new Float32Array(slots.get(key).wrap), id)
+  }
+  const before = boxes.instanceMatrix.array.slice()
+  for (const kind of ['juice', 'sweets']) {
+    const i = items.findIndex(item => item.id.startsWith(kind + '-'))
+    assert.ok(i >= 0)
+    items[i].take(true)
+    for (const j of items.keys()) assert.equal(boxes.instanceMatrix.getComponent(j, 5) === 0, i === j)
+    items[i].take(false)
+    assert.deepEqual(boxes.instanceMatrix.array, before)
+  }
+})
+
 test('the shared bag batch keeps the right printed flavour for each peg and crisp packet', () => {
   const parent = new T.Group(), parts = batch(parent), { slots } = groceryPrint(() => null)
   const stock = groceryShelves(parent, () => new T.Texture(), parts)

@@ -19,7 +19,7 @@ export const sizes = {
 function shelfShapes() {
   const carton = () => wrappedBox({ flap: true })
   return {
-    carton: carton(), box: carton(), bag: packet(),
+    box: carton(), bag: packet(),
     upright: carton().translate(0, -.5, 0).rotateZ(Math.PI / 2).translate(0, .5, 0),
     jar: turned([[.75, .506, .4], [.13, .506, 1]]),
     preserve: turned(jar), cap: lid(12, true),
@@ -42,9 +42,9 @@ export function groceryShelves(parent, surface, parts) {
   let seed = 474
   const noise = () => (seed = seed * 16807 % 2147483647) / 2147483647
   function add(shape, key, x, y, d, angle, scale, gain, tint = 0xffffff) {
-    // The standing and hanging bags have the same seams. Size, gloss and print
-    // belong to each instance, so they can share one draw.
-    const batch = shape === 'hook' ? 'bag' : shape
+    // Bags share their seams and juice and biscuits share their folds.
+    // Size, gloss and print belong to each instance. A spout has its own batch.
+    const batch = shape === 'hook' ? 'bag' : shape === 'carton' ? 'box' : shape
     return packs.add(batch, { x, y, d, angle, scale, tint, gain, gloss: shine[shape] ?? 0.078, uv: slots.get(key).wrap })
   }
 
