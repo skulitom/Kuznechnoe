@@ -54,6 +54,7 @@ Each case starts in a fresh browser context. Unless specified below, the walk st
 | `resize-resume` | Set 3D resolution to 75% in Settings. Measure from restoring 100% through closing the panel immediately and taking the same two walks as `resume`. |
 | `pause-resume` | Enable recording from Settings on the pause menu. Measure from the click on Resume exploring, including mouse capture and the first redraw. Repeat the same walk as `resume`. |
 | `inventory` | At the same spot as `resume`, open and close a populated bag twice with I, then the phone with Z. Check the contents and the return to the walk each time. |
+| `inventory-keys` | Repeat the inventory visit with Playwright keyboard input, timing the wait from each keypress to presentation in Chrome. |
 | `bottles` | Outside Pyaterochka on an overcast summer night, look down at the pavement. Select a full glass bottle, draw the arm back to full strength and throw. Repeat with an empty bottle. Require two separate impacts and a clear hand after each throw. |
 | `actions` | On an overcast summer night, tear off a Tishka strip at the front door. Take out, unwrap, bite and put away each of two ice creams. Check the strip animation, the new entry in the phone, both eating animations and the portions left after each bite. |
 | `tuesday-actions` | Repeat the same actions in Tuesday Again, using the story’s clear summer morning. The two unopened packs and their shortcut keys exist only in the test context. |
@@ -81,7 +82,7 @@ The two food cases seed the same two unopened packs in each fresh context. They 
 To repeat the Settings walk and the poster test on a snowy winter night, run
 `python tools/profile_hitches.py dist --device desktop --case resume --case actions --conditions winter snow night --diagnostics --require-warm-shaders --gap-limit-ms 1000 --timeout 600`.
 
-`--conditions SEASON SKY TIME` replaces the usual overcast summer night in `resume`, `pause-resume`, `resize-resume`, `actions`, `bottles`, `stairs`, `inventory`, `road-turn`, `arrivals` and `monuments`. Choose one value from each row, in order.
+`--conditions SEASON SKY TIME` replaces the usual overcast summer night in `resume`, `pause-resume`, `resize-resume`, `actions`, `bottles`, `stairs`, `inventory`, `inventory-keys`, `road-turn`, `arrivals` and `monuments`. Choose one value from each row, in order.
 
 | Argument | Values |
 | --- | --- |
@@ -102,6 +103,13 @@ With `--freeze-reports`, the benchmark also checks `--gap-limit-ms` against the 
 The game and the benchmark recognize SwiftShader, llvmpipe, softpipe, lavapipe, Software Rasterizer and Microsoft Basic Render Driver as software rendering. On Windows the browser can select a software driver even with a dedicated graphics card installed. If the browser hides the driver name, the game keeps standard graphics and `--require-gpu` rejects the unverified run.
 
 For `--case inventory`, compare the callback gaps for the first visit and the repeat. An open panel can suspend 3D drawing, so these phases do not require a new scene submission.
+
+For example, to check how long the first inventory and phone screens take to appear, run
+`python tools/profile_hitches.py dist --case inventory-keys --device desktop --channel chrome --gap-limit-ms 1000 --output panels.json`.
+
+This case samples animation frames while Playwright presses I and Z. Chrome's Event Timing API reports `keyEventMs` from the start of each keydown through the next presentation, rounded by the browser. The result includes time queued before the handler (`keyQueueMs`) and time in the handler (`keyHandlerMs`). Don't add these figures together. This measures the browser, excluding time in the physical keyboard and display.
+
+A key can take longer to reach the screen than any single frame interval. The gap limit checks each reported duration, including a single slow press in several runs. Chrome can omit short events even with the threshold set to 16 ms. The benchmark verifies every trusted key and panel change and leaves missing durations out of the report. A default baseline comparison includes the duration for a phase when every run in both samples has it.
 
 With `--diagnostics`, every `night`, `shop`, `resume`, `pause-resume`, `resize-resume`, `actions`, `tuesday-actions`, `stairs`, `road-turn`, `swim`, `quarry`, `stadium`, `church` and `storm-shop` phase also measures from the first input to the first 3D scene submission (`submitMs`) and observed GPU completion (`redrawMs`). The WebGL fence includes queued work and polling delay. A skipped draw does not count. A submission must occur within its phase, but completion may follow the next input. The runner checks outstanding fences after all phases, leaving input durations and frame intervals unchanged. This measures the first new frame, which may precede the full gesture or dive. The map uses a 2D canvas, so `bridge` only checks frame intervals and game state.
 

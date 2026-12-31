@@ -248,6 +248,47 @@ test('a long walk leaves timers for the return and the final turn without pollin
 const run = Function('window', 'document', 'performance', 'requestAnimationFrame', 'setTimeout', 'KeyboardEvent',
   'render_game_to_text', 'PointerEvent', 'return (' + readFileSync(new URL('hitchProbe.js', import.meta.url), 'utf8') + ')')
 
+test('inventory timing pairs trusted keys with their own presentation, including a slow first press', async () => {
+  let clock = 0, listener, stopped = false
+  const entries = [], keys = []
+  const browser = {
+    walkReady: 0,
+    PerformanceObserver: class {
+      static supportedEntryTypes = ['event']
+      observe({type, durationThreshold}) {
+        assert.equal(type, 'event')
+        assert.equal(durationThreshold, 16)
+      }
+      takeRecords() { return entries }
+      disconnect() { stopped = true }
+    },
+    addEventListener(type, fn) {
+      assert.equal(type, 'keydown')
+      listener = fn
+    },
+    set inventoryCue(number) {
+      const key = 'iiiizz'[number - 1]
+      keys.push(key)
+      listener({key, isTrusted: true, timeStamp: clock})
+      entries.push({name: 'keyup', startTime: clock, duration: 64})
+      if (keys.length !== 2) entries.push({name: 'keydown', startTime: clock, processingStart: clock + 4,
+        processingEnd: clock + 14, duration: keys.length === 1 ? 1152 : 24})
+    },
+  }
+  const play = run(browser, {querySelector: () => null}, {now: () => clock},
+    callback => callback(clock += 20), null, null, () => '{}')
+  const {results} = await play({scenario: 'inventory-keys'})
+  assert.deepEqual(keys, ['i', 'i', 'i', 'i', 'z', 'z'])
+  assert.equal(results.first.keyAfterReadyMs, 20)
+  assert.equal(results.first.keyEventMs, 1152)
+  assert.equal(results.first.keyQueueMs, 4)
+  assert.equal(results.first.keyHandlerMs, 10)
+  assert.equal(results['first-close'].keyEventMs, undefined)
+  assert.equal(results.repeat.keyEventMs, 24)
+  assert.equal(results.phone.shortcut, 'z')
+  assert.equal(stopped, true)
+})
+
 test('returning from Settings times the first step even if the game draws the old street first', async () => {
   for (const still of [true, false]) {
     let clock = 0, speed = 0, polls = [], freed = 0

@@ -16,7 +16,8 @@ default_cases = ('turn', 'sprint', 'shop', 'night')
 looking = ('turn', 'spins', 'power', 'weave', 'market', 'stairs', 'road-turn')
 snacks = ('actions', 'tuesday-actions')
 returns = ('resume', 'pause-resume', 'resize-resume')
-condition_cases = ('actions', 'bottles', 'stairs', 'road-turn', 'inventory', 'arrivals', 'monuments') + returns
+bags = ('inventory', 'inventory-keys')
+condition_cases = ('actions', 'bottles', 'stairs', 'road-turn', 'arrivals', 'monuments') + returns + bags
 summer_night = ('summer', 'overcast', 'night')
 porch = '61.12222657,29.88245054,111.801,15.255,65'  # the missing-cat poster at the front door
 street = '61.120568,29.881136,238,4,56'  # southwest walk after Settings
@@ -29,7 +30,7 @@ starts = {
     'arrivals': street,
     'monuments': street,
     **dict.fromkeys(returns, street),
-    'inventory': street,
+    **dict.fromkeys(bags, street),
     'bottles': entrance.rsplit(',', 2)[0] + ',66,68',  # pavement outside the supermarket
     'swim': '61.13662290,29.84476526,180,9,67',  # Okunovka Beach
     'quarry': '61.12962299,29.83262015,295,8,72',  # upper rim
@@ -154,7 +155,7 @@ def visit(browser, base, scenario, device, cpu, timeout, diagnostics=False, requ
         query = f'season={season}&sky={sky}&time={hour}'
         if scenario == 'tuesday-actions':
             query = 'game=tuesday'
-        if scenario == 'inventory':
+        if scenario in bags:
             page.add_init_script("""if (self === top && location.protocol.startsWith('http')) {
               localStorage.setItem('kuznechnoe.pocket.v1', JSON.stringify({
                 rockets:2, sparklers:3, food:{stakan:4, lakomka:4, alenka:2, pogoda:1, kopeek:4, lasunka:4},
@@ -206,6 +207,15 @@ def visit(browser, base, scenario, device, cpu, timeout, diagnostics=False, requ
                       {'scenario': scenario, 'finger': finger, 'entrance': entrance,
                        'courtyard': starts['flat'], 'upstairs': upstairs,
                        'arrivals': circuits.get(scenario)})
+        if scenario == 'inventory-keys':
+            # Browser Event Timing omits dispatchEvent. Let the page start
+            # measuring each phase before sending its real key to Chromium.
+            for number, key in enumerate('iiiizz', 1):
+                cue = page.wait_for_function("n => window.measurement ? 'done' : window.inventoryCue === n",
+                                             arg=number, polling=10)
+                if cue.json_value() == 'done':
+                    break
+                page.keyboard.press(key)
         result = page.wait_for_function('window.measurement', polling=250).json_value()
         if errors or 'error' in result:
             raise ValueError(errors or result['error'])
@@ -577,7 +587,7 @@ def validate(scenario, data, conditions=None):
             for point in (turn, end):
                 require(abs(point['heading'] - start['heading']) < 1 and abs(point['pitch'] - pitch) < 1,
                         'Unexpected turn after Settings')
-    elif scenario == 'inventory':
+    elif scenario in bags:
         expected = {'first': 'inventory', 'repeat': 'inventory', 'phone': 'home'}
         require(set(rows) == set(expected) | {name + '-close' for name in expected}, 'Incomplete inventory visit')
         require(start['page'] is None, 'Expected to start with the bag closed')
@@ -585,6 +595,12 @@ def validate(scenario, data, conditions=None):
             opened, closed = rows[name]['end'], rows[name + '-close']['end']
             require(opened['page'] == page and closed['page'] is None, f'Missed {name} toggle')
             require(max(distance(start, point) for point in (opened, closed)) < .5, 'Moved while checking the bag')
+            if scenario == 'inventory-keys':
+                for row in (rows[name], rows[name + '-close']):
+                    require(row.get('shortcut') == ('i' if page == 'inventory' else 'z'), f'Missed {name} key')
+                    if 'keyEventMs' in row:
+                        duration = row['keyEventMs']
+                        require(math.isfinite(duration) and duration >= 0, f'Invalid {name} input timing')
             if page == 'inventory':
                 require(opened['packed'] >= 6, 'Expected a populated inventory')
     elif scenario == 'bottles':
@@ -642,7 +658,7 @@ def compare(report, baseline, fields, tolerance):
         defaults = ['p95', 'p99', 'max']
         if 'redrawMs' in sample['median']:
             defaults.append('redrawMs')
-        for field in ('firstStepMs', 'maxDrawMs', 'maxGpuMs'):
+        for field in ('firstStepMs', 'keyEventMs', 'maxDrawMs', 'maxGpuMs'):
             if field in sample['median'] and field in previous['median']:
                 defaults.append(field)
         for field in fields or defaults:
@@ -655,7 +671,7 @@ def compare(report, baseline, fields, tolerance):
     return checks
 
 
-gap_metrics = ('max', 'redrawMs', 'firstStepMs', 'maxDrawMs', 'maxGpuMs', 'maxRecordedMs')
+gap_metrics = ('max', 'redrawMs', 'firstStepMs', 'keyEventMs', 'maxDrawMs', 'maxGpuMs', 'maxRecordedMs')
 
 
 def gap_failures(report, limit):
@@ -721,6 +737,12 @@ def measure(browser, base, args, freeze_reports=None, conditions=None):
                         timings['redrawMs'] = row['redrawMs']
                         print(f"  First 3D frame submitted at {row['submitMs']:.1f} ms, "
                               f"completed by {row['redrawMs']:.1f} ms", file=sys.stderr)
+                    if 'shortcut' in row:
+                        if 'keyEventMs' in row:
+                            timings['keyEventMs'] = row['keyEventMs']
+                            print(f"  Key to presentation {row['keyEventMs']:.1f} ms", file=sys.stderr)
+                        else:
+                            print('  No Event Timing entry for this key', file=sys.stderr)
                     if 'firstStepMs' in row:
                         timings['firstStepMs'] = row['firstStepMs']
                         print(f"  First step submitted at {row['stepSubmitMs']:.1f} ms, "
@@ -783,7 +805,7 @@ def main():
     parser.add_argument('--output', type=Path, help='JSON report file, otherwise stdout')
     parser.add_argument('--baseline', type=Path, help='A previous JSON report')
     parser.add_argument('--tolerance', type=float, default=20, help='Allowed increase in percent')
-    parser.add_argument('--gap-limit-ms', type=float, help='Require frame intervals, redraws and measured GPU renders below this limit')
+    parser.add_argument('--gap-limit-ms', type=float, help='Require frame intervals, redraws, measured key events and GPU renders below this limit')
     parser.add_argument('--metric', action='append', choices=('median', 'p95', 'p99', 'max', 'over33', 'over50'),
                         help='Compare these fields, default p95, p99, max and measured redraws')
     args = parser.parse_args()

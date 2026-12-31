@@ -5,6 +5,7 @@ async ({scenario, entrance, finger, courtyard, upstairs, arrivals}) => {
   const gestures = scenario === 'stadium' || scenario === 'church'
   const snacks = scenario === 'actions' || scenario === 'tuesday-actions'
   const bottles = scenario === 'bottles'
+  const inventory = scenario === 'inventory' || scenario === 'inventory-keys'
   const roadTurn = scenario === 'road-turn'
   const paused = scenario === 'pause-resume'
   const resizing = scenario === 'resize-resume'
@@ -13,9 +14,9 @@ async ({scenario, entrance, finger, courtyard, upstairs, arrivals}) => {
     const game = JSON.parse(render_game_to_text())
     const {mode, heading, x, z, timeOfDay, shop, apartment, flashlight, weather, elevation} = game
     const view = {mode, heading, x, z, timeOfDay, shop}
-    if (snacks || bottles || returning || roadTurn || arrivals || ['stairs', 'inventory'].includes(scenario)) Object.assign(view, {weather, season: game.season})
+    if (snacks || bottles || returning || roadTurn || arrivals || inventory || scenario === 'stairs') Object.assign(view, {weather, season: game.season})
     if (arrivals) view.room = apartment.room
-    if (scenario === 'inventory') {
+    if (inventory) {
       const dialog = document.querySelector('dialog[open]')
       view.page = dialog ? dialog.querySelector('.screen')?.dataset.page ?? 'other' : null
       view.packed = dialog?.querySelectorAll('.inventoryBag .slot[data-item]').length ?? 0
@@ -275,16 +276,50 @@ async ({scenario, entrance, finger, courtyard, upstairs, arrivals}) => {
         for (let i = 0; i < 12; i++) await frame()
       }
     }
-  } else if (scenario === 'inventory') {
+  } else if (inventory) {
     // These panels are painted by the browser. The world can stop
     // drawing while they are open, so measure the callback gaps.
-    for (const name of ['first', 'repeat', 'phone']) {
-      const toggle = async (_, hold) => {
-        tap(name === 'phone' ? 'z' : 'i')
-        await hold(1800)
+    const entries = [], stamps = new Map()
+    if (scenario === 'inventory-keys' && !window.PerformanceObserver?.supportedEntryTypes?.includes('event'))
+      throw Error('This browser does not report key events through Event Timing')
+    const observer = scenario === 'inventory-keys'
+      ? new window.PerformanceObserver(list => entries.push(...list.getEntries())) : null
+    observer?.observe({type: 'event', durationThreshold: 16})
+    try {
+      for (const name of ['first', 'repeat', 'phone']) {
+        const shortcut = name === 'phone' ? 'z' : 'i'
+        for (const phase of [name, name + '-close']) {
+          await measure(phase, async (step, hold) => {
+            if (observer) {
+              let down
+              window.addEventListener('keydown', e => { down = e }, {capture: true, once: true})
+              window.inventoryCue = stamps.size + 1
+              // Keep sampling frames during the round trip to Playwright.
+              while (!down) await step()
+              if (!down.isTrusted || down.key !== shortcut) throw Error('Unexpected key for ' + phase)
+              stamps.set(phase, down.timeStamp)
+            } else tap(shortcut)
+            await hold(1800)
+          })
+          if (observer) Object.assign(results[phase], {
+            shortcut, keyAfterReadyMs: stamps.get(phase) - window.walkReady,
+          })
+        }
       }
-      await measure(name, toggle)
-      await measure(name + '-close', toggle)
+      if (observer) {
+        entries.push(...observer.takeRecords())
+        for (const [phase, at] of stamps) {
+          // A fast press may have no entry. Never borrow the next key's timing.
+          const e = entries.find(e => e.name === 'keydown' && Math.abs(e.startTime - at) < 1)
+          if (e) Object.assign(results[phase], {
+            keyEventMs: e.duration, keyQueueMs: e.processingStart - e.startTime,
+            keyHandlerMs: e.processingEnd - e.processingStart,
+          })
+        }
+      }
+    } finally {
+      observer?.disconnect()
+      if (observer) delete window.inventoryCue
     }
   } else if (bottles) {
     const canvas = document.querySelector('#world'), button = document.querySelector('#throw')

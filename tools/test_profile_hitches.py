@@ -163,6 +163,14 @@ class TestHitches(unittest.TestCase):
             rows[name + '-close'] = sample(start.copy())
         data = {'start': start, 'results': rows}
         profile.validate('inventory', data)
+        with self.assertRaises(ValueError):
+            profile.validate('inventory-keys', data)
+        for name, row in rows.items():
+            row['shortcut'] = 'z' if name.startswith('phone') else 'i'
+        profile.validate('inventory-keys', data)  # Fast keys can have no Event Timing entry.
+        for invalid in [dict(shortcut='z'), dict(keyEventMs=-1), dict(keyEventMs=float('inf'))]:
+            with patch.dict(rows['first'], invalid), self.assertRaises(ValueError):
+                profile.validate('inventory-keys', data)
         for point, invalid in [(start, dict(page='home')), (rows['first']['end'], dict(packed=0)),
                                (rows['repeat']['end'], dict(page=None)), (rows['phone']['end'], dict(page='inventory')),
                                (rows['phone-close']['end'], dict(page='home')), (rows['repeat-close']['end'], dict(x=0))]:
@@ -726,6 +734,19 @@ class TestHitches(unittest.TestCase):
         report = {'samples': {'desktop/flat/first': {'runs': rows}}}
         self.assertEqual(profile.gap_failures(report, 1000), [
             {'sample': 'desktop/flat/first', 'run': 2, 'max': 1000}])
+
+    def test_slow_panel_presentation_counts_even_with_short_frame_intervals(self):
+        phase = 'desktop/inventory-keys/first'
+        fast = profile.metrics([16, 17])
+        slow = dict(fast, keyEventMs=1152)
+        runs = [{'metrics': metrics} for metrics in (fast, slow)]
+        report = {'schema': 1, 'samples': {phase: {'runs': runs, 'settings': {}, 'median': fast}}}
+        self.assertEqual(profile.gap_failures(report, 1000), [
+            {'sample': phase, 'run': 2, 'keyEventMs': 1152}])
+        baseline = {'schema': 1, 'samples': {phase: {'settings': {}, 'median': dict(fast, keyEventMs=480)}}}
+        self.assertNotIn(phase + '/keyEventMs', profile.compare(report, baseline, None, 20))
+        report['samples'][phase]['median'] = slow
+        self.assertTrue(profile.compare(report, baseline, None, 20)[phase + '/keyEventMs']['regression'])
 
     def test_early_stationary_draw_does_not_hide_a_slow_first_step(self):
         phase = 'desktop/resume/first'
