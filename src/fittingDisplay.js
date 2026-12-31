@@ -3,9 +3,8 @@ import { digits, makeReady, posedJoints } from './handShape.js'
 import { trimColor, woolColor } from './handWool.js'
 import { boot, gaiter, glovePose, grip, leather, sole } from './fittingMaterials.js'
 import { shelfShoe } from './shelfShoes.js'
-import { hatColor } from './hats.js'
 
-// Hats, cuffs and gaiters are turned in rings on the existing white cloth swatch.
+// Cuffs and gaiters are turned in rings on the existing white cloth swatch.
 // Each row gives height, half-width and depth radius.
 function profile(w, t, y, v, color, sections) {
   w.cloth(w.plain, sections.map(([h, width, depth]) =>
@@ -85,26 +84,5 @@ export function fittingWorkwear(w, t, y, id) {
     for (const side of [-1, 1]) workGlove(w, t + side * .092, y, side, pose)
   } else {
     for (const side of [-1, 1]) legWrap(w, t + side * .067, y)
-  }
-}
-
-export function fittingHat(w, t, id) {
-  const color = hatColor(id), trim = 0xf3dfb6
-  if (id === 'pompom') {
-    profile(w, t, 1.15, .105, color, [
-      [.15, 0, 0], [.14, .047, .045], [.113, .078, .075], [.066, .088, .085], [.024, .086, .083],
-    ])
-    profile(w, t, 1.15, .105, trim, [
-      [.047, .082, .08], [.04, .096, .094], [.009, .096, .094], [0, .083, .08],
-    ])
-    w.ball(t, 1.32, .105, .036, .034, .036, trim)
-  } else {
-    profile(w, t, 2.29, .127, color, [
-      [.078, 0, 0], [.077, .057, .058], [.066, .074, .075], [.032, .083, .084],
-      [.004, .085, .086], [-.028, .13, .122], [-.035, .129, .121], [-.009, .081, .082],
-    ])
-    profile(w, t, 2.29, .127, trim, [
-      [.022, .083, .084], [.019, .087, .088], [.005, .088, .089], [.002, .085, .086],
-    ])
   }
 }

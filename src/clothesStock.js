@@ -11,7 +11,8 @@ import { garmentTickets, shoeTickets } from './clothesPrint.js'
 import { garmentRack, upperRail } from './garmentRack.js'
 import { garments } from './garments.js'
 import { fittingRack, layerNames, shoeNames } from './shoes.js'
-import { fittingHat, fittingShoes, fittingWorkwear } from './fittingDisplay.js'
+import { knitHat, peakedCap, sunHat } from './shelfHats.js'
+import { fittingShoes, fittingWorkwear } from './fittingDisplay.js'
 import { canvasColor } from './partyPlayers.js'
 import { hatNames } from './hats.js'
 import { story } from './gameMode.js'
@@ -454,28 +455,19 @@ function headwear(kit, cards) {
   // Peaked caps look out into the room with the peak tipped down.
   for (const [j, y] of [2.04, 1.76, 1.48].entries()) spread(0.04, long - 0.04, 6, (t, i) => {
     const color = cycle(tones, i + j * 5)
-    hook(t, y + 0.09)
-    w.ball(t, y, 0.105, 0.088, 0.082, 0.092, color)
-    w.ball(t, y - 0.06, 0.185, 0.078, 0.011, 0.07, (i + j) % 4 ? color : 0xe9e6dc, -0.5)
-    w.ball(t, y + 0.082, 0.1, 0.011, 0.007, 0.011, 0xe5e2d8)
-    if ((i + j) % 2) w.box(t, y + 0.012, 0.193, 0.045, 0.03, 0.012, cycle([0xe6e2d5, 0xc23a34, 0xd4a83f], i), -0.25)
+    hook(t, y + .052)
+    peakedCap(w, t, y, color, (i + j) % 4 ? color : 0xe9e6dc,
+      (i + j) % 2 ? cycle([0xe6e2d5, 0xc23a34, 0xd4a83f], i) : null)
   })
   // Sun hats above, knitted hats below.
   const labelled = (card, t) => card && Math.abs(caps.right - t - card.x) < .01
   spread(0.04, long - 0.04, 5, (t, i) => {
-    if (labelled(cards.brim, t)) return fittingHat(w, t, 'brim')
-    const color = [0xf0ece0, 0xe5ddc7, 0xf4f1e8, 0x2a2d35, 0x55614a][i]
-    w.ball(t, 2.29, 0.12, 0.13, 0.017, 0.115, color, -0.35)
-    w.ball(t, 2.32, 0.105, 0.08, 0.065, 0.08, color)
-    w.box(t, 2.302, 0.165, 0.12, 0.018, 0.05, [0x7b8596, 0xb4544a, 0x3a5a8a, 0x8f9298, 0x2c3325][i], -0.35)
+    hook(t, 2.35)
+    sunHat(w, t, i, labelled(cards.brim, t))
   })
   spread(0.04, long - 0.04, 6, (t, i) => {
-    hook(t, 1.3)
-    if (labelled(cards.pompom, t)) return fittingHat(w, t, 'pompom')
-    const color = [0x4d5a40, 0x2288c8, 0xf0dd63, 0xf4f3ee, 0x26282e, 0x8a2f49][i]
-    w.ball(t, 1.22, 0.1, 0.078, 0.1, 0.075, color)
-    w.ball(t, 1.155, 0.1, 0.084, 0.032, 0.08, color)
-    if (i % 2) w.ball(t, 1.325, 0.1, 0.028, 0.028, 0.028, 0xf7f3ea)
+    hook(t, 1.257)
+    knitHat(w, t, i, labelled(cards.pompom, t))
   })
   for (const card of [cards.brim, cards.pompom]) if (card) {
     const t = caps.right - card.x, edge = card.d - partition.back - .009
