@@ -56,7 +56,7 @@ const eatable = kinds.filter(isFood)
 // Full white tin loaves are 133 mm tall. The last slice lies differently.
 const loafTop = count => count * 133 / 1000
 
-const corners = ({ x, z, a, k, r }) => { const { u, v } = sizeOf(k, r); return [[u, v], [u, -v], [-u, -v], [-u, v]].map(([p, q]) => [x + p * Math.sin(a) + q * Math.cos(a), z + p * Math.cos(a) - q * Math.sin(a)]) }
+const corners = ({ x, z, a, k, r, n }) => { const { u, v } = sizeOf(k, r, n); return [[u, v], [u, -v], [-u, -v], [-u, v]].map(([p, q]) => [x + p * Math.sin(a) + q * Math.cos(a), z + p * Math.cos(a) - q * Math.sin(a)]) }
 // How far two of them go into each other, seen from above, by the way out of the smaller overlap.
 function overlap(a, b) {
   const A = corners(a), B = corners(b)
@@ -71,7 +71,7 @@ function overlap(a, b) {
 function through(items) {
   const bad = []
   items.forEach((a, i) => items.slice(0, i).forEach(b => {
-    const high = Math.min(a.y + sizeOf(a.k, a.r).high, b.y + sizeOf(b.k, b.r).high) - Math.max(a.y, b.y), flat = overlap(a, b)
+    const high = Math.min(a.y + sizeOf(a.k, a.r, a.n).high, b.y + sizeOf(b.k, b.r, b.n).high) - Math.max(a.y, b.y), flat = overlap(a, b)
     if (high > .006 && flat > .02) bad.push([a.k, b.k, +high.toFixed(3), +flat.toFixed(3)])
   }))
   return bad
@@ -106,6 +106,39 @@ test('whole and partly eaten food support the next item at the height seen by bo
         assert.equal(box.v, Math.max(40, wide) / 2000)
       }
     }
+  }
+})
+
+test('each handful of berries occupies its whole width, including for a friend', () => {
+  for (const [k, n, high, width] of [
+    ['blueberries', 2, 37, 71], ['blueberries', 3, 37, 62],
+    ['lingonberries', 2, 33, 63], ['lingonberries', 3, 33, 55],
+  ]) {
+    const { s, toss, items, run } = thrower({ random: () => .5 })
+    for (const x of [0, .05]) {
+      Object.assign(s, { x, finds: k, [k]: n })
+      assert.equal(toss.put(), k)
+      run(.1)
+      assert.equal(s[k], 0)
+    }
+    const [a, b] = items(), guest = thrower({ hosting: false })
+    assert.ok(Math.abs(a.x - b.x) >= width / 1000 || b.y === high / 1000, k + ' overlap')
+    for (const o of items()) guest.lay(o)
+    guest.run(.1)
+    for (const view of [toss, guest.toss]) {
+      const first = view.solid.get(1)
+      assert.deepEqual([first.of.n, first.top, first.v], [n, high / 1000, width / 2000])
+    }
+  }
+})
+
+test('a fresh bur takes up more space than a dry one', () => {
+  for (const burDry of [true, false]) {
+    const { toss, run } = thrower({ state: { finds: 'burs', burs: 1, burDry } })
+    assert.equal(toss.put(), 'burs')
+    run(.1)
+    const { top, u } = toss.solid.get(1)
+    assert.deepEqual([top, u * 2], burDry ? [.057, .059] : [.059, .067])
   }
 })
 
@@ -200,7 +233,7 @@ test('things thrown on one place come to rest on or beside each other, never in 
   assert.ok(items().some(i => i.y > .05), 'some lie on others')
   for (const a of items()) {
     assert.ok(a.y > -.001 && a.y < 1.2, String(a.y))
-    assert.ok(a.y < .001 || items().some(b => b !== a && Math.abs(b.y + sizeOf(b.k, b.r).high - a.y) < .006 && overlap(a, b) > 0), a.k + ' hangs in the air')
+    assert.ok(a.y < .001 || items().some(b => b !== a && Math.abs(b.y + sizeOf(b.k, b.r, b.n).high - a.y) < .006 && overlap(a, b) > 0), a.k + ' hangs in the air')
   }
 })
 

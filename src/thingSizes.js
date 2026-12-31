@@ -1,5 +1,5 @@
 // Written by tools/measure_things.mjs. Height, length and width in millimetres.
-// A suffix gives the number of portions left when the size differs.
+// An extra size can depend on portions left (/) or the number in a handful (*).
 export default `
 74 727 74 rockets raketa-iva raketa-sverchok raketa-hrizantema raketa-buket raketa-snezhinka
 18 445 17 sparklers
@@ -31,11 +31,16 @@ export default `
 68 199 68 sprayRed sprayBlue sprayGreen
 51 46 31 berries
 57 59 59 burs
+59 67 59 burs/0
 17 245 16 clocks
 34 35 26 blueberries
+37 40 71 blueberries*2
+37 68 62 blueberries*3
 49 47 33 raspberries
 79 222 786 sticks
 31 31 23 lingonberries
+33 36 63 lingonberries*2
+33 61 55 lingonberries*3
 13 155 86 leaves
 62 71 70 paperBall
 13 78 52 alenka babaev

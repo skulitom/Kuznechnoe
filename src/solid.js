@@ -13,9 +13,9 @@ const known = new Map(sizes.trim().split('\n').flatMap(line => {
 }))
 // Berries are too small to measure. `u` is half the length and `v` half the width.
 const least = .02
-export function sizeOf(k, r) {
-  const portion = r > 1 ? known.get(`${k}/${r}`) : undefined
-  const { high = 0, u = 0, v = 0 } = portion ?? known.get(isPaper(k) ? 'paperBall' : k) ?? {}
+export function sizeOf(k, r, n) {
+  const variant = n > 1 ? known.get(`${k}*${n}`) : r === 0 || r > 1 ? known.get(`${k}/${r}`) : undefined
+  const { high = 0, u = 0, v = 0 } = variant ?? known.get(isPaper(k) ? 'paperBall' : k) ?? {}
   return { high: high || least, u: max(least, u), v: max(least, v) }
 }
 // Nothing stays on top of these.
@@ -123,8 +123,8 @@ export function solidThings(pose = (k, at) => at) {
   }
   const squareAt = (x, z) => squares.get(key(cell(x), cell(z)))
   const near = (x, z) => squareAt(x, z)?.boxes ?? []
-  function box(k, { x, y, z, a = 0, r }) {
-    const { high, u, v } = sizeOf(k, r)
+  function box(k, { x, y, z, a = 0, r, n }) {
+    const { high, u, v } = sizeOf(k, r, n)
     return { x, y, z, top: y + high, u, v, s: sin(a), c: cos(a), a, round: round.has(k), k }
   }
   // Where a thing of the kind `k` comes to lie, once it is over `at` with its underside at `at.y`:
@@ -134,7 +134,7 @@ export function solidThings(pose = (k, at) => at) {
     // Test the stored footprint, but keep the flight endpoint until it
     // actually slides. Rounding alone shouldn't add a little hop.
     let spot = at
-    const b = box(k, { ...at, ...pose(k, at) }), pushed = new Set()
+    const b = box(k, { ...at, ...pose(k, at) }), high = b.top - b.y, pushed = new Set()
     // At most six sideways steps. Between them every step clears at least
     // one more box, even if the pile is taller than a dozen things.
     for (;;) {
@@ -156,7 +156,7 @@ export function solidThings(pose = (k, at) => at) {
         const low = level(next.x, next.z)
         if (low < b.y + .05 && low > b.y - drop) {
           b.y = low
-          b.top = b.y + sizeOf(k, at.r).high
+          b.top = b.y + high
           spot = point
           b.x = next.x
           b.z = next.z
@@ -164,7 +164,7 @@ export function solidThings(pose = (k, at) => at) {
         }
       }
       b.y = met.top
-      b.top = met.top + sizeOf(k, at.r).high
+      b.top = met.top + high
     }
     return { x: spot.x, y: b.y, z: spot.z }
   }

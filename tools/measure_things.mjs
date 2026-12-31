@@ -1,5 +1,6 @@
 import { writeFileSync } from 'node:fs'
 import { food, foodIds } from '../src/foodPlan.js'
+import { mouthful } from '../src/foragePlan.js'
 import { ball, things } from '../src/tossPlan.js'
 
 // How big everything is that can lie about, taken from its model, so that the game
@@ -11,8 +12,8 @@ globalThis.Path2D ??= class { rect() {} ellipse() {} moveTo() {} }
 const { thingModel } = await import('../src/thingView.js')
 
 // Height, length and width in millimetres, as it lies.
-export function measure(k, r = 1) {
-  const { half, long, aside } = thingModel({ k, r, a: 0, s: 1 }).userData
+export function measure(k, r = 1, n = 1) {
+  const { half, long, aside } = thingModel({ k, r, n, a: 0, s: 1 }).userData
   return [half, long, aside].map(v => Math.round(2000 * v))
 }
 export const kinds = [...new Set([...things, ball, ...foodIds])]
@@ -24,15 +25,18 @@ export function table() {
     add(key, k)
     // A bite can change the way a loaf lies as well as how long it is.
     // Only store extra measurements when the visible shape changes.
-    for (let r = 2; r <= food(k)?.portions; r++) {
-      const size = measure(k, r).join(' ')
-      if (size !== key) add(size, `${k}/${r}`)
+    function variant(suffix, ...args) {
+      const size = measure(k, ...args).join(' ')
+      if (size !== key) add(size, k + suffix)
     }
+    for (let r = 2; r <= food(k)?.portions; r++) variant('/' + r, r)
+    if (k === 'burs') variant('/0', 0)
+    for (let n = 2; n <= mouthful[k]; n++) variant('*' + n, 1, n)
   }
   return groups
 }
 if (import.meta.main ?? process.argv[1]?.endsWith('measure_things.mjs')) {
   const lines = Array.from(table(), ([size, ids]) => `${size} ${ids.join(' ')}`)
-  writeFileSync(new URL('../src/thingSizes.js', import.meta.url), `// Written by tools/measure_things.mjs. Height, length and width in millimetres.\n// A suffix gives the number of portions left when the size differs.\nexport default \`\n${lines.join('\n')}\n\`\n`)
+  writeFileSync(new URL('../src/thingSizes.js', import.meta.url), `// Written by tools/measure_things.mjs. Height, length and width in millimetres.\n// An extra size can depend on portions left (/) or the number in a handful (*).\nexport default \`\n${lines.join('\n')}\n\`\n`)
   console.log(`${kinds.length} things, ${lines.length} sizes`)
 }

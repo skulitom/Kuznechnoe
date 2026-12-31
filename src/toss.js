@@ -506,8 +506,8 @@ export function tossPlay({ s, player, bag, rooms, basketball, hold, recycled = (
     const aside = (random() * 2 - 1) * drift
     return [cos(s.yaw) * aside, -sink, -sin(s.yaw) * aside]
   }
-  const course = (shot, k, list, air, a, r) => flight(shot, {
-    air, balloon: !!balloons[k], solids: solid, settle: (at, level) => solid.rest(k, { ...at, a, r }, level, 1),
+  const course = (shot, k, list, air, a, { r, n } = {}) => flight(shot, {
+    air, balloon: !!balloons[k], solids: solid, settle: (at, level) => solid.rest(k, { ...at, a, r, n }, level, 1),
     surface: throwSurface, soil: player.soil, wallAt: player.wallAt, roofTop: player.roofTop, waterAt: player.waterAt, ice: player.sled?.ice, room: player.room, touch: rooms?.touch, snow: s.season === 3, bodies: friends(), lively: k === 'myach', bins: list,
     rings: k === 'myach' ? basketball?.rings : undefined,
     brittle: isGlass(k) && { wall: 7.3, floor: strength },
@@ -566,7 +566,7 @@ export function tossPlay({ s, player, bag, rooms, basketball, hold, recycled = (
     if (k === 'burs' && force && prick(.55 + .75 * force)) return k
     if (k === 'snowball' && force && lob(6 + 13 * force)) return k
     const glide = gliders[k], list = glide ? [] : around(k), start = launch(force, glide)
-    const shot = aim ? shootFrom(start, aim) : towards(start, list), a = glide ? atan2(-shot.vx, -shot.vz) : anyWay(), end = course(shot, k, list, glide && drift(glide), a, thing.r)
+    const shot = aim ? shootFrom(start, aim) : towards(start, list), a = glide ? atan2(-shot.vx, -shot.vz) : anyWay(), end = course(shot, k, list, glide && drift(glide), a, thing)
     // A guest can get a refused throw back. Pay only after the host
     // confirms this particular flight, never from a replay or a saved drop.
     const active = s.overnight?.gear
@@ -597,7 +597,7 @@ export function tossPlay({ s, player, bag, rooms, basketball, hold, recycled = (
   // what the hand holds.
   const feeler = {}
   function spotAhead(thing, a) {
-    const { k, r } = thing
+    const { k, r, n } = thing
     const y = player.surface(s.x, s.z) + s.jump + eyeHeight(s), c = cos(s.pitch), dx = -sin(s.yaw) * c, dy = -sin(s.pitch), dz = -cos(s.yaw) * c
     const hit = rooms?.touch?.(feeler, s.x, y, s.z, dx, dy, dz, 2.1), flat = hit?.ny > .8
     const pile = solid.seen(s.x, y, s.z, dx, dy, dz, 2.5)
@@ -607,12 +607,12 @@ export function tossPlay({ s, player, bag, rooms, basketball, hold, recycled = (
     const under = flat ? hit : rooms?.touch?.(feeler, x, y + dy * far, z, 0, -1, 0, 2)
     if (under?.ny > .8) {
       const water = s.season !== 3 && player.waterAt(x, z)
-      if (!water || under.y > water.level) return beside(k, { x, y: under.y, z, a, r })
+      if (!water || under.y > water.level) return beside(k, { x, y: under.y, z, a, r, n })
     }
     // Before anything around here has been measured, the ground is where one looks.
     const ahead = hit === undefined && dy < 0 ? eyeHeight(s) * c / -dy : Infinity
     const at = ahead > .3 && ahead < 1.2 ? player.dropPoint(0, ahead) : player.dropPoint((random() - .5) * .5)
-    return at && beside(k, { ...at, a, r })
+    return at && beside(k, { ...at, a, r, n })
   }
 
   // Nudge a letter into the row if its place is clear and level. Aiming
@@ -643,13 +643,13 @@ export function tossPlay({ s, player, bag, rooms, basketball, hold, recycled = (
   }
   // Straight on to the thing that is looked at, with its sides along the sides of that one. On
   // something long it goes where one looks. `most` is as high as the hands reach.
-  function onTop({ box, distance }, { k, r }, most) {
-    const own = sizeOf(k, r), c = cos(s.pitch), x = s.x - sin(s.yaw) * c * distance - box.x, z = s.z - cos(s.yaw) * c * distance - box.z
+  function onTop({ box, distance }, { k, r, n }, most) {
+    const own = sizeOf(k, r, n), c = cos(s.pitch), x = s.x - sin(s.yaw) * c * distance - box.x, z = s.z - cos(s.yaw) * c * distance - box.z
     const quarter = own.u > own.v * 1.3 === box.u > box.v * 1.3 ? 0 : PI / 2
     const a = blocks[k] && blocks[box.k] ? box.a : atan2(sin(box.a + quarter), cos(box.a + quarter)) + (random() - .5) * .16
     const [u, v] = quarter ? [own.v, own.u] : [own.u, own.v], keep = (way, room) => max(-room, min(room, way))
     const p = keep(x * box.s + z * box.c, max(0, box.u - u)), q = keep(x * box.c - z * box.s, max(0, box.v - v))
-    const at = { x: box.x + p * box.s + q * box.c, y: box.top, z: box.z + p * box.c - q * box.s, a, r }, to = solid.rest(k, at, (x, z) => solid.top(x, z, at.y + .02))
+    const at = { x: box.x + p * box.s + q * box.c, y: box.top, z: box.z + p * box.c - q * box.s, a, r, n }, to = solid.rest(k, at, (x, z) => solid.top(x, z, at.y + .02))
     return to.y < most ? { ...to, a } : undefined
   }
   function put(k, packed = false) {
