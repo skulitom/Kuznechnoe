@@ -8,8 +8,10 @@ import { groceryPrint } from './marketPrint.js'
 import { stall } from './wares.js'
 
 // Metres. y=0 at the shelf, local +z looks out into the aisle.
+// The narrow shelf stands these same cartons on one end.
+const biscuits = [.216, .139, .092]
 export const sizes = {
-  carton: [0.091, 0.254, 0.089], box: [0.216, 0.176, 0.092], pouch: [0.139, 0.211, 0.076],
+  carton: [0.091, 0.254, 0.089], box: biscuits, upright: [biscuits[1], biscuits[0], biscuits[2]],
   bag: [0.177, 0.275, 0.097], jar: [0.097, 0.107, 0.097], hook: [0.119, 0.157, 0.049],
   can: [0.069, 0.169, 0.069], glass: [0.073, 0.297, 0.073],
 }
@@ -17,6 +19,7 @@ export const sizes = {
 function shelfShapes() {
   return {
     carton: wrappedBox(), box: wrappedBox(), bag: packet(),
+    upright: wrappedBox().translate(0, -.5, 0).rotateZ(Math.PI / 2).translate(0, .5, 0),
     jar: turned([[.75, .506, .4], [.13, .506, 1]]),
     preserve: turned(jar), cap: lid(12, true),
     can: turned([[1, 0.44], [0.952, 0.44], [0.9, 0.5], [0.09, 0.5], [0.02, 0.43], [0, 0.43]], 12),
@@ -26,7 +29,7 @@ function shelfShapes() {
   }
 }
 
-const shine = { bottle: 0.68, collar: 0.29, can: 0.42, jar: 0.28, bag: 0.33, hook: 0.29, pouch: 0.31 }
+const shine = { bottle: 0.68, collar: 0.29, can: 0.42, jar: 0.28, bag: 0.33, hook: 0.29 }
 // The nutrition table printed on the sides of the cartons and biscuit boxes.
 const nutrition = new T.Vector4(1802, 110, 196, 256).divideScalar(2048)
 
@@ -38,9 +41,9 @@ export function groceryShelves(parent, surface, parts) {
   let seed = 474
   const noise = () => (seed = seed * 16807 % 2147483647) / 2147483647
   function add(shape, key, x, y, d, angle, scale, gain, tint = 0xffffff) {
-    // All three packets have the same seams. Size, gloss and print
+    // The standing and hanging bags have the same seams. Size, gloss and print
     // belong to each instance, so they can share one draw.
-    const batch = shape === 'pouch' || shape === 'hook' ? 'bag' : shape
+    const batch = shape === 'hook' ? 'bag' : shape
     return packs.add(batch, { x, y, d, angle, scale, tint, gain, gloss: shine[shape] ?? 0.078, uv: slots.get(key).wrap })
   }
 

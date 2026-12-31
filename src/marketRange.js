@@ -99,7 +99,7 @@ export const displays = {
     [0.49, 'box', 'vanilla jubilee chocolate tea wafers'],
     [0.747, 'box', 'jubilee cocoa wafers chocolate jubilee'],
     [1.004, 'box', 'wafers vanilla tea oreoMilk chocolate'],
-    [1.261, 'pouch', 'jubilee tea vanilla wafers chocolate'],
+    [1.261, 'upright', 'jubilee tea vanilla wafers chocolate'],
     [1.53, 'box', 'tea oreo oreoMilk oreo jubilee'],
     [1.787, 'box', 'pie cocoa pie banana cocoa'],
   ],
@@ -111,7 +111,6 @@ export const displays = {
     [2.019, 'hook', 'garlic peanuts cheesePuff garlic toast'],
   ],
 }
-
 
 // Texture coordinates refer to the two product pictures supplied for the shop.
 // The four flavours share one photograph. Project each onto its own profile,

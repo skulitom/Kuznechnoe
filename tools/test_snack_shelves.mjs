@@ -1,9 +1,13 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import * as T from 'three'
 import { food } from '../src/foodPlan.js'
 import { groceryPrint } from '../src/marketPrint.js'
 import { snackShape, snackSize } from '../src/marketProducts.js'
 import { range, snacks, sodaIds } from '../src/marketRange.js'
+import { groceryShelves, sizes } from '../src/marketShelves.js'
+import { batch } from '../src/shopBatch.js'
+import { stall } from '../src/wares.js'
 import { printStock } from '../src/marketStock.js'
 import { packet } from '../src/packShapes.js'
 
@@ -53,4 +57,32 @@ test('four illustrated bags use the pinched packet profile and sample only their
       assert.ok(1 - uv.getY(i) >= y && 1 - uv.getY(i) <= y + h)
     }
   }
+})
+
+test('the narrow biscuit shelf stands the same cartons on end and removes only one facing per sale', () => {
+  const parent = new T.Group(), parts = batch(parent)
+  const stock = groceryShelves(parent, () => new T.Texture(), parts)
+  stock.fill('sweet', 0, 2, 0, -1, 7.334, .48)
+  stock.finish()
+  parts.finish()
+  const box = parent.getObjectByName('Пятёрочка · box'), standing = parent.getObjectByName('Пятёрочка · upright')
+  const size = (mesh) => {
+    const matrix = new T.Matrix4()
+    mesh.getMatrixAt(0, matrix)
+    return new T.Vector3().setFromMatrixScale(matrix)
+  }
+  const [w, h, d] = sizes.box
+  assert.ok(size(box).distanceTo(new T.Vector3(w, h, d)) < 1e-6)
+  assert.ok(size(standing).distanceTo(new T.Vector3(h, w, d)) < 1e-6)
+  const { goods } = stall(parent)
+  assert.deepEqual([...new Set(goods.map(g => g.id))].sort(), Object.keys(range.sweets).map(key => 'sweets-' + key).sort())
+  const copy = goods.find(g => g.h === w / 2)
+  const before = standing.instanceMatrix.array.slice()
+  copy.take(true)
+  const matrices = standing.instanceMatrix.array
+  let gone = 0
+  for (let i = 0; i < standing.count; i++) if (matrices[i * 16] === 0) gone++
+  assert.equal(gone, 1)
+  copy.take(false)
+  assert.deepEqual(matrices, before)
 })

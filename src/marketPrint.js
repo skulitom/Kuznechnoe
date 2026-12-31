@@ -1,3 +1,4 @@
+import { biscuitFace } from './biscuitPrint.js'
 import { paintEnd } from './shelfLids.js'
 import { range } from './marketRange.js'
 import { away } from './sheet.js'
@@ -220,36 +221,6 @@ export function wrapper(c, family, key, brand, flavour, color, fruit) {
       for (let j = 0; j < 110; j++) rect(rand() * 63 - 32, rand() * 34 - 18, 1.3, 1.4, '#934b1260')
     })
   }
-  function biscuit() {
-    const oreo = brand === 'OREO', pie = brand === 'Choco·Pie'
-    if (pie) {
-      rect(0, 128, 200, 132, cream)
-      type('ORION', 100, 32, 22, 95, cream)
-      type(brand, 100, 108, 69, 186, 'white', 'bold Georgia', '#8f211b')
-    } else if (oreo) {
-      rotate(100, 93, -0.09, () => {
-        type('OREO', 0, 0, 75, 171, 'white', 'bold Arial', '#5dbbee', 17)
-        type('OREO', 0, 0, 75, 171, 'white', 'bold Arial', '#0e2b72', 7)
-      })
-      path('M0 181 Q60 228 117 178 T200 184 V260 H0 Z', '#f2faff')
-    } else {
-      oval(100, 64, 96, 45, cream)
-      type(brand, 100, 82, 49, 178, '#9d1817', 'bold italic Georgia')
-      rect(0, 134, 200, 126, gradient(0, 130, 181, 237, '#ffc759', cream, '#d48926'))
-    }
-    type(flavour, 100, 143, 22, 153, pie ? '#e9b858' : 'white', 'bold Arial', '#591b0d', 3)
-    for (let i = 0; i < 2; i++) rotate(76 + i * 62, 195 + 21 * i, -0.31 + 0.53 * i, () => {
-      const edge = oreo ? '#140d16' : pie ? '#452015' : '#a55007'
-      const filling = oreo ? '#473133' : pie ? '#9e4b2c' : '#ffdc83'
-      oval(0, 13, 61, 30, edge)
-      oval(0, 4, 60, 29, oreo || pie ? cream : '#ffb831')
-      oval(0, -5, 61, 30, edge)
-      oval(0, -11, 61, 30, gradient(-40, -44, 23, 15, edge, filling, edge))
-      if (oreo) type('OREO', 0, -4, 17, 63, '#795e4c', 'bold Arial', '#180c10')
-      if (!pie) for (let j = 0; j < 22; j++)
-        oval(54 * Math.sin(j * 0.286), -11 + 23 * Math.cos(j * 0.286), 2.5, 2, filling)
-    })
-  }
   function beer() {
     const pale = ['seven', 'bud', 'krus', 'engelman', 'spaten', 'cider'].includes(key)
     const letter = pale ? '#242127' : 'white'
@@ -292,7 +263,7 @@ export function wrapper(c, family, key, brand, flavour, color, fruit) {
   rect(0, 0, width, height, color)
   if (family === 'juice') juice()
   else if (family === 'chips') chips()
-  else if (family === 'sweets') biscuit()
+  else if (family === 'sweets') biscuitFace(c, key, brand, flavour, color)
   else if (family === 'beer') beer()
   else {
     if (family === 'dip') {

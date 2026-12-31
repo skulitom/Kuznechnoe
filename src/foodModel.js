@@ -252,8 +252,8 @@ function dipJar(id) {
 function marketPack(id) {
   if (id.startsWith('dip-')) return dipJar(id)
   const [family, key] = id.split('-'), product = range[family][key], shape = { juice: 'carton', chips: 'bag', sweets: 'box', hanging: 'hook' }[family], size = sizes[shape], [w, h, d] = size
-  const skin = printed(id, 1.3, (c, wide) => {
-    c.scale(wide / 200, wide / 200)
+  const skin = printed(id, shape === 'box' ? h / w : 1.3, (c, wide, tall) => {
+    c.scale(wide / 200, tall / 260)
     wrapper(c, family, key, product[0], product[1], product[2], product[4])
   })
   const boxed = shape === 'carton' || shape === 'box'
