@@ -122,9 +122,68 @@ function display(t, { software = false, small = false, ratio = 1.5, resolution =
     get resizing() { return sizing.resizing },
     willShrink: sizing.willShrink,
     get slow() { return sizing.slow },
+    get slowAtRest() { return sizing.slowAtRest },
+    idle(ms) { callback?.(now += ms) },
     get counting() { return !!callback },
   }
 }
+
+test('two consecutive slow desktop redraws at rest limit the queue only until a step, turn or recovery', t => {
+  const view = display(t)
+  const state = { mode: 'walk', x: 2, z: 3, yaw: .1, pitch: -.2 }
+  function stall() {
+    view.draw(state, 600)
+    assert.equal(view.slowAtRest, false)
+    view.draw(state, 250)
+    assert.equal(view.slowAtRest, true)
+    assert.equal(view.slow, false)
+  }
+  view.draw(state)
+  for (const key of ['yaw', 'pitch', 'x', 'z']) {
+    stall()
+    state[key] += .02
+    view.draw(state, 600)
+    assert.equal(view.slowAtRest, false)
+  }
+  stall()
+  for (let i = 0; i < 7; i++) view.draw(state)
+  assert.equal(view.slowAtRest, true)
+  view.draw(state, 250)
+  for (let i = 0; i < 8; i++) view.draw(state)
+  assert.equal(view.slowAtRest, false)
+  stall()
+  view.draw(state, 10000)
+  assert.equal(view.slowAtRest, false)
+  stall()
+  view.draw({ ...state, target: true })
+  assert.equal(view.slowAtRest, false)
+  assert.deepEqual(view.sizes, [])
+})
+
+test('desktop queue ignores idle tabs, ordinary frames, non-walking views and small displays', t => {
+  const state = { mode: 'walk', x: 2, z: 3, yaw: .1, pitch: -.2 }
+  for (const options of [{}, { small: true }, { software: true }]) {
+    const view = display(t, options)
+    for (let i = 0; i < 8; i++) {
+      view.draw(state, 249)
+      view.draw(state, 600)
+      view.idle(40)
+      view.draw(state, 600)
+      view.draw(state, 10000)
+      view.draw(state, 600)
+      assert.equal(view.slowAtRest, false)
+    }
+    if (options.small || options.software) {
+      for (let i = 0; i < 5; i++) view.draw(state, 1000)
+      assert.equal(view.slowAtRest, false)
+    }
+    for (const other of [{ target: true }, { mode: 'aerial' }, { mode: 'map' }]) {
+      for (let i = 0; i < 5; i++) view.draw({ ...state, ...other }, 500)
+      assert.equal(view.slowAtRest, false)
+    }
+    assert.deepEqual(view.sizes, [])
+  }
+})
 
 test('a sustained desktop stall can spare the second town draw until the walk recovers', t => {
   const view = display(t)

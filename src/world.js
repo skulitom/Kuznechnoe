@@ -795,6 +795,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
   const sizing = frameSizing(display, lake, small ? undefined : () => drawn(gl, 5000))
   const { beginFrame, resize, pixels } = sizing
   const frames = software ? softwareFrames() : null
+  let stationary = null
   const solidPanel = mesh => mesh?.visible && mesh.material.visible && mesh.layers.test(camera.layers) &&
     (software || alreadyDrawn(renderer, mesh))
   const gesture = software && gestureView(renderer, scene, camera, ambient, sun)
@@ -1003,10 +1004,17 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
       stop?.()
     }
     profile?.submitted(renderer.info.render, pixels)
-    if (frames) {
-      const done = drawn(gl, 60000)
-      frames.sent(done, state.weather, renderer.info.render.triangles, mode === 'walk' ? state : null)
-      profile?.pending?.(done)
+    // A slow stationary desktop shares the software driver's
+    // limit on outstanding pictures, without changing its renderer.
+    if (sizing.slowAtRest) stationary ??= softwareFrames()
+    else stationary = null
+    const pending = frames ?? stationary
+    if (pending) {
+      const done = drawn(gl, frames ? 60000 : 5000)
+      pending.sent(done, state.weather, renderer.info.render.triangles, mode === 'walk' ? state : null)
+      // Only software signals completion for every frame. Desktop
+      // benchmarks time each response with their own fence.
+      if (frames) profile?.pending?.(done)
     }
     if (mode === 'walk') furnishAhead?.(camera.position)
     showPoints?.look(marks)
@@ -1420,7 +1428,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
       // know it needs a smaller canvas. The first key would resize it.
       return heldView && frames && sizing.willShrink(heldView, frames.overloaded)
     },
-    frames,
+    get frames() { return frames ?? stationary },
     // Whether something has come that the last picture lacked.
     get movingWindows() { return movingWindows },
     get news() { return queue.news },

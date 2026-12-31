@@ -110,6 +110,7 @@ export function frameSizing({ renderer, camera, software, small, sharpest, resol
   })
 
   let walking = false, lastX, lastZ, lastYaw, lastPitch, lastTime
+  let still = 0, recovered = 0
   const stallFrames = 5
   let limited = false, slowSteps = 0, smoothSteps = 0
   const capWalk = (state, overloaded) => overloaded && state.mode === 'walk' && !state.target
@@ -133,6 +134,18 @@ export function frameSizing({ renderer, camera, software, small, sharpest, resol
       const { mode, target, x, z, yaw, pitch } = state
       const walk = mode === 'walk' && !target, ms = frameTime - lastTime
       let consecutive = tick === drawnTick + 1 && walk === walking, fast = false
+      // A desktop may queue several whole scenes while the player
+      // stands still. Limit that queue only after two consecutive
+      // slow redraws, and release it on the first step or turn.
+      if (!small) {
+        const same = walk && walking && x === lastX && z === lastZ && yaw === lastYaw && pitch === lastPitch
+        if (!same || ms >= 10000) still = recovered = 0
+        else if (still < 2) still = consecutive && slowStep(ms) ? still + 1 : 0
+        else {
+          recovered = ms > 0 && ms < 125 ? recovered + 1 : 0
+          if (recovered >= 8) still = recovered = 0
+        }
+      }
       if (walk && consecutive) {
         // Use the walker's own movement, without head bob, recoil or wind.
         const distance = Math.hypot(x - lastX, z - lastZ)
@@ -231,6 +244,7 @@ export function frameSizing({ renderer, camera, software, small, sharpest, resol
   return {
     beginFrame, willShrink, resize, requestResolution, pixels,
     get resizing() { return !!waiting },
+    get slowAtRest() { return still >= 2 },
     get slow() { return slowSteps >= stallFrames },
   }
 }
