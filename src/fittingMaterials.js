@@ -7,3 +7,9 @@ export const boot = {
 }
 export const sole = 0x2a2522, grip = 0xde7339, leather = 0xdb8840
 export const gaiter = { cloth: 0x738665, seam: 0x3b5147, strap: 0xe3b269, buckle: 0xb9cccd, tongue: 0x624731 }
+
+// The relaxed pose used both on the shelf stands and in inspection.
+export const glovePose = {
+  fingers: [[.12, .18, .07, -.06], [.17, .19, .08, .01], [.20, .21, .07, .02], [.23, .24, .10, .06]],
+  thumb: [.15, .15, .3, .16, .14],
+}

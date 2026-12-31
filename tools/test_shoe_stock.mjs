@@ -4,6 +4,8 @@ import * as T from 'three'
 import { clothesShop } from '../src/clothes.js'
 import { along, clothesBlocked, clothesCoords, clothesLevel, clothesPoint, entry, sill } from '../src/clothesPlan.js'
 import { clothesPrint, porchPrint } from '../src/clothesPrint.js'
+import { fittingShoes, fittingWorkwear } from '../src/fittingDisplay.js'
+import { side } from '../src/shopKit.js'
 import { backRoom } from '../src/clothesStock.js'
 import { pair, slipperRise } from '../src/shelfShoes.js'
 import { play } from '../src/gameMode.js'
@@ -44,6 +46,21 @@ test('the pairs fit their shelves from the smallest booties to the tall rubber b
       assert.ok(Math.abs(size[out ? 'z' : 'x'] - .27 * k) < .002)
       assert.ok(size[out ? 'x' : 'z'] < .10 * k)
     }
+  }
+})
+
+test('the fitting samples clear the neighbouring pairs, rail and shelf above', () => {
+  for (const { id, layer } of fittingRack.filter(item => !item.hat && item.id !== 'coat')) {
+    const shop = new T.Group(), parts = batch(shop)
+    const print = clothesPrint(() => new T.Texture(), parts)
+    const shelf = side({ ...parts, print }, 0, 0, 0, -1)
+    if (layer) fittingWorkwear(shelf, 0, 0, id)
+    else fittingShoes(shelf, 0, 0, id)
+    parts.finish()
+    const { min, max } = new T.Box3().setFromObject(shop, true)
+    assert.ok(min.x >= -.145 && max.x <= .145 && min.x < 0 && max.x > 0, id)
+    assert.ok(min.y >= -.001 && min.y <= .001 && max.y <= .26, id)
+    assert.ok(min.z >= .02 && max.z <= .36, id)
   }
 })
 

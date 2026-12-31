@@ -13,6 +13,7 @@ import { merge, part, plain } from './foodParts.js'
 import { food, fromFire, isFood, left } from './foodPlan.js'
 import { isFind } from './foragePlan.js'
 import { allGarments, originals, summerTee, trainers } from './garments.js'
+import { boot as boots, gaiter, glovePose, leather, grip } from './fittingMaterials.js'
 import { gestureGlove } from './handModel.js'
 import { addCuff, trimColor, woolColor } from './handWool.js'
 import { isHat } from './hats.js'
@@ -168,7 +169,7 @@ function garment(id, playerSlot = 0) {
     vertices.forEach((v, i) => a.copyAt(i, geometry.attributes[name], v))
     cloth.setAttribute(name, a)
   }
-  const shoe = { rubber: 0x51654d, felt: 0xc7a078 }[id]
+  const shoe = { rubber: boots.rubber.upper, felt: boots.felt.upper }[id]
   if (shoe) {
     const paint = new T.Color(shoe), dye = cloth.attributes.color
     for (let i = 0; i < dye.count; i++) {
@@ -270,11 +271,8 @@ function clothes(id, s) {
   const block = (x, y, z, w, h, d, color) => piece(new RoundedBoxGeometry(w, h, d, 2, .006), x, y, z, color)
   const band = (x, y, r, h, color) => piece(new T.CylinderGeometry(r, r, h, 24, 1, true), x, y, 0, color)
   if (id === 'hands' || id === 'starterGloves') {
-    const dye = id === 'hands' ? 0xdb8840 : woolColor
-    const glove = gestureGlove({
-      fingers: [[.12, .18, .07, -.06], [.17, .19, .08, .01], [.20, .21, .07, .02], [.23, .24, .10, .06]],
-      thumb: [.15, .15, .3, .16, .14],
-    })
+    const dye = id === 'hands' ? leather : woolColor
+    const glove = gestureGlove(glovePose)
     for (const side of [-1, 1]) {
       const hand = piece(glove, .09 * side, 0, 0, dye)
       hand.scale.x = side
@@ -284,12 +282,12 @@ function clothes(id, s) {
   }
   if (id === 'legs') {
     for (const x of [-.1, .1]) {
-      band(x, 0, .089, .215, 0x738665)
-      block(x, 0, .089, .016, .21, .006, 0x3b5147)
+      band(x, 0, .089, .215, gaiter.cloth)
+      block(x, 0, .089, .016, .21, .006, gaiter.seam)
       for (const y of [-.086, .086]) {
-        band(x, y, .092, .021, 0xe3b269)
-        block(x, y, .093, .043, .03, .01, 0xb9cccd)
-        block(x, y, .099, .028, .017, .004, 0x624731)
+        band(x, y, .092, .021, gaiter.strap)
+        block(x, y, .093, .043, .03, .01, gaiter.buckle)
+        block(x, y, .099, .028, .017, .004, gaiter.tongue)
       }
     }
     return group.rotateX(.3)
@@ -305,14 +303,14 @@ function clothes(id, s) {
   }
   for (const x of [-.1, .1]) {
     if (id === 'rubber') {
-      band(x, .2, .087, .191, 0x51654d)
-      band(x, .286, .091, .025, 0xffca64)
+      band(x, .2, .087, .191, boots.rubber.upper)
+      band(x, .286, .091, .025, boots.rubber.rim)
     } else if (id === 'felt') {
-      band(x, .202, .085, .054, 0xffedcd)
+      band(x, .202, .085, .054, boots.felt.rim)
       if (s.padded) group.add(paddedSole(x))
     } else if (id === 'studs') {
       for (const z of [-.12, .02]) {
-        block(x, .012, z, .15, .025, .046, 0xde7339)
+        block(x, .012, z, .15, .025, .046, grip)
         for (const dx of [-.043, .043]) piece(new T.ConeGeometry(.016, .026, 6), x + dx, -.006, z, 0xb9cccd).rotation.z = Math.PI
       }
     }

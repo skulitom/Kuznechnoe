@@ -10,9 +10,7 @@ import { garmentTickets, shoeTickets } from './clothesPrint.js'
 import { garmentRack, upperRail } from './garmentRack.js'
 import { garments } from './garments.js'
 import { fittingRack, layerNames, shoeNames } from './shoes.js'
-import { fittingHat, fittingShoes } from './fittingDisplay.js'
-import { gaiter, leather as gloveLeather } from './fittingMaterials.js'
-import { woolColor, trimColor } from './handWool.js'
+import { fittingHat, fittingShoes, fittingWorkwear } from './fittingDisplay.js'
 import { canvasColor } from './partyPlayers.js'
 import { hatNames } from './hats.js'
 import { story } from './gameMode.js'
@@ -314,32 +312,6 @@ function ticket(w, t, card, edge = .389) {
   w.box(t, card.y - .005, edge, .045, .021, .022, chrome)
 }
 
-// Finger stands and rolled cuffs on the boot shelves.
-function workwear(w, t, y, gloves) {
-  for (const s of [-1, 1]) {
-    const a = t + s * .063
-    if (gloves) {
-      w.rod(a, y + .035, .26, .049, .07, woolColor)
-      for (const h of [.024, .045]) w.rod(a, y + h, .26, .05, .007, trimColor)
-      w.ball(a, y + .107, .26, .048, .062, .029, gloveLeather)
-      w.ball(a + s * .043, y + .123, .27, .014, .042, .016, gloveLeather, 0, s * .49)
-      for (const [i, length] of [.067, .082, .09, .08].entries())
-        w.ball(a + s * (i - 1.5) * .021, y + .138 + length / 2, .26, .011, length / 2 + .01, .012, gloveLeather)
-      w.box(a, y + .081, .285, .069, .015, .01, 0xe6bc72)
-      w.ball(a + s * .022, y + .081, .291, .005, .005, .003, 0x85482f)
-    } else {
-      w.rod(a, y + .125, .25, .054, .247, gaiter.cloth)
-      w.rod(a, y + .249, .25, .048, .002, 0x283830)
-      w.box(a - .009, y + .125, .304, .018, .206, .006, gaiter.seam)
-      for (const h of [.029, .223]) {
-        w.rod(a, y + h, .25, .056, .026, gaiter.strap)
-        w.box(a + .016, y + h, .306, .027, .024, .008, gaiter.buckle)
-        w.box(a + .016, y + h, .311, .016, .014, .004, gaiter.tongue)
-      }
-    }
-  }
-}
-
 // Reinforced elbows and a pair of buttoned pockets on the aisle side.
 function canvasJacket(w, t, y, card) {
   // Heavy plain canvas falls in broad folds. Reuse the dim silhouettes
@@ -375,7 +347,7 @@ function fittingPair(w, t, y, card) {
   const [x, , d] = w.at(t, y, .4)
   if (Math.hypot(x - card.x, d - card.d) > .06) return false
   ticket(w, t, card)
-  if (card.layer) workwear(w, t, y, card.id === 'hands')
+  if (card.layer) fittingWorkwear(w, t, y, card.id)
   else fittingShoes(w, t, y, card.id)
   return true
 }

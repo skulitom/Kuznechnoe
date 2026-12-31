@@ -1,9 +1,11 @@
 import { Color } from 'three'
-import { boot, grip, sole } from './fittingMaterials.js'
+import { digits, makeReady, posedJoints } from './handShape.js'
+import { trimColor, woolColor } from './handWool.js'
+import { boot, gaiter, glovePose, grip, leather, sole } from './fittingMaterials.js'
 import { shelfShoe } from './shelfShoes.js'
 import { hatColor } from './hats.js'
 
-// Hats are turned in rings on the existing white cloth swatch.
+// Hats, cuffs and gaiters are turned in rings on the existing white cloth swatch.
 // Each row gives height, half-width and depth radius.
 function profile(w, t, y, v, color, sections) {
   w.cloth(w.plain, sections.map(([h, width, depth]) =>
@@ -33,6 +35,56 @@ export function fittingShoes(w, t, y, id) {
         w.ball(x - z, base + .013, v + sign * .05, .004, .004, .002, 0x76361e)
       }
     }
+  }
+}
+
+// Follow the same joints as the inspection model. One ring per knuckle
+// is enough at this scale. The final two rings close each fingertip.
+function workGlove(w, t, y, side, pose) {
+  const k = .88, v = .257, wrist = y + .047
+  profile(w, t, y, v, woolColor, [
+    [.061, .034, .031], [.059, .04, .04], [.006, .05, .05], [0, .048, .048],
+  ])
+  for (const [h, r] of [[.024, .048], [.036, .046]])
+    profile(w, t, y, v, trimColor, [[h + .003, r - .001, r - .001], [h - .002, r, r]])
+  profile(w, t, wrist, v, leather, [
+    [.093, 0, 0], [.087, .038, .015], [.077, .043, .02], [.033, .043, .023],
+    [.018, .035, .019], [.014, .031, .017], [0, .032, .016],
+  ])
+  digits.forEach(({ r }, i) => {
+    const joints = posedJoints(i, pose), [a, b, c] = joints[3]
+    const ring = ([x, h, z], radius) => Array.from({ length: 9 }, (_, j) => {
+      const angle = j * Math.PI / 4
+      return [t + k * (side * x + radius * Math.sin(angle)), wrist + k * h, v + k * (z + radius * Math.cos(angle))]
+    })
+    const tip = (n, width) => ring([a, b + r * n, c], r * width)
+    w.cloth(w.plain, [tip(1, 0), tip(.72, .71), ...joints.reverse().map(p => ring(p, r))], leather)
+  })
+}
+
+function legWrap(w, t, y) {
+  const v = .25
+  profile(w, t, y, v, gaiter.cloth, [
+    [.16, .054, .053], [.162, .058, .057], [.158, .061, .06], [.133, .059, .057],
+    [.067, .056, .053], [.026, .059, .057], [.006, .061, .06], [0, .058, .056],
+  ])
+  profile(w, t, y, v, 0x283830, [[.004, .054, .052], [.16, .054, .053]])
+  w.cloth(w.plain, [[.14, .059], [.067, .054], [.02, .059]].map(([h, depth]) =>
+    [[t - .006, y + h, v + depth], [t + .006, y + h, v + depth]]), gaiter.seam)
+  for (const h of [.02, .141]) {
+    profile(w, t, y + h, v, gaiter.strap, [[.009, .062, .061], [-.009, .062, .061]])
+    w.box(t, y + h, .313, .032, .022, .007, gaiter.buckle)
+    w.box(t, y + h, .317, .021, .013, .003, gaiter.tongue)
+    w.box(t + .006, y + h, .32, .013, .003, .003, gaiter.buckle)
+  }
+}
+
+export function fittingWorkwear(w, t, y, id) {
+  if (id === 'hands') {
+    const pose = makeReady(glovePose)
+    for (const side of [-1, 1]) workGlove(w, t + side * .092, y, side, pose)
+  } else {
+    for (const side of [-1, 1]) legWrap(w, t + side * .067, y)
   }
 }
 
