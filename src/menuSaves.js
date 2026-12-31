@@ -87,6 +87,32 @@ export function copyStory(browser = window) {
   }
 }
 
+// A second window can keep playing while the question is on screen.
+// Compare this slot's records too. The bag can change within one clock tick.
+export function prepareDeletion(id, browser = window) {
+  const prefix = prefixFor(id)
+  function snapshot() {
+    try {
+      const row = menuSaves(browser).find(row => row.id === id)
+      if (!row) return
+      const values = progress.map(name => browser.localStorage.getItem(prefix + name))
+      return { row, values }
+    } catch { /* Cannot confirm progress we couldn't read. */ }
+  }
+  const opened = snapshot()
+  if (!opened) return
+  return {
+    row: opened.row,
+    remove() {
+      const latest = snapshot()
+      if (!latest) return
+      if (JSON.stringify(latest.row) !== JSON.stringify(opened.row) ||
+          latest.values.some((value, i) => value !== opened.values[i])) return 'changed'
+      if (deleteStory(id, browser)) return 'deleted'
+    },
+  }
+}
+
 export function deleteStory(id, browser = window) {
   // An invitation can leave a private bag on this computer. Only the
   // worlds in Load game belong to this player, including the id ''.

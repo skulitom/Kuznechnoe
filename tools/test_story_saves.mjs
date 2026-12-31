@@ -98,3 +98,45 @@ test('cancelling a deletion keeps the save and confirming removes only the chose
   assert.deepEqual(menuSaves().map(row => row.id), [other, now])
   assert.deepEqual(modal.querySelectorAll('.saveRow').map(row => row.dataset.resume), [other])
 })
+
+test('an old delete prompt cannot erase newer progress, even when the clock looks the same', t => {
+  if (!english) toggleLanguage()
+  const modal = panel(t), store = window.localStorage, prefix = 'kuznechnoe.tuesday.v2.'
+  const original = modal.querySelectorAll('.eraseSave').find(b => b.dataset.erase === '')
+  for (const [key, value] of [['pocket.v1', '{"steps":5}'], ['town.v1', '{"doors":"12"}'],
+    ['played.v1', '1641081600000'], ['watch.v1', '7 1655']]) {
+    original.fire('click')
+    store.setItem(prefix + key, value)
+    const confirm = modal.querySelector('.confirmErase')
+    confirm.fire('click')
+    assert.equal(store.getItem(prefix + key), value)
+    assert.equal(confirm.disabled, true)
+    assert.match(modal.querySelector('.erasePrompt').textContent, /save changed/i)
+    assert.equal(document.activeElement, modal.querySelector('.keepSave'))
+    modal.querySelector('.keepSave').fire('click')
+  }
+  original.fire('click')
+  assert.match(modal.querySelector('.erasePrompt').textContent, /17:02/)
+  store.setItem(prefix + 'crew.' + other + '.watch.v1', '8 750')
+  store.setItem(prefix + 'computer.v1', 'private')
+  modal.querySelector('.confirmErase').fire('click')
+  assert.ok(!menuSaves().some(row => row.id === ''))
+  assert.equal(store.getItem(prefix + 'computer.v1'), 'private')
+})
+
+test('the delete prompt tracks changes to the selected crew in the world list', t => {
+  const modal = panel(t), store = window.localStorage, index = 'kuznechnoe.tuesday.v2.groups.v1'
+  const button = modal.querySelectorAll('.eraseSave').find(b => b.dataset.erase === other)
+  const rows = JSON.parse(store.getItem(index))
+  button.fire('click')
+  rows[1].at++
+  store.setItem(index, JSON.stringify(rows))
+  modal.querySelector('.confirmErase').fire('click')
+  assert.equal(store.getItem(index), JSON.stringify(rows))
+  modal.querySelector('.keepSave').fire('click')
+  button.fire('click')
+  rows[0].at++
+  store.setItem(index, JSON.stringify(rows))
+  modal.querySelector('.confirmErase').fire('click')
+  assert.equal(store.getItem(index), JSON.stringify(rows.slice(0, 1)))
+})

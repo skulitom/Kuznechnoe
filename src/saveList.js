@@ -1,6 +1,6 @@
 import { Trash2 } from 'lucide'
 import { tr } from './language.js'
-import { deleteStory, saveClock } from './menuSaves.js'
+import { prepareDeletion, saveClock } from './menuSaves.js'
 
 export const slotName = row => row.id ? '№ ' + row.id.slice(-4).toUpperCase() : tr('Первая история', 'Original story')
 
@@ -18,7 +18,8 @@ export function wireRemoval(root, rows, refresh, playing) {
   for (const button of root.querySelectorAll('.eraseSave')) {
     button.onclick = () => {
       cancel?.()
-      const row = rows.find(r => r.id === button.dataset.erase)
+      const request = prepareDeletion(button.dataset.erase)
+      const row = request?.row ?? rows.find(r => r.id === button.dataset.erase)
       const active = row.id === playing
       const entry = button.parentNode, load = entry.querySelector('button')
       const prompt = document.createElement('div')
@@ -43,11 +44,19 @@ export function wireRemoval(root, rows, refresh, playing) {
         e.stopPropagation()
         cancel()
       }
-      prompt.querySelector('.confirmErase').onclick = () => {
-        if (!deleteStory(row.id)) {
+      const confirm = prompt.querySelector('.confirmErase')
+      confirm.onclick = () => {
+        if (confirm.disabled) return
+        const result = request?.remove()
+        if (result !== 'deleted') {
           const message = prompt.querySelector('small')
           message.setAttribute('role', 'alert')
-          message.textContent = tr('Не удалось удалить сохранение.', 'Couldn’t delete this save.')
+          if (result === 'changed') {
+            message.textContent = tr('Сохранение изменилось. Отмени удаление и выбери его заново.',
+              'This save changed. Cancel and select it again.')
+            confirm.disabled = true
+            back.focus()
+          } else message.textContent = tr('Не удалось удалить сохранение.', 'Couldn’t delete this save.')
           return
         }
         refresh(row.id)
