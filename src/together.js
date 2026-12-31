@@ -36,7 +36,7 @@ import { keepGroup, lastGroup, townBook } from './resume.js'
 import { newestPage, page } from './pageVersion.js'
 import { waitingNote } from './waitingNote.js'
 import { evenPace, stay } from './evenPace.js'
-import { carrying } from './carrying.js'
+import { carrying, onShouldersOf } from './carrying.js'
 import { tune, tuning } from './tuning.js'
 import { longest } from './names.js'
 import { friendTag } from './tags.js'
@@ -188,7 +188,7 @@ export function together({ lobby, journal, bagSaved, keepSky, watch, world, s, p
   // For how long I have been standing upright with somebody on my shoulders.
   let laden = 0
   // Whether anybody stands on the shoulders of someone at this spot.
-  const carries = p => [s, ...others].some(q => q !== p && q.onShoulders && Math.hypot(q.x - p.x, q.z - p.z) < 1)
+  const carries = p => [s, ...others].some(q => onShouldersOf(q, p, 1))
   function busy() {
     return s.swimming || player.climbing || world.cats.petting || s.binoculars || !!s.seat?.cycle || !!s.seat?.play
   }
@@ -327,7 +327,7 @@ export function together({ lobby, journal, bagSaved, keepSky, watch, world, s, p
       if (entry.spoken !== spoken) badge.setAttribute('aria-label', entry.spoken = spoken)
       badge.classList.toggle('calling', visitors.get(p.slot).calling > 0)
       badge.classList.toggle('waving', incoming > 0 || !!points.arm(p.slot))
-      if (!cue && p.onShoulders && s.crouch >= 0.55 && distance < 2)
+      if (!cue && p.onMe && s.crouch >= 0.55 && distance < 2)
         cue = wet ? tr('Вынырни для толчка', 'Come up to boost') : tr('Встань для толчка', 'Stand to boost')
       if (!cue && p.crouch >= 0.55 && s.crouch < 0.55 && !p.onShoulders && !p.jumping && !p.climbing && !s.jump && distance < 3.5 && !carries(p))
         cue = tr('Прыгай на плечи', 'Jump onto shoulders') + ' · ' + (p.slot + 1)

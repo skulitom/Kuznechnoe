@@ -10,13 +10,12 @@ import { hutTop, onHut } from '../src/heavyPlan.js'
 import { sampler } from '../src/paving.js'
 import { roofField } from '../src/roofWalk.js'
 import { walker } from '../src/walk.js'
-import { position, readPosition } from '../src/walkParty.js'
+import { passOn, position, readPosition } from '../src/walkParty.js'
 
 const { hypot, sin, cos, atan2, abs, max, PI } = Math
-let seed = 5
-const random = () => (seed = seed * 16807 % 2147483647) / 2147483647
-// Three pages, each with its own walker and its own view of the others.
-function company(make, places, { late = 40, uneven = 30 } = {}) {
+// Each page has its own walker and its own view of the others.
+function company(make, places, { late = 40, uneven = 30, seed = 5 } = {}) {
+  const random = () => (seed = seed * 16807 % 2147483647) / 2147483647
   const pages = places.map(([x, z, yaw = 0], slot) => {
     const s = { mode: 'walk', x, z, yaw, pitch: 0, season: 1, weather: 'clear', crouch: 0, immersion: 0, jump: 0, fling: Infinity, mealAge: Infinity, eating: Infinity, blowing: Infinity }
     const player = make(s)
@@ -36,7 +35,7 @@ function company(make, places, { late = 40, uneven = 30 } = {}) {
         if (i < 0) others.push(shown)
         else stay(others[i], others[i] = shown)
       }
-      player.step(1 / 60, press.right ?? 0, press.back ?? 0, !!press.run, undefined, !!press.crouch, others)
+      player.step(1 / 60, press.right ?? 0, press.back ?? 0, !!press.run, undefined, !!press.crouch, others, p.slot)
       for (const o of others) p.pace.get(o.slot).step(1 / 60, now, o)
       p.carry(others, { slot: p.slot, x: s.x, z: s.z, y: player.surface(s.x, s.z) + s.jump, crouch: s.crouch, depth: s.immersion, onShoulders: s.onShoulders, jumping: s.jump > .03, climbing: player.climbing, seatYaw: s.seat?.yaw }, 1 / 60)
     }
@@ -66,6 +65,39 @@ function mount({ pages: [a, b], run }) {
   assert.ok(abs(b.s.jump - shoulderHeight({ depth: a.s.immersion })) < .02, `stands ${b.s.jump} m up`)
 }
 const flatly = (a, b) => hypot(a.x - b.x, a.z - b.z)
+
+test('only one friend can ride on the same shoulders, even when two jump at once', () => {
+  const flat = s => walker({ buildings: [], lakes: [], roads: [] }, s, true, () => 5)
+  for (const wait of [0, 1.2]) {
+    const { pages: [a, b, c, watch], run } = company(flat, [[0, 0], [.44, 0], [-.44, 0], [6, 0]], { late: 180, uneven: 40 })
+    a.press = { crouch: true }
+    run(1)
+    c.player.jump()
+    run(wait)
+    b.player.jump()
+    run(1.4)
+    a.press = {}
+    run(.8)
+    // Resolve a tie by slot. A later jump cannot unseat somebody already there.
+    const [winner, other] = wait ? [c, b] : [b, c]
+    assert.ok(winner.s.onShoulders && !other.s.onShoulders && !other.s.jump)
+    assert.deepEqual(a.others.filter(p => p.onMe).map(p => p.slot), [winner.slot])
+    assert.deepEqual(watch.others.filter(p => p.onShoulders).map(p => p.slot), [winner.slot])
+    const sent = JSON.stringify(position(winner.s, winner.player))
+    assert.equal(readPosition(passOn(sent)).carrier, a.slot)
+  }
+})
+
+test('two pairs can pass close together without swapping riders', () => {
+  const carry = carrying(), me = { slot: 0, x: 0, y: 5, z: 0 }
+  const beside = { ...me, slot: 1, x: .55 }
+  // Each rider's last reported position is closer to the other carrier.
+  const mine = { slot: 2, x: .48, y: 6.5, z: 0, onShoulders: true, carrier: 0 }
+  const theirs = { ...mine, slot: 3, x: .05, carrier: 1 }
+  carry([beside, mine, theirs], me, .3)
+  assert.deepEqual([mine.x, mine.onMe], [me.x, true])
+  assert.deepEqual([theirs.x, theirs.onMe], [beside.x, false])
+})
 
 test('a friend on the shoulders comes along over hills and kerbs, and everybody sees them there', () => {
   // A kerb every six metres.
@@ -125,9 +157,12 @@ test('whoever stands close by as a friend gets up is not taken for the one below
     assert.ok(flatly(b.s, below.s) < .02)
     assert.deepEqual([below, free].map(p => rider(p).onMe), [true, false])
     assert.ok(flatly(rider(free), below.s) < .02, 'drawn where they are')
-    free.press = { right: 1 }
-    run(1)
-    assert.ok(free.s.x - x > 3, `${free.s.x - x} m in a second, with nobody up there`)
+    // Move away from the pair so going around them does not affect the speed check.
+    const right = x < below.s.x ? -1 : 1
+    free.press = { right }
+    run(1, () => assert.ok(!rider(free).onMe))
+    const distance = right * (free.s.x - x)
+    assert.ok(distance > 3, `${distance} m in a second, with nobody up there`)
   }
 })
 

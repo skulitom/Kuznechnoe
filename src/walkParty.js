@@ -230,7 +230,7 @@ export function position(s, player) {
     upper: !!s.sunUpper,
     roof: player.onRoof,
     jumping: !s.onShoulders && s.jump > 0.03,
-    ...(s.onShoulders && { onShoulders: true }),
+    ...(s.onShoulders && { onShoulders: true, carrier: s.carrier }),
     ...(s.flip && s.jump > 0.03 && { flip: round(s.flip) }),
     ...(player.sliding && { sliding: true }),
     swimming: !!s.swimming,
@@ -400,7 +400,10 @@ export function readPosition(raw, short, relayed = false) {
     if (Number.isInteger(p.h) && inside(p.h, 1, 9999)) pose.hideRound = p.h
   }
   if ([1, 2, 3].includes(p.sore)) pose.sore = p.sore
-  if (p.onShoulders) pose.onShoulders = true
+  if (p.onShoulders) {
+    pose.onShoulders = true
+    if (Number.isInteger(p.carrier) && p.carrier >= 0 && p.carrier < partySize) pose.carrier = p.carrier
+  }
   if (p.flip) pose.flip = p.flip
   if (relayed && Number.isSafeInteger(p.v) && p.v > 0) pose.v = p.v
   if (Number.isInteger(p.t) && inside(p.t, 0, 99999)) {
@@ -452,7 +455,7 @@ export function passOn(raw, pose = readPosition(raw)) {
 
 // Compare validated poses only. A continuous change in aim, position,
 // crouch depth or a burning fuse must not consume the extra action packet.
-const actionKeys = ['jumping', 'onShoulders', 'swimming', 'climbing', 'lying', 'woken', 'ride', 'heels', 'disc', 'lean',
+const actionKeys = ['jumping', 'onShoulders', 'carrier', 'swimming', 'climbing', 'lying', 'woken', 'ride', 'heels', 'disc', 'lean',
   'lens', 'looking', 'snowball', 'rocket', 'can', 'cracker', 'lit', 'finds', 'food', 'apparel', 'line', 'fish',
   'eating', 'left', 'tapes', 'roasting', 'blowing', 'sparkler', 'reaching', 'pet', 'pack', 'receiver', 'watchTier', 'dial', 'up', 'upTo', 'hold', 'torch',
   'canvas', 'top', 'bottom', 'hat', 'helmet', 'packedHelmet', 'pc', 'hid', 'hideRound', 'sore', 'busy', 'breakfast', 'breakfastDay', 'warm']

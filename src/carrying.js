@@ -6,6 +6,10 @@ import { forgetDeparted, walkerId } from './partyPlayers.js'
 const { hypot, min, max } = Math
 const near = 1.4, lost = 3
 const far = (a, b) => hypot(a.x - b.x, a.z - b.z)
+// Earlier walks tell us only that somebody is up there. For those riders
+// use the distance between the two, as before.
+export const onShouldersOf = (rider, base, radius = .5) => rider !== base && rider.onShoulders &&
+  (rider.carrier == null ? far(rider, base) < radius : rider.carrier === base.slot && far(rider, base) < lost)
 const holds = p => !p.onShoulders && !p.climbing && p.seatYaw == null
 // How far a rider is from standing on these shoulders. Of two people close together it is the one
 // who crouches.
@@ -26,7 +30,7 @@ export function carrying() {
         continue
       }
       if (!r) riders.set(id, r = { on: null, x: 0, y: 0, z: 0, share: 0 })
-      const people = p.onShoulders ? [me, ...others].filter(q => q && q !== p && holds(q)) : []
+      const people = p.onShoulders ? [me, ...others].filter(q => q && holds(q) && onShouldersOf(p, q, lost)) : []
       const same = people.find(q => walkerId(q) === r.on && far(p, q) < lost)
       // Until they have found their feet up there, it may turn out to be somebody else.
       const base = same && r.share === 1 ? same : people.filter(q => q === same || !q.jumping && far(p, q) < near).sort((a, b) => beside(p, a) - beside(p, b))[0]

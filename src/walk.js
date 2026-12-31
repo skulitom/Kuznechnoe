@@ -4,6 +4,7 @@ import { clearLine } from './clearLine.js'
 import { mast, galleryRails } from './mastPlan.js'
 import { schoolFrontObstacles } from './schoolFrontPlan.js'
 import { lostSeat, partySize, roundPose, seatTaken, walkerId, walkers } from './partyPlayers.js'
+import { onShouldersOf } from './carrying.js'
 import { clearArrival } from './partyLanding.js'
 import { sprintSpeed } from './resistance.js'
 import { armRecovery, climbingEffort, gripFactor } from './remedy.js'
@@ -1039,11 +1040,26 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     }
   }
   const afloat = friend => friend.depth >= 0.03
+  const carrying = (base, slot) => mates.some(p => (slot == null || p.slot < slot) && onShouldersOf(p, base))
+  function rideShoulders(friend) {
+    baseVisit = walkerId(friend)
+    s.carrier = friend.slot
+    s.onShoulders = true
+  }
   function nearBase(friend, ground, radius) {
     // Once up there, a hop over an edge shakes nobody off. A real jump does.
     return friend && (!friend.jumping || s.onShoulders) && !friend.onShoulders && !friend.climbing && friend.seatYaw == null &&
       Math.abs(friend.y - ground) <= (s.onShoulders ? 0.8 : stepHeight) &&
       Math.hypot(s.x - friend.x, s.z - friend.z) <= radius
+  }
+  function freeShoulders(ground, swimming = false) {
+    let nearest, radius = swimming ? 1.6 : .56
+    for (const p of mates) {
+      if (!(p.crouch >= .55) || swimming && !afloat(p) || !nearBase(p, ground, radius) || carrying(p)) continue
+      nearest = p
+      radius = Math.hypot(s.x - p.x, s.z - p.z)
+    }
+    return nearest
   }
   function shoulders(friend, feet, ground, t) {
     const riding = s.onShoulders, lake = friend && afloat(friend)
@@ -1058,8 +1074,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       if (!low || feet < top || ground + s.jump > top) return
       // Absorb the approach speed so releasing forward won't slide us off.
       vx = vz = 0
-      baseVisit = walkerId(friend)
-      s.onShoulders = true
+      rideShoulders(friend)
     }
     liftAge = low ? -1 : Math.max(0, liftAge + t)
     s.jump = feet + clamp(top - feet, -6 * t, 6 * t) - ground
@@ -1076,18 +1091,15 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
   // who has ducked under climbs onto their shoulders.
   function lift() {
     if (s.jump || vy || !(s.swimming || s.wading)) return
-    const ground = surface(s.x, s.z)
-    return mates.find(p => afloat(p) && p.crouch >= 0.55 && nearBase(p, ground, 1.6) &&
-      !mates.some(q => q.onShoulders && Math.hypot(q.x - p.x, q.z - p.z) < 0.5))
+    return freeShoulders(surface(s.x, s.z), true)
   }
   function climbOn(friend) {
     glide(0.35, () => {
       stop()
       vy = 0
-      baseVisit = walkerId(friend)
+      rideShoulders(friend)
       liftAge = -1
       sunk = Math.max(0, -shoulderHeight(friend)) / eyeSink
-      s.onShoulders = true
       s.jump = footing
       s.x = friend.x
       s.z = friend.z
@@ -2027,6 +2039,9 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     // Careful steps on to an edge, however gently the stick is pushed: turn round and climb down.
     if (hands && crouch && s.offer !== 'belay' && back < -.5 * Math.hypot(right, back) && !Number.isFinite(roofY) && edgeBelow()?.edge < .5 && climbDown(true)) return true
     const friends = mates = walkers(others)
+    // Two jumps can land before either rider has heard of the other.
+    // As with a contested seat, the lower slot keeps the place.
+    if (s.onShoulders && slot && friends.some(p => isBase(p) && carrying(p, slot))) s.onShoulders = false
     // Nobody runs or climbs with a friend on their shoulders.
     const laden = friends.some(p => p.onMe)
     const sprint = run ? sprintSpeed(s) : 8
@@ -2445,8 +2460,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       roofY = nextRoof
       if (s.onShoulders || (friends.length && vy < 0 && Number.isFinite(reach))) {
         // Stay with the same base even if a second player walks underneath.
-        const friend = s.onShoulders ? friends.find(isBase)
-          : friends.find(p => p.crouch >= 0.55 && nearBase(p, ground, 0.56))
+        const friend = s.onShoulders ? friends.find(isBase) : freeShoulders(ground)
         shoulders(friend, feet, ground, t)
       }
       const beforeCeiling = s.jump

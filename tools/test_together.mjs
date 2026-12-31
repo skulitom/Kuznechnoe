@@ -292,6 +292,19 @@ test('coming up at the right moment throws a friend into a backflip that ends in
   }
 })
 
+test('a swimmer climbs onto the nearest free shoulders, regardless of who arrived first', () => {
+  const { w, friend, step, send } = bathers(20, 1)
+  const first = { ...friend, slot: 0 }, near = { ...friend, slot: 1, x: 20.4 }
+  const rider = { ...near, slot: 2, swimming: false, onShoulders: true, carrier: 1 }
+  step(.1, [first, near, rider])
+  assert.equal(w.lift(), first)
+  step(.1, [first, near])
+  assert.equal(w.lift(), near)
+  w.jump()
+  step(.6, [first, near])
+  assert.equal(send().carrier, near.slot)
+})
+
 test('shoulders in the water take one friend at a time and let go when their owner leaves', () => {
   const { state, w, friend, step } = bathers(20, 1)
   const third = { ...friend, slot: 2, crouch: 0, swimming: false, onShoulders: true }
