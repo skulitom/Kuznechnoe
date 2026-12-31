@@ -1258,6 +1258,35 @@ test('open tins and packets show the remaining sweets down to the last one', () 
   }
 })
 
+test('fruit ice keeps its printed lid until opened and recedes inside the same paper cup', () => {
+  const model = foodModel('fruktovoe'), { portions } = food('fruktovoe')
+  function visible(left, open) {
+    model.show(left, open)
+    const meshes = []
+    model.group.updateMatrixWorld(true)
+    model.group.traverseVisible(o => { if (o.isMesh) meshes.push(o) })
+    return meshes
+  }
+  const closed = visible(portions, false).filter(o => o.material.map)
+  assert.equal(closed.length, 2)
+  const prints = meshes => meshes.filter(o => o.material.map === closed[0].material.map).length
+  assert.equal(prints(closed), 2)
+  const empty = visible(0, true), rim = new T.Box3()
+  for (const mesh of empty) rim.expandByObject(mesh, true)
+  assert.equal(prints(empty), 1)
+  let previous = Infinity
+  for (let n = portions; n; n--) {
+    const ice = new T.Box3(), opened = visible(n, true)
+    assert.equal(prints(opened), 1)
+    for (const mesh of opened) if (!empty.includes(mesh)) ice.expandByObject(mesh, true)
+    assert.ok(!ice.isEmpty() && ice.max.y < previous && ice.min.y >= rim.min.y)
+    assert.ok(ice.max.y < rim.max.y + (n === portions ? .006 : 0))
+    assert.ok(model.lips.y >= rim.max.y - .001)
+    previous = ice.max.y
+  }
+  assert.equal(prints(visible(portions, false)), 2)
+})
+
 test('the juice spout stays on the carton and the condensed milk tin empties', () => {
   const carton = foodModel('juice-apple'), tin = foodModel('sgush')
   function contents(model, left, open) {

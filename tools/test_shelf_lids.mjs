@@ -27,7 +27,7 @@ test('stamped lids share the existing sheets without covering any ticket or labe
 })
 
 test('each tub and tin stays sealed when the one above it sells', () => {
-  for (const key of ['smetana', 'sgush', 'tushonka']) {
+  for (const key of ['smetana', 'fruktovoe', 'sgush', 'tushonka']) {
     const room = new T.Group(), stock = classicStock(room, surface, { label() {} }, 'Test')
     stock.row({ keys: [key], x: 0, y: 1, d: 0, nx: 0, nd: -1, length: .92, front: .23, room: .20 })
     stock.finish()
@@ -43,7 +43,7 @@ test('each tub and tin stays sealed when the one above it sells', () => {
     assert.equal(sealed.length, goods.length, key)
     const wrap = stock.slots.get(key).wrap
     const { lids } = classicPrint(surface)
-    const left = key === 'smetana' ? wrap[0] + .01 * wrap[2] : lids[key === 'sgush' ? 'tin' : 'wide'][0]
+    const left = stock.slots.get(key).pack.shape === 'tub' ? wrap[0] + .01 * wrap[2] : lids[key === 'sgush' ? 'tin' : 'wide'][0]
     for (const i of sealed) close(print.getX(i), left)
     const directlyAbove = i => Math.abs(m.getComponent(i, 12) - upper.x) < .001 &&
       Math.abs(m.getComponent(i, 14) - upper.z) < .001 && Math.abs(m.getComponent(i, 13) - (upper.y + upper.h)) < .005

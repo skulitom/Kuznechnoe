@@ -371,7 +371,6 @@ export function foodModel(id) {
   // Bars, packets and loaves hang to the left of the hand, upright things
   // stand in it.
   const right = way === 'bag' ? .03 : .034, offset = across ? [right - w / 2, way === 'bag' ? .015 : plate || loaf ? 0 : -.014, 0] : [0, h * (.5 - (content && !pack ? .12 : holds[pack?.shape] ?? .42)), 0]
-  if (id === 'fruktovoe') offset[1] = h * .05
   const inner = new T.Group()
   inner.position.set(...offset)
   group.add(inner)
@@ -495,15 +494,19 @@ export function foodModel(id) {
   }
 
   // Something to bite: a printed pack first, then the food coming out of it.
-  const sleeve = pack && !['lakomka', 'lasunka', 'sovcup', 'stakan', 'pryanik', 'rossiysky', 'gollandsky'].includes(id) && id !== 'fruktovoe' && !familyMeat.has(id)
+  const paperCup = id === 'fruktovoe'
+  const sleeve = pack && !paperCup && !['lakomka', 'lasunka', 'sovcup', 'stakan', 'pryanik', 'rossiysky', 'gollandsky'].includes(id) && !familyMeat.has(id)
   const { skin: core, flesh, material } = content ?? { skin: part(pack.label.clone().translate(0, -h / 2, 0)), flesh: speckle2(id) }
   const axis = across ? 'x' : 'y', direction = across ? -1 : 1, stages = new Map(), length = across ? w : h
   const whole = pack && mesh(packed, pack.label, pack.skin), lid = pack?.lid && mesh(packed, pack.lid, gloss()), bites = new T.Group()
-  if (id === 'fruktovoe') whole.visible = true
+  if (paperCup) {
+    mesh(lid, tubPrint(w, h), pack.skin)
+    mesh(packed, content.lining, plain())
+  }
   inner.add(bites)
   function stage(eaten) {
     if (stages.has(eaten)) return stages.get(eaten)
-    const made = new T.Group(), share = eaten / portions * (id === 'fruktovoe' ? .8 : id === 'petushok' || id === 'ledenets' ? .42 : .86) + (eaten ? .06 : 0)
+    const made = new T.Group(), share = eaten / portions * (paperCup ? .8 : id === 'petushok' || id === 'ledenets' ? .42 : .86) + (eaten ? .06 : 0)
     const slice = () => cut(core, { axis, way: direction, share: max(share, content?.firstBite ?? 0), arcs: min(.012, length * .1), phase: eaten * .37, smooth: familyMeat.has(id) ? .004 : content?.smooth, flesh })
     const { skin, face } = content?.stage ? content.stage(eaten, share, slice) : eaten ? slice() : { skin: core }
     if (skin) mesh(made, skin, content ? material ?? plain() : pack.skin)
@@ -520,12 +523,15 @@ export function foodModel(id) {
   const crossed = across ? 0 : offset[0]
   return {
     group, hold, lips, crumb: crumbly[id], show(left, open) {
-      const eaten = max(0, portions - left), out = open || !pack, now = out && stage(eaten)
+      const eaten = max(0, portions - left), out = open || !pack, now = out && (!paperCup || left > 0) && stage(eaten)
       for (const made of stages.values()) made.visible = made === now
-      if (whole) whole.visible = !out || id === 'fruktovoe'
+      if (whole) whole.visible = !out || paperCup
       if (lid) lid.visible = !out
       const end = now ? now.userData.end : length / 2
-      if (across) lips.set(offset[0] - end, offset[1], 0)
+      // When only the paper rim is left above the ice, tip the near edge to
+      // the mouth instead of pushing the cup through the cheek.
+      if (paperCup) lips.set(0, offset[1] + h * (eaten ? .5 : .56), eaten ? .4 * w : 0)
+      else if (across) lips.set(offset[0] - end, offset[1], 0)
       else lips.set(crossed, offset[1] + end, 0)
     },
   }

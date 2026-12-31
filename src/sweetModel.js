@@ -319,10 +319,14 @@ function tube([, h]) {
 }
 
 function fruitIce([w, h]) {
-  const rows = [[.42, .4], [.68, .434], [.86, .445], [.95, .4], [1.03, .3], [1.07, .14], [1.08, 0]]
+  // The pack starts at the base, but bite geometry is centred on the grip.
+  // Leave a pale liner with a berry stain as the level drops below the rim.
+  const lining = solid([[.008, 0], [.008, .403], [.921, .467], [.94, .493], [1, .493]].map(([y, r]) => [h * y, w * r]),
+    (x, y, z) => mix(0xfff7e6, 0xf096a0, clamp(.72 - y / h + .2 * sin(x * 300 + z * 84))), 32)
+  const rows = [[-.48, .403], [-.27, .417], [.02, .438], [.32, .458], [.435, .461], [.484, .42], [.525, .31], [.55, .14], [.56, 0]]
   const skin = solid(rows.flatMap(([y, r], i) => i ? round(4, t => [h * (rows[i - 1][0] + t * (y - rows[i - 1][0])), w * (rows[i - 1][1] + t * (r - rows[i - 1][1]))]).slice(1) : [[h * y, w * r]]),
     (x, y, z) => mix(0xdb415e, 0xffadc0, .55 + .28 * sin(4 * Math.atan2(x, z) + y * 129) + .18 * sin(z * 162)))
-  return { skin, material: crumb(), flesh: 0xee8092 }
+  return { skin, lining, material: crumb(), flesh: 0xee8092 }
 }
 
 const stick = (length, y) => part(new T.CylinderGeometry(.0021, .0021, length, 9).translate(0, y, 0), 0xf3e9d1)
