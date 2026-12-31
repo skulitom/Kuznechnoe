@@ -6,7 +6,7 @@ import { presentModel } from '../src/presentModel.js'
 import { batch } from '../src/shopBatch.js'
 import { shopGlass, side } from '../src/shopKit.js'
 import { shelfToy } from '../src/toyShelf.js'
-import { umkaPrint } from '../src/umkaPrint.js'
+import { crops, priceCards, size, umkaPrint } from '../src/umkaPrint.js'
 import { fitOut } from '../src/umkaStock.js'
 import { aimedWare, stall, takeWare, warePosition } from '../src/wares.js'
 
@@ -59,6 +59,46 @@ test('taking a toy at Umka removes its curved surfaces and artwork until it retu
     ware.take(false)
     assert.deepEqual(array, full, id)
   }
+})
+
+test('Umka leaves the checkout price below each group of toys and each stack of games', () => {
+  globalThis.Path2D ??= class { rect() {} ellipse() {} moveTo() {} }
+  const text = new Map(), words = []
+  const context = new Proxy({
+    fillText: value => words.push(String(value)),
+    measureText: () => ({ width: 60 }),
+    createLinearGradient: () => ({ addColorStop() {} }),
+    createRadialGradient: () => ({ addColorStop() {} }),
+  }, { get: (g, key) => g[key] ?? (() => {}) })
+  umkaPrint((w, h, draw) => {
+    if (w !== size) return
+    const paint = draw(context, w, h)
+    for (const key of Object.keys(crops)) {
+      paint.next()
+      text.set(key, words.splice(0))
+    }
+    return new T.Texture()
+  }, {})
+  const { shop, group, print } = display(400)
+  const page = group.children.find(mesh => mesh.material.map === print.plain.map).geometry
+  for (const item of shop.goods) {
+    if (!item.id || item.id === 'stakan') continue
+    const card = priceCards.get(item.id)
+    assert.ok(text.get(card)?.includes(item.price + ' ₽'), item.id)
+    item.take(true)
+  }
+  // A card is a separate sheet, so even an empty shelf has a price.
+  const { uv } = page.attributes
+  const count = id => {
+    const [u, v] = print.crop(priceCards.get(id)).uv
+    let corners = 0
+    for (const i of page.index.array)
+      if (Math.abs(uv.getX(i) - u) < 1e-6 && Math.abs(uv.getY(i) - (1 - v)) < 1e-6) corners++
+    return corners / 2
+  }
+  assert.equal(count('block-u'), 1, 'one price for the whole alphabet row')
+  assert.equal(count('yula'), 3, 'three separate tops with different toys between them')
+  assert.equal(count('toy-mosaic'), 1, 'one label under all three copies')
 })
 
 test('from the end of the aisle, a toy can be seen past the empty corners of its neighbour', () => {

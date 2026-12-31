@@ -1,7 +1,8 @@
 import { waferCup } from './iceSigns.js'
 import { food } from './foodPlan.js'
 import { face } from './classicPrint.js'
-import { blocks, boxes } from './presents.js'
+import { blocks, boxes, presents } from './presents.js'
+import { discId } from './sledPlan.js'
 import { dollFace, soapLabel, topPrint } from './toyPrint.js'
 import { coverPrint, letterPrint } from './presentPrint.js'
 import { away, pack, paint, printer, slatPanel } from './sheet.js'
@@ -45,6 +46,41 @@ cloths.forEach((_, i) => { sizes['cloth' + i] = [128, 128] })
 letters.forEach((_, i) => { sizes['letter' + i] = [48, 48] })
 export const size = 1824
 export const crops = pack(sizes, size)
+
+// The height chart is considerably taller than the clothes next to it.
+// Put the price cards in the unused space below those first-row pictures.
+const toyNames = { bear: 'Мишка', pail: 'Ведёрко', doll: 'Кукла', truck: 'Грузовик', block: 'Кубик' }
+const cards = new Map()
+export const priceCards = new Map()
+function ticket(id, name = food(id).name[0]) {
+  const price = food(id).price
+  const key = 'price-' + name + '-' + price
+  priceCards.set(id, key)
+  if (cards.has(key)) return
+  const i = cards.size
+  crops[key] = [104 + i % 8 * 212, 260 + Math.floor(i / 8) * 78, 208, 74]
+  cards.set(key, { name, price })
+}
+for (const id of ['nevalyashka', 'yula', 'matryoshka', 'pyramid', discId]) ticket(id)
+ticket('myach', 'Мяч')
+for (const [id, gift] of Object.entries(presents)) {
+  if (gift.title) ticket(id, gift.title)
+  else if (toyNames[gift.kind]) ticket(id, toyNames[gift.kind])
+}
+ticket('ledenets', 'Леденец')
+ticket('puzyri', 'Пузыри')
+ticket('istochnik', 'Вода')
+ticket('bulochka', 'Булочка')
+
+function priceCard(t, { name, price }, w, h) {
+  t.rect(0, 0, w, h, '#e0cfa4')
+  t.rect(2, 3, w - 4, h - 8, '#fff6d6')
+  t.rect(2, 3, w - 4, 7, '#377fa5')
+  t.rect(2, 10, w - 4, 2, '#94bcd1')
+  t.text(name.toUpperCase(), 10, 31, 'bold 23px Arial', '#234968', 105, 'left')
+  t.text('УМКА-2', 10, 56, 'bold 15px Arial', '#6b7470', 68, 'left')
+  t.text(price + ' ₽', w - 9, 46, 'bold 36px Arial', '#af2a23', 79, 'right')
+}
 
 // The shop's own white bear cub, with a red scarf.
 function cub(t, x, y, r) {
@@ -250,6 +286,7 @@ export function umkaPrint(surface, parts) {
   const sheet = paint(surface, size, crops, (t, id, w, h) => {
     if (garments[id]) garment(t, garments[id], w, h)
     else if (games[id]) coverPrint(t, games[id])
+    else if (cards.has(id)) priceCard(t, cards.get(id), w, h)
     else if (id.startsWith('cloth')) {
       const n = +id.slice(5)
       t.rect(0, 0, w, h, cloths[n])

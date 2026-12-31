@@ -12,7 +12,7 @@ import { discId } from './sledPlan.js'
 import { blade, bright, cycle, faces, plainWalls, side as against, spread } from './shopKit.js'
 import { shopkeeper } from './sunStock.js'
 import { cloth, coats, entry, height, horse, ice, opening, outfits, room, seller, shoes, side, threads, till, toys, umka, yarn } from './umkaPlan.js'
-import { cloths } from './umkaPrint.js'
+import { cloths, priceCards } from './umkaPrint.js'
 
 const birch = bright(1.15, 0.93, 0.66), birchTop = 0xd9b483, white = bright(1.12, 1.12, 1.08), chrome = 0xb9bdbf
 const wall = bright(1.12, 1.02, 0.82), trim = bright(1.06, 1.05, 1)
@@ -116,6 +116,7 @@ const toysOnWall = {
 function toyWall(kit) {
   const w = against(kit, toys.left, toys.front, 1, 0), long = toys.back - toys.front, deep = toys.right - toys.left
   const levels = [0.09, 0.52, 0.92, 1.29, 1.64]
+  const first = kit.shop.goods.length
   w.box(long / 2, 0.98, 0.01, long, 1.96, 0.02, white)
   for (const t of [0.012, long / 3, 2 * long / 3, long - 0.012]) w.box(t, 0.98, deep / 2, 0.024, 1.96, deep - 0.02, birch)
   for (const y of [...levels, 1.97]) w.box(long / 2, y - 0.012, deep / 2, long, 0.024, deep, birchTop)
@@ -193,7 +194,18 @@ function toyWall(kit) {
       sell(kit, w, discId, u, base, v, [.366, .55, .018], () => snowSlider(kit, w, u, base, v))
     }
   }
-  for (const [i, t] of [0.48, 1.48, 2.5].entries()) for (let j = 1; j < 5; j++) w.art('price', t + 0.12 * ((i + j) % 3 - 1), levels[j] - 0.018, deep + 0.002, 0.05, 0.026)
+  // Keep the cards on the shelf when a toy is lifted. Neighbouring colours
+  // with one price share a ticket, as do the copies in a stack of games.
+  const labels = []
+  for (const { id, z, y, h } of kit.shop.goods.slice(first)) {
+    const card = priceCards.get(id), t = -z - toys.front, base = Math.min(y - h, 1.97)
+    if (!card) continue
+    const prev = labels.at(-1)
+    if (prev?.card === card && Math.abs(base - prev.base) < .001 && Math.abs(t - prev.end) < .5) prev.end = t
+    else labels.push({ card, base, start: t, end: t })
+  }
+  for (const { card, base, start, end } of labels)
+    w.art(card, (start + end) / 2, base - .03, deep + .002, .157, .056)
 }
 
 // Two rails, one over the other, with a shelf of hats above.
@@ -410,6 +422,8 @@ function counterTop(kit) {
     sell(kit, w, 'puzyri', x, .941, v, [.05, .13, .05], () => bubbleBottle(w, x, .941, v, .8), { loose: true })
   }
   for (let k = 0; k < 3; k++) w.art('pattern' + k % 2, 0.12 + 0.12 * k, 0.6, deep - 0.01 + 0.001 * k, 0.17, 0.24)
+  w.art(priceCards.get('ledenets'), 2.78, .89, deep + .002, .157, .056)
+  w.art(priceCards.get('puzyri'), 3, .89, deep + .002, .157, .056)
   shopkeeper(kit, print, { position: seller, skin: 0xffcfab, hair: 0xb98548, apron: 0x5c8fbe, shirt: 0xf6e3e6 })
 }
 // One chilled counter, whether the player points to the price sign or to
@@ -419,6 +433,8 @@ function iceCounter(kit, w, long, deep) {
   w.box(mid, .36, deep / 2, long, .68, deep, bright(1.18))
   w.box(mid, .78, rail / 2, long, .16, rail, 0xabcfdc)
   w.box(mid, .84, rail / 2, long + .02, .05, rail + .02, blue)
+  w.art(priceCards.get('istochnik'), .235, .84, rail + .012, .132, .047)
+  w.art(priceCards.get('bulochka'), .75, .84, rail + .012, .132, .047)
   w.box(mid, .868, .223, long - .1, .008, .364, 0xcfe6ee)
   w.box(mid, .705, .514, long, .01, .21, steel)
   for (const t of [.014, long - .014]) w.box(t, .782, .51, .031, .164, .214, blue)
