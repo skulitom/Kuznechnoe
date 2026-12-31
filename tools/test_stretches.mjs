@@ -417,7 +417,8 @@ test('what lies behind a hill is left out, once the land has been asked about it
   for (const mesh of meshes) measure(mesh.geometry)
   scene.add(...meshes)
   const { renderer, draw } = painter(scene)
-  drawStretches(renderer, scene, land)
+  const visibility = { slow: false, haze: () => 0 }
+  drawStretches(renderer, scene, land, false, null, visibility)
   const open = draw(camera).get(meshes[0]).share
   assert.equal(land.asked, 0)
   for (land.revision = 1; land.revision < 3; land.revision++) {
@@ -432,6 +433,19 @@ test('what lies behind a hill is left out, once the land has been asked about it
     assert.ok(shares[4] < open && shares[4] <= shares[0], `${shares} of ${open}`)
   }
   complete(camera, meshes[5], draw(camera).get(meshes[5]), ({ x }) => x > beyond)
+
+  // Each new position gets a fresh allowance. A struggling desktop
+  // can hide more of the road immediately, then go back to normal.
+  for (const slow of [true, false]) {
+    visibility.slow = slow
+    land.revision++
+    const before = land.asked
+    const parts = draw(camera)
+    const checks = land.asked - before
+    if (slow) assert.ok(checks > 300 && checks <= 1500)
+    else assert.equal(checks, 300)
+    complete(camera, meshes[5], parts.get(meshes[5]), ({ x }) => x > beyond)
+  }
 })
 
 test('turns can find hills inside a tile without using up the end checks or hiding unknown ground', () => {

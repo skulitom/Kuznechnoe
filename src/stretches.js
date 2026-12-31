@@ -129,11 +129,11 @@ export function terrainLevels(n) {
   return { middle, coarse: n % 4 ? middle : terrainIndex(n, 4) }
 }
 
-export function drawStretches(renderer, scene, land, software = false, lake = null, weather = null) {
+export function drawStretches(renderer, scene, land, software = false, lake = null, visibility = null) {
   // On software, checking the shorter road sections and the streets
   // beyond them on the first frame costs less than drawing hidden
   // triangles for several frames.
-  const questions = software ? 7800 : 300, interiorQuestions = software ? 4700 : 72
+  const interiorQuestions = software ? 4700 : 72
   const measurements = software ? 24 : 1
   const frustum = new T.Frustum(), view = new T.Matrix4(), hull = new T.Box3(), eye = new T.Vector3()
   // Four numbers for each side of the view, and which of them cut through the shape in question.
@@ -142,6 +142,7 @@ export function drawStretches(renderer, scene, land, software = false, lake = nu
   const place = new T.Matrix4(), lens = new T.Matrix4()
   let round = 0, revision = 0, cuts = 0, haze = 0, reflected = false
   // The picture that is being drawn, and what has been done for it.
+  let questions
   let camera = null, frame = -1, apart = false, asked = 0, interior = 0, measured = 0, open = false
 
   function holds({ matrixWorld: { elements: a }, projectionMatrix }) {
@@ -159,10 +160,13 @@ export function drawStretches(renderer, scene, land, software = false, lake = nu
     apart = !!target && target !== lake
     if (apart) return
     asked = interior = 0
+    // After repeated stalls on a walk, spend more of the first
+    // picture finding roads behind hills instead of drawing them.
+    questions = software ? 7800 : visibility?.slow ? 1500 : 300
     // On hardware reuse measurements from the worker and direct draws.
     // Never start scanning a new shape just to reflect it.
     measured = target && !software ? measurements : 0
-    const density = !target && land.revision && weather ? weather.haze(camera) : 0
+    const density = !target && land.revision && visibility ? visibility.haze(camera) : 0
     if (!target && !reflected && round && density === haze && holds(camera)) return
     reflected = !!target
     haze = density
@@ -288,7 +292,7 @@ export function drawStretches(renderer, scene, land, software = false, lake = nu
       if (room) for (let side = 0; side < 24; side += 4) if (outmost(room.boxes, 6 * all, side) < 0) cutting[cuts++] = side
       // Keep the terrain and horizon as a backdrop. Test only surfaces
       // that actually receive the outdoor fog, never cabins or shadows.
-      if (room && haze && !ground && mesh.frustumCulled && weather.outdoors(mesh.material) &&
+      if (room && haze && !ground && mesh.frustumCulled && visibility.outdoors(mesh.material) &&
           outmost(room.boxes, 6 * all, 24) < 0) cutting[cuts++] = 24
       if (cuts || revision) {
         while (first < last && !seen(room, first, mesh)) first++

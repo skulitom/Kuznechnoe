@@ -757,6 +757,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
   drawNear(renderer, limitRidges.land)
   drawStretches(renderer, scene, limitRidges.land, software, lake.target, {
     haze: eye => eye === camera ? climate.air.value.x : 0,
+    get slow() { return sizing.slow },
     outdoors: materials.outdoors,
   })
   // A new material can arrive long after the last street upload.
