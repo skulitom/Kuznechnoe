@@ -566,6 +566,18 @@ function shopper(id, saved = memory()) {
   return { s, bag, player, snow, meals, heard, tasted, run, saved, look: next => { ware = next && { id: next, price: food(next).price } } }
 }
 
+test('only food eaten by the bite needs a snack view, through its last portion', () => {
+  const { bag, meals } = shopper('stakan')
+  const { hasSnack } = meals
+  assert.equal(hasSnack(), false)
+  bag.buyFood('pepsi')
+  assert.equal(hasSnack(), false)
+  bag.buyFood('stakan', 1)
+  assert.equal(hasSnack(), true)
+  bag.usePortion('stakan', true)
+  assert.equal(hasSnack(), false)
+})
+
 test('both names on each gift lead to precisely the shops that display it', () => {
   const find = searchIndex(places, [])
   const stands = { umka: shops.umka, sunshop: shops.sun, 'sweet-shop': shops.sweetShop }

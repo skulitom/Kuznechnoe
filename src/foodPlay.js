@@ -1,10 +1,11 @@
 import { eyeHeight } from './walk.js'
-import { again, edible, fizzy, food, foodCount, keeps, left, mealPose, mealTime, openTime, pinchAt, plated, remainder, roomFor, sealed, sealGrip, single, softPacket, staysInHand, swallow } from './foodPlan.js'
+import { again, edible, fizzy, food, foodCount, foodIds, keeps, left, mealPose, mealTime, openTime, pinchAt, plated, remainder, roomFor, sealed, sealGrip, single, softPacket, staysInHand, swallow } from './foodPlan.js'
 import { aimedWare, restock, takeWare } from './wares.js'
 import { story } from './gameMode.js'
 import { treats } from './cookPlan.js'
 import { strewTime } from './feedPlan.js'
 
+const biteFoods = foodIds.filter(id => food(id).way === 'bite')
 const crisp = new Set(['sushki', 'rakovye', 'monpanse', 'kozinaki', 'kurabye', 'ovsyanoe', 'artek', 'solomka', 'tort', 'petushok', 'ledenets', 'korochki', 'vafli', 'kirieshki', 'kartofel', 'palochki', 'semechki', 'semerenko', 'aport', 'cucumber', 'carrot', 'onion', 'ogurtsy', 'rafinad', 'askorbinka', 'fistashki', 'arahis', 'doshirak', 'kurochka', 'rollton', 'bigbon', 'kapusta'])
 const tins = new Set('goroshek kukuruza tushonka turist shproty kilka saira tresk kapusta vetchina ikra kabachok ogurtsy lecho honey jam gorchitsa hren dip-salsa dip-ranch'.split(' '))
 const crunchy = id => crisp.has(id) || /^(chips|snack|hanging)-/.test(id) || /^sweets-(?!pie|banana|cocoa)/.test(id)
@@ -234,6 +235,7 @@ export function foodPlay({ s, player, bag, inside, hold, sound = () => {}, taste
   }
   return {
     target, buy, stow, hasRoom, held, use, press, treat, snacks, share, spend, next: id => hold(id), release, step, eating, kick,
+    hasSnack: () => biteFoods.some(bag.portions),
     status: () => {
       const at = target()?.ware
       return {

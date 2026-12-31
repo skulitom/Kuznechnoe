@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import * as T from 'three'
 import { gestureView, roomForBite } from '../src/gestureView.js'
 
-function fixture() {
+function fixture(hasSnack) {
   const scene = new T.Scene(), camera = new T.PerspectiveCamera(72, 1.6, .12, 6000)
   const ambient = new T.HemisphereLight(), sun = new T.DirectionalLight()
   scene.add(camera, ambient, sun)
@@ -42,7 +42,7 @@ function fixture() {
   const { draw } = gestureView(renderer, scene, camera, ambient, sun), passes = []
   const render = (time, active = true, allowed = true, overloaded = false, bite = 0) => {
     arm.visible = active || !!bite
-    draw(state, time, active, allowed, overloaded, bite)
+    draw(state, time, active, allowed, overloaded, bite, hasSnack)
     assert.ok(renderer.info.autoReset)
     return passes.splice(0)
   }
@@ -162,6 +162,45 @@ test('an overloaded stationary view can finish a gesture without hiding movement
   assert.deepEqual(gesture(1.4, false), ['street', 'save'])
   assert.deepEqual(gesture(1.8), ['arm'])
   assert.deepEqual(gesture(3), ['street', 'save', 'arm'])
+})
+
+test('a settled street can supply the first lift without copying each passing view', () => {
+  let checks = 0
+  const { render, state, camera, renderer } = fixture(() => ++checks)
+  renderer.cost = 550000
+  state.mealAge = Infinity
+  const lift = time => render(time, false, true, false, 1)
+  for (let i = 0; i < 4; i++) {
+    camera.rotation.y += .12
+    assert.deepEqual(render(i / 10, false), ['street'])
+  }
+  assert.equal(checks, 0)
+  assert.deepEqual(render(.4, false), ['street', 'save'])
+  assert.equal(checks, 1)
+  assert.deepEqual(lift(.46), ['arm'])
+  assert.deepEqual(lift(.54), ['street', 'save', 'arm'], 'holding keeps the street up to date')
+  assert.deepEqual(render(.6, false), ['street'])
+  assert.deepEqual(render(.7, false), ['street', 'save'])
+  camera.position.x++
+  assert.deepEqual(lift(.71), ['street', 'save', 'arm'])
+  render(.8, false)
+  render(.9, false)
+  assert.deepEqual(lift(1.2), ['street', 'save', 'arm'], 'do not reuse a stale street')
+  render(1.3, false)
+  render(1.4, false)
+  render(1.45, false, false)
+  assert.deepEqual(lift(1.5), ['street', 'save', 'arm'], 'a change of scene cancels the clean view')
+})
+
+test('a light street needs no copy for a snack that is no longer in the bag', () => {
+  let packed = true
+  const { render, renderer } = fixture(() => packed)
+  renderer.cost = 550000
+  render(0, false)
+  assert.deepEqual(render(.1, false), ['street', 'save'])
+  packed = false
+  assert.deepEqual(render(.2, false), ['street'])
+  assert.deepEqual(render(.22, false, true, false, 1), ['street', 'save', 'arm'])
 })
 
 test('holding a snack refreshes the street and opening it can use that picture immediately', () => {

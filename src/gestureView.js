@@ -22,11 +22,11 @@ export function gestureView(renderer, scene, camera, ambient, sun) {
   front.matrixWorldAutoUpdate = false
   front.children.push(ambient, sun, camera)
   let picture, taken = -Infinity, weather, season, hour, flash, heavy = false
-  let raised = false
+  let raised = false, empty = false
   const dense = () => renderer.info.render.triangles > 1_400_000
   function reset() {
     taken = -Infinity
-    heavy = raised = false
+    heavy = raised = empty = false
   }
   renderer.domElement.addEventListener?.('webglcontextrestored', reset)
 
@@ -45,6 +45,12 @@ export function gestureView(renderer, scene, camera, ambient, sun) {
     }
   }
 
+  const still = () => pose.equals(camera.matrixWorld) && lens.equals(camera.projectionMatrix)
+  function rememberView() {
+    pose.copy(camera.matrixWorld)
+    lens.copy(camera.projectionMatrix)
+  }
+
   function save(state, time, width, height) {
     if (!picture || picture.image.width !== width || picture.image.height !== height) {
       picture?.dispose()
@@ -52,8 +58,7 @@ export function gestureView(renderer, scene, camera, ambient, sun) {
       front.background = picture
     }
     renderer.copyFramebufferToTexture(picture)
-    pose.copy(camera.matrixWorld)
-    lens.copy(camera.projectionMatrix)
+    rememberView()
     weather = state.weather
     season = state.season
     hour = state.timeOfDay
@@ -61,7 +66,7 @@ export function gestureView(renderer, scene, camera, ambient, sun) {
     taken = time
   }
 
-  function draw(state, time, active, allowed, overloaded = false, bite = 0) {
+  function draw(state, time, active, allowed, overloaded = false, bite = 0, hasSnack) {
     const { width, height } = renderer.domElement
     const expected = active ? 1 : bite
     if (!allowed || !width || !height || state.nightVision || state.shocked || state.handoff || active && bite ||
@@ -73,6 +78,8 @@ export function gestureView(renderer, scene, camera, ambient, sun) {
     // raising it. Restore the clean picture once, then let subsequent
     // scene updates draw normally. Never cover a newly equipped prop.
     const lowering = overloaded && raised && !active && !camera.children.some(o => o.visible)
+    const wasEmpty = empty
+    empty = false
     raised = active
     // Even a smaller street view can slow down a long bite animation.
     if (!bite && ((!active && !lowering) || !heavy)) {
@@ -80,17 +87,22 @@ export function gestureView(renderer, scene, camera, ambient, sun) {
       heavy = dense()
       taken = -Infinity
       // Never bake a carried object into the next hand gesture.
-      if (heavy && !active && !camera.children.some(o => o.visible))
-        save(state, time, width, height)
+      // For lighter views, wait until the camera has settled. Keep
+      // the clean view for the first lift, without copying every turn.
+      if (!active && !camera.children.some(o => o.visible)) {
+        empty = true
+        if (heavy || wasEmpty && still() && hasSnack?.()) save(state, time, width, height)
+        else rememberView()
+      }
       return
     }
     camera.updateMatrixWorld()
-    const same = pose.equals(camera.matrixWorld) && lens.equals(camera.projectionMatrix) &&
+    const same = still() &&
       weather === state.weather && season === state.season && hour === state.timeOfDay &&
       flash === state.flashlight && picture?.image.width === width && picture.image.height === height
-    // Every step or turn gets a new picture. Between bites keep a fresh
-    // view behind the hands so opening the wrapper can use it immediately.
-    const holding = bite && !Number.isFinite(state.mealAge)
+    // A first lift can use the same clear view as a bite. Once the
+    // hands are up, keep the street fresh for opening the wrapper.
+    const holding = bite && !wasEmpty && !Number.isFinite(state.mealAge)
     const refresh = !same || time < taken || holding || time - taken > (bite ? .28 : overloaded ? 1.5 : .55)
     if (refresh && lowering) {
       renderer.render(scene, camera)
