@@ -1328,6 +1328,8 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     const base = supportSurface(x, z)
     return Math.max(base <= y ? base : -Infinity, roofs(x, z, y, base))
   }
+  // A pull-up onto rock puts the boots straight back on the ground.
+  const onRock = (x, z, top) => supportSurface(x, z) > top - .06
   const hands = rock && climber({ ladders: rock.ladders, faces: rock.faces, ropes: rock.ropes, floorAt: standAt, wet: rock.wet, cold: () => s.season === 3 ? 1 : 0, chance, reduced })
   const tell = (kind, limb) => rock?.tell?.(kind, limb)
   // Up over an edge, to a place where both feet fit.
@@ -1442,6 +1444,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     for (const [on, aside] of [[.1, .66], [.1, -.66], [.5, .5], [.5, -.5], [.72, 0], [-.1, .8], [-.1, -.8]]) {
       const x = high.x + ux * on - uz * aside, z = high.z + uz * on + ux * aside, top = standAt(x, z, high.y + .5)
       if (top < high.y - .6 || top - low.y < .3 || obstacle(x, z, true, top + .1) || waterAt(x, z)) continue
+      if (hands && onRock(x, z, top) && fallLine(x, z)) continue
       if (blocked(x, z, top)) continue
       return { x, z, top }
     }
@@ -2187,7 +2190,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
         }
         if (p.done) {
           // The top of a rock is ground like any other.
-          roofY = grip.rock && supportSurface(p.x, p.z) > grip.top - .06 ? -Infinity : grip.top
+          roofY = grip.rock && onRock(p.x, p.z, grip.top) ? -Infinity : grip.top
           const l = Math.hypot(grip.dx, grip.dz) || 1
           brink = !!grip.ladder && [.4, .7, 1].some(d => standAt(p.x + grip.dx / l * d, p.z + grip.dz / l * d, grip.top + .5) < grip.top - 1.2 || standAt(p.x - Math.sin(s.yaw) * d, p.z - Math.cos(s.yaw) * d, grip.top + .5) < grip.top - 1.2)
           grip = null

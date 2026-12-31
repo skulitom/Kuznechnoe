@@ -106,6 +106,19 @@ test('a clear handhold still leads around an obstruction on the way to one landi
   assert.ok(landing(p).x < -.5)
 })
 
+test('a hand up skips a sloping rock face for the ledge on the other side', () => {
+  // At x = .66 the drop is still within reach, but too steep to stand on.
+  const terrain = (x, z) => z > 0 ? 0 : 1.8 - min(.6, max(0, x - .56) * 3)
+  const { top, foot, run, height } = pair(1.8, { low: { x: 0 }, terrain })
+  run(.2)
+  assert.equal(top.help.use(), 'give')
+  run(.35)
+  assert.equal(foot.help.use(), 'take')
+  run(2)
+  assert.ok(foot.s.x < -.5)
+  assert.equal(height(foot), 1.8)
+})
+
 test('somebody at the foot of a smooth wall takes the hand and stands on top beside the friend', () => {
   for (const tall of [1.2, 1.7, 2.1, 2.35]) {
     const { top, foot, run, height, rock } = pair(tall)
