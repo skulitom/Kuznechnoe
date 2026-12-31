@@ -11,6 +11,7 @@ import { garmentTickets, shoeTickets } from './clothesPrint.js'
 import { garmentRack, upperRail } from './garmentRack.js'
 import { garments } from './garments.js'
 import { fittingRack, layerNames, shoeNames } from './shoes.js'
+import { purse } from './shelfBags.js'
 import { knitHat, peakedCap, sunHat } from './shelfHats.js'
 import { fittingShoes, fittingWorkwear } from './fittingDisplay.js'
 import { canvasColor } from './partyPlayers.js'
@@ -515,28 +516,20 @@ function handbags(kit) {
   })
   w.basket(0, long, 1.66, 0.34, 0.06)
   for (const [i, t] of [0.17, 0.47].entries()) folded(w, t, 1.69, 0.17, 0.27, 0.27, 3, i ? [0xe5dcc8, 0xb9a58a] : [0xa9b0b8, 0xe0d2bb], 'linen')
-  for (const [i, t] of [0.76, 1, 1.24].entries()) purse(w, t, 1.76, 0.18, 0.2, 0.17, [0x24252a, 0x2a2024, 0x9b8a8f][i], 0)
+  for (const [i, t] of [0.76, 1, 1.24].entries()) purse(w, t, 1.76, 0.18, 0.2, 0.17, [0x24252a, 0x2a2024, 0x9b8a8f][i])
   const tones = [0xd9dcdf, 0x24252a, 0x8fa0b4, 0x1c1d22, 0xc4632c, 0x2a2b31, 0x4a2f28, 0xd8cdd2, 0x202126, 0x5f1f2c]
-  for (const [j, [y, drop]] of [[1.12, 0.36], [0.62, 0.28]].entries()) spread(0.02, long - 0.02, 5, (t, i) => {
-    w.box(t, y + drop + 0.07, 0.09, 0.01, 0.01, 0.18, chrome)
-    purse(w, t - 0.02, y + 0.02, 0.1, 0.27, 0.23, cycle(tones, i * 3 + j * 4 + 3), drop)
-    purse(w, t + 0.02, y, 0.22, 0.25 - (i % 2) * 0.05, 0.19 + (i % 3) * 0.02, cycle(tones, i * 3 + j * 5), drop)
+  for (const [j, [y, drop]] of [[1.12, 0.36], [0.62, 0.26]].entries()) spread(0.02, long - 0.02, 5, (t, i) => {
+    const hook = { t, y: y + drop + .07 }
+    w.box(t, hook.y, .126, .012, .012, .252, chrome)
+    w.rod(t, hook.y + .011, .25, .007, .034, chrome)
+    purse(w, t - 0.02, y + 0.02, 0.1, 0.27, 0.23, cycle(tones, i * 3 + j * 4 + 3), hook)
+    purse(w, t + 0.02, y, 0.22, 0.25 - (i % 2) * 0.05, 0.19 + (i % 3) * 0.02, cycle(tones, i * 3 + j * 5), hook)
   })
   w.basket(0, long, 0.05, 0.38, 0.17)
-  spread(0.05, long - 0.05, 4, (t, i) => purse(w, t, 0.16, 0.2, 0.28, 0.19, [0x5f1f2c, 0x24252a, 0x3a2b26, 0x24252a][i], 0))
+  spread(0.05, long - 0.05, 4, (t, i) => purse(w, t, 0.16, 0.2, 0.28, 0.19, [0x5f1f2c, 0x24252a, 0x3a2b26, 0x24252a][i]))
   // Coral beads on the wall, as in many village shops.
   for (const [k, t] of [[0, -0.13], [1, -0.2]]) print('beads', ...(([x, y, d]) => [x, y, d])(w.at(t, 1.72 - k * 0.12, 0.02)), 0.05, 0.5 - k * 0.1, 1, 0)
 }
-function purse(w, t, y, v, wide, tall, color, drop) {
-  w.box(t, y, v, wide * 0.9, tall * 0.9, 0.07, color)
-  w.ball(t, y - tall * 0.14, v, wide * 0.52, tall * 0.42, 0.055, color)
-  w.box(t, y + tall * 0.2, v + 0.04, wide * 0.92, tall * 0.42, 0.012, color, 0.06)
-  w.box(t, y + tall * 0.03, v + 0.052, 0.035, 0.02, 0.01, 0xcfb06a)
-  if (!drop) return w.box(t, y + tall * 0.58, v, wide * 0.5, 0.014, 0.018, color)
-  const rise = drop - tall / 2, a = Math.atan2(wide * 0.36, rise), l = Math.hypot(wide * 0.36, rise)
-  for (const s of [-1, 1]) w.rod(t + s * wide * 0.18, y + tall / 2 + rise / 2, v, 0.007, l, color, 0, -s * a)
-}
-
 // The seller's desk and her chair, drawn up in front of the handbags.
 function till({ box, cylinder, produce, print }) {
   const { left, right, front, back } = desk, x = (left + right) / 2, d = (front + back) / 2, wide = right - left, long = back - front
