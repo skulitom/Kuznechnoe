@@ -9,8 +9,8 @@ async ({scenario, entrance, finger, courtyard, upstairs, arrivals, browserInput}
   const inventory = scenario === 'inventory' || scenario === 'inventory-keys'
   const roadTurn = scenario === 'road-turn'
   const paused = scenario === 'pause-resume'
-  const resizing = scenario === 'resize-resume'
-  const returning = paused || resizing || scenario === 'resume'
+  const resize = scenario === 'resize-resume' ? {} : null
+  const returning = paused || !!resize || scenario === 'resume'
   const state = () => {
     const game = JSON.parse(render_game_to_text())
     const {mode, heading, x, z, timeOfDay, shop, apartment, flashlight, weather, elevation} = game
@@ -214,6 +214,7 @@ async ({scenario, entrance, finger, courtyard, upstairs, arrivals, browserInput}
       }
       if (follow) {
         if (hand) pose.hand = true
+        if (resize) resize.restored = gl.canvas.width
         nextSubmitMs = sent
         nextDone = done
       }
@@ -477,13 +478,25 @@ async ({scenario, entrance, finger, courtyard, upstairs, arrivals, browserInput}
     if (record.getAttribute('aria-checked') !== 'true') throw Error('Freeze recording did not start')
     function resolution(value) {
       const slider = document.querySelector('[data-tune="resolution"]')
+      const start = performance.now()
       slider.value = value
       slider.dispatchEvent(new Event('input', {bubbles: true}))
       slider.dispatchEvent(new Event('change', {bubbles: true}))
-      return document.querySelector('#world').width
+      return performance.now() - start
     }
-    const reduced = resizing && resolution(.75)
+    // Lowering the resolution can wait on earlier draws, before the
+    // first walk interval starts. Time the two handlers separately.
+    const width = () => document.querySelector('#world').width
+    if (resize) {
+      resize.before = width()
+      resize.reduceMs = resolution(.75)
+    }
     for (let i = 0; i < 10; i++) await frame()
+    if (resize) {
+      for (let i = 0; i < 60 && width() >= resize.before; i++) await frame()
+      resize.reduced = width()
+      if (!resize.reduced || resize.reduced >= resize.before) throw Error('3D resolution did not decrease')
+    }
     // The pause menu stops the game loop, even after closing Settings.
     // Start at the click that gives control back, before taking a step.
     if (paused) {
@@ -541,16 +554,18 @@ async ({scenario, entrance, finger, courtyard, upstairs, arrivals, browserInput}
           await measure(name, async (step, hold) => {
             if (name === 'first') {
               // Include the resize itself even if it blocks before the next frame.
-              if (resizing && resolution(1) <= reduced) throw Error('3D resolution did not increase')
+              if (resize) resize.restoreMs = resolution(1)
               await resume(step)
             }
             if (input) await input.press(name, go, step)
             else key(go, true)
             await hold(1950)
+            if (resize && name === 'first' && !profile) resize.restored = width()
             if (input) await input.release(go, step)
             else key(go, false)
             await hold(450)
           }, 0, response)
+          if (resize && name === 'first') results.first.resize = resize
         }
       }
     } finally {

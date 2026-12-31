@@ -102,6 +102,8 @@ class TestHitches(unittest.TestCase):
         for case in ('resume', 'pause-resume', 'resize-resume'):
             with self.subTest(case=case):
                 self.assertEqual(profile.starts[case], profile.street)
+                if case == 'resize-resume':
+                    rows['first']['resize'] = dict(before=800, reduced=600, restored=800, reduceMs=5, restoreMs=10)
                 profile.validate(case, data)
                 self.check_first_step(case, data, 'first')
                 for phase, invalid in [('first', start), ('repeat', dict(heading=0)), ('first-return', turn),
@@ -110,6 +112,34 @@ class TestHitches(unittest.TestCase):
                         profile.validate(case, data)
                 with patch.dict(start, fov=73), self.assertRaises(ValueError):
                     profile.validate(case, data)
+
+    def test_resolution_checks_both_changes_including_the_one_before_resume(self):
+        start = dict(walk(profile.street), season='Summer', timeOfDay='night', weather='overcast', fov=56, pitch=4)
+        turn = dict(start, x=start['x'] - 6.45, z=start['z'] + 4.03, fov=73)
+        rows = {name: sample(start if 'return' in name else turn)
+                for name in ('first', 'first-return', 'repeat', 'repeat-return')}
+        data = dict(start=start, results=rows, renderer='Card')
+        with self.assertRaisesRegex(ValueError, 'resolution'):
+            profile.validate('resize-resume', data)
+        change = rows['first']['resize'] = dict(before=806, reduced=792, restored=806, reduceMs=1089, restoreMs=4)
+        for invalid in (dict(reduced=0), dict(before=792), dict(restored=792), dict(reduceMs=-1),
+                        dict(restoreMs=float('nan')), dict(reduceMs=float('inf'))):
+            with patch.dict(change, invalid), self.assertRaisesRegex(ValueError, 'resolution'):
+                profile.validate('resize-resume', data)
+        args = SimpleNamespace(runs=1, device=['desktop'], desktop_size=(1920, 911), case=['resize-resume'],
+                               timeout=120, diagnostics=False, require_gpu=False, build='dist')
+        with patch.object(profile, 'visit', return_value=data), contextlib.redirect_stderr(io.StringIO()):
+            report = profile.measure(SimpleNamespace(version='test'), '', args)
+        name = 'desktop/resize-resume/first'
+        metrics = report['samples'][name]['median']
+        self.assertEqual((metrics['reduceMs'], metrics['restoreMs']), (1089, 4))
+        self.assertEqual(profile.gap_failures(report, 1000), [dict(sample=name, run=1, reduceMs=1089)])
+        self.assertIn(dict(sample=name, run=1, restoreMs=4), profile.gap_failures(report, 4))
+        old = json.loads(json.dumps(report))
+        for key in ('reduceMs', 'restoreMs'):
+            self.assertIn(name + '/' + key, profile.compare(report, old, None, 20))
+            del old['samples'][name]['median'][key]
+            self.assertNotIn(name + '/' + key, profile.compare(report, old, None, 20))
 
     def test_repeat_the_settings_walk_in_other_conditions(self):
         start = dict(walk(profile.street), season='Winter', weather='snow', timeOfDay='evening', fov=56, pitch=4)
@@ -486,6 +516,8 @@ class TestHitches(unittest.TestCase):
         first.update(resumeLeadMs=9, stepSubmitMs=36, firstStepMs=59)
         data = dict(start=start, results=rows)
         for case in profile.returns:
+            if case == 'resize-resume':
+                first['resize'] = dict(before=800, reduced=600, restored=800, reduceMs=5, restoreMs=3)
             profile.validate(case, data, browser_input=True)
             for bad in [dict(resumeLeadMs=-5), dict(resumeLeadMs=28), dict(stepSubmitMs=30), dict(firstStepMs=39)]:
                 with patch.dict(first, bad), self.assertRaises(ValueError):

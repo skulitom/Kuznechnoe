@@ -650,6 +650,11 @@ def validate(scenario, data, conditions=None, browser_input=False):
         require(set(rows) == {'first', 'first-return', 'repeat', 'repeat-return'}, 'Incomplete walk after Settings')
         opening = rows['first']
         check_first_step(start, opening)
+        if scenario == 'resize-resume':
+            resize = opening.get('resize', {})
+            require(0 < resize.get('reduced', 0) < min(resize.get('before', 0), resize.get('restored', 0))
+                    and all(0 <= resize.get(k, -1) < math.inf for k in ('reduceMs', 'restoreMs')),
+                    'Expected a lower 3D resolution in Settings and a higher one on the first walk')
         if browser_input:
             require(-1 <= opening.get('resumeLeadMs', -2) <= opening['browserEvent']['leadMs']
                     and opening.get('stepSubmitMs', -1) >= opening['submitMs']
@@ -741,7 +746,8 @@ def compare(report, baseline, fields, tolerance):
         defaults = ['p95', 'p99', 'max']
         if 'redrawMs' in sample['median']:
             defaults.append('redrawMs')
-        for field in ('firstStepMs', 'keyEventMs', 'pressDrawMs', 'pressEventMs', 'pressStepMs', 'resumeStepMs', 'handDrawMs', 'maxDrawMs', 'maxGpuMs'):
+        for field in ('firstStepMs', 'keyEventMs', 'pressDrawMs', 'pressEventMs', 'pressStepMs', 'resumeStepMs',
+                      'reduceMs', 'restoreMs', 'handDrawMs', 'maxDrawMs', 'maxGpuMs'):
             if field in sample['median'] and field in previous['median']:
                 defaults.append(field)
         for field in fields or defaults:
@@ -755,7 +761,7 @@ def compare(report, baseline, fields, tolerance):
 
 
 gap_metrics = ('max', 'redrawMs', 'firstStepMs', 'keyEventMs', 'pressDrawMs', 'pressEventMs', 'pressStepMs', 'resumeStepMs', 'handDrawMs',
-               'maxDrawMs', 'maxGpuMs', 'maxRecordedMs')
+               'reduceMs', 'restoreMs', 'maxDrawMs', 'maxGpuMs', 'maxRecordedMs')
 
 
 def gap_failures(report, limit):
@@ -818,6 +824,11 @@ def measure(browser, base, args, freeze_reports=None, conditions=None, browser_i
                     record = samples.setdefault(name, {'settings': current, 'runs': []})
                     require(record['settings'] == current, f'{name} renderer changed between runs')
                     timings = metrics(row['gaps'])
+                    if 'resize' in row:
+                        for field in ('reduceMs', 'restoreMs'):
+                            timings[field] = row['resize'][field]
+                        print(f"  Resolution slider down {timings['reduceMs']:.1f} ms, "
+                              f"back up {timings['restoreMs']:.1f} ms", file=sys.stderr)
                     if 'priorDrawMs' in row:
                         print(f"  Earlier picture still pending for {row['priorDrawMs']:.1f} ms after input", file=sys.stderr)
                     if 'redrawMs' in row:

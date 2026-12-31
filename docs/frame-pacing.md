@@ -97,6 +97,8 @@ The test sets up the display controls as usual. Playwright clicks the button tha
 
 The gap limit checks all three step times. Compare runs with the same input method. The default scripted walk measures from the start of the phase and can count a stationary redraw after closing Settings before W arrives.
 
+In `resize-resume`, `reduceMs` and `restoreMs` measure time in the slider handlers at 75% and 100%. The gap limit checks both. The first change happens before the timed walk. The second is included in the first walk interval. The `resize` record gives the actual canvas widths before the change, in Settings and on the first outward leg. With diagnostics on, the third width comes from the first moving picture. The test fails if the width did not decrease and then increase.
+
 To repeat the Settings walk and the poster test on a snowy winter night, run
 `python tools/profile_hitches.py dist --device desktop --case resume --case actions --conditions winter snow night --diagnostics --require-warm-shaders --gap-limit-ms 1000 --timeout 600`.
 
