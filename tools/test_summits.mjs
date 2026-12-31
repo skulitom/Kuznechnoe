@@ -174,6 +174,20 @@ test('three signed tops and all of them are achievements, and a friend beside yo
   assert.deepEqual([pair.earned.includes('samePen'), pair.summits.entries('west')[0].crowd], [true, 2])
 })
 
+test('sharing a pen checks the height of both friends, even when the second line arrives later', () => {
+  const { x, z } = topOf('west')
+  for (const [level, present] of [[23.5, false], [34, false], [34.1, true], [40, true]]) {
+    const player = { surface: a => a > x + 10 ? level : 40 }
+    const me = reader('west', {}, { player })
+    assert.ok(me.summits.sign('west'))
+    // The western cliff has a place to stand 11.5 m away and over 16 m below.
+    me.s.x += 11.5
+    const line = writeEntry(makeEntry({ top: 'west', state: me.s, name: 'Лена' }))
+    assert.ok(me.summits.requested(line, { x, z, y: 40 }))
+    assert.equal(me.earned.includes('samePen'), present)
+  }
+})
+
 test('saved lines, tops and metres are checked when they are read', () => {
   const { storage, open } = drawer(), good = writeEntry(makeEntry({ top: 'pit', state: { season: 0, weather: 'mist', timeOfDay: 'night' }, name: 'Я' }))
   storage.setItem('kuznechnoe.pocket.v1', JSON.stringify({ signed: ['pit', 'everest', 7], signatures: [good, 'pit 1', null, { a: 1 }], climbs: { wall: 12.5, up: 'many', high: -4, fall: 1e9 } }))

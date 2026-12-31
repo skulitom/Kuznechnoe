@@ -6,6 +6,8 @@ const { sin, cos, hypot, abs, floor } = Math
 const again = 60
 // A friend this near counts as being up there too, and the host wants to see whoever signs.
 export const company = 15, arm = 8
+const besideTin = (top, level, p, feet = p.y) =>
+  hypot(p.x - top.x, p.z - top.z) < company && abs(feet - level) < 6
 
 // Cairns on the tops: open the tin, read what others wrote, sign and put it back.
 // The notebooks belong to the town of the host, like the fires, so everybody reads the same page.
@@ -35,7 +37,7 @@ export function summitPlay({ s, player, bag, friends = () => [], slot = () => 0,
   function sign(id) {
     const top = topOf(id)
     if (!top || !ready(id)) return false
-    const level = player.surface(top.x, top.z), beside = friends().filter(p => hypot(p.x - top.x, p.z - top.z) < company && abs(p.y - level) < 6)
+    const level = player.surface(top.x, top.z), beside = friends().filter(p => besideTin(top, level, p))
     const hand = (pen + slot()).toString(36)
     const entry = makeEntry({ top: id, state: s, crowd: 1 + beside.length, hand, name: name() })
     // A page holds eight lines, so one of this player's nine marks is free.
@@ -51,11 +53,14 @@ export function summitPlay({ s, player, bag, friends = () => [], slot = () => 0,
   }
   // Whoever still stands there with a line of their own shares the pen.
   function noticed(entry) {
-    const { x, z } = topOf(entry.top)
-    if (!ready(entry.top) && s.mode === 'walk' && hypot(x - s.x, z - s.z) < company) bag.unlock('samePen')
+    const top = topOf(entry.top), level = player.surface(top.x, top.z)
+    if (s.mode === 'walk' && !ready(entry.top)) {
+      const feet = s.climb?.y ?? s.seat?.y ?? player.surface(s.x, s.z) + (s.jump || 0) + (s.snowLift || 0)
+      if (besideTin(top, level, s, feet)) bag.unlock('samePen')
+    }
     // A fresh line carries its writer's slot. Older pens can only be
     // matched by proximity when a single friend is beside the notebook.
-    const nearby = friends().filter(p => hypot(p.x - x, p.z - z) < company)
+    const nearby = friends().filter(p => besideTin(top, level, p))
     const writer = parseInt(entry.hand, 36) % partySize
     signed(entry, nearby.find(p => p.slot === writer) ?? (nearby.length === 1 ? nearby[0] : undefined))
   }
