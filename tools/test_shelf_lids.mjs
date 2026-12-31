@@ -56,21 +56,25 @@ test('each tub and tin stays sealed when the one above it sells', () => {
   }
 })
 
-test('hooked snacks, biscuit pouches and crisp bags share a draw but sell independently', () => {
+test('hanging snacks, crisp bags and both orientations of biscuit cartons sell one pack at a time', () => {
   const room = new T.Group(), parts = batch(room), shelves = groceryShelves(room, surface, parts)
   for (const [i, type] of ['beer', 'sweet', 'snack'].entries()) shelves.fill(type, i * 4, .48, 0, -1, 2.6, .45)
   shelves.finish()
   parts.finish()
-  const packets = room.getObjectByName('Пятёрочка · bag')
-  const m = packets.instanceMatrix, before = m.array.slice()
-  const indices = Array.from({ length: packets.count }, (_, i) => i)
-  for (const shape of ['hook', 'pouch', 'bag']) {
+  const batches = new Map()
+  for (const name of ['bag', 'box', 'upright']) {
+    const { count, instanceMatrix: m } = room.getObjectByName('Пятёрочка · ' + name)
+    batches.set(name, { m, before: m.array.slice(), indices: Array.from({ length: count }, (_, i) => i) })
+  }
+  for (const shape of ['hook', 'bag', 'box', 'upright']) {
+    const { m, before, indices } = batches.get(shape === 'hook' ? 'bag' : shape)
     const [w, h] = sizes[shape]
     const item = stall(room).goods.find(g => g.id && g.w === w / 2 && g.h === h / 2)
     assert.ok(item, shape)
     item.take(true)
     const gone = indices.filter(i => !m.getComponent(i, 5))
     assert.equal(gone.length, 1, shape)
+    for (const other of batches.values()) if (other.m !== m) assert.deepEqual(other.m.array, other.before, shape)
     const start = gone[0] * 16
     close(before[start + 12], item.x)
     close(before[start + 13], item.y - item.h)
