@@ -56,6 +56,36 @@ test('each tub and tin stays sealed when the one above it sells', () => {
   }
 })
 
+test('the coloured snap lids stay with their own coffee tins in both rows', () => {
+  const room = new T.Group(), stock = classicStock(room, surface, {}, 'Coffee')
+  stock.place('indian', 0, 1, 1, 0, { gain: 1 })
+  stock.place('pele', 0, 1, 1.09, 0, { gain: 1, back: true })
+  stock.finish()
+  const caps = room.getObjectByName('Coffee · cap')
+  assert.equal(caps.count, 2)
+  assert.equal(room.getObjectByName('Coffee · top'), undefined)
+  const { lids } = classicPrint(surface)
+  const { goods } = stall(room)
+  for (const [i, ware] of goods.entries()) {
+    const { pack: { size: [, h], snap }, lid } = stock.slots.get(ware.id)
+    const colour = new T.Color(), matrix = new T.Matrix4()
+    caps.getColorAt(i, colour)
+    caps.getMatrixAt(i, matrix)
+    assert.equal(colour.getHex(), lid)
+    const stamp = new T.Vector4().fromBufferAttribute(caps.geometry.attributes.printRect, i)
+    stamp.toArray().forEach((v, j) => close(v, lids.snap[j]))
+    close(matrix.elements[0], snap.width)
+    close(matrix.elements[5], snap.height)
+    close(matrix.elements[13] + snap.height, 1 + h)
+  }
+  const full = caps.instanceMatrix.array.slice()
+  goods[0].take(true)
+  close(caps.instanceMatrix.getComponent(0, 5), 0)
+  close(caps.instanceMatrix.getComponent(1, 5), full[21])
+  goods[0].take(false)
+  assert.deepEqual(caps.instanceMatrix.array, full)
+})
+
 test('hanging snacks, crisp bags and both orientations of biscuit cartons sell one pack at a time', () => {
   const room = new T.Group(), parts = batch(room), shelves = groceryShelves(room, surface, parts)
   for (const [i, type] of ['beer', 'sweet', 'snack'].entries()) shelves.fill(type, i * 4, .48, 0, -1, 2.6, .45)

@@ -70,10 +70,44 @@ export function addKitchenArt(add) {
   const bean = oval(brown, 24, 24, 8, 6) + line('#ffcf86', 'M21 18Q28 25 24 30')
   const seed = line('#d18429', 'M21 31L27 17M20 21l4 5 5 -3M19 26l3 3 5 -2')
   const packs = (ids, mark, colors) => ids.split(' ').forEach((id, i) => packet(id, colors[i], mark))
-  packs('slon tea36 krasnodar nuri beseda ivan maisky romashka', leaf,
-    [gold, '#439cbc', green, '#562e76', red, '#7d9b46', '#dc8037', '#fff6d9'])
-  packs('indian pele nescafe jockey tsikory yachmen yarlyk', bean,
-    ['#398695', '#39613e', red, '#531e2e', '#81c2de', gold, '#7cc89f'])
+  // Keep the silhouettes recognisable on a 24 px shortcut. The paper
+  // cartons have a folded panel, the tins a coloured lid and metal foot.
+  const carton = (id, color, band, art) => add(id, turn(-7,
+    path(color, 'M6 8 13 4H41V40L34 44H6Z') +
+    paint('#101e3550', 'M34 8 41 4V40L34 44Z') +
+    paint('#fff5', 'M6 8 13 4H41L34 8Z') +
+    paint(band, 'M7 9H33V17H7Z') + line(cream, 'M10 13H28', 2.4) + art))
+  packet('romashka', '#fff6d9', leaf)
+  carton('slon', '#efb239', '#b32723', path('#91a4b9', 'M9 35V24Q15 20 19 23Q28 15 30 25V31L32 30Q33 36 28 34L26 29V36H21V31H15V35Z'))
+  carton('tea36', green, '#26714a', paint(white, 'M7 36 33 15V43H7Z') + oval(cream, 20, 26, 8, 8, ink) + leaf)
+  carton('krasnodar', '#448755', green, paint('#dde2d1', 'M7 28 15 18 22 24 27 19 33 28Z') +
+    line('#93bf66', 'M8 33Q20 31 32 34M8 39Q20 35 32 39'))
+  carton('nuri', '#901f36', '#ba2223', oval(gold, 20, 29, 10, 11, brown) +
+    oval('#273b52', 20, 29, 8, 10) + oval('#ffa569', 20, 28, 5, 5))
+  const teacup = line(brown, 'M26 25Q34 23 30 30H26') +
+    path(white, 'M10 25H27Q27 35 19 35Q11 35 10 25Z', brown) + oval('#864522', 18, 25, 8, 2)
+  carton('beseda', '#edb84b', '#af2127', teacup)
+  carton('ivan', '#afca86', '#8d387b', line(green, 'M12 37L16 21M23 38L24 21M30 32L28 24') +
+    line('#b43989', 'M14 29L16 20M23 31L24 20M29 30L28 23', 4))
+  carton('maisky', '#9d1524', '#faac39', teacup + line(gold, 'M10 39H29'))
+  const tin = (id, color, lid, art) => add(id, turn(-9,
+    path(color, 'M9 10H39V38C39 46 9 46 9 38Z') +
+    paint('#e8dbbf', 'M10 36Q24 42 38 36V39Q24 46 10 39Z') +
+    paint('#fff3', 'M12 14H16V37H12Z') +
+    path(lid, 'M8 9Q24 1 40 9V14Q24 20 8 14Z') +
+    line(white, 'M11 10Q23 13 35 10') + art))
+  tin('indian', '#6c3119', '#e7aa39', oval(gold, 24, 27, 9, 10, brown) + bean)
+  tin('pele', '#cf2125', '#c1251b', paint(brown, 'M10 32Q22 24 38 32V36Q24 42 10 36Z') +
+    line(gold, 'M11 31Q22 25 37 31', 3) + line(white, 'M14 25L32 21', 3))
+  add('nescafe', turn(-9, path('#442518', 'M10 17L15 12V7H33V12L38 17V40Q23 46 10 40Z') +
+    path('#3c3740', 'M12 5Q24 1 36 5V12Q24 16 12 12Z') +
+    paint('#bd1d25', 'M11 21Q24 25 37 21V36Q24 41 11 36Z') +
+    line(white, 'M15 26H33', 3) + line(gold, 'M19 32H30')))
+  carton('jockey', '#ce2622', '#8d1c17', oval(gold, 20, 29, 10, 10) + bean)
+  carton('tsikory', '#f1d9a0', '#9c5b2c', line('#707ecb', 'M20 22V37M13 29H28M15 24L26 35M26 24L15 35', 4))
+  carton('yachmen', '#87391d', '#5b2a1a', oval(gold, 20, 29, 10, 10) + seed)
+  carton('yarlyk', '#703119', '#522114', path('#ad2220', 'M20 18 30 23V34L20 40 10 34V23Z', gold) +
+    line(cream, 'M14 27H26M15 31H25'))
   packs('gerkules grechka ris manka makfa perya shebek muka', seed,
     [red, '#9b6033', mint, '#e6b26f', green, '#527bb5', '#b2312e', '#83adc6'])
   const curls = line('#bb6733', 'M17 22q4 -5 7 0t7 0M17 27q4 -5 7 0t7 0')

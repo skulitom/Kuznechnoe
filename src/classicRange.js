@@ -9,6 +9,7 @@ const box = (w, h, d, pixels, more) => pack('block', [w, h, d], [w, h], pixels, 
 const film = (w, h, d, pixels, more) => pack('pillow', [w, h, d], [w, h], pixels, more)
 export const packs = {
   tin: pack('tin', [0.075, 0.083, 0.075], [0.075, 0.075], 168, { stack: 2 }),
+  canister: pack('tin', [0.075, 0.083, 0.075], [0.075, 0.075], 168, { stack: 2, snap: { width: .078, height: .0096 } }),
   wide: pack('tin', [0.1, 0.058, 0.1], [0.1, 0.0522], 192, { stack: 3 }),
   disc: pack('disc', [0.103, 0.103, 0.032], [0.103, 0.103], 168),
   sweetTin: pack('disc', [0.142, 0.142, 0.034], [0.142, 0.142], 184),
@@ -97,8 +98,8 @@ export const classics = {
   },
   coffee: {
     yarlyk: ['Золотой ярлык', 'Какао-порошок', 129, 'packet'],
-    indian: ['Indian Instant', 'Кофе растворимый', 259, 'tin'],
-    pele: ['Café Pelé', 'Кофе растворимый', 239, 'tin'],
+    indian: ['Indian Instant', 'Кофе растворимый', 259, 'canister', 0xc9cbc8, 0xe7aa39],
+    pele: ['Café Pelé', 'Кофе растворимый', 239, 'canister', 0xc9cbc8, 0xc1251b],
     nescafe: ['Nescafé Classic', 'Кофе растворимый', 279, 'jar', 0x3a2015, 0x272322],
     jockey: ['Жокей', 'Кофе молотый', 189, 'packet'],
     tsikory: ['Цикорий', 'растворимый', 92, 'packet'],

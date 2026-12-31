@@ -5,6 +5,19 @@ const { PI, sin, cos } = Math
 const lids = new Map()
 const steel = 0xc4c5bc, shadow = 0x69685f
 
+// The same bean pressed into the reusable lid as on the shelf print.
+function beanStamp(diameter, h, paint) {
+  const point = (x, z) => new T.Vector3(diameter * x / 128, h * .942, diameter * z / 128)
+  const oval = new T.CatmullRomCurve3(Array.from({ length: 24 }, (_, i) => {
+    const a = i * PI / 12
+    return point(16 * cos(a), 25 * sin(a))
+  }), true)
+  const seam = new T.CubicBezierCurve3(point(0, -25), point(-11, -3), point(11, 3), point(0, 25))
+  const tint = paint.clone().multiplyScalar(.74)
+  return merge([part(new T.TubeGeometry(oval, 28, .00082, 5, true), tint),
+    part(new T.TubeGeometry(seam, 12, .00082, 5), tint)]).rotateY(-.47)
+}
+
 // The shoulder of a crown cap is pressed in 21 places. The narrower
 // fluting on plastic caps and foil seals runs right up to the top edge.
 export function cap(kind, diameter, height, base, color) {
@@ -25,7 +38,8 @@ export function cap(kind, diameter, height, base, color) {
   }
   g.computeVertexNormals()
   const paint = new T.Color(color), shade = paint.clone().multiplyScalar(.53)
-  const result = part(g, (x, y) => y < height * .21 ? shade : paint).translate(0, base, 0)
+  const shell = part(g, (x, y) => y < height * .21 ? shade : paint)
+  const result = (kind === 'snap' ? merge([shell, beanStamp(diameter, height, paint)]) : shell).translate(0, base, 0)
   lids.set(key, result)
   return result
 }

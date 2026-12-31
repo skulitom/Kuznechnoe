@@ -478,6 +478,7 @@ const coffee = (k) => {
     oval(x, y, r, r * 0.68, '#5a2c12', a, '#2a1106', 1.4)
     at(x, y, a, () => path(`M${-r * 0.8} 0 Q0 ${r * 0.34} ${r * 0.8} 0`, null, '#2a1106', 2))
   }
+  const rolledBase = () => rect(0, H - 9, 200, 9, lin(0, H - 9, 0, H, '#73716a', '#e6e5d9', '#a6a6a2', '#ddded2'))
   return {
     yarlyk() {
       rect(0, 0, 200, H, lin(0, 0, 200, 0, '#4a1c10', '#7a3218', '#4a1c10'))
@@ -505,6 +506,7 @@ const coffee = (k) => {
       say('INDIAN', 100, 31, 29, '#f8cf63', { font: 'black', width: 150 })
       say('INSTANT COFFEE', 100, 180, 19, '#f8cf63', { font: 'black', width: 172 })
       for (const x of [24, 176]) for (let j = 0; j < 4; j++) bean(x, 66 + j * 24, 9, 0.6 + j)
+      rolledBase()
     },
     pele() {
       rect(0, 0, 200, H, '#d81e24')
@@ -514,6 +516,7 @@ const coffee = (k) => {
       say('Pelé', 112, 100, 60, 'white', { font: 'slant', width: 156, edge: '#7e0b10', weight: 5 })
       for (let i = 0; i < 12; i++) bean(16 + (i * 37) % 176, 164 + (i * 13) % 28, 11, i)
       say('растворимый', 100, 184, 17, '#ffe7a8', { width: 150, edge: '#3b1a0c', weight: 5 })
+      rolledBase()
     },
     nescafe() {
       rect(0, 0, 200, H, lin(0, 0, 200, 0, '#6e1015', '#c41e23', '#6e1015'))

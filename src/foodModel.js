@@ -210,14 +210,14 @@ function homeJar(id) {
 }
 // Printed packs: everything on the shelves with a label, whole or opened.
 function classicPack(id) {
-  const [, , , name, tint = 0xb9bcba, cover = 0xb9bcba] = classics[familyOf(id)][id], { shape, size: [w, h, d], face: art } = packs[name], form = shapes()
+  const [, , , name, tint = 0xb9bcba, cover = 0xb9bcba] = classics[familyOf(id)][id], { shape, size: [w, h, d], face: art, snap } = packs[name], form = shapes()
   const skin = printed(id, art[1] / art[0], (c, wide, tall) => face(c, id, familyOf(id), wide, tall))
   if (shape === 'block') {
     const gloss = paperGloss[wrapping(name, id)]
     skin.specular.setScalar(.006 + gloss * .16)
     skin.shininess = 25 + 92 * gloss
   }
-  const label = [], solidParts = [], lid = [], foot = labelled[shape], add = (list, key, scale, y = 0, color) => list.push(part(fit(form[key], scale, y), color))
+  const label = [], solidParts = [], lid = [], foot = snap ? 0 : labelled[shape], add = (list, key, scale, y = 0, color) => list.push(part(fit(form[key], scale, y), color))
   if (shape === 'pillow' || shape === 'block') label.push(foldedPack(shape, [w, h, d]))
   else if (shape === 'gable') label.push(milkCarton([w, h, d], false))
   else if (shape === 'chub') label.push(deliRoll([w, h, d]))
@@ -225,9 +225,11 @@ function classicPack(id) {
   else {
     const wide = shape === 'tin' ? .985 : 1.012, tall = art[1]
     add(label, 'sleeve', [w * wide, tall, d * wide], foot * h)
-    add(solidParts, body[shape], [w, h, d], 0, shape === 'tin' ? 0xc9cbc8 : tint)
+    if (snap) solidParts.push(solid([[0, 0], [0, w * .48], [.001, w * .501], [.003, w * .501], [.004, w * .49]], tint))
+    else add(solidParts, body[shape], [w, h, d], 0, shape === 'tin' ? 0xc9cbc8 : tint)
   }
-  if (shape === 'tin') lid.push(tinTop(w, h))
+  if (snap) lid.push(cap('snap', snap.width, snap.height, h - snap.height, cover))
+  else if (shape === 'tin') lid.push(tinTop(w, h))
   else if (shape === 'tub') lid.push(seal(w, h))
   else if (shape === 'milk') lid.push(cap(shape, w * .6, h * .045, h * .963, cover))
   else if (shape === 'pet') lid.push(cap(shape, w * .36, h * .055, h * .941, cover))

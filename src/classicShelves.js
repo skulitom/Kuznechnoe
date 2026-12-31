@@ -138,7 +138,7 @@ export function classicStock(parent, surface, { label }, name, { deepChiller = f
   // layers in a stack each leave out different details that nobody can see.
   const patterns = Array.from({ length: 4 }, () => new Map())
   function pattern(key, back, under) {
-    const { wrap: uv, pack: { shape, size, face }, product, tint = 0xb9bcba, lid = 0xb9bcba } = slots.get(key)
+    const { wrap: uv, pack: { shape, size, face, snap }, product, tint = 0xb9bcba, lid = 0xb9bcba } = slots.get(key)
     const [w, h, depth] = size, pieces = []
     const add = (part, scale, bottom = 0, { span, tint = 0xffffff, print = uv } = {}) => pieces.push({
       shape: back && distant.has(part) ? part + ', back' : part,
@@ -147,17 +147,20 @@ export function classicStock(parent, surface, { label }, name, { deepChiller = f
     })
     // Lids and stoppers, by the height of the top, the width and the depth.
     const top = (height, wide, tint, print = null) => under || add('top', [wide, .001, wide], height - .001, { tint, print })
-    const cap = (height, wide, tall, tint) => add('cap', [wide, tall, wide], height - tall, { tint, print: lids[shape] ?? lids.pet })
-    const foot = labelled[shape]
+    const cap = (height, wide, tall, tint) => add('cap', [wide, tall, wide], height - tall, { tint, print: snap ? lids.snap : lids[shape] ?? lids.pet })
+    // The paper on a coffee tin reaches the shelf. Its printed steel
+    // foot replaces the separate rim used on the ring-pull tins.
+    const foot = snap ? 0 : labelled[shape]
     if (foot === undefined) add(shape, size)
     else {
       const wide = shape === 'tin' || shape === 'drum' ? 0.985 : 1.012
       const tall = shape === 'roll' ? h : face[1]
       add('sleeve', [w * wide, tall, depth * wide], foot * h, { span: [foot, tall / h] })
       const part = body[shape]
-      if (part && !(back && part === 'rim')) add(part, size, 0, { tint: part === 'rim' ? 0xc9cbc8 : tint })
+      if (part && !snap && !(back && part === 'rim')) add(part, size, 0, { tint: part === 'rim' ? 0xc9cbc8 : tint })
     }
-    if (shape === 'tin') top(back ? h * .95 : h - .002, w * .94, 0xffffff, w > .09 ? lids.wide : lids.tin)
+    if (snap) cap(h, snap.width, snap.height, lid)
+    else if (shape === 'tin') top(back ? h * .95 : h - .002, w * .94, 0xffffff, w > .09 ? lids.wide : lids.tin)
     else if (shape === 'drum') cap(h + 0.006, w * 0.98, 0.014, 0xf1efe6)
     else if (shape === 'jar') cap(h * 1.005, w * 0.9, h * 0.1, lid)
     else if (shape === 'tub') {

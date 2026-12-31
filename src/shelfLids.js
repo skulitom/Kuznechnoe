@@ -2,7 +2,7 @@
 // covers the end of a tin, with a strip below for the fluting on caps.
 const tau = Math.PI * 2
 export const metalEnds = ['tin', 'wide']
-export const screwTops = { jar: 8, glass: 21, milk: 36, pet: 32 }
+export const screwTops = { jar: 8, glass: 21, milk: 36, pet: 32, snap: 32 }
 
 function ring(c, r, thickness, color, x = 0, y = 0, stretch = 1) {
   c.beginPath()
@@ -78,7 +78,18 @@ export function paintEnd(c, kind, x, y, size) {
   c.save()
   c.translate(x + size / 2, y + size / 2)
   c.scale(size / 128, size / 128)
-  if (kind in screwTops) closure(c, screwTops[kind])
-  else metal(c, kind)
+  if (kind in screwTops) {
+    closure(c, screwTops[kind])
+    if (kind === 'snap') {
+      c.rotate(.47)
+      for (const [dy, colour] of [[2, '#858585'], [-1, '#fff']]) {
+        ring(c, 16, 3.6, colour, 0, dy, 1.58)
+        c.beginPath()
+        c.moveTo(0, dy - 25)
+        c.bezierCurveTo(-11, dy - 3, 11, dy + 3, 0, dy + 25)
+        c.stroke()
+      }
+    }
+  } else metal(c, kind)
   c.restore()
 }
