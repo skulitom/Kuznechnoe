@@ -58,7 +58,28 @@ def exercise(p):
     exchange(p, 'r', 'r', pending=True)
     print('The paper, inventory and phone returned the original mouse state.')
 
+    # M twice before the browser can finish releasing mouse-look. Only
+    # check capture after the queued release has actually happened.
+    modes = p.evaluate("""() => {
+        window.mapReleased = false
+        document.addEventListener('pointerlockchange', () => { window.mapReleased = true }, {once:true})
+        const modes = []
+        for (let i = 0; i < 2; i++) {
+            for (const type of ['keydown', 'keyup'])
+                document.body.dispatchEvent(new KeyboardEvent(type, {
+                    key:'m', code:'KeyM', bubbles:true, cancelable:true
+                }))
+            modes.push(JSON.parse(render_game_to_text()).mode)
+        }
+        return modes
+    }""")
+    assert modes == ['map', 'walk'], modes
+    p.wait_for_function('window.mapReleased')
+    until(p, "s.mode==='walk' && s.mouseLocked && s.phone.held==='workOrder'")
+    print('Quick map return kept the paper and restored mouse-look.', flush=True)
+
 
 if __name__ == '__main__':
-    with sync_playwright() as pw, story_crew(pw, {'papers': ['workOrder']}) as pages:
+    bag = {'papers': ['workOrder'], 'neural': True, 'food': {'karta': 1}, 'clips': {'map': 'karta'}}
+    with sync_playwright() as pw, story_crew(pw, bag) as pages:
         exercise(pages[0])

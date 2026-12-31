@@ -38,6 +38,75 @@ test('only a browser release of the focused walk counts as Escape', () => {
   assert.equal(cursor.changed(), false)
 })
 
+test('a rapid map round trip asks for capture once the earlier release completes', () => {
+  const canvas = {}
+  const page = { pointerLockElement: canvas, hasFocus: () => true, exitPointerLock() {} }
+  const cursor = walkCursor(canvas, page)
+  cursor.changed()
+  assert.ok(!cursor.request())
+  assert.ok(cursor.release())
+  // M was pressed again before the browser did the first release.
+  assert.ok(!cursor.request())
+  page.pointerLockElement = null
+  assert.ok(!cursor.changed())
+  assert.ok(cursor.resume(true))
+  assert.ok(cursor.request())
+  assert.ok(!cursor.resume(true))
+  // A later Escape is still the browser's own release.
+  page.pointerLockElement = canvas
+  cursor.changed()
+  page.pointerLockElement = null
+  assert.ok(cursor.changed())
+  assert.ok(!cursor.resume(true))
+})
+
+test('repeated map taps queue only one release and Escape cancels a late capture', () => {
+  const canvas = {}
+  let exits = 0
+  const page = { pointerLockElement: canvas, hasFocus: () => true, exitPointerLock() { exits++ } }
+  const cursor = walkCursor(canvas, page)
+  cursor.changed()
+  for (let i = 0; i < 4; i++) {
+    cursor.release()
+    assert.ok(!cursor.request())
+  }
+  assert.equal(exits, 1)
+  page.pointerLockElement = null
+  assert.ok(!cursor.request()) // the release event has not run yet
+  assert.ok(!cursor.changed())
+  assert.ok(cursor.resume(true))
+  assert.ok(cursor.request())
+  assert.ok(!cursor.request())
+  cursor.release()
+  page.pointerLockElement = canvas
+  assert.ok(!cursor.changed())
+  assert.equal(exits, 2)
+  page.pointerLockElement = null
+  assert.ok(!cursor.changed())
+  assert.ok(!cursor.resume(true))
+  assert.ok(cursor.request())
+  cursor.denied()
+  assert.ok(cursor.request())
+})
+
+test('a pending return to mouse-look can still be cancelled', () => {
+  for (const cancel of ['escape', 'menu', 'tab']) {
+    const canvas = {}
+    const page = { pointerLockElement: canvas, hasFocus: () => true, exitPointerLock() {} }
+    const cursor = walkCursor(canvas, page)
+    cursor.changed()
+    cursor.release()
+    cursor.request()
+    if (cancel === 'escape') cursor.release()
+    if (cancel === 'tab') page.hidden = true
+    page.pointerLockElement = null
+    assert.ok(!cursor.changed())
+    assert.ok(!cursor.resume(cancel !== 'menu'))
+    page.hidden = false
+    assert.ok(!cursor.resume(true))
+  }
+})
+
 test('two quick panels return the mouse once, even when the last closes before release', () => {
   const canvas = {}
   const page = { pointerLockElement: canvas, hasFocus: () => true, exitPointerLock() {} }

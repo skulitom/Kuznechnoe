@@ -33,26 +33,38 @@ export async function captureMouse(canvas) {
 // Remember which releases came from the game (a map, phone or other panel)
 // even if that panel has already closed by the time the event arrives.
 export function walkCursor(canvas, page = document) {
-  let captured = false, suspended = false
+  let phase = 'free', suspended = false
   function release() {
+    // Lock changes arrive asynchronously. Ask once, including when a
+    // request is on its way and the new panel has already opened.
+    if (phase === 'taking') phase = 'cancel'
+    if (phase === 'cancel' || phase === 'leaving') return true
     if (page.pointerLockElement !== canvas) return false
-    captured = false
+    phase = 'leaving'
     page.exitPointerLock()
     return true
   }
   return {
+    request() {
+      // M may have brought us back before the map's release completed.
+      if (phase === 'leaving') suspended = true
+      if (phase === 'cancel') phase = 'taking'
+      if (phase !== 'free' || page.pointerLockElement === canvas) return false
+      phase = 'taking'
+      return true
+    },
+    denied() {
+      if (phase === 'taking' || phase === 'cancel') phase = 'free'
+    },
     release() {
       suspended = false
       return release()
     },
-    // A second panel may open before the first close event, or while
-    // reacquiring the mouse. Keep the original walk's capture either way.
     suspend() {
       if (release()) suspended = true
     },
     resume(allowed) {
       if (!allowed) suspended = false
-      // exitPointerLock can finish after the last panel closes.
       if (!suspended || page.pointerLockElement === canvas) return false
       suspended = false
       // Shift+Tab from the first button can leave hasFocus() false even
@@ -60,9 +72,15 @@ export function walkCursor(canvas, page = document) {
       return !page.pointerLockElement && !page.hidden
     },
     changed() {
-      const lost = captured && !page.pointerLockElement
+      if (page.pointerLockElement === canvas) {
+        const cancelled = phase === 'cancel'
+        if (phase !== 'leaving') phase = 'held'
+        if (cancelled) release()
+        return false
+      }
+      const lost = phase === 'held' && !page.pointerLockElement
       if (lost) suspended = false
-      captured = page.pointerLockElement === canvas
+      phase = 'free'
       return lost && !page.hidden && page.hasFocus()
     },
   }

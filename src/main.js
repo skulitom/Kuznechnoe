@@ -1682,11 +1682,12 @@ function syncGoOn() {
   if (show === node.hidden) node.hidden = !show
 }
 function lockMouse(tries = 5) {
-  if (!finePointer() || document.pointerLockElement === canvas) return
+  if (!finePointer() || !cursor.request()) return
   wantLock = true
   lockAsked = performance.now()
   look.reset()
   captureMouse(canvas).catch(() => {
+    cursor.denied()
     if (!wantLock || s.mode !== 'walk' || modal.open || document.pointerLockElement) return
     // Chrome refuses a new capture for about a second after Esc. Wait it out.
     if (tries) setTimeout(() => wantLock && s.mode === 'walk' && !modal.open && lockMouse(tries - 1), 320)
@@ -5130,6 +5131,7 @@ function navigate(groundStep, preview) {
     // open it again instead of jumping.
     setTimeout(() => modal.open || document.activeElement?.blur())
   })
+  document.addEventListener('pointerlockerror', cursor.denied)
   document.addEventListener('pointerlockchange', () => {
     keyboard.sync()
     const escaped = cursor.changed(), locked = document.pointerLockElement === canvas
