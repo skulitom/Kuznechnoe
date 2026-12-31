@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
+import { packs } from './classicRange.js'
 import { block, merge, oval, part, round, solid } from './foodParts.js'
 import { late } from './liquid.js'
 
@@ -252,33 +253,59 @@ function sandwich([w, h, d], cake = false) {
   return { skin, flesh: layer, material: waffle() }
 }
 
-function cup(h, top, bottom, turns) {
+function cupSkin(h, top, bottom, turns, display) {
+  // On the shelf a few raised ribs stand in for the waffle texture. The
+  // rolled lip, vanilla curl and footprint follow the cup in the player's hand.
+  const wall = t => [h * (.62 * t - .5), bottom + (top - bottom) * t]
+  const ribs = [0, .025, .04, .315, .33, .345, .645, .66, .675, .976, 1]
   const rows = [
-    ...round(18, t => [h * (.62 * t - .5), bottom + (top - bottom) * t]),
+    ...(display ? ribs.map(wall) : round(18, wall)),
     [h * .128, top + .0024], [h * .14, top + .003], [h * .167, top + .003],
     [h * .18, top + .0023], [h * .19, top - .001],
-    ...round(14, t => [h * (.19 + .31 * sin(t * PI / 2)), (top - .0015) * cos(t * PI / 2) ** .72]),
+    ...round(display ? 8 : 14, t => [h * (.19 + .31 * sin(t * PI / 2)), (top - .0015) * cos(t * PI / 2) ** .72]),
   ]
-  const skin = solid(rows, (x, y, z) => y > .184 * h ? mix(0xecd4a5, 0xfff9e9, .81 + .17 * sin(y * 488)) : y > .12 * h ? honey : 0xe2a655)
-  const { position: p, normal, uv } = skin.attributes
+  const skin = solid(rows, (x, y, z) => y > .184 * h ? mix(0xecd4a5, 0xfff9e9, .81 + .17 * sin(y * 488)) : y > .12 * h ? honey : 0xe2a655, display ? 20 : 36)
+  const { position: p, normal, uv, color } = skin.attributes
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i), y = p.getY(i), z = p.getZ(i)
     // Keep each triangle on a single part of the tile at the rolled rim.
     const start = i - i % 3
     if (max(p.getY(start), p.getY(start + 1), p.getY(start + 2)) <= .121 * h) {
-      uv.setXY(i, uv.getX(i) * 5, (y + .5 * h) * 24)
+      if (display) {
+        const t = (y / h + .5) / .62
+        const raised = Math.round(uv.getX(i) * 20) % 4 === 0 || [.025, .33, .66].some(band => abs(t - band) < .001)
+        if (raised) {
+          p.setXYZ(i, x * 1.032, y, z * 1.032)
+          color.setXYZ(i, 1, .62, .25)
+        } else color.setXYZ(i, .72, .32, .068)
+      } else uv.setXY(i, uv.getX(i) * 5, (y + .5 * h) * 24)
       continue
     }
     uv.setXY(i, .125, .875)
     if (y <= .19 * h) continue
     const t = (y / h - .19) / .31, a = Math.atan2(x, z), curl = turns * a - t * 1.8 + .75
     const ridge = sin(t * 23 + a - sin(2 * a) * .25) * sin(t * PI)
+    if (display) {
+      const light = .9 + .10 * cos(curl) + .12 * ridge
+      color.setXYZ(i, light, .96 * light, .83 * light)
+    }
     const r = 1 + .074 * cos(curl) + .039 * ridge
     p.setXYZ(i, x * r + .003 * t ** 3, y, z * r)
     const flute = .28 * sin(curl) * (1 - t ** 4)
     normal.setXYZ(i, normal.getX(i) + cos(a) * flute, normal.getY(i) - .19 * ridge, normal.getZ(i) - sin(a) * flute)
   }
   skin.normalizeNormals()
+  return skin
+}
+
+const vanilla = [.038, .026, 6]
+let displayCup
+export function waferCup() {
+  return displayCup ??= mergeVertices(cupSkin(packs.cup.size[1], ...vanilla, true).deleteAttribute('uv'))
+}
+
+function cup(h, top, bottom, turns) {
+  const skin = cupSkin(h, top, bottom, turns, false)
   return { skin, material: waffle(), flesh: (x, z) => hypot(x, z) > top - .004 ? honey : milk, size: [2 * top + .006, h, 2 * top + .006] }
 }
 
@@ -395,7 +422,7 @@ export const sweets = {
   lakomka: shared(tube),
   lasunka: shared(([, h]) => cup(h * .94, .032, .024, 6)),
   sovcup: shared(([, h]) => cup(h, .038, .026, 8)),
-  stakan: shared(([, h]) => cup(h, .038, .026, 6)),
+  stakan: shared(([, h]) => cup(h, ...vanilla)),
   kisel: shared(s => brick(s, (x, y, z) => mix(0xc13a55, 0xf5abb1, .42 + .27 * sin(1140 * x - 681 * y) * cos(z * 993 + y * 378)), crumb(), 0xe28195)),
   fruktovoe: shared(fruitIce),
 }

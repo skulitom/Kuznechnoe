@@ -1,3 +1,4 @@
+import { food } from './foodPlan.js'
 import { face } from './classicPrint.js'
 import { blocks, boxes } from './presents.js'
 import { dollFace, soapLabel, topPrint } from './toyPrint.js'
@@ -169,12 +170,24 @@ const drawings = {
   },
   ball(t, w, h) { t.rect(0, 0, w, h / 2, '#d8342d'); t.rect(0, h / 2, w, h / 2, '#2c5fa8'); t.rect(0, h / 2 - 9, w, 18, '#f7f4e8'); t.rect(0, h / 2 - 3, w, 6, '#2d8a55') },
   ice(t, w, h) {
-    t.rect(0, 0, w, h, '#4a9ad0')
-    t.text('МОРОЖЕНОЕ', 190, 42, 'italic 900 34px Arial', '#ffffff', 208)
-    t.text('вода · выпечка', 190, 80, 'italic 22px Arial', '#eaf6ff', 200)
-    t.shape('#d99a4c', [26, 46], [70, 46], [48, 102])
-    t.disc(48, 38, 23, '#fff6e6')
-    t.disc(38, 26, 13, '#f7c6cf')
+    t.rect(0, 0, w, h, '#2876b0')
+    t.shape('#418bc8', [0, 0], [265, 0], [115, 110], [0, 110])
+    for (const [x, y, r] of [[76, 17, 10], [15, 71, 7], [278, 84, 10], [210, 95, 6]]) {
+      for (let j = 0; j < 3; j++) {
+        const a = j * PI / 3, dx = cos(a) * r, dy = sin(a) * r
+        t.line('#d4edff', 2, [x - dx, y - dy], [x + dx, y + dy])
+      }
+    }
+    t.text('МОРОЖЕНОЕ', 188, 31, 'italic 900 32px Arial', '#ffffff', 198)
+    t.text('Пломбир в стаканчике', 180, 61, 'bold 19px Arial', '#fef8e1', 175)
+    t.text(food('stakan').price + ' ₽', 124, 89, 'bold 28px Arial', '#fff1a7', 93)
+    t.shape('#efaa4a', [23, 43], [72, 43], [66, 99], [30, 99])
+    for (const x of [28, 40, 55, 67]) t.line('#ffd493', 2, [x, 46], [48 + .73 * (x - 48), 96])
+    for (const y of [65, 83]) t.line('#a86626', 2, [25 + (y - 60) / 8, y], [70 - (y - 60) / 8, y])
+    t.disc(48, 41, 23, '#ffefcd', 29)
+    t.disc(43, 37, 17, '#fffcee', 23)
+    t.rect(20, 43, 55, 10, '#e59731')
+    t.rect(20, 43, 55, 4, '#ffd580')
   },
   sew(t, w, h) { t.rect(0, 0, w, h, '#7a4f86'); t.text('ВСЁ ДЛЯ РУКОДЕЛИЯ', w / 2, h / 2 + 2, 'bold 30px Georgia', '#fff2d8', w - 20) },
   kids(t, w, h) { t.rect(0, 0, w, h, '#2f7fae'); t.text('ОТ 0 ДО 16', w / 2, h / 2 + 2, 'bold 36px Georgia', '#fff2d8', w - 20) },

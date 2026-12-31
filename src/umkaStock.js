@@ -1,6 +1,6 @@
 import { springWater } from './shelfVessels.js'
 import { packs } from './classicRange.js'
-import { sugarPop } from './sweetModel.js'
+import { sugarPop, waferCup } from './sweetModel.js'
 import * as T from 'three'
 import { pair } from './clothesStock.js'
 import { offered } from './wares.js'
@@ -399,15 +399,76 @@ function counterTop(kit) {
   for (let k = 0; k < 3; k++) w.art('pattern' + k % 2, 0.12 + 0.12 * k, 0.6, deep - 0.01 + 0.001 * k, 0.17, 0.24)
   shopkeeper(kit, print, { position: seller, skin: 0xffcfab, hair: 0xb98548, apron: 0x5c8fbe, shirt: 0xf6e3e6 })
 }
+// One chilled counter, whether the player points to the price sign or to
+// a particular cup through the glass. Both share the original refill time.
+function iceCounter(kit, w, long, deep) {
+  const mid = long / 2, blue = 0x4a9ad0, steel = 0xc3dbe2, rail = .414
+  w.box(mid, .36, deep / 2, long, .68, deep, bright(1.18))
+  w.box(mid, .78, rail / 2, long, .16, rail, 0xabcfdc)
+  w.box(mid, .84, rail / 2, long + .02, .05, rail + .02, blue)
+  w.box(mid, .868, .223, long - .1, .008, .364, 0xcfe6ee)
+  w.box(mid, .705, .514, long, .01, .21, steel)
+  for (const t of [.014, long - .014]) w.box(t, .782, .51, .031, .164, .214, blue)
+  w.box(mid, .706, deep, long + .02, .018, .022, blue)
+  w.box(mid, .861, deep, long + .02, .009, .016, blue)
+  w.box(mid, .855, deep, long + .02, .003, .013, steel)
+  // Louvered compressor vent and a recessed temperature dial below the sign.
+  w.box(.296, .174, deep + .004, .39, .144, .01, 0xe5e8e1)
+  for (let i = -3; i <= 3; i++) w.box(.296, .174 + i * .017, deep + .01, .35, .0065, .005, 0x75878b, -.17)
+  w.box(.89, .178, deep + .003, .154, .085, .009, 0xd6dfdf)
+  w.rod(.863, .178, deep + .01, .027, .016, 0x396477, Math.PI / 2)
+  w.box(.863, .194, deep + .019, .004, .018, .003, white)
+  w.rod(.938, .178, deep + .008, .008, .004, 0x79ba79, Math.PI / 2)
+  // The door glass already faces the street. Only these two panes get the
+  // room's lighting when the interior is furnished on approach.
+  const glass = kit.glass.clone()
+  w.pane(glass, [[0, .71, deep], [long, .71, deep], [long, .85, deep], [0, .85, deep]])
+  w.pane(glass, [[0, .86, rail], [long, .86, rail], [long, .86, deep], [0, .86, deep]])
+  w.box(mid, .862, .522, .012, .009, .202, steel)
+  w.box(mid - .025, .869, .517, .018, .014, .09, blue)
+
+  const label = kit.mark()
+  w.art('ice', mid, .52, deep + .004, .86, .315)
+  const sign = kit.pickShape(kit.since(label), true)
+  const cups = [], bounds = sign.bounds.clone(), ray = new T.Ray()
+  const height = packs.cup.size[1]
+  for (let i = -4; i <= 4; i++) {
+    const t = mid + .109 * i
+    w.rod(t, .712, .522, .037, .004, 0x6896aa)
+    const mark = kit.mark()
+    kit.shape(waferCup(), ...w.at(t, .714 + height / 2, .522), 1, 1, 1, bright(1.16), .71 * i)
+    const pieces = kit.since(mark)
+    const target = kit.pickShape(pieces)
+    bounds.union(target.bounds)
+    cups.push({ ...target, pieces })
+  }
+  let selected = cups[4], served = selected
+  function pick(eye, look) {
+    ray.set(eye, look)
+    let distance = sign.pick(eye, look)
+    selected = cups[4]
+    for (const cup of cups) {
+      if (!ray.intersectsBox(cup.bounds)) continue
+      const hit = cup.pick(eye, look)
+      if (hit < distance) {
+        distance = hit
+        selected = cup
+      }
+    }
+    return distance
+  }
+  function take(gone) {
+    if (gone) served = selected
+    kit.hide(served.pieces, gone)
+  }
+  kit.shop.offer('stakan', ...w.at(mid, .37, deep), [.84, .3, .06], { refill: 1.5, angle: faces(w), bounds, pick, take })
+}
+
 function corner(kit) {
   const { box, print, sheet, cylinder } = kit
   {
     // Ice cream by the door, with water and buns on the lid.
     const w = against(kit, ice.left, ice.front, 1, 0), long = ice.back - ice.front, deep = ice.right
-    w.box(long / 2, 0.42, deep / 2, long, 0.8, deep, bright(1.18))
-    w.box(long / 2, 0.84, deep / 2, long + 0.02, 0.05, deep + 0.02, 0x4a9ad0)
-    w.box(long / 2, 0.868, deep / 2, long - 0.1, 0.008, deep - 0.12, 0xcfe6ee)
-    w.art('ice', long / 2, 0.52, deep + 0.004, 0.86, 0.315)
     for (let i = 0; i < 8; i++) {
       const t = 0.1 + (i % 4) * 0.09, v = 0.12 + (i >> 2) * 0.1
       sell(kit, w, 'istochnik', t, .872, v, packs.pet.size, () =>
@@ -418,8 +479,7 @@ function corner(kit) {
       const t = 0.62 + (i % 3) * 0.13, v = 0.14 + (i / 3 | 0) * 0.095
       sell(kit, w, 'bulochka', t, 0.89, v, [0.11, 0.06, 0.085], () => bakedDisplay(kit, 'bulochka', ...w.at(t, .89, v), { angle: faces(w), scale: .8, baked: .9 + .1 * (i % 3) }))
     }
-    // The picture on the front is what is inside, and there is always another.
-    kit.shop.offer('stakan', ...w.at(long / 2, 0.37, deep), [0.84, 0.3, 0.06], { refill: 1.5, angle: faces(w) })
+    iceCounter(kit, w, long, deep)
   }
   // Notices and the giraffe everybody is measured against.
   print('growth', 0.96, 1.05, room.front + 0.008, 0.21, 1.34, 0, 1, bright(1.05))
