@@ -1,6 +1,6 @@
 import { Mountain, Printer, Scale } from 'lucide'
 import { indoors } from './ambience.js'
-import { clearArrival, mapArrival, partyLanding } from './partyLanding.js'
+import { clearArrival, reserveArrival } from './partyLanding.js'
 import { dialId } from './dialPlan.js'
 import { story } from './gameMode.js'
 import { tr } from './language.js'
@@ -97,8 +97,7 @@ export function returnObstacle(s, player, health, carrying, ticket = false) {
 export function returnLanding(id, bag, player, others, slot, from) {
   const stop = returnStop(id, bag)
   if (stop === press) {
-    const arrive = (busy, i) => sidingLanding(1, player, busy, i)
-    const at = from ? mapArrival(others, slot, from, arrive) : arrive(others, slot)
+    const at = sidingLanding(1, player, others, slot, from)
     if (at) return { x: at.x, z: at.z, yaw: at.yaw, pitch: at.pitch, stairStep: 0 }
     return
   }
@@ -106,8 +105,8 @@ export function returnLanding(id, bag, player, others, slot, from) {
 }
 
 // A punched transfer brings one person to the bench without adding a map pin.
-export function benchLanding(player, others, slot) {
-  return landing(bench, player, others, slot)
+export function benchLanding(player, others, slot, from) {
+  return landing(bench, player, others, slot, from)
 }
 
 function landing(place, player, others, slot, from) {
@@ -121,7 +120,7 @@ function landing(place, player, others, slot, from) {
     !indoors(x, z)
   function face(at) {
     const { x, z } = at
-    const pitch = place.bench && from ? Math.atan2(player.surface(x, z) + 1.77 - scalePoint.y,
+    const pitch = place.bench ? Math.atan2(player.surface(x, z) + 1.77 - scalePoint.y,
       Math.hypot(x - scalePoint.x, z - scalePoint.z)) : place.tilt ?? .018
     return { x, z, yaw: facing(place, at), pitch, stairStep: 0 }
   }
@@ -140,7 +139,7 @@ function landing(place, player, others, slot, from) {
     }
     const at = player.start(cx, cz, place.summit ? 1 : 2, false, false, 0, (x, z) => open(x, z) && free(x, z))
     if (!at.error) return face(at)
-    if (!from || !place.summit && !place.bench) return
+    if (!place.summit && !place.bench) return
     // The next whole metre can put the tin or scales out of reach.
     // Try the ground in between, without snapping past an obstruction.
     const radii = place.summit ? [1.5, 1.8] : [2.14, 1.5, 1, .54]
@@ -151,6 +150,5 @@ function landing(place, player, others, slot, from) {
       if (free(x, z) && open(x, z) && !player.start(x, z, 0).error) return face({ x, z })
     }
   }
-  if (from) return mapArrival(others, slot, from, (busy, i, walker) => find((x, z) => clearArrival(busy, x, z), walker))
-  return partyLanding(others, slot, cx, cz, find)
+  return reserveArrival(others, slot, from, (busy, i, walker) => find((x, z) => clearArrival(busy, x, z), walker))
 }

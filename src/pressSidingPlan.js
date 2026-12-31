@@ -1,4 +1,5 @@
 import { story } from './gameMode.js'
+import { clearArrival, reserveArrival } from './partyLanding.js'
 
 // Surveyed against throughRoute on the graded terrain. Each step faces
 // away from the moving train. Change sides at the wider gap on the bend.
@@ -45,24 +46,26 @@ export function pressLandings(direction) {
 
 // A step belongs to the person whose feet are on it. Keep each passenger's
 // preferred place free until everyone has come down from the wagon.
-export function sidingLanding(direction, player, others, slot = 0) {
+export function sidingLanding(direction, player, others, slot = 0, from) {
   const landings = pressLandings(direction)
   const near = (p, q) => Math.hypot(p.x - q.x, p.z - q.z) < 1
-  const free = p => {
-    if (!p) return false
-    if (others.some(q => near(p, q) || q.told && near(p, q.told))) return false
-    const at = player.start(p.x, p.z, 0)
-    return !at.error && at.x === p.x && at.z === p.z && Math.abs(player.surface(p.x, p.z) - p.y) < .65
-  }
-  if (free(landings[slot])) return landings[slot]
-  // A shortcut can bring a walker on foot while a wagon is unloading.
-  // Keep their usual place free too. Two displaced passengers must agree
-  // on different exits before either sees the other step down.
-  const waiting = new Set([slot])
-  for (const peer of others) {
-    const pose = peer.told ?? peer
-    if (pose.seatYaw != null || !landings.some(at => near(at, pose))) waiting.add(peer.slot)
-  }
-  const earlier = landings.filter((at, i) => i < slot && waiting.has(i) && !free(at)).length
-  return landings.filter((at, i) => !waiting.has(i) && free(at))[earlier]
+  return reserveArrival(others, slot, from, (busy, i, walker) => {
+    if (i !== slot && !walker) return
+    const free = p => {
+      if (!clearArrival(busy, p.x, p.z)) return false
+      const at = player.start(p.x, p.z, 0)
+      return !at.error && at.x === p.x && at.z === p.z && Math.abs(player.surface(p.x, p.z) - p.y) < .65
+    }
+    if (free(landings[i])) return landings[i]
+    // Protect the usual step of anyone still approaching. A reader
+    // already on the steps may have to use a spare just like a rider.
+    const waiting = new Set()
+    if (!from) waiting.add(slot)
+    for (const peer of busy) {
+      if (!(peer.slot > i)) continue
+      const pose = peer.told ?? peer
+      if (pose.seatYaw != null || !landings.some(at => near(at, pose))) waiting.add(peer.slot)
+    }
+    return landings.find((at, j) => !waiting.has(j) && free(at)) ?? landings.find(free)
+  })
 }

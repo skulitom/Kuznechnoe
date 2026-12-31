@@ -6,13 +6,14 @@ import { collectionNote, collectionPanel } from '../src/collection.js'
 import { arrivalView } from '../src/foldRoom.js'
 import { play } from '../src/gameMode.js'
 import { english, toggleLanguage } from '../src/language.js'
+import { mapperId } from '../src/mapperPlan.js'
 import { pocket } from '../src/pocket.js'
 import { benchFare, clues, dayContext, dayPlan, overnight } from '../src/questTracker.js'
 import { worksPaper } from '../src/worksPaper.js'
 import { nextSheet } from '../src/worksTray.js'
 import { shiftRecord, worksSheet } from '../src/quarryShift.js'
 import { scalePoint } from '../src/quarryPath.js'
-import { returnObstacle, returnStop } from '../src/returnVisit.js'
+import { returnLanding, returnObstacle, returnStop } from '../src/returnVisit.js'
 import { readTown, readHeights } from './townData.mjs'
 import { walkingTerrain } from '../src/terrainPlan.js'
 import { walker } from '../src/walk.js'
@@ -128,7 +129,7 @@ test('boarding is personal, rechecked at the bin, and safe to retry on a full la
   s.mode = 'map'
   assert.equal(board({}), undefined)
   s.mode = 'walk'
-  const player = { start: (x, z) => ({ x, z }) }
+  const player = { start: (x, z) => ({ x, z }), surface: () => scalePoint.y - 1 }
   storage.full = true
   assert.ok(board(player).error)
   assert.equal(s.benchFare, 'held')
@@ -172,6 +173,19 @@ test('staggered and simultaneous riders land apart at the scales, walking there 
   assert.ok(later.fileWeighing())
   assert.equal(later.benchTicket, '')
   assert.equal(benchFare(morning | clues.weighed, load()), undefined)
+})
+
+test('a punched ticket and a map reader at the end of the counter agree on two places', () => {
+  const town = readTown(), { H } = walkingTerrain(readHeights(), town)
+  const ticket = disk().load(), s = state(ticket)
+  assert.ok(ticket.changeTicket('held', true))
+  const player = walker(town, s, true, H)
+  const map = disk({ food: { [mapperId]: 1 }, weighbill: 1, signed: ['cliff'], stamped: ['cliff'] }).load()
+  const reader = { x: 575.147, z: -1481.301, slot: 0 }
+  const at = returnLanding('bench', map, player, [{ x: s.x, z: s.z, slot: 1 }], 0, reader)
+  const ride = boardBench(s, ticket, player, [reader], undefined, 1)
+  assert.ok(at && ride?.at && Math.hypot(at.x - ride.at.x, at.z - ride.at.z) >= 1)
+  assert.equal(ticket.benchTicket, 'used')
 })
 
 test('the passenger chair lands clear of the ticket slot, stays still in reduced motion and is removed', () => {

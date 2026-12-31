@@ -66,7 +66,7 @@ export function boardingStub() {
 export function boardBench(s, bag, player, others, blocked, slot) {
   if (s.mode !== 'walk' || !s.overnight?.gear || benchFare(s.discoveries, bag) !== 'held') return
   if (blocked) return { error: blocked }
-  const at = benchLanding(player, others, slot)
+  const at = benchLanding(player, others, slot, s)
   if (!at) return { error: tr('На весовой тесно. Талон пока у тебя.', 'No room by the scales. You still have your ticket.') }
   if (!bag.changeTicket('used', true)) return { error: tr('Бак не смог пробить талон. Попробуй ещё раз.',
     'The bin couldn’t punch your ticket. Try again.') }

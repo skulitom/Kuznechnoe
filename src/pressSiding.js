@@ -106,7 +106,7 @@ export function sidingPlay({ s, bag, eye, offBy, sound, onProof }) {
       // Someone can step into the gap before their avatar reaches it.
       if (others.some(p => near(p, backTo, .75) || p.told && near(p.told, backTo, .75)) ||
           player.start(backTo.x, backTo.z, 0).error) {
-        const landing = sidingLanding(-what, player, others, slot)
+        const landing = sidingLanding(-what, player, others, slot, s)
         if (!landing) return
         s.seat.exit = landing
       }
@@ -162,7 +162,7 @@ export function sidingPlay({ s, bag, eye, offBy, sound, onProof }) {
         s.z = pose.z
       }
       if (phase === 'arrived') {
-        const exit = sidingLanding(s.shunt.direction, player, others, slot)
+        const exit = sidingLanding(s.shunt.direction, player, others, slot, s)
         if (exit) {
           s.seat.exit = exit
           changeSeat(player)

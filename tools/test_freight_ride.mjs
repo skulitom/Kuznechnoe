@@ -82,7 +82,7 @@ test('simultaneous freight passengers leave room for one another, including a fr
   function arrive(p, party) {
     const { load } = file({ freight: { id: 'alenka', source: from } })
     const bag = load()
-    const ride = boardFreight(s, bag, [a, b], player, party.filter(q => p.slot !== q.slot), null, p.slot)
+    const ride = boardFreight({ ...s, ...p }, bag, [a, b], player, party.filter(q => p.slot !== q.slot), null, p.slot)
     assert.ok(ride.at && !load().freight)
     return ride.at
   }
@@ -92,6 +92,20 @@ test('simultaneous freight passengers leave room for one another, including a fr
   }
   const first = riders.map(p => arrive(p, riders))
   separate(first)
+  // Just outside the two-metre boarding limit, a rider can still
+  // be standing in the way of the first arrival at the lid.
+  for (const slot of [0, 1]) {
+    const party = riders.slice(0, 2)
+    party[slot] = { slot, x: a.x, z: a.z + 2.2 }
+    separate(party.map(p => arrive(p, party)))
+  }
+  // Rounding the first rider's position to the network grid puts
+  // them just inside the two-metre circle on the other screen.
+  const edge = { slot: 0, x: a.x + 1.028272, z: a.z + 1.715418 }
+  const seen = { slot: 0, x: a.x + 1.028, z: a.z + 1.715 }
+  assert.ok(Math.hypot(edge.x - a.x, edge.z - a.z) > 2)
+  assert.ok(Math.hypot(seen.x - a.x, seen.z - a.z) < 2)
+  separate([arrive(edge, [edge, riders[1]]), arrive(riders[1], [seen, riders[1]])])
   // The third player walks to the first player's usual spot. The other
   // three board before any of their arrivals make it to another screen.
   for (const position of [first[0], { told: first[0] }]) {

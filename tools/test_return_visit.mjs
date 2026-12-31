@@ -9,7 +9,7 @@ import { mapperId } from '../src/mapperPlan.js'
 import { partySize } from '../src/partyPlayers.js'
 import { places } from '../src/places.js'
 import { pocket } from '../src/pocket.js'
-import { pressLandings } from '../src/pressSidingPlan.js'
+import { pressLandings, sidingLanding } from '../src/pressSidingPlan.js'
 import { returnLanding, returnObstacle, returnStop, returnStops } from '../src/returnVisit.js'
 import { stairEntry, stairPoint } from '../src/stairPlan.js'
 import { walkingTerrain } from '../src/terrainPlan.js'
@@ -78,6 +78,12 @@ test('only my own proof puts the bend on an equipped map, with four places facin
   const pair = [{ slot: 0, x: 0, z: 0 }, { ...spots[0], slot: 1 }]
   const [a, b] = pair.map(p => returnLanding('press', again, player, [pair[1 - p.slot]], p.slot, p))
   assert.ok(a && b && Math.hypot(a.x - b.x, a.z - b.z) >= 1)
+  // A passenger alights as a reader between the front steps chooses the map.
+  const reader = { x: 1039.086, z: 1463.565, slot: 0 }
+  const rider = { ...pressLandings(-1)[1], slot: 1, seatYaw: 0 }
+  const map = returnLanding('press', again, player, [rider], 0, reader)
+  const exit = sidingLanding(1, player, [reader], 1, rider)
+  assert.ok(map && exit && Math.hypot(map.x - exit.x, map.z - exit.z) >= 1)
   assert.ok(again.clip('map', null))
   assert.equal(returnLanding('press', again, player, [], 0), undefined)
   play('explore')

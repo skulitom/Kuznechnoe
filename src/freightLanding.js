@@ -1,12 +1,19 @@
 import { indoors } from './ambience.js'
 import { clearLine } from './clearLine.js'
-import { partyLanding } from './partyLanding.js'
+import { clearArrival, reserveArrival } from './partyLanding.js'
+
+export const atBin = 2
 
 // Start at the outside edge of arm’s reach. Four friends can then fit on
 // the same half of the circle, even beside an entrance or a platform edge.
-export function freightLanding(bin, player, others, slot) {
+export function freightLanding(bin, player, others, slot, from) {
   if (!bin || ![bin.x, bin.y, bin.z].every(Number.isFinite)) return
-  return partyLanding(others, slot, bin.x, bin.z, free => landing(bin, player, free))
+  return reserveArrival(others, slot, from, (busy, i, walker) => {
+    // Somebody at the lid cannot board. Keep a place for riders at
+    // the boundary since their position arrives rounded to millimetres.
+    if (i < slot && walker && Math.hypot(walker.x - bin.x, walker.z - bin.z) < atBin - .001) return
+    return landing(bin, player, (x, z) => clearArrival(busy, x, z))
+  })
 }
 
 function landing(bin, player, free) {

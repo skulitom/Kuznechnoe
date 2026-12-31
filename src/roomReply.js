@@ -55,7 +55,7 @@ export function foldRoom(s, bag, player, others, slot, home, blocked) {
     : !inStudy(s) || !bag.roomPrint?.seen) return
   if (!bag.neural) return { error: tr('На сгибе есть место для жетона.', 'There’s a space for the insert in the crease.') }
   if (blocked) return { error: blocked }
-  const at = home ? studyLanding(s, player, others, slot) : sidingLanding(1, player, others, slot)
+  const at = home ? studyLanding(s, player, others, slot) : sidingLanding(1, player, others, slot, s)
   if (!at) return { error: tr('На той стороне тесно. Бумага подождёт.', 'No room on the other side. The paper will wait.') }
   return { at: { x: at.x, z: at.z, yaw: at.yaw, pitch: at.pitch, stairStep: home ? flatStep : 0 } }
 }

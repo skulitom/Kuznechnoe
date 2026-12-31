@@ -108,7 +108,7 @@ test('a train pinned before departure waits on the page for one day and survives
   assert.ok(bag.trainReady(2))
   assert.ok(!bag.trainReady(3))
   const s = room(2), leaf = bag.calendar
-  const flat = { velocity: () => ({ up: 0 }), start: (x, z) => ({ x, z }) }
+  const flat = { velocity: () => ({ up: 0 }), start: (x, z) => ({ x, z }), surface: () => 0 }
   const ok = () => returnObstacle(s, flat, 100, false, 'calendar')
   assert.equal(ok(), undefined)
   assert.ok(returnObstacle(s, flat, 100, false))

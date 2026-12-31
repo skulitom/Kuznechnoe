@@ -1,6 +1,6 @@
 import { binKey } from './claimPlan.js'
 import { freightLabel } from './freightLabel.js'
-import { freightLanding } from './freightLanding.js'
+import { atBin, freightLanding } from './freightLanding.js'
 import { story } from './gameMode.js'
 import { titleOf } from './items.js'
 import { tr } from './language.js'
@@ -32,9 +32,9 @@ export function boardFreight(s, bag, bins, player, others, blocked, slot) {
   const bin = freightStop(s, bag, bins)
   if (!bin || s.mode !== 'walk') return { error: tr('Посадка только на прогулке.', 'Board while out walking.') }
   if (blocked) return { error: blocked }
-  if (Math.hypot(s.x - bin.x, s.z - bin.z) <= 2) return { error: tr('Ты уже у этого бака. Поездка сохранена.',
+  if (Math.hypot(s.x - bin.x, s.z - bin.z) <= atBin) return { error: tr('Ты уже у этого бака. Поездка сохранена.',
     'Already at this bin. The ride is still yours.') }
-  const at = freightLanding(bin, player, others, slot)
+  const at = freightLanding(bin, player, others, slot, s)
   if (!at) return { error: tr('Крышка занята. Бирка остаётся у тебя.', 'The lid is busy. Keep your tag and try again.') }
   const source = binKey(bin)
   if (!bag.useFreight(source, s.overnight.gear)) return { error: tr('Не удалось сохранить поездку. Бирка цела.',

@@ -19,7 +19,7 @@ const failed = () => tr('Не удалось сохранить. Попробу�
 export function ridePrint(s, bag, leaf, player, others, blocked, slot) {
   if (s.mode !== 'walk' || !s.watch || leaf !== bag.calendar || !bag.trainReady(s.watch.day)) return
   if (blocked) return { error: blocked }
-  const at = benchLanding(player, others, slot)
+  const at = benchLanding(player, others, slot, s)
   if (!at) return { error: tr('На весовой тесно. Поезд подождёт.', 'No room at the scales. The train will wait.') }
   if (!bag.punchTrain(s.watch.day, leaf)) return { error: failed() }
   return { at }
