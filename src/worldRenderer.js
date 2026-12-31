@@ -112,7 +112,7 @@ export function frameSizing({ renderer, camera, software, small, sharpest, resol
   let walking = false, lastX, lastZ, lastYaw, lastPitch, lastTime
   let still = 0, recovered = 0
   const stallFrames = 5
-  let limited = false, slowSteps = 0, smoothSteps = 0
+  let limited = false, slowSteps = 0, smoothSteps = 0, lastSevere = false
   const capWalk = (state, overloaded) => overloaded && state.mode === 'walk' && !state.target
   const aboveCap = () => resolution * .55 > .42
   function willShrink(state, overloaded) {
@@ -161,12 +161,18 @@ export function frameSizing({ renderer, camera, software, small, sharpest, resol
       // run of smooth steps or turns.
       const delayed = walk && consecutive && slowStep(ms)
       if (!small) {
+        // Two consecutive steps of a second each already cost more
+        // time than five at the ordinary stall threshold. One long
+        // pause after a menu, a jump or a tab switch is not enough.
+        const severe = delayed && ms >= 1000
         if (slowSteps < stallFrames) {
-          slowSteps = delayed ? slowSteps + 1 : 0
+          if (severe && lastSevere) slowSteps = stallFrames
+          else slowSteps = delayed ? slowSteps + 1 : 0
         } else if (walk && consecutive) {
           smoothSteps = ms > 0 && ms < 64 ? smoothSteps + 1 : 0
           if (smoothSteps === 90) slowSteps = smoothSteps = 0
         }
+        lastSevere = severe
       }
       walking = walk
       lastX = x

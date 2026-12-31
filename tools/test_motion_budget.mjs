@@ -209,6 +209,42 @@ test('a sustained desktop stall can spare the second town draw until the walk re
   assert.equal(view.slow, false)
 })
 
+test('two successive one-second steps spare the second town draw, including on a turn', t => {
+  const view = display(t)
+  const state = { mode: 'walk', x: 0, z: 0, yaw: 0, pitch: 0 }
+  view.draw(state)
+  function turn(ms) {
+    state.yaw += .1
+    view.draw(state, ms)
+  }
+  for (const ms of [1300, 999, 1000, 16, 6486, 30000, 2100]) {
+    turn(ms)
+    assert.equal(view.slow, false)
+  }
+  state.x += .1
+  view.draw(state, 1000)
+  assert.ok(view.slow)
+  assert.deepEqual(view.sizes, [], 'keep the full viewport while testing the lighter water')
+  for (let i = 0; i < 90; i++) turn(16)
+  assert.equal(view.slow, false)
+  turn(3000)
+  assert.equal(view.slow, false, 'the old stalls do not count again after recovery')
+  turn(3000)
+  assert.ok(view.slow)
+})
+
+test('long steps separated by an idle frame or a jump keep full water', t => {
+  const view = display(t)
+  const state = { mode: 'walk', x: 0, z: 0, yaw: 0, pitch: 0 }
+  view.draw(state)
+  for (const step of [.1, 0, .1, 15, .1, 0, .1]) {
+    state.z += step
+    view.draw(state, 2200)
+    assert.equal(view.slow, false)
+  }
+  assert.deepEqual(view.sizes, [])
+})
+
 test('isolated delays, jumps and idle intervals leave desktop water alone', t => {
   const view = display(t)
   const state = { mode: 'walk', x: 0, z: 0, yaw: 0, pitch: 0 }
