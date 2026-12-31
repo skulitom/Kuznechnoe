@@ -212,6 +212,15 @@ test('a friend is heard falling and sweeping', () => {
   assert.deepEqual(t.heard, ['flop', 'sweep', 'sweep', 'sweep'])
 })
 
+test('a new visitor falls in fresh snow even if the last one was still sweeping', () => {
+  const others = [], t = lying({ friends: () => others })
+  for (const visit of [{}, {}]) for (const sweep of [0, .5, 1]) {
+    others[0] = { slot: 2, visit, x: 8, z: 0, lying: true, sweep }
+    t.play.step(.05)
+  }
+  assert.deepEqual(t.heard, ['flop', 'sweep', 'flop', 'sweep'])
+})
+
 test('the pose tells how far the arms are out', () => {
   const t = lying()
   assert.ok(!('sweep' in readPosition(JSON.stringify(position(t.s, t.player)))))

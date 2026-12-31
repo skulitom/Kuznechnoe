@@ -1,5 +1,6 @@
 import { raining } from './conditions.js'
 import { choices } from './offers.js'
+import { forgetDeparted, walkerId } from './partyPlayers.js'
 import {
   bendOf, castAt, fish, fishIds, floatPose, haul, hooked, isFish, lasts, lineOut, longest, nextBite, openWater, rodId, snaps, swing,
 } from './fishPlan.js'
@@ -322,11 +323,14 @@ export function fishPlay({ s, player, bag, friends = () => [], hold = () => {}, 
   // Friends send what their rod is doing, and it sounds the same from here.
   function listen() {
     let any = false
-    for (const p of friends()) {
-      const was = heard.get(p.slot) ?? 'ready', now = p.food === rodId && p.line || 'ready'
+    const others = friends()
+    forgetDeparted(heard, others)
+    for (const p of others) {
+      const id = walkerId(p), was = heard.get(id) ?? 'ready', now = p.food === rodId && p.line || 'ready'
       if (now !== 'ready' && now !== 'waiting') any = true
       if (now === was) continue
-      heard.set(p.slot, now)
+      if (now === 'ready') heard.delete(id)
+      else heard.set(id, now)
       any = true
       const at = { x: p.floatX, z: p.floatZ }, ice = s.season === 3, y = !ice && lineOut(now) && player.waterAt(at.x, at.z)?.level
       // The bite comes from the float or ice hole, the strike and reel from the rod.

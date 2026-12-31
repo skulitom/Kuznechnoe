@@ -19,6 +19,9 @@ export const walkers = other => Array.isArray(other) ? other : other ? [other] :
 // A remote walker's poses change, and a slot can pass to somebody else between frames.
 // Local and standalone poses have only a slot.
 export const walkerId = p => p.visit ?? p.slot
+export function forgetDeparted(history, others) {
+  for (const id of history.keys()) if (!others.some(p => walkerId(p) === id)) history.delete(id)
+}
 const occupies = (p, x, z) => p.seatYaw != null && Math.hypot(x - p.x, z - p.z) <= .42
 export const seatTaken = (others, x, z) =>
   walkers(others).some(p => occupies(p.told ?? p, x, z))

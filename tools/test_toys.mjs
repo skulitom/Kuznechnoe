@@ -280,6 +280,23 @@ test('turning towards a nearby wall makes a prompt splash and limits repeats', (
   assert.ok(hits.every((h, i) => h.on === 'wall' && (!i || h.at - hits[i - 1].at >= .13)))
 })
 
+for (const [food, count] of [['puzyri', 'blown'], ['pistolet', 'squirted']]) {
+  test(`a new visitor can use ${food} after the last one's turn has ended`, () => {
+    const friends = [], c = child({}, {}, friends)
+    const using = () => ({ slot: 2, visit: {}, x: 0, y: 0, z: -3, yaw: Math.PI, pitch: 0, food, eating: true })
+    friends[0] = using()
+    c.run(1.1)
+    const before = c.toys.status()[count]
+    assert.ok(before > 0)
+    friends[0] = { ...friends[0], pitch: .1 }
+    c.run(.2)
+    assert.equal(c.toys.status()[count], before)
+    friends[0] = using()
+    c.run(.5)
+    assert.ok(c.toys.status()[count] > before)
+  })
+}
+
 test('a friend’s bubbles and water need no messages of their own', () => {
   const friend = { slot: 2, x: 0, y: 0, z: -3, yaw: Math.PI, pitch: 0, crouch: 0, food: 'puzyri', eating: true, more: true }, c = child({}, {}, [friend])
   c.run(3)

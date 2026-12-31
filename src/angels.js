@@ -1,5 +1,6 @@
 import { across, angelField, eyesOf, lies, neck, readAngel, soles, steps, strokes, writeAngel } from './angelPlan.js'
 import { heldItem } from './pocket.js'
+import { forgetDeparted, walkerId } from './partyPlayers.js'
 
 const { sin, cos, hypot, abs, floor, max, min, PI } = Math
 // One stroke out and back, and the fall that comes before it, in seconds.
@@ -74,16 +75,18 @@ export function angelPlay({ s, player, soft = () => true, friends = () => [], fi
   }
   // Others are heard, too: the fall, and every stroke.
   function listen() {
-    for (const p of friends()) {
-      const last = heard.get(p.slot)
+    const others = friends()
+    forgetDeparted(heard, others)
+    for (const p of others) {
+      const id = walkerId(p), last = heard.get(id)
       if (p.sweep == null) {
-        if (last) heard.delete(p.slot)
+        if (last) heard.delete(id)
         continue
       }
       const way = !last || abs(p.sweep - last.sweep) < .004 ? 0 : Math.sign(p.sweep - last.sweep)
       if (!last) sound('flop', p)
       else if (way && way !== last.way) sound('sweep', p)
-      heard.set(p.slot, { sweep: p.sweep, way: way || (last?.way ?? 0) })
+      heard.set(id, { sweep: p.sweep, way: way || (last?.way ?? 0) })
     }
   }
   function step(dt) {

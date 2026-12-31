@@ -1,4 +1,5 @@
 import { mealTime, swallow } from './foodPlan.js'
+import { walkerId } from './partyPlayers.js'
 import { before, bubbleAt, dropAt, toyRelease } from './toyPlan.js'
 import { eyeHeight, inBody } from './walk.js'
 
@@ -95,9 +96,9 @@ export function toyPlay({ s, player, friends = () => [], sound = () => {}, splas
     while (i && hits[i - 1].at > due) i--
     hits.splice(i, 0, { at: due, x: at.x, y: at.y, z: at.z, on, by: who })
   }
-  function use(who, way, age, eyes, dt) {
-    let user = users.get(who)
-    if (!user || user.way !== way) users.set(who, user = { way, late: 0 })
+  function use(id, way, age, eyes, dt, slot = id) {
+    let user = users.get(id)
+    if (!user || user.way !== way) users.set(id, user = { way, late: 0 })
     // From the breath or the trigger until the hand comes down.
     if (age < swallow[way] || age > toyRelease[way].until) return void (user.late = 0)
     const every = way === 'soap' ? everyBubble : everyJet
@@ -105,7 +106,7 @@ export function toyPlay({ s, player, friends = () => [], sound = () => {}, splas
     while (user.late >= every) {
       user.late -= every
       if (way === 'soap') blow(eyes())
-      else squirt(eyes(), who)
+      else squirt(eyes(), slot)
     }
     if (way === 'squirt') squirted += dt
   }
@@ -121,12 +122,13 @@ export function toyPlay({ s, player, friends = () => [], sound = () => {}, splas
     for (const p of friends()) {
       const way = p.eating && wayOf(p.food)
       if (!way || hypot(p.x - s.x, p.z - s.z) > 70) continue
-      here.add(p.slot)
-      const was = users.get(p.slot), clock = (was?.way === way ? was.clock ?? 0 : 0) + dt
+      const id = walkerId(p), was = users.get(id)
+      here.add(id)
+      const clock = (was?.way === way ? was.clock ?? 0 : 0) + dt
       // While they hold on, one breath runs into the next.
       const age = p.more && clock > swallow[way] ? swallow[way] + .01 : clock
-      use(p.slot, way, age, () => ({ x: p.x, y: p.y + (p.seatYaw != null ? 1.2 : 1.7) - (p.crouch || 0), z: p.z, yaw: p.yaw, pitch: p.pitch }), dt)
-      users.get(p.slot).clock = clock
+      use(id, way, age, () => ({ x: p.x, y: p.y + (p.seatYaw != null ? 1.2 : 1.7) - (p.crouch || 0), z: p.z, yaw: p.yaw, pitch: p.pitch }), dt, p.slot)
+      users.get(id).clock = clock
     }
     for (const who of users.keys()) if (!here.has(who)) users.delete(who)
     while (hits.length && hits[0].at <= now) {

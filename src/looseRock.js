@@ -1,5 +1,5 @@
 import { natural, quarried } from './cragField.js'
-import { walkerId } from './partyPlayers.js'
+import { forgetDeparted, walkerId } from './partyPlayers.js'
 
 // Loose rock. Blasting has shaken the walls of the quarry, and frost works in the cracks of every
 // other one, so here and there a hold crumbles under a hand or a boot. Every page finds out alone,
@@ -129,7 +129,7 @@ export function looseRock({ s, player, ground = () => -Infinity, faces = () => {
     step(dt) {
       const walks = s.mode === 'walk', others = walks ? friends() : []
       // The first pose after a break is not a reach from the previous hold.
-      for (const id of grips.keys()) if (!others.some(p => walkerId(p) === id)) grips.delete(id)
+      forgetDeparted(grips, others)
       for (const p of others) watch(p)
       let lively = jerk > 0
       jerk = max(0, jerk - dt / .4)

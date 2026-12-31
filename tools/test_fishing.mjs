@@ -428,6 +428,23 @@ test('opening the map reels in the line for friends without moving the rod to th
   assert.deepEqual([friend.x, friend.z], [0, 0])
 })
 
+test('a replacement angler starts their own cast without landing the last visitor’s float', () => {
+  const friends = [], t = angler({ friends })
+  function hear(visit, line) {
+    friends[0] = { slot: 1, visit, food: rodId, line, x: 2, z: 0, floatX: 2, floatZ: -7 }
+    t.play.step(1 / 60)
+  }
+  hear({}, 'flying')
+  hear({}, 'waiting')
+  assert.deepEqual(t.heard, ['cast'])
+  const next = {}
+  hear({}, 'flying')
+  hear(next, 'flying')
+  hear(next, 'flying')
+  hear(next, 'waiting')
+  assert.deepEqual(t.heard, ['cast', 'cast', 'cast', 'plip'])
+})
+
 test('a friend sees the whole of it in the pose, and hears it', () => {
   const t = angler({ seed: 3 }), { s, play } = t
   Object.assign(s, { x: 940.123, z: 0, crouch: 0, jump: 0, immersion: 0, mealAge: Infinity, pack: true, flashlight: true, hid: true })

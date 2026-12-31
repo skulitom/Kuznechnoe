@@ -1,5 +1,5 @@
 import { advanceRide, chuteTime, deckTime, freshMotion, pointOn, rides, rideView, seatAt, shove, slideTime, turn } from './ridePlan.js'
-import { walkerId } from './partyPlayers.js'
+import { forgetDeparted, walkerId } from './partyPlayers.js'
 
 const { sin, cos, abs, hypot, atan2, PI } = Math
 const keys = Object.keys(rides)
@@ -257,7 +257,7 @@ export function playgrounds({ s, player, H, hinges, friends = () => [], slot = (
         changed = true
       }
     }
-    for (const who of nudges.keys()) if (!others.some(p => walkerId(p) === who)) nudges.delete(who)
+    forgetDeparted(nudges, others)
     for (const p of others) {
       const push = latest(p).nudge, id = walkerId(p)
       if (!push || nudges.get(id) === push.seq) continue

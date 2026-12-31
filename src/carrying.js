@@ -1,5 +1,5 @@
 import { shoulderHeight } from './dive.js'
-import { walkerId } from './partyPlayers.js'
+import { forgetDeparted, walkerId } from './partyPlayers.js'
 
 // Whoever stands on a friend’s shoulders is told of a little later than the friend, who has walked
 // on by then. So they are drawn on the shoulders themselves, and not in the air behind them.
@@ -16,7 +16,7 @@ export function carrying() {
   const riders = new Map()
   // `me` is how I stand in the walk, if I do. `even` says whose place is told anew every time.
   return (others, me, dt, even = () => true) => {
-    for (const id of riders.keys()) if (!others.some(p => walkerId(p) === id)) riders.delete(id)
+    forgetDeparted(riders, others)
     for (const p of others) {
       p.onMe = false
       const id = walkerId(p)
