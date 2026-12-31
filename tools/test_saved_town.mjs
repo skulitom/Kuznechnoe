@@ -27,6 +27,8 @@ const { heavyPlay } = await import('../src/heavy.js')
 const { pocket } = await import('../src/pocket.js')
 const { ropePlay } = await import('../src/ropes.js')
 const { snowmanPlay } = await import('../src/snowmen.js')
+const { topOf } = await import('../src/summitPlan.js')
+const { summitPlay } = await import('../src/summits.js')
 const { tapePlay } = await import('../src/tapePlay.js')
 const { full } = await import('../src/teaPlan.js')
 const { teaPlay } = await import('../src/teaPlay.js')
@@ -91,6 +93,7 @@ function page(x, heard, window) {
   const plays = {
     fires: campfirePlay({ ...both, send: text => friends?.tellFire(text), ask: deed => friends.askFire(deed) }),
     ropes: ropePlay({ ...both, send: text => friends?.tellRope(text), ask: text => friends.askRope(text) }),
+    summits: summitPlay({ ...both, visiting: () => friends?.visiting, name: () => s.name, send: text => friends.tellSummit(text), ask: text => friends.askSummit(text) }),
     angels: angelPlay({ ...both, send: text => friends.tellAngel(text), ask: text => friends.askAngel(text) }),
     tea: teaPlay({ ...both, send: text => friends?.tellTea(text), ask: text => friends.askTea(text) }),
     heavy: heavyPlay(both),
@@ -103,7 +106,7 @@ function page(x, heard, window) {
     try { return run(...args) } finally { globalThis.window = other }
   }
   friends = together(quiet({ world, s, player, modal, journal, watch, reduced: true, icon: () => '', tell: text => said.push(text), startHost: () => true, travel: at => Object.assign(s, at), sledding: nothing, points: quiet({}), sketch: quiet({}),
-    belaying: () => quiet({}), summits: () => quiet({ news: () => [] }), ...Object.fromEntries(Object.entries(plays).map(([k, play]) => [k, () => play])),
+    belaying: () => quiet({}), ...Object.fromEntries(Object.entries(plays).map(([k, play]) => [k, () => play])),
     onFire: (text, pose) => pose ? plays.fires.requested(text, pose) : plays.fires.receive(text),
     onTown: (town, away) => towns.push([town, away]), onDawn(turn, auto, resumedDay) {
       automatic.push(!!auto)
@@ -119,7 +122,10 @@ function page(x, heard, window) {
       Object.assign(modal, { innerHTML: '<button id="dismiss"></button>' + html, open: true, close: () => { modal.open = false } })
     } }))
   friends.mount()
-  const step = here(() => friends.update(.03)), timer = setInterval(step, 30), open = found.get('together').onclick
+  const step = here(() => {
+    friends.update(.03)
+    plays.summits.step()
+  }), timer = setInterval(step, 30), open = found.get('together').onclick
   const me = { s, said, friends, plays, towns, mornings, automatic, resumed, watch, open, bag, modal, sees: () => friends.others.map(p => p.slot),
     press(id) {
       open()
@@ -560,6 +566,44 @@ test('a returning walker catches up once without clearing the current shared tow
   assert.deepEqual(guest.s.tea.settings, host.s.tea.settings)
   assert.deepEqual(host.s.tea.cups, [0, 0, 0, 0, full])
   assert.deepEqual(guest.s.tea.cups, host.s.tea.cups)
+})
+
+test('taking over a walk keeps private summit pages at home, even across a refresh', async () => {
+  const host = browser(0).open(), home = browser(6), other = browser(12).open()
+  let heir = home.open()
+  const sign = (p, id, name) => {
+    const { x, z } = topOf(id)
+    Object.assign(p.s, { x, z: z + 1.5, yaw: 0, name })
+    assert.ok(p.plays.summits.sign(id))
+  }
+  const lines = p => ['west', 'school', 'cliff', 'pit'].map(id => p.plays.summits.entries(id).map(entry => entry.name))
+  sign(host, 'west', 'Аня')
+  sign(heir, 'west', 'Вера')
+  sign(heir, 'pit', 'Вера')
+  const link = await invite(host)
+  heir.join(link)
+  await reunited(host, heir)
+  other.join(link)
+  await reunited(host, heir, other)
+  await until(() => lines(heir)[0][0] === 'Аня')
+  sign(heir, 'school', 'Вера')
+  await until(() => lines(other)[1].length)
+  host.press('leaveWalk')
+  await reunited(heir, other)
+  const shared = [['Аня'], ['Вера'], [], []]
+  assert.deepEqual(lines(heir), shared, 'only the pages of this walk pass to the new host')
+  assert.deepEqual(lines(other), shared)
+  sign(heir, 'cliff', 'Вера')
+  shared[2].push('Вера')
+  await until(() => lines(other)[2].length)
+  heir = home.refresh()
+  await reunited(heir, other)
+  assert.deepEqual(lines(heir), shared)
+  assert.deepEqual(lines(other), shared)
+  heir.press('endWalk')
+  const own = [['Вера'], ['Вера'], ['Вера'], ['Вера']]
+  assert.deepEqual(lines(heir), own, 'both personal signatures made during the visit come home')
+  assert.deepEqual(lines(home.open()), own)
 })
 
 test('the story watch follows the host and the next host at most once a second', async () => {

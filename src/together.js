@@ -1359,8 +1359,8 @@ export function together({ lobby, journal, bagSaved, keepSky, watch, world, s, p
   // The town as it is in front of me, and my own, wherever I am.
   const played = () => Object.fromEntries(Object.entries(home()).map(([name, thing]) => [name, thing.row()]))
   const single = () => ({ ground: ground?.keep?.(), doors: doors.row(), heavy: heavy().row(), tea: tea().row(), home: played() })
-  const town = () => ({ items: party.lying(), fires: fires().keep(), angels: angels().news(), ropes: ropes().keep(), summits: summits().news(), planted: writePlanted(s.planted ?? []), ...single() })
-  const ownTown = () => ({ ...town(), ...mine })
+  const town = (personal = false) => ({ items: party.lying(), fires: fires().keep(), angels: angels().news(), ropes: ropes().keep(), summits: summits().news(personal), planted: writePlanted(s.planted ?? []), ...single() })
+  const ownTown = () => ({ ...town(true), ...mine })
   // The first word of a friend's town is about to take the place of something in mine.
   function visiting() {
     if (!party.schedulesBlasts && !mine) {
@@ -1383,7 +1383,7 @@ export function together({ lobby, journal, bagSaved, keepSky, watch, world, s, p
     tea().fresh(spare ? 1 : 0, 0)
   }
   // Lays out a whole town, or only what there is one of.
-  function putBack({ ground: tracks, items, doors: row, fires: lit, heavy: moved, angels: made, ropes: hung, summits: written, tea: poured, home: played, planted }) {
+  function putBack({ ground: tracks, items, doors: row, fires: lit, heavy: moved, angels: made, ropes: hung, summits: written, tea: poured, home: played, planted }, personal) {
     if (items) freshTown()
     if (tracks) ground?.restore?.(tracks)
     party.layOut(items)
@@ -1393,7 +1393,7 @@ export function together({ lobby, journal, bagSaved, keepSky, watch, world, s, p
     if (typeof moved === 'string') heavy().match(moved)
     angels().restore(made)
     ropes().restore(hung)
-    summits().restore(written)
+    summits().restore(written, personal)
     tea().match(poured)
     for (const [name, thing] of Object.entries(home())) if (typeof played?.[name] === 'string') thing.match(played[name])
     if (typeof planted === 'string') s.planted = readPlanted(planted) ?? []
@@ -1441,15 +1441,17 @@ export function together({ lobby, journal, bagSaved, keepSky, watch, world, s, p
     keeping = often
     if (!world || !settled || closed || discarded || lobby?.open) return
     const own = ownTown(), drawn = { sketch: sketch?.keep() }
-    const kept = book.keep(party.active && mine ? { ...town(), ...drawn, own: mine, watch: clock?.row() } : { ...own, ...drawn }, own, force)
+    // My signatures keep arriving while I visit, even when I lead the walk.
+    const kept = book.keep(party.active && mine ? { ...town(), ...drawn, own: { ...mine, summits: own.summits }, watch: clock?.row() } : { ...own, ...drawn }, own, force)
     if (keepsSave && !mine) return keepListing() && kept
     return kept
   }
   function returnWorld(back) {
     const { sketch: drawn, own, watch: time, ...rest } = book.last(back)
     sketch?.bringBack(drawn)
-    putBack(rest)
-    mine = own ?? null
+    const { summits: personal, ...waiting } = own ?? {}
+    putBack(rest, personal)
+    mine = own ? waiting : null
     if (mine && typeof time === 'string') clock?.receive(time)
     book.begin(ownTown())
     settled = true

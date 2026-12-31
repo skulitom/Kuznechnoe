@@ -6175,7 +6175,7 @@ async function start(resumeView, intent, lobby) {
       if (s.food === ropeId) putInHand(null)
     }, lose: () => bag.eatFood(ropeId) })
   mapper = onFoot() ? mapperPlay({ s, data, bag, friends: () => friends?.shown ?? [], company, things: () => friends ? [...friends.drops.values()] : [] }) : null
-  summits = summitPlay({ s, player, bag, friends: company, slot: mySlot, guest, name: () => tuning.name,
+  summits = summitPlay({ s, player, bag, friends: company, slot: mySlot, guest, visiting: () => friends?.visiting, name: () => tuning.name,
     send: text => friends.tellSummit(text), ask: text => friends.askSummit(text),
     signed(entry, by) { if (by) friends.mark(by.slot, 'signed', 3.6) },
     synced(top, fresh) {

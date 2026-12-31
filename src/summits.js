@@ -11,9 +11,10 @@ const besideTin = (top, level, p, feet = p.y) =>
 
 // Cairns on the tops: open the tin, read what others wrote, sign and put it back.
 // The notebooks belong to the town of the host, like the fires, so everybody reads the same page.
-export function summitPlay({ s, player, bag, friends = () => [], slot = () => 0, guest = () => false, send = () => {}, ask = () => {}, name = () => '', signed = () => {}, synced = () => {}, random = Math.random }) {
+export function summitPlay({ s, player, bag, friends = () => [], slot = () => 0, guest = () => false, visiting = () => false, send = () => {}, ask = () => {}, name = () => '', signed = () => {}, synced = () => {}, random = Math.random }) {
   const own = notebooks(), shared = notebooks(), pending = new Map()
-  const book = () => guest() ? shared : own
+  // A guest who takes over a walk is still looking after somebody else's town.
+  const book = () => guest() || visiting() ? shared : own
   // Share the 36 pen marks between the four players. Even before anybody
   // hears the others sign, their lines cannot be mistaken for one another.
   const pen = floor(36 * random() / partySize) * partySize
@@ -43,8 +44,8 @@ export function summitPlay({ s, player, bag, friends = () => [], slot = () => 0,
     // A page holds eight lines, so one of this player's nine marks is free.
     while (!book().add(entry)) entry.hand = ((parseInt(entry.hand, 36) + partySize) % 36).toString(36)
     // Your own notebook has the line as well when you are back in your own town.
+    if (book() === shared) own.add(entry)
     if (guest()) {
-      own.add(entry)
       // The older lines may still be arriving. Make room for this line on
       // the page until the host tells us where it belongs.
       pending.set(id, entry)
@@ -71,7 +72,15 @@ export function summitPlay({ s, player, bag, friends = () => [], slot = () => 0,
     synced(entry.top, true)
   }
   // Lines that are on both lists keep the order in which they were written there.
-  function restore(texts) {
+  function restore(texts, atHome) {
+    // A tab rejoining a visit has both sets of pages. Only the private
+    // pages are combined with the signatures from this player's bag.
+    if (Array.isArray(atHome)) {
+      shared.clear()
+      pending.clear()
+      if (Array.isArray(texts)) for (const text of texts) add(shared, text)
+      texts = atHome
+    }
     if (!Array.isArray(texts)) return
     const before = own.list
     own.clear()
@@ -81,7 +90,7 @@ export function summitPlay({ s, player, bag, friends = () => [], slot = () => 0,
     for (const entry of [...before.filter(entry => !there.has(writeEntry(entry))), ...written]) own.add(entry)
   }
   function step() {
-    if (!guest() && shared.list.length) {
+    if (book() === own && shared.list.length) {
       shared.clear()
       pending.clear()
     }
@@ -94,7 +103,7 @@ export function summitPlay({ s, player, bag, friends = () => [], slot = () => 0,
     requested(text, pose) {
       const entry = readEntry(text), top = entry && topOf(entry.top)
       // Clocks differ by the time zone, but not by more than a day.
-      if (!top || entry.old || hypot(pose.x - top.x, pose.z - top.z) > arm || abs(entry.at - wallClock()) > 26 * 60 || !own.add(entry)) return false
+      if (!top || entry.old || hypot(pose.x - top.x, pose.z - top.z) > arm || abs(entry.at - wallClock()) > 26 * 60 || !book().add(entry)) return false
       noticed(entry)
       return true
     },
@@ -113,9 +122,12 @@ export function summitPlay({ s, player, bag, friends = () => [], slot = () => 0,
       return true
     },
     // Everything on the pages of this town, for somebody who joins and for a refresh.
-    news: () => own.list.map(entry => 'old ' + writeEntry(entry)),
+    news: (personal = false) => (personal ? own : book()).list.map(entry => 'old ' + writeEntry(entry)),
     restore,
     // Whoever takes over from the host goes on with the pages that everybody has read.
-    adopt: () => restore(shared.list.map(writeEntry)),
+    adopt() {
+      pending.clear()
+      if (!visiting()) restore(shared.list.map(writeEntry))
+    },
   }
 }
