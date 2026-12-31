@@ -73,6 +73,14 @@ test('from the end of the aisle, a toy can be seen past the empty corners of its
   assert.equal(pointAt(shop, [1.6627, 1.77, -.9699], [.275, .9905, -1.6432])?.id, 'block-u')
 })
 
+test('the recessed edge of a stack leaves the neighbouring book or game visible', () => {
+  const { shop } = display(300)
+  assert.equal(pointAt(shop, [1.8905, 1.1, -2.4364], [.2123, 1.3779, -2.7875])?.id, 'toy-kit')
+  assert.equal(pointAt(shop, [1.7675, 1.1, -4.3336], [.238, 1.3207, -3.7565])?.id, 'toy-puzzle')
+  assert.equal(pointAt(shop, [.858, 1.77, -4.6582], [.1766, 1.4189, -3.9925])?.id, 'toy-clay')
+  assert.equal(pointAt(shop, [.7152, 1.77, -4.6406], [.237, 1.7063, -4.0116])?.id, 'book-tales')
+})
+
 test('the glass case serves the cup under the pointer and the price sign serves the centre one', t => {
   t.mock.timers.enable({ apis: ['setTimeout'] })
   const { shop } = display(100)

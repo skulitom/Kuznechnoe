@@ -168,12 +168,19 @@ function toyWall(kit) {
     spread(l, r, 4, (t, i) => {
       const id = names[(n + i) % names.length], flat = (i + j) % 2
       const [a, h, depth] = flat ? [.21, .066, .2] : [.2, .14, .055]
-      // Pull identical boxes from the top. Each target goes down to the
-      // shelf, so aiming at a lower copy still takes the upper one first.
+      // Aim at the visible faces of the whole pile, including its recessed
+      // edges. Offer the top copy first and remove only its own pieces.
+      const pile = kit.mark(), copies = []
       for (let k = flat ? 2 : 0; k >= 0; k--) {
-        const top = y + h * k
-        sell(kit, w, id, t, y, .21, [a, h * (k + 1), depth],
-          () => boxedGift(w, boxes[id], t, top, .21, a, h, depth, flat))
+        const start = kit.mark()
+        boxedGift(w, boxes[id], t, y + h * k, .21, a, h, depth, flat)
+        copies.push(kit.since(start))
+      }
+      const target = kit.pickShape(kit.since(pile), true)
+      for (const [i, pieces] of copies.entries()) {
+        kit.shop.offer(id, ...w.at(t, y, .21), [a, h * (copies.length - i), depth], {
+          angle: faces(w), ...target, take: gone => kit.hide(pieces, gone),
+        })
       }
     })
   }
