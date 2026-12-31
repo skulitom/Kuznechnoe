@@ -203,6 +203,38 @@ test('one push over a repeated relay makes one impulse on the right swing', () =
   assert.equal(a.events.filter(e => e === 'push').length, 2)
 })
 
+test('two visitors in one slot can each give a first push, even between frames', () => {
+  const rider = visitor(1, 'hillLeft')
+  rider.use('sit')
+  for (const count of [1, 2]) {
+    const friend = visitor(0, 'hillLeft'), visit = {}
+    friend.see(rider)
+    friend.use('push')
+    assert.equal(friend.s.nudge.seq, 1)
+    for (let i = 0; i < 10; i++) {
+      const told = friend.send()
+      // The same shove can briefly disappear from a jumping pose.
+      if (i === 4) delete told.nudge
+      rider.others[0] = { slot: friend.slot, visit, told }
+      rider.step()
+    }
+    assert.equal(rider.events.filter(e => e === 'push').length, count)
+  }
+})
+
+test('a push aimed at the last rider cannot be used on a new arrival in the same seat', () => {
+  const friend = visitor(0, 'hillLeft'), first = visitor(1, 'hillLeft'), next = visitor(1, 'hillLeft')
+  first.use('sit')
+  next.use('sit')
+  friend.others[0] = { slot: 1, visit: {}, told: first.send() }
+  const what = friend.yard.target()
+  assert.equal(what.act, 'push')
+  friend.others[0] = { slot: 1, visit: {}, told: next.send() }
+  assert.equal(friend.yard.use(what), false)
+  assert.equal(friend.s.nudge, undefined)
+  friend.use('push')
+})
+
 test('a push reaches each roundabout seat after half a turn, but not from across the yard', () => {
   const ride = rides.roundabout
   for (let seat = 0; seat < ride.count; seat++) {

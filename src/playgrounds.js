@@ -1,4 +1,5 @@
 import { advanceRide, chuteTime, deckTime, freshMotion, pointOn, rides, rideView, seatAt, shove, slideTime, turn } from './ridePlan.js'
+import { walkerId } from './partyPlayers.js'
 
 const { sin, cos, abs, hypot, atan2, PI } = Math
 const keys = Object.keys(rides)
@@ -57,7 +58,8 @@ export function playgrounds({ s, player, H, hinges, friends = () => [], slot = (
       if (abs(s.x - x) > 4.5 || abs(s.z - z) > 4.5 || hinges && !ride.track && !hinges.has(key)) continue
       const base = floor(ride), feet = player.surface(s.x, s.z) - base
       if (feet < -1.2 || feet > 2) continue
-      const company = friends().map(latest).filter(p => p.play?.key === key)
+      // Keep the local visit along with the most recently reported seat.
+      const company = friends().filter(p => latest(p).play?.key === key)
       if (ride.track) {
         if (company.length) continue
         const { steps, deck, chute } = ride.track
@@ -74,16 +76,16 @@ export function playgrounds({ s, player, H, hinges, friends = () => [], slot = (
         continue
       }
       if (feet > .85) continue
-      const q = moving.get(key)?.q ?? company[0]?.play.q ?? 0
+      const q = moving.get(key)?.q ?? (company.length ? latest(company[0]).play.q : 0)
       for (let seat = 0; seat < ride.count; seat++) {
-        const rider = company.find(p => p.play.seat === seat)
+        const rider = company.find(p => latest(p).play.seat === seat)
         const at = seatAt({ key, seat, q }, base)
         if (rider) {
           if (ride.kind === 'seesaw') continue
           // The chain passes the same point on each stroke. A friend can
           // wait there without chasing the seat or aiming at a moving head.
           const near = ride.kind === 'swing' ? seatAt({ key, seat, q: 0 }, base) : at
-          choose({ key, seat, act: 'push', slot: rider.slot }, { ...near, y: near.y + .42 }, 2.15)
+          choose({ key, seat, act: 'push', slot: rider.slot, visit: rider.visit }, { ...near, y: near.y + .42 }, 2.15)
         } else {
           choose({ key, seat, act: company.length ? 'join' : 'sit' }, { ...at, y: at.y + .08 },
             ride.kind === 'roundabout' ? 1.65 : 1.85)
@@ -96,7 +98,7 @@ export function playgrounds({ s, player, H, hinges, friends = () => [], slot = (
   function use(what) {
     if (what.act === 'off') return leave()
     const near = target()
-    if (!same(near, what) || near.act !== what.act || near.slot !== what.slot) return false
+    if (!same(near, what) || near.act !== what.act || near.slot !== what.slot || near.visit !== what.visit) return false
     const { key, seat, act } = near, ride = rides[key], m = motion(key)
     if (act === 'push') {
       if (s.nudge) return false
@@ -255,11 +257,11 @@ export function playgrounds({ s, player, H, hinges, friends = () => [], slot = (
         changed = true
       }
     }
-    for (const who of nudges.keys()) if (!others.some(p => p.slot === who)) nudges.delete(who)
+    for (const who of nudges.keys()) if (!others.some(p => walkerId(p) === who)) nudges.delete(who)
     for (const p of others) {
-      const push = latest(p).nudge
-      if (!push || nudges.get(p.slot) === push.seq) continue
-      nudges.set(p.slot, push.seq)
+      const push = latest(p).nudge, id = walkerId(p)
+      if (!push || nudges.get(id) === push.seq) continue
+      nudges.set(id, push.seq)
       const m = moving.get(push.key)
       if (m?.riders[push.seat]?.slot !== push.slot) continue
       shove(m, push.seat)
