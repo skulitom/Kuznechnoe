@@ -383,6 +383,31 @@ test('a removal, an unfamiliar impression or a broken order cannot forge a deliv
   assert.ok(!plain.roomPrint && !plain.sendRoom('in', ink))
 })
 
+test('a standalone dawn with no disk space keeps the new proof through a failed reading and reload', () => {
+  const { disk } = atPress({ ...seed, learned: ['direct-line', 'day-press'] })
+  let copy
+  const tab = { getItem: () => copy, setItem: (_, value) => { copy = value } }
+  const load = () => pocket(undefined, () => disk, tab)
+  const bag = load()
+  assert.ok(bag.sendRoom('in', bag.loadInk))
+  bag.nextDay()
+  assert.ok(bag.openRoom(bag.roomPrint))
+  assert.ok(bag.rememberTea(2))
+  assert.ok(bag.sendRoom('out', bag.loadInk))
+  disk.full = true
+  bag.nextDay()
+  const resumed = load()
+  assert.equal(resumed.roomOrder, undefined)
+  assert.equal(resumed.roomPrint.sugar, 2)
+  assert.equal(resumed.openRoom(resumed.roomPrint), false)
+  disk.full = false
+  resumed.keepForage()
+  const saved = pocket(undefined, () => disk, null)
+  assert.equal(saved.roomOrder, undefined)
+  assert.equal(saved.roomPrint.sugar, 2)
+  assert.ok(saved.openRoom(saved.roomPrint))
+})
+
 test('a sealed proof keeps the order at the lever even if the next glass is different', () => {
   const ready = { ...seed, learned: ['direct-line', 'day-press'] }
   const { bag, load } = atPress(ready)

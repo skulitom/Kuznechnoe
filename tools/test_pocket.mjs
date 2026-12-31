@@ -116,6 +116,49 @@ test('standalone phone can recover a tab save if local storage disappears on rel
   assert.equal(after.saved, false)
 })
 
+test('a standalone reload can retry the tab copy only against the save it was made from', () => {
+  for (const other of ['never', 'before reload', 'after reload']) {
+    let raw = JSON.stringify({ steps: 42 }), copy, full = true
+    const tab = { getItem: () => copy, setItem: (_, value) => { copy = value } }
+    const storage = () => ({ getItem: () => raw, setItem(_, value) {
+      if (full) throw Error('quota')
+      raw = value
+    } })
+    const open = () => pocket(undefined, storage, tab)
+    const bag = open()
+    bag.petCat('Busya')
+    assert.ok(!bag.saved && copy)
+    full = false
+    const elsewhere = () => pocket(undefined, storage, null).petCat('Ryzhik')
+    if (other === 'before reload') elsewhere()
+    const resumed = open()
+    assert.equal(resumed.seen.has('Busya'), other !== 'before reload')
+    assert.equal(resumed.saved, other === 'before reload')
+    if (other === 'after reload') elsewhere()
+    resumed.keepForage()
+    assert.equal(open().seen.has('Busya'), other === 'never')
+    assert.equal(open().seen.has('Ryzhik'), other !== 'never')
+    assert.deepEqual(JSON.parse(raw).petted, [other === 'never' ? 'Busya' : 'Ryzhik'])
+    assert.ok(!('pendingFrom' in JSON.parse(raw)))
+    if (other === 'never') assert.equal(copy, raw)
+  }
+})
+
+test('a standalone tab with room for one bag can still rescue a missing save', () => {
+  let raw = JSON.stringify({ steps: 128 }), copy
+  const tab = { getItem: () => copy, setItem(_, value) {
+    if (JSON.parse(value).pendingFrom) throw Error('quota')
+    copy = value
+  } }
+  const open = () => pocket(undefined, () => ({
+    getItem: () => raw, setItem() { throw Error('quota') },
+  }), tab)
+  open().petCat('Busya')
+  assert.ok(!open().seen.has('Busya'))
+  raw = null
+  assert.ok(open().seen.has('Busya'))
+})
+
 test('a failed first read cannot replace a packed bag with a new walk', () => {
   const previous = JSON.stringify({ steps: 41238, pack: true, seen: ['Ryzhik'] })
   for (const failures of [1, 2, Infinity]) {

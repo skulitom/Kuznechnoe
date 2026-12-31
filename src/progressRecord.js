@@ -16,6 +16,7 @@ export function progressRecord(key, storage) {
       expected = null
       try { return read(resuming) } catch { return read(resuming) }
     },
+    get baseline() { return expected },
     get changed() { return changed },
     write(value) {
       try {

@@ -272,10 +272,17 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     data = null
     saved = false
   }
-  if (!data && tab) {
+  if (tab) {
     try {
-      data = JSON.parse(tab.getItem(key))
-      if (data) saved = false
+      // A full disk can leave the previous bag in place. Only resume
+      // unsaved changes if no other window has changed that exact record.
+      const raw = tab.getItem(key)
+      const copy = raw && raw !== progress.baseline && JSON.parse(raw)
+      if (copy && (!data || copy.pendingFrom === progress.baseline)) {
+        data = copy
+        saved = false
+        retryOnLeave = true
+      }
     } catch {
       // An unreadable backup should not prevent a fresh walk.
     }
@@ -1757,10 +1764,15 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     // rolls back above and must not cancel an earlier unsaved change.
     retryOnLeave = !saved && !progress.changed
     if (tab && !progress.changed) {
+      const pending = !saved && progress.baseline !== null
       try {
-        tab.setItem(key, record)
+        // Keep the comparison and the pending bag in one tab write.
+        // The shared save never contains the previous record.
+        tab.setItem(key, pending ? JSON.stringify({ ...snapshot, pendingFrom: progress.baseline }) : record)
       } catch {
-        // The main save is still available if the tab copy cannot be written.
+        // A smaller copy can still rescue a missing save, but never
+        // supersede an existing one without its matching baseline.
+        if (pending) try { tab.setItem(key, record) } catch { /* Both stores are full. */ }
       }
     }
     if (teaLumps && !fullGlass()) teaLumps = 0
