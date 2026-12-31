@@ -60,6 +60,34 @@ export function warePosition({ ware, shop }) {
 }
 export const allStalls = () => [...stalls.values()]
 
+// The fixed boxes in the display include the boards above each row, the
+// dividers between them and the fronts of the bins. Keep nearby pieces
+// together so a look along one aisle misses whole groups of fittings.
+export function shelfBoards(parent) {
+  const walls = stalls.get(parent)?.walls
+  if (!walls) return
+  const groups = new Map()
+  return matrix => {
+    const e = matrix.elements, x = e[12], y = e[13], z = e[14]
+    const w = (abs(e[0]) + abs(e[4]) + abs(e[8])) / 2
+    const h = (abs(e[1]) + abs(e[5]) + abs(e[9])) / 2
+    const l = (abs(e[2]) + abs(e[6]) + abs(e[10])) / 2
+    if (!w || !h || !l) return
+    const key = Math.floor(x) + ',' + Math.floor(z)
+    let group = groups.get(key)
+    if (!group) {
+      group = { x, y, z, w, h, l, boards: [] }
+      groups.set(key, group)
+      walls.push(group)
+    }
+    group.w = max(group.w, abs(x - group.x) + w)
+    group.h = max(group.h, abs(y - group.y) + h)
+    group.l = max(group.l, abs(z - group.z) + l)
+    const turned = e[1] || e[2] || e[4] || e[6] || e[8] || e[9]
+    group.boards.push({ x, y, z, w, h, l, inverse: turned ? matrix.clone().invert().elements : null })
+  }
+}
+
 // How far along the ray a turned box is met, or how widely it is missed.
 const box = { near: 0, far: 0, gap: 0 }
 function clip(at, along, half) {
@@ -92,29 +120,42 @@ function meet(g, e, v) {
 
 const eye = new T.Vector3(), look = new T.Vector3(), inverse = new T.Matrix4()
 const sight = new T.Ray(eye, look), entry = new T.Vector3()
-// The solid fittings are axis-aligned in the shop's frame. For a ray
-// return the first wall distance, for a segment the fraction travelled.
+// For a ray return the first wall distance, for a segment the fraction travelled.
 function toWall(walls, dx, dy, dz, end = Infinity) {
   for (const wall of walls) {
     box.near = 0
     box.far = end
-    clip(eye.x - wall.x, dx, wall.w)
-    clip(eye.y - wall.y, dy, wall.h)
-    clip(eye.z - wall.z, dz, wall.l)
-    if (box.near <= box.far) end = box.near
+    const m = wall.inverse
+    if (m) {
+      // Keep the ray parameter unchanged when going into the unit box.
+      for (let i = 0; i < 3; i++) clip(
+        m[i] * eye.x + m[i + 4] * eye.y + m[i + 8] * eye.z + m[i + 12],
+        m[i] * dx + m[i + 4] * dy + m[i + 8] * dz, .5)
+    } else {
+      clip(eye.x - wall.x, dx, wall.w)
+      if (box.near > box.far) continue
+      clip(eye.z - wall.z, dz, wall.l)
+      if (box.near > box.far) continue
+      clip(eye.y - wall.y, dy, wall.h)
+    }
+    if (box.near <= box.far) end = wall.boards ? toWall(wall.boards, dx, dy, dz, end) : box.near
   }
   return end
 }
 
-// A near miss can graze empty space in a shaped item's box. Check the
-// center and corners before offering it across a shelf or counter.
-function inView(walls, bounds) {
-  if (!bounds || !walls.length) return true
-  const { min: a, max: b } = bounds
-  if (toWall(walls, (a.x + b.x) / 2 - eye.x, (a.y + b.y) / 2 - eye.y, (a.z + b.z) / 2 - eye.z, 1) === 1) return true
+// A near miss can graze empty space. Check the centre and corners of
+// the actual pack before offering it across a shelf or counter.
+function inView(walls, g) {
+  if (!walls.length) return true
+  const a = g.bounds?.min, b = g.bounds?.max
+  const x = a ? (a.x + b.x) / 2 : g.x, y = a ? (a.y + b.y) / 2 : g.y, z = a ? (a.z + b.z) / 2 : g.z
+  if (toWall(walls, x - eye.x, y - eye.y, z - eye.z, 1) === 1) return true
   for (let i = 0; i < 8; i++) {
-    const x = (i & 1 ? a : b).x, y = (i & 2 ? a : b).y, z = (i & 4 ? a : b).z
-    if (toWall(walls, x - eye.x, y - eye.y, z - eye.z, 1) === 1) return true
+    const u = i & 1 ? -g.w : g.w, v = i & 4 ? -g.l : g.l
+    const px = a ? (i & 1 ? a : b).x : x + u * g.cos + v * g.sin
+    const py = a ? (i & 2 ? a : b).y : y + (i & 2 ? -g.h : g.h)
+    const pz = a ? (i & 4 ? a : b).z : z + v * g.cos - u * g.sin
+    if (toWall(walls, px - eye.x, py - eye.y, pz - eye.z, 1) === 1) return true
   }
   return false
 }
@@ -128,7 +169,7 @@ export function aimedWare(from, yaw, pitch, slack = .035) {
     eye.set(from.x, from.y, from.z).applyMatrix4(inverse)
     if (!goods.length || abs(eye.y - 1.6) > 1.2 || hypot(eye.x, eye.z) > 40) continue
     look.set(-sin(yaw) * cos(pitch), -sin(pitch), -cos(yaw) * cos(pitch)).transformDirection(inverse)
-    let end = toWall(walls, look.x, look.y, look.z), hit, close, closeAt, least = slack
+    let end = toWall(walls, look.x, look.y, look.z, shop.reach + .25), hit, close, closeAt, least = slack
     // Both direct hits and near misses have to fall along this segment.
     // Allow for the near-parallel threshold in clip, even with zero slack.
     const pad = max(0, slack) + 2 * parallel * shop.reach
@@ -180,7 +221,7 @@ export function aimedWare(from, yaw, pitch, slack = .035) {
         }
       }
     }
-    const g = hit ?? (close && closeAt < end + .06 && inView(walls, close.bounds) ? close : undefined)
+    const g = hit ?? (close && closeAt < end + .06 && inView(walls, close) ? close : undefined)
     if (g) best = { ware: g, shop }
   }
   return best?.ware.id ? best : undefined

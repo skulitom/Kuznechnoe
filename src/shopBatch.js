@@ -1,10 +1,15 @@
 import * as T from 'three'
 import { hitInstances, hitSheet, shelfShapes } from './shelfShapes.js'
 import { putAway, putPrintAway } from './putAway.js'
+import { shelfBoards } from './wares.js'
 import { floorShade } from './shopFloorShade.js'
 import { atOnce } from './frameBudget.js'
 
 const ray = new T.Ray()
+// A board has two broad sides. A price rail or the 13 cm lip of a
+// sweets tray still lets a shopper point into the display.
+const span = .14
+const boardSize = (w, h, l) => w >= span ? h >= span || l >= span : h >= span && l >= span
 
 // Local y is measured from the floor and d increases towards the back wall.
 // Batch fixtures, merchandise and printed faces without individual draw calls.
@@ -19,7 +24,7 @@ export function batch(group, { sides = 10, ball = [9, 7] } = {}) {
   const lists = [cubes, round, fruit], shapes = shelfShapes()
   // The silhouette and print belong to the same sale as the solid
   // pieces. A price ticket laid outside the mark stays on the shelf.
-  const printed = new WeakMap(), move = putAway(meshes)
+  const printed = new WeakMap(), move = putAway(meshes), movable = new Set()
   // A sale can arrive while the individual meshes are still being built.
   let pending = new Set()
   const mark = () => ({ counts: lists.map(list => list.length),
@@ -27,7 +32,10 @@ export function batch(group, { sides = 10, ball = [9, 7] } = {}) {
   function since(from) {
     const pieces = []
     for (let k = 0; k < lists.length; k++)
-      for (let i = from.counts[k]; i < lists[k].length; i++) pieces.push([k, i])
+      for (let i = from.counts[k]; i < lists[k].length; i++) {
+        pieces.push([k, i])
+        if (!k) movable.add(i)
+      }
     let k = 0, prints
     if (shapes.count > from.start) prints = [{ page: shapes.page, start: from.start, end: shapes.count }]
     for (const f of faces.values()) {
@@ -197,6 +205,7 @@ export function batch(group, { sides = 10, ball = [9, 7] } = {}) {
         )
       }
       const inst = new T.InstancedMesh(g, lit, list.length)
+      const board = list === cubes && shelfBoards(group)
       const obj = new T.Object3D(),
         tint = new T.Color()
       for (let i = 0; i < list.length; i++) {
@@ -206,6 +215,7 @@ export function batch(group, { sides = 10, ball = [9, 7] } = {}) {
         obj.scale.set(w, h, l)
         obj.rotation.set(tilt, angle, roll)
         obj.updateMatrix()
+        if (board && !movable.has(i) && boardSize(w, h, l)) board(obj.matrix)
         inst.setMatrixAt(i, obj.matrix)
         inst.setColorAt(i, tint.set(color))
       }

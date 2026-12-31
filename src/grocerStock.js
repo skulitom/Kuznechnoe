@@ -27,7 +27,8 @@ export const stock = {
   cooler: [
     'nikola ochakovo | istochnik polustrovo | nikola ochakovo | polustrovo istochnik',
     'steklo | borjomi narzan ess17 | buratino pepsi kremsoda | sayany buratino ess4',
-    'prosto domik piskar | sayany kremsoda buratino | pepsi sayany buratino | kremsoda pepsi borjomi',
+    // The deli counter hides the bottom rows. Keep milk, kvas and water in view above it too.
+    'steklo domik piskar | sayany kremsoda buratino | pepsi nikola ochakovo | kremsoda istochnik polustrovo',
     'ryazhenka kefirchik snezhok | buratino pepsi sayany | kremsoda borjomi sayany | ess17 narzan pepsi',
   ],
   deli: ['doktor rossiysky lyubit vologda servelat sosiski molochnaya salo seld', 'petmol prosto domik smetana yantar druzhba viola tvorog ikra syrok skumbria'],

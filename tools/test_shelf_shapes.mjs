@@ -49,6 +49,46 @@ test('picking up a shelf model takes its print and shaped parts, leaving tickets
   assert.deepEqual([solid, labels, sheets].map(g => g.index.array), original)
 })
 
+test('the boards in a shop stop the pointer but a purchased box leaves no invisible wall', () => {
+  const room = new T.Group()
+  room.position.x = 520
+  const kit = { ...batch(room), shop: stall(room, 3) }
+  const pack = (id, x, d) => offered(kit, id, [x, .9, d], [.14, .2, .14],
+    () => kit.box(x, 1, d, .14, .2, .14, 0xffffff))
+  pack('alenka', 0, 2)
+  pack('korovka', 1, 2)
+  pack('kurabye', 1, 1)
+  // A shelf over both aisles and a divider in the second one, edge on.
+  kit.box(.5, 1.25, 1.55, 2, .04, .8, 0xffffff)
+  kit.box(1.18, 1, 1.45, .55, .4, .04, 0xffffff, Math.PI / 2)
+  kit.finish()
+  room.updateMatrixWorld()
+  const aim = (x, y, slack) => aimedWare({ x: 520 + x, y, z: 0 }, 0, Math.atan2(y - 1, 2), slack)
+  assert.equal(aim(0, 1.77)?.ware.id, undefined)
+  assert.equal(aim(0, 1.1)?.ware.id, 'alenka')
+  const front = aim(1, 1)
+  assert.equal(front?.ware.id, 'kurabye')
+  takeWare(front)
+  assert.equal(aim(1, 1)?.ware.id, 'korovka')
+  assert.equal(aimedWare({ x: 521.6, y: 1, z: 0 }, Math.atan2(.6, 2), 0)?.ware.id, undefined)
+  assert.equal(aim(1, 1.77, 0)?.ware.id, undefined)
+})
+
+test('a near miss cannot bring a whole packet through the thin back of a shelf', () => {
+  const room = new T.Group()
+  room.position.x = 610
+  const kit = { ...batch(room), shop: stall(room, 3) }
+  for (const x of [0, 1]) offered(kit, 'alenka', [x, .9, 1], [.12, .2, .04],
+    () => kit.box(x, 1, 1, .12, .2, .04, 0xffffff))
+  kit.box(0, 1, .965, .45, .6, .01, 0xffffff)
+  kit.finish()
+  room.updateMatrixWorld()
+  for (const x of [0, .073, -.073]) {
+    assert.equal(aimedWare({ x: 610 + x, y: 1, z: 0 }, 0, 0)?.ware.id, undefined)
+    assert.equal(aimedWare({ x: 611 + x, y: 1, z: 0 }, 0, 0)?.ware.id, 'alenka')
+  }
+})
+
 test('a carton keeps its target through sorting, purchase and restocking', () => {
   const store = packages(new T.Group(), 'cartons', new T.Texture())
   const carton = x => store.add('box', {

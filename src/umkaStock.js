@@ -125,7 +125,8 @@ function toyWall(kit) {
   }
   // Bottom shelf: buckets, balls and lorries.
   spread(...third(0), 4, (t, i) => toy(['pail-red', 'pail-blue', 'pail-green', 'pail-orange'][i], t, .09, .22))
-  spread(...third(1), 4, t => sell(kit, w, 'myach', t, 0.09, 0.22, [0.16, 0.16, 0.16], () => rubberBall(w, t, 0.09, 0.22)))
+  // The shelf above hides the middle of the bottom row from a standing shopper.
+  spread(...third(1), 4, t => sell(kit, w, 'myach', t, 0.09, 0.29, [0.16, 0.16, 0.16], () => rubberBall(w, t, 0.09, 0.29)))
   spread(...third(2), 2, (t, i) => toy(i ? 'truck-blue' : 'truck-green', t, .09, .2, 1.4))
   // Roly-polies and nesting dolls, then pyramids, blocks and humming tops.
   spread(...third(0), 5, (t, i) => sell(kit, w, 'nevalyashka', t, 0.52, 0.2 + 0.05 * (i % 2), [0.15, 0.2, 0.15], () => rolyPoly(w, t, 0.52, 0.2 + 0.05 * (i % 2), [0.86, 0.8, 0.88, 0.8, 0.84][i])))
