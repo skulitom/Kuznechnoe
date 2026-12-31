@@ -243,6 +243,22 @@ class TestHitches(unittest.TestCase):
         with self.assertRaises(ValueError):
             profile.validate('bottles', data)
 
+    def test_bridge_times_the_first_draw_after_closing_the_map(self):
+        start = walk(profile.starts['bridge'])
+        rows = {}
+        for name in ('first', 'repeat'):
+            # One old picture, a 3 s map view and two walking pictures.
+            rows[name] = dict(sample(start.copy(), 100), opened={'mode': 'map'}, closeAfterMs=3005,
+                              frames=[{'calls': int(i in (0, 31, 32))} for i in range(60)],
+                              submitMs=120, redrawMs=1100)
+        data = {'start': start, 'results': rows}
+        profile.validate('bridge', data)
+        for change in (dict(closeAfterMs=-1), dict(closeAfterMs=6100), dict(submitMs=50),
+                       dict(submitMs=260), dict(redrawMs=100), dict(redrawMs=float('nan')),
+                       dict(frames=[{'calls': int(i == 0)} for i in range(60)])):
+            with patch.dict(rows['repeat'], change), self.assertRaises(ValueError):
+                profile.validate('bridge', data)
+
     def test_new_actions_must_repeat_and_restore_the_walk(self):
         for case in ('quarry', 'bridge', 'stadium', 'church'):
             start = walk(profile.starts[case])

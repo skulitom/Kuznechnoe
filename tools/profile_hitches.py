@@ -323,10 +323,10 @@ def distance(a, b):
     return math.hypot(a['x'] - b['x'], a['z'] - b['z'])
 
 
-def check_redraw(row, first, submit, redraw, name):
+def check_redraw(row, first, submit, redraw, name, offset=0):
     # A slow draw may finish after the next input. Only submission must
     # fall inside the interval that contains the requested picture.
-    require(first is not None and sum(row['gaps'][:first]) - 1 <= submit <= sum(row['gaps'][:first + 1]) + 1
+    require(first is not None and sum(row['gaps'][:first]) - 1 <= offset + submit <= sum(row['gaps'][:first + 1]) + 1
             and 0 <= submit <= redraw and math.isfinite(redraw) and redraw > 0,
             f'Invalid {name} redraw timing')
 
@@ -465,6 +465,16 @@ def validate(scenario, data, conditions=None):
                         f'{name} missed the binocular view change')
             elif scenario == 'bridge':
                 require(row['opened']['mode'] == 'map', f'{name} did not open the map')
+                if 'frames' in row:
+                    close = row.get('closeAfterMs', -1)
+                    require(0 < close < sum(row['gaps']), f'Invalid {name} map close')
+                    elapsed, first = 0, None
+                    for i, (gap, frame) in enumerate(zip(row['gaps'], row['frames'])):
+                        elapsed += gap
+                        if elapsed > close and frame['calls']:
+                            first = i
+                            break
+                    check_redraw(row, first, row.get('submitMs', -1), row.get('redrawMs', -1), name, close)
             else:
                 pose = 'wrist' if name.startswith('watch') else 'waving'
                 require(row['pose'][pose] and not end['wrist'] and not end['waving'],

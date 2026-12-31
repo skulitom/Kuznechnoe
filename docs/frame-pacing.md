@@ -65,7 +65,7 @@ Each case starts in a fresh browser context. Unless specified below, the walk st
 | `monuments` | Use the same two circuits of walk links on eleven views of the stonemason, the granite bust by the club and the walls of the forest ruins. Each group ends with a close look. Compare first and repeat responses and check the first draw's triangle count with `--diagnostics`. |
 | `swim` | Walk into the shallows at Okunovka Beach. Swim into deep water, hold C to dive, surface and swim backwards onto dry land. Check immersion, eye height and movement. |
 | `quarry` | Raise and lower binoculars twice on the upper rim of the Western quarry. Verify each change in field of view and the original position and heading. |
-| `bridge` | Open the map with M at the marsh footbridge and return to walking. Repeat and check that both visits restore the view. |
+| `bridge` | Open the map with M at the marsh footbridge and return to walking. Repeat and check that both visits restore the view. With `--diagnostics`, time the first 3D submission and completed picture from pressing M to close the map. `closeAfterMs` records when that key was pressed relative to the start of each visit. |
 | `stadium` | At the school stadium, check the wristwatch and wave, then repeat. Verify the active pose and the return to rest each time. |
 | `storm-shop` | Switch from clear weather to a storm at the closed Pyaterochka door. Enter, turn the flashlight on and off, then restore clear weather inside. |
 | `church` | Check the same gestures twice on the church ridge facing across town. This view puts more of the landscape in each frame. |

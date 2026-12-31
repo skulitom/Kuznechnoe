@@ -77,7 +77,7 @@ async ({scenario, entrance, finger, courtyard, upstairs, arrivals}) => {
     }
     if (response) response.start(last)
     try {
-      await play(step, hold)
+      await play(step, hold, input)
     } finally {
       if (response) response.stop()
     }
@@ -503,15 +503,25 @@ async ({scenario, entrance, finger, courtyard, upstairs, arrivals}) => {
     // Keep both ends of the transition in the sample, including the
     // return to the 3D view after the first map has been painted.
     for (const visit of ['first', 'repeat']) {
-      let opened
-      await measure(visit, async (_, hold) => {
+      const response = profile ? firstDraw(visit) : null
+      let opened, closeAfterMs
+      await measure(visit, async (_, hold, input) => {
         tap('m')
         await hold(2900)
         opened = state()
-        tap('m')
-        await hold(1300)
+        // The first WebGL picture answers the second key press. Keep
+        // the time spent looking at the map out of the response.
+        const close = performance.now()
+        closeAfterMs = close - input
+        response?.start(close)
+        try {
+          tap('m')
+          await hold(1300)
+        } finally {
+          response?.stop()
+        }
       })
-      results[visit].opened = opened
+      Object.assign(results[visit], {opened, closeAfterMs})
     }
   } else if (gestures) {
     for (const name of ['watch', 'wave', 'watch-again', 'wave-again']) {
