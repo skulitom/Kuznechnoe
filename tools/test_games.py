@@ -184,10 +184,16 @@ def title(pw):
         p.click('#menuLoad')
         # The closed Save dialog also lists the copy. Use the active Load menu.
         erase = p.locator(f'#mainMenu [data-erase="{copied}"]')
+        size = p.viewport_size
+        p.set_viewport_size({'width': 240, 'height': 380})
+        trash = erase.bounding_box()
         erase.click()
         assert p.locator('.keepSave:focus').count()
+        confirm = p.locator('#mainMenu .confirmErase').bounding_box()
+        assert confirm['x'] + confirm['width'] < trash['x'], (trash, confirm)
         p.keyboard.press('Escape')
         assert erase.is_visible()
+        p.set_viewport_size(size)
         erase.click()
         p.click('.confirmErase')
         assert not erase.count() and p.locator('[data-slot]').count() == 2

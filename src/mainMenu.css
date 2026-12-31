@@ -181,10 +181,15 @@
   font-size: 15px;
 }
 .erasePrompt small, .saves .erasePrompt small { display: block; margin: 5px 0 12px; font-size: 14px }
+/* Leave the old 46px trash column clear even when focusing Cancel scrolls
+   the list. A second tap in the same place must never confirm deletion. */
+.erasePrompt > div { padding-inline-end: 36px }
 .erasePrompt button, #mainMenu .erasePrompt button {
   background: #ffffff1c;
   border-radius: 10px;
-  padding: 8px 16px;
+  padding: 8px min(16px, 3vw);
+  white-space: normal;
+  overflow-wrap: anywhere;
   min-height: 44px;
   font-size: 15px;
 }
