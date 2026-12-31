@@ -258,16 +258,30 @@ export function solidThings(pose = (k, at) => at) {
         for (const b of boxes.values()) if (b.of && on(gone[0], b)) { loaded = true; break }
         if (!loaded) return []
       }
-      const pile = gone.slice(), gaps = [], moved = new Map()
+      const pile = gone.slice(), gaps = [], moved = new Map(), floors = new Map()
+      // A pickup can uncover an item just a millimetre lower. Keep the
+      // wider tolerance for small adjustments of a moving prop.
+      const change = gone.some(b => b.of) ? .0005 : .003
+      // A loaf on the end of a sled may miss the narrow stack beneath
+      // the sled. Follow that stack to its floor, which could be a table.
+      // Each falling item will then stop on the supports it actually spans.
+      function below(b) {
+        if (floors.has(b)) return floors.get(b)
+        let y = b.y
+        // Another player may have taken the bottom layer in the same step.
+        for (const layer of [near(b.x, b.z), gone]) for (const o of layer) if (o.y < b.y && on(o, b)) {
+          if (o.solid) y = min(y, floor?.(b.x, b.z) ?? y)
+          else if (o.of) y = min(y, below(o))
+        }
+        floors.set(b, y)
+        return y
+      }
       for (const b of boxes.values()) if (b.of && b.id >= 0) pile.push(b)
       pile.sort((a, b) => a.y - b.y)
       for (const b of pile) {
         const { x, y: from, z, id } = b
         const item = boxes.get(id) === b && b.of
-        let y = item ? Infinity : b.low ?? from, sliding = false
-        // A missing brick may be the only one wide enough to reach the rim.
-        // Test the remaining bricks against the prop with their own footprints.
-        if (!item && b.of && near(x, z).some(o => o.solid && on(o, b))) y = floor?.(x, z) ?? y
+        let y = item ? Infinity : b.of ? below(b) : b.low ?? from, sliding = false
         for (const { under, low } of gaps) if (under.y < from && on(under, b)) {
           if (!under.solid) {
             y = min(y, low)
@@ -284,7 +298,7 @@ export function solidThings(pose = (k, at) => at) {
           if (y === Infinity) continue
           // Stop on whatever is still underneath, at its new height if it fell too.
           for (const o of near(x, z)) if (!o.base && o.y < from && (o.top < from + hair && over(o, b) || oldSupport(o, b))) y = max(y, moved.get(o.id)?.top ?? o.top)
-          if (!sliding && b.startY === undefined && abs(from - y) < .003) continue
+          if (!sliding && b.startY === undefined && abs(from - y) < change) continue
           // An item landing in water cannot hold up the next one.
           const floats = !sliding && afloat?.(x, y, z)
           moved.set(id, { id, item, from, y, top: floats ? y : y + b.top - from, sliding, floats })

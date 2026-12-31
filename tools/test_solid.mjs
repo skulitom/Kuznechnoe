@@ -386,6 +386,54 @@ test('friends picking up several supports in one step leave no gaps in the pile'
   }
 })
 
+test('taking a sled off a narrow pile drops the overhanging end to the floor or table', () => {
+  for (const floor of [0, .8]) for (const together of [false, true]) {
+    const { lay, run, lying, items } = thrower()
+    const loaf = { k: 'kirpich', x: 0, y: floor, z: -.9, r: 5, s: 1 }
+    lay(loaf)
+    lay({ ...loaf, y: floor + .133, s: 2 })
+    lay({ ...loaf, k: 'sanki', r: 1, y: floor + .266, s: 3 })
+    // Only the sled reaches the two loaves at the far end.
+    lay({ ...loaf, z: -.56, y: floor + .518, s: 4 })
+    lay({ ...loaf, z: -.56, y: floor + .651, s: 5 })
+    run(.1)
+    if (together) lying.delete(2)
+    lying.delete(3)
+    run(.1)
+    const end = items().filter(o => o.s >= 4).sort((a, b) => a.s - b.s)
+    assert.deepEqual(end.map(o => o.y), [floor, floor + .133])
+    assert.ok(end.every(o => o.legs.length === 1))
+  }
+})
+
+test('removing both ends of a stepped pile leaves the middle on its other support', () => {
+  const { lay, run, lying, items } = thrower()
+  const loaf = { k: 'kirpich', x: 0, y: 0, z: -1.3, r: 5, s: 1 }
+  lay(loaf)
+  lay({ ...loaf, y: .133, s: 2 })
+  lay({ ...loaf, z: -.98, s: 3 })
+  lay({ ...loaf, k: 'sanki', r: 1, y: .266, z: -1.12, s: 4 })
+  lay({ ...loaf, k: 'sanki', r: 1, y: .518, z: -.69, s: 5 })
+  lay({ ...loaf, y: .77, z: -.32, s: 6 })
+  run(.1)
+  lying.delete(1)
+  lying.delete(5)
+  run(.1)
+  assert.deepEqual(items().sort((a, b) => a.s - b.s).map(o => [o.s, o.y]), [[2, 0], [3, 0], [4, .133], [6, 0]])
+})
+
+test('taking the taller of two loaves leaves the sled on the other, a millimetre lower', () => {
+  const { lay, run, lying, items } = thrower()
+  const loaf = { k: 'kirpich', x: .13, y: 0, z: -.9, r: 5, s: 1 }
+  lay(loaf)
+  lay({ ...loaf, k: 'borodinsky', x: -.13, s: 2 })
+  lay({ ...loaf, k: 'sanki', x: 0, y: .134, r: 1, s: 3 })
+  run(.1)
+  lying.delete(2)
+  run(.1)
+  assert.deepEqual(items().map(o => o.y), [0, .133])
+})
+
 test('a pickup just as the car moves leaves the rest of the pile on the ground', () => {
   const car = { x: 0, z: -.9, a: 0, y: .5, top: 1.5, low: 0, u: 2.1, v: .85 }
   const { lay, items, lying, run } = thrower({ more: { bases: () => [['car', car]] } })
