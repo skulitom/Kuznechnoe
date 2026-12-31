@@ -19,7 +19,7 @@ import { fizzy, food, glasses, pinchAt, plated, sealBreak, openTime, softPacket 
 import { foil, gloss, merge, milky, oval, paperBack, part, plain, smeared, solid, swatch } from './foodParts.js'
 import { cap, seal, spout, spread, tinLining, tinTop, tubPrint } from './packageDetails.js'
 import { frontShare, paperGloss, sidePanel, wrapping } from './packPaper.js'
-import { arrange, deliRoll, foldedPack, milkCarton, outside, sweetTin } from './packetModel.js'
+import { arrange, deliRoll, foldedPack, milkCarton, outside, sweetTin, tabletStrip } from './packetModel.js'
 import { scraps } from './foodRemains.js'
 import { counterDrinks, glassware } from './glassware.js'
 import { drinkIn, late } from './liquid.js'
@@ -446,7 +446,12 @@ export function foodModel(id) {
     const whole = mesh(packed, pack.label, pack.skin), torn = new T.Group(), boxed = pack.shape === 'block' || pack.shape === 'disc'
     const skinOnly = new T.Group()
     torn.add(skinOnly)
-    if (pack.shape === 'disc') mesh(skinOnly, sweetTin(), gloss())
+    if (id === 'askorbinka') {
+      const back = mesh(skinOnly, pack.label, pack.skin)
+      back.scale.z = .5
+      back.position.z = -d / 4
+      mesh(skinOnly, tabletStrip(size, portions), gloss())
+    } else if (pack.shape === 'disc') mesh(skinOnly, sweetTin(), gloss())
     else {
       const skin = pack.shape === 'tray' ? fit(noodleTray(4, true), size)
         : cut(pack.label, { axis: 'y', way: 1, share: boxed ? .02 : .1, teeth: boxed ? 0 : .004, open: true }).skin
@@ -484,7 +489,8 @@ export function foodModel(id) {
         const bit = bits[index]
         if (!bit) return
         const deep = pack.shape !== 'disc' && bit.position.y < h * .82
-        if (deep) offset.set(0, bit.position.y - h * .82, 0)
+        if (id === 'askorbinka') offset.set(0, 0, 0)
+        else if (deep) offset.set(0, bit.position.y - h * .82, 0)
         else offset.set(edge, 0, 0).applyQuaternion(bit.quaternion)
         at.copy(bit.position).add(packed.position).add(inner.position).sub(offset)
         return bit

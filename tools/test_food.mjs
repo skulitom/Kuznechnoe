@@ -1244,7 +1244,7 @@ test('steam leaves with the tea cup and respects reduced motion', () => {
 })
 
 test('open tins, packets and noodle trays show each remaining portion', () => {
-  for (const id of ['limon', 'monpanse', 'chips-crab', 'sweets-oreo', 'sosiski', 'doshirak', 'kurochka']) {
+  for (const id of ['limon', 'monpanse', 'chips-crab', 'sweets-oreo', 'sosiski', 'doshirak', 'kurochka', 'askorbinka']) {
     const { group, show, piece } = foodModel(id), morsel = piece().geometry
     const contents = (left, open) => {
       show(left, open)
@@ -1255,6 +1255,25 @@ test('open tins, packets and noodle trays show each remaining portion', () => {
     const { portions } = food(id)
     assert.equal(contents(portions, false), 0, id)
     for (let left = portions; left >= 0; left--) assert.equal(contents(left, true), left, id)
+  }
+})
+
+test('vitamin tablets have separate wells and are picked up at their centres', () => {
+  const { group, show, pick } = foodModel('askorbinka')
+  const at = new T.Vector3(), offset = new T.Vector3(), centre = new T.Vector3()
+  let previous
+  for (let i = food('askorbinka').portions - 1; i >= 0; i--) {
+    show(i + 1, true)
+    group.updateMatrixWorld(true)
+    const tablet = pick(i, at, offset)
+    assert.ok(tablet.visible)
+    assert.ok(tablet.getWorldPosition(centre).distanceTo(at) < 1e-6)
+    assert.equal(offset.length(), 0)
+    const bounds = new T.Box3().setFromObject(tablet, true)
+    if (previous) assert.ok(bounds.max.x < previous.min.x)
+    previous = bounds
+    show(i, true)
+    assert.ok(!tablet.visible)
   }
 })
 

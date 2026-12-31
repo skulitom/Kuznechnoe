@@ -57,13 +57,13 @@ export default `
 30 37 54 syrok aleksandrov
 30 62 36 druzhba volna kisel
 30 101 49 rossiysky gollandsky
-41 121 168 kosichka krab sosiski kalmar
+36 120 171 kosichka krab
 74 74 69 doktor lyubit molochnaya servelat
-82 75 75 sgush varenka kakao indian pele rest-sgush rest-varenka rest-kakao
+82 75 75 sgush varenka kakao rest-sgush rest-varenka rest-kakao
 59 56 56 lasunka
 43 63 65 sovcup stakan
 50 59 50 lakomka
-93 96 96 fruktovoe
+78 96 96 fruktovoe rest-smetana rest-chudo rest-rastishka rest-yantar rest-viola rest-ikorka
 87 192 136 kirieshki semechki fistashki rest-kirieshki rest-semechki rest-fistashki
 85 214 164 kartofel
 85 217 164 palochki
@@ -88,11 +88,12 @@ export default `
 86 165 166 snack-0 snack-2 snack-3 snack-4 rest-snack-0 rest-snack-2 rest-snack-3 rest-snack-4
 89 272 92 juice-mix juice-apple juice-cherry juice-pear juice-orange juice-passion juice-tomato juice-redApple juice-multi juice-good juice-mango juice-garden juice-tropic juice-berry juice-kuban juice-kubanRed juice-mors juice-village juice-favorite
 111 251 173 chips-classic chips-crab chips-onion chips-cheese chips-salt chips-bbq chips-lime rest-chips-classic rest-chips-crab rest-chips-onion rest-chips-cheese rest-chips-salt rest-chips-bbq rest-chips-lime
-93 183 217 sweets-pie sweets-banana sweets-cocoa
-92 173 217 sweets-oreo sweets-tea rest-sweets-pie rest-sweets-banana rest-sweets-cocoa rest-sweets-oreo rest-sweets-oreoMilk rest-sweets-jubilee rest-sweets-vanilla rest-sweets-tea rest-sweets-wafers rest-sweets-chocolate
-92 175 217 sweets-oreoMilk
-92 178 217 sweets-jubilee sweets-vanilla
-92 174 217 sweets-wafers sweets-chocolate
+93 149 217 sweets-pie sweets-banana sweets-cocoa
+92 138 217 sweets-oreo sweets-tea
+92 141 217 sweets-oreoMilk
+92 143 217 sweets-jubilee
+92 144 217 sweets-vanilla
+92 140 217 sweets-wafers sweets-chocolate
 56 145 116 hanging-peanuts hanging-cheesePuff
 56 144 116 hanging-toast hanging-garlic rest-hanging-peanuts rest-hanging-toast rest-hanging-garlic rest-hanging-cheesePuff
 32 32 61 carrot
@@ -102,15 +103,18 @@ export default `
 33 103 103 shproty kilka saira tresk kapusta ikra rest-shproty rest-kilka rest-saira rest-tresk rest-kapusta rest-ikra
 82 139 82 kabachok ogurtsy lecho nescafe rest-kabachok rest-ogurtsy rest-lecho
 42 120 209 rafinad rest-ptichka rest-zefir rest-rafinad rest-pastila
-40 76 115 doshirak kurochka
-41 116 168 rollton bigbon salo seld rest-kosichka rest-krab rest-rollton rest-bigbon rest-sosiski rest-kalmar rest-arahis
-42 116 168 skumbria
+50 73 114 doshirak kurochka rest-doshirak rest-kurochka
+41 116 168 rollton bigbon rest-rollton rest-bigbon rest-kalmar rest-arahis
+38 120 171 sosiski
+38 114 171 salo seld
+40 114 171 skumbria
 93 135 93 honey jam rest-honey rest-jam
 58 62 74 potato
 75 92 75 beet
 147 161 161 cabbage
 48 115 80 slon tea36 krasnodar nuri beseda ivan maisky romashka
 56 143 93 yarlyk jockey tsikory yachmen
+83 78 78 indian pele
 60 201 133 gerkules manka muka
 42 123 209 russkie
 85 229 167 sibirskie vareniki
@@ -123,9 +127,10 @@ export default `
 21 530 84 fire-bread
 25 530 35 fire-sausage
 58 55 30 fire-potato
-24 31 89 askorbinka
+23 27 89 askorbinka rest-askorbinka
 75 206 74 shipovnik rest-steklo rest-kefirchik rest-shipovnik
 60 180 84 polosatik
+41 121 168 kalmar
 41 118 168 arahis
 69 156 123 sever lastochka burevestnik shkolnye trufel grilyazh gusi rakovye kiskis rest-sever rest-lastochka rest-burevestnik rest-shkolnye rest-trufel rest-grilyazh rest-gusi rest-rakovye rest-kiskis rest-kurabye rest-ovsyanoe
 69 165 123 kurabye
@@ -156,15 +161,15 @@ export default `
 121 108 142 rest-treugolnik
 85 226 102 rest-prosto rest-domik rest-petmol rest-piskar
 87 203 138 rest-finkefir rest-ryazhenka rest-snezhok
-78 96 96 rest-smetana rest-chudo rest-rastishka rest-yantar rest-viola rest-ikorka
+36 114 171 rest-kosichka rest-krab rest-sosiski
 43 56 70 rest-semerenko rest-aport
 30 63 63 rest-mandarin
 30 62 62 rest-lemon
 101 311 101 rest-dushes rest-baikal rest-tarhun rest-chernoburatino
 89 267 92 rest-juice-mix rest-juice-apple rest-juice-cherry rest-juice-pear rest-juice-orange rest-juice-passion rest-juice-tomato rest-juice-redApple rest-juice-multi rest-juice-good rest-juice-mango rest-juice-garden rest-juice-tropic rest-juice-berry rest-juice-kuban rest-juice-kubanRed rest-juice-mors rest-juice-village rest-juice-favorite
-40 72 115 rest-doshirak rest-kurochka rest-artek
-26 24 89 rest-askorbinka
+92 137 217 rest-sweets-pie rest-sweets-banana rest-sweets-cocoa rest-sweets-oreo rest-sweets-oreoMilk rest-sweets-jubilee rest-sweets-vanilla rest-sweets-tea rest-sweets-wafers rest-sweets-chocolate
 60 176 84 rest-polosatik
+40 72 115 rest-artek
 81 252 81 thermos
 48 68 68 flask-tea
 19 96 75 whistle

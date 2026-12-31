@@ -77,7 +77,9 @@ export function addKitchenArt(add) {
     paint('#101e3550', 'M34 8 41 4V40L34 44Z') +
     paint('#fff5', 'M6 8 13 4H41L34 8Z') +
     paint(band, 'M7 9H33V17H7Z') + line(cream, 'M10 13H28', 2.4) + art))
-  packet('romashka', '#fff6d9', leaf)
+  carton('romashka', '#cce2d4', '#27754f', line(green, 'M19 27L21 41M21 38L27 34M20 37L14 34') +
+    line(white, 'M19 20V33M12 26H26M14 21L24 31M14 31L24 21', 4) +
+    oval(gold, 19, 26, 3.7, 3.7, '#cd8c1b') + paint('#27754f', 'M7 39H33V43H7Z'))
   carton('slon', '#efb239', '#b32723', path('#91a4b9', 'M9 35V24Q15 20 19 23Q28 15 30 25V31L32 30Q33 36 28 34L26 29V36H21V31H15V35Z'))
   carton('tea36', green, '#26714a', paint(white, 'M7 36 33 15V43H7Z') + oval(cream, 20, 26, 8, 8, ink) + leaf)
   carton('krasnodar', '#448755', green, paint('#dde2d1', 'M7 28 15 18 22 24 27 19 33 28Z') +

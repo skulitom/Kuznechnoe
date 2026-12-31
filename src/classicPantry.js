@@ -767,14 +767,22 @@ const candy = (k) => {
       for (let i = 0; i < 8; i++) path(`M${28 + i * 8} ${92 + i % 3 * 5} l6 18`, null, '#8b6636', 1.8)
     },
     gematogen() {
-      rect(0, 0, 200, H, '#fff5dd')
-      path('M0 0 H148 L128 55 H0 Z', '#c2201d')
-      say('ГЕМАТОГЕН', 68, 34, 23, 'white', { font: 'black', width: 126 })
-      say('детский', 58, 49, 12, '#ffe58a', { font: 'script' })
-      oval(172, 28, 17, 19, '#f8cda8')
-      path('M154 24 Q158 6 174 8 Q190 8 190 24 Q172 14 154 24 Z', '#c9812f')
-      for (const x of [166, 179]) oval(x, 27, 2, 2.4, '#27405c')
-      path('M165 36 Q172 43 180 36', null, '#c2201d', 2.4)
+      rect(0, 0, 200, H, lin(0, 0, 0, H, '#f2d9a9', '#fff5dd', '#f5d69c'))
+      path('M0 0 H145 L128 55 H0Z', lin(0, 0, 0, H, '#9c171d', '#d53126', '#991517'))
+      path('M9 5 H138 L124 50 H9', null, '#f5d38a', 1.4)
+      say('ГЕМАТОГЕН', 73, 30, 23, '#fff8df', { font: 'black', width: 112, edge: '#8c1916', weight: 2 })
+      say('детский', 68, 44, 13, '#ffe9a3', { font: 'script' })
+      oval(163, 27, 23, 24, '#34758b', 0, '#edb35d', 2)
+      path('M148 43Q162 30 179 43 Q164 57 148 43', '#b33a22')
+      for (const x of [149, 177]) oval(x, 26, 3, 4, '#efaa70')
+      oval(163, 25, 14, 16, '#f9c797')
+      path('M149 24Q147 8 158 10Q173 -1 178 23L172 17Q156 24 161 16Z', '#b56128')
+      for (const x of [157, 169]) {
+        oval(x, 25, 1.7, 2.3, '#27405c')
+        oval(x, 30, 3, 2, '#ed8e6c')
+      }
+      path('M158 33 Q163 38 168 33', null, '#a3291c', 1.7)
+      path('M153 40L162 42L158 47Z M173 40L164 42L168 47Z', '#fff5de')
     },
   }
 }

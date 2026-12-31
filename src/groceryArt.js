@@ -30,6 +30,8 @@ const badges = {
   cherry: line(green, 'M-5 2 0-8 5 2') + oval('#dd2040', -4, 3, 4, 4, brown) + oval('#fc4963', 4, 2, 4, 4, brown),
   tomato: oval('#ef4536', 0, 1, 7, 6, brown) + paint(green, 'M-6-6 0-4 4-8 3-4 7-2 1-2-2 1-2-3Z'),
   orange: oval('#ff993e', 0, 0, 7, 7, brown) + line(ivory, 'M0-6V6M-5-3 5 3M5-3-5 3', 1.5),
+  rosehip: line(green, 'M-8-1Q-1-7 8-6M-4-3L-4 2M4-6L4-1') +
+    oval(red, -4, 2, 3.5, 5, brown) + oval('#f75b38', 4, 0, 3.5, 5, brown) + line(ink, 'M-5 7H-3M3 5H5'),
   milk: shape('#6accec', 'M0-8C-18 12 17 12 0-8Z', '#255272') + line(white, 'M-3 0V3'),
   sweet: shape('#fc6b4a', 'M-8-6 0-1 8-6V6L0 1-8 6Z', brown) + oval(gold, 0, 0, 5, 5, brown),
   chip: shape('#ffe979', 'M-7 3Q-4-11 7-5Q6 10-7 3Z', brown) + line(gold, 'M-4 2 2-4'),
@@ -52,6 +54,7 @@ const foils = new Map(Object.entries({
   doshirak: '#da5335', kurochka: '#ffbe44', rollton: '#f7bd26', bigbon: '#c9311c',
   buratino: '#ec5027', tarhun: '#419445', baikal: '#66341d',
   semerenko: '#86b545', aport: '#ec4a2e', mandarin: '#ff9635', lemon: '#fdd64b',
+  askorbinka: '#ed8416', gematogen: '#b3241d',
 }).map(([id, main]) => [id, { main, rim: ivory }]))
 export const wrapperColours = id => foils.get(id)
 const label = (id, main, mark, rim = ivory) => {
@@ -126,7 +129,7 @@ export function addGroceries(add) {
     limon: ['#ffdf44', 'orange'], kosichka: ['#d4843c', 'cheese'], krab: ['#ea4a37', 'fish'],
     kirieshki: ['#d83f22', 'crouton'], kartofel: ['#eeac24', 'chip'], palochki: ['#ec7c2a', 'grain'],
     semechki: ['#42515a', 'seed', gold], korochki: ['#8b3920', 'crouton'],
-    rafinad: ['#7cc7de', 'star'], sosiski: ['#e99e83', 'meat'], askorbinka: ['#f2e242', 'orange'],
+    rafinad: ['#7cc7de', 'star'], sosiski: ['#e99e83', 'meat'],
     polosatik: ['#397bba', 'fish'], kalmar: ['#ab2466', 'fish'], fistashki: ['#608d39', 'grain'], arahis: ['#9e562b', 'grain'],
     lastochka: ['#6b8eb1', 'sweet'], burevestnik: ['#365989', 'cocoa'], shkolnye: ['#da512a', 'star'],
     trufel: ['#876236', 'cocoa'], grilyazh: ['#719f48', 'grain'], gusi: ['#c04737', 'sweet'],
@@ -139,8 +142,17 @@ export function addGroceries(add) {
     druzhba: ['#e9963b', 'cheese'], volna: ['#3d9ebc', 'cheese'], rossiysky: ['#d84128', 'cheese'],
     gollandsky: ['#f8bf34', 'cheese'], kozinaki: ['#d48e24', 'seed'], shcherbet: ['#d47557', 'grain'],
     tort: ['#e67692', 'cherry'], artek: ['#5fb0c1', 'crouton'], babaev: ['#612d26', 'cocoa', gold],
-    vdohnov: ['#29468c', 'star'], mishka: ['#559d89', 'cocoa'], sever: ['#87c7e5', 'star'], gematogen: ['#8a392c', 'grain'],
+    vdohnov: ['#29468c', 'star'], mishka: ['#559d89', 'cocoa'], sever: ['#87c7e5', 'star'],
   })
+  const strip = (id, art) => add(id, tilt(-17,
+    shape(ivory, 'M3 16L8 12H45V31L40 36H3Z') + paint(shade, 'M40 16L45 12V31L40 36Z') +
+    shape(foils.get(id).main, 'M3 16H40V36H3Z') + art))
+  strip('askorbinka', place(13, 26, 1.07, badges.orange) +
+    line(ivory, 'M23 23H36M24 29H31', 3) + oval(white, 36, 29, 2))
+  strip('gematogen', line(ivory, 'M7 23H22M10 29H18', 3) +
+    paint(ivory, 'M26 17H39V35H21Z') + oval('#35748d', 32, 26, 7.2) +
+    oval('#ffca87', 32, 26, 5.4) + paint('#9f461f', 'M26 26Q31 15 38 24L34 23L32 25L30 23Z') +
+    line(brown, 'M30 26V27M34 26V27M31 29Q32 30 33 29', 1.4))
   for (const [id, c, mark] of [['korovka', '#fcc75b', 'milk'], ['karakum', '#af622c', 'grain'],
     ['klyuchik', '#bc8b28', 'star'], ['belochka', '#38894c', 'seed'], ['rakovye', '#be493f', 'fish'],
     ['shapochka', '#d23a59', 'sweet'], ['kiskis', '#e2a875', 'cookie']]) {
@@ -159,7 +171,7 @@ export function addGroceries(add) {
     ['ess4', '#558579', '#2794c0', 'milk'], ['ess17', '#669c97', '#9b3446', 'milk'],
     ['narzan', '#a8d6d7', '#256885', 'star'], ['polustrovo', '#97d4d9', '#c8e6f7', 'milk'],
     ['istochnik', '#d9f6ed', '#83aee5', 'leaf'], ['steklo', ivory, '#529bc3', 'milk'],
-    ['kefirchik', '#e1f4ee', green, 'milk'], ['shipovnik', '#a73622', '#fda03e', 'cherry'],
+    ['kefirchik', '#e1f4ee', green, 'milk'], ['shipovnik', '#993118', ivory, 'rosehip'],
     ['kremsoda', '#eebd71', '#f6df99', 'orange'], ['chernoburatino', '#82371a', '#d04032', 'star'],
     ['dushes', '#f5c956', '#97b13a', 'green'], ['sayany', '#94a639', '#dbda6e', 'leaf'],
     ['ochakovo', '#59280e', '#d9a02c', 'grain'], ['nikola', '#482615', '#bc3326', 'grain'],

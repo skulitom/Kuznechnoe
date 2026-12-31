@@ -4,23 +4,32 @@ const remedy = (k) => {
   const { H, rect, oval, path, at, say, lin, daisy, leaf, sealed } = k
   return {
     askorbinka() {
-      rect(0, 0, 200, H, lin(0, 0, 0, H, '#ffb52e', '#f38a16'))
-      rect(0, 0, 200, 7, '#fff3d0')
-      rect(0, H - 7, 200, 7, '#fff3d0')
-      say('АСКОРБИНКА', 100, 32, 23, 'white', { font: 'black', width: 148 })
-      say('с глюкозой', 100, 47, 13, '#7c2d08', { font: 'script' })
-      for (const x of [15, 185]) {
-        oval(x, 29, 11, 11, '#fff7e4', 0, '#d9680e', 2)
-        say('C', x, 34, 14, '#e0620c', { font: 'black' })
+      rect(0, 0, 200, H, lin(0, 0, 0, H, '#ffcd44', '#ffa126', '#e05410'))
+      for (const y of [0, H - 6]) {
+        rect(0, y, 200, 6, lin(0, y, 0, y + 6, '#aea692', '#fffdec', '#dad1b9'))
+        for (let i = 1; i < 6; i++) rect(10 + i * 30, y, 1, 6, '#8c6e566b')
       }
+      oval(30, 30, 19, 19, '#fb9920', 0, '#ffefaa', 3)
+      for (let i = 0; i < 8; i++) at(30, 30, Math.PI * i / 4, () => {
+        path('M0 0L17 0', null, '#fff4c4', 1.5)
+        oval(14, 4, 2.2, 1, '#ffdf6b')
+      })
+      leaf(31, 13, 14, 1.3)
+      say('АСКОРБИНКА', 108, 31, 22, '#fffbea', { font: 'black', edge: '#ae3b0c', weight: 3, width: 113 })
+      say('с глюкозой', 105, 46, 14, '#fffada', { font: 'script', width: 92 })
+      oval(178, 29, 11, 12, '#fff5d5')
+      say('C', 178, 35, 16, '#567c2e', { font: 'black' })
     },
     shipovnik() {
-      rect(0, 0, 200, H, '#fbf1da')
+      rect(0, 0, 200, H, lin(0, 0, 200, 0, '#ead5a6', '#fff8df', '#fbf1da', '#ecd7ad'))
       rect(0, 0, 200, 22, '#8e2320')
       rect(0, H - 14, 200, 14, '#3f7a3a')
+      for (const y of [4, 16, H - 10]) rect(0, y, 200, 2, '#f3cd73')
       say('СИРОП', 100, 47, 21, '#3f7a3a', { width: 160 })
       say('ШИПОВНИКА', 100, 74, 27, '#8e2320', { font: 'black', width: 184 })
       path('M14 152 Q70 96 186 104', null, '#6a8a45', 5)
+      path('M34 85 H94 M106 85 H166', null, '#c79342', 1.8)
+      path('M100 81L104 85L100 89L96 85Z', '#b06322')
       for (const [x, y, a] of [[58, 118, -2.2], [96, 104, 0.9], [138, 104, -1.9], [170, 106, 0.8], [36, 134, 0.7]]) leaf(x, y, 27, a)
       for (const [x, y] of [[76, 132], [118, 126], [156, 126]]) at(x, y, 0.2, () => {
         path('M-6 17 L0 29 L6 17 Z', '#5a3a20')
@@ -36,7 +45,10 @@ const remedy = (k) => {
       say('аптечная', 100, 68, 21, '#ffe58a', { font: 'script' })
       for (const [x, y, r, a] of [[54, 158, 37, -0.1], [140, 142, 41, 0.08], [98, 212, 44, 0]]) {
         path(`M${x} ${y} Q${x + 60 * a} ${(y + H) / 2} ${100 + (x - 100) * 0.5} ${H}`, null, '#5f9a4a', 5)
+        leaf(x + 2, y + 34, 32, a * 13 + .3)
+        oval(x + 2, y + 4, r * .9, r * .96, '#637b7940')
         daisy(x, y, r)
+        for (let i = 0; i < 9; i++) at(x, y, 2 * Math.PI * i / 9, () => oval(r * .16, 0, 1.75, 1.5, '#cd831a'))
       }
       for (const [x, y, a] of [[60, 250, -2.4], [142, 236, -0.6], [156, 264, -0.3]]) leaf(x, y, 34, a, '#6fa552')
       rect(0, H - 42, 200, 42, '#2f7f55')

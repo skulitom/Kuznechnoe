@@ -56,6 +56,50 @@ export function foldedPack(shape, size) {
   return stock.get(key)
 }
 
+// The six tablets sit in individual wells on the orange card. Keep both
+// the fingers and the mould on the same centres as each well empties.
+const tabletX = (w, i, count) => (w - .003) * ((i + .5) / count - .5)
+export function tabletStrip([w, h, d], count) {
+  const key = 'tablets ' + [w, h, d, count]
+  if (stock.has(key)) return stock.get(key)
+  const p = [], index = [], colors = [], n = 24
+  const half = (w - .003) / count / 2
+  const profile = [[0, .46, .86], [.97, .46, 1], [.94, .42, .55], [.9, .13, .45], [.78, .07, .8], [0, .07, .61]]
+  for (let i = 0; i < count; i++) {
+    const cx = tabletX(w, i, count)
+    // Each rectangular cell rolls down into a circular seat. The bottom
+    // sits just above the paper backing, under the chalk-white tablet.
+    for (const [row, [radius, z, light]] of profile.entries()) {
+      const start = p.length / 3
+      for (let j = 0; j < n; j++) {
+        const a = j * 2 * PI / n, x = cos(a), y = sin(a)
+        const edge = 1 / max(Math.abs(x), Math.abs(y))
+        p.push(cx + x * half * (row ? radius : edge), h / 2 + y * (row ? half * radius : (h / 2 - .0016) * edge), d * z)
+        const l = light * (row && row < 5 ? .88 + .18 * y - .1 * x : 1)
+        colors.push(.9 * l, .93 * l, l)
+        if (!row) continue
+        const b = start + j, c = start + (j + 1) % n
+        index.push(b - n, c - n, b)
+        if (radius) index.push(b, c - n, c)
+      }
+    }
+  }
+  const x = half * count, low = .0016, high = h - low
+  for (const [a, b] of [[-x, low], [x, low], [x, high], [-x, high], [-x, low]]) {
+    const i = p.length / 3
+    p.push(a, b, 0, a, b, .46 * d)
+    colors.push(.3, .32, .34, .69, .72, .76)
+    if (i > count * n * profile.length) index.push(i - 2, i, i + 1, i - 2, i + 1, i - 1)
+  }
+  const g = new T.BufferGeometry()
+  g.setAttribute('position', new T.Float32BufferAttribute(p, 3))
+  g.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
+  g.setIndex(index)
+  g.computeVertexNormals()
+  stock.set(key, g)
+  return g
+}
+
 // The two sweet tins face the player. The paper picture goes
 // with the lid, leaving the silver bottom and a rolled rim behind.
 let tray
@@ -68,6 +112,10 @@ export function sweetTin() {
 }
 
 export function arrange(bit, i, count, [w, h, d], shape, id) {
+  if (id === 'askorbinka') {
+    bit.position.set(tabletX(w, i, count), h / 2, d * .18)
+    return
+  }
   if (shape === 'disc') {
     const a = i * 2.4, r = .045 * sqrt((i + .25) / count)
     bit.position.set(r * cos(a), h / 2 + r * sin(a), -.006 + .004 * (i % 2))
