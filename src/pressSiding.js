@@ -2,6 +2,7 @@ import { hasReturnAddress } from './claimPlan.js'
 import { useTime } from './busyPlan.js'
 import { food, mealTime } from './foodPlan.js'
 import { tr } from './language.js'
+import { forgetDeparted, walkerId } from './partyPlayers.js'
 import { facesPress, pressBoard, pressExit, pressMachine, pressPoint, sidingLanding } from './pressSidingPlan.js'
 import { callShunter } from './pressTrain.js'
 import { grams } from './quarryShift.js'
@@ -30,7 +31,8 @@ export function sidingLabel({ act, what }) {
 export { sidingLanding }
 
 export function sidingPlay({ s, bag, eye, offBy, sound, onProof }) {
-  let day, phase, reaching = 0, printing = false
+  let day, phase, printing = false
+  const reaching = new Map()
   function target() {
     if (!s.watch || s.mode !== 'walk' || s.watch.day !== day || s.seatMotion || s.target || s.binoculars || s.pc) return
     const order = s.shunt
@@ -126,23 +128,26 @@ export function sidingPlay({ s, bag, eye, offBy, sound, onProof }) {
       day = s.watch.day
       s.shunt = s.pressInk = s.roomProof = null
       s.pressCycle = phase = undefined
-      reaching = 0
+      reaching.clear()
       printing = false
     }
     if (s.shunt?.phase === 'leaving' && s.shunt.next) s.shunt = callShunter(s.shunt.next, day)
     // Replicate pulls, never choices to board or entries in a notebook.
-    let hands = 0
+    // A single reach can move between the bell and the lever. Only
+    // suppress a held control for the same person, even if slots change hands.
+    if (reaching.size) forgetDeparted(reaching, others)
     for (const friend of others) {
-      const p = friend.told ?? friend, bit = 1 << friend.slot
-      if (!p.use) continue
+      const p = friend.told ?? friend, id = walkerId(friend)
       const direction = handAt(p, out) && onStep(p, pressBoard) ? 1 : handAt(p, back) && onStep(p, pressExit) ? -1 : 0
-      if (!direction && !handAt(p, lever)) continue
-      hands |= bit
-      if (reaching & bit) continue
+      if (!direction && !handAt(p, lever)) {
+        reaching.delete(id)
+        continue
+      }
+      if (reaching.get(id) === direction) continue
+      reaching.set(id, direction)
       if (direction && canCall(s.shunt)) ring(direction)
       if (!direction && !s.roomProof && onStep(p, pressMachine) && near(s, lever, 20) && (s.pressCycle == null || s.pressCycle === 1)) print(false)
     }
-    reaching = hands
     if (phase !== s.shunt?.phase) {
       phase = s.shunt?.phase
       if (phase === 'boarding' || phase === 'arrived') sound('clunk', (phase === 'boarding') === (s.shunt.direction === 1) ? out : back, .7)

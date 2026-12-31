@@ -7,7 +7,8 @@ import { english, toggleLanguage } from '../src/language.js'
 import { actionPrompt, sameOffer } from '../src/offers.js'
 import { pocket } from '../src/pocket.js'
 import { sidingLanding, sidingPlay, sidingLabel } from '../src/pressSiding.js'
-import { pressBoard, pressLandings, pressMachine, pressPoint } from '../src/pressSidingPlan.js'
+import { pressBoard, pressExit, pressLandings, pressMachine, pressPoint } from '../src/pressSidingPlan.js'
+import { controls } from '../src/roomProof.js'
 import { standing } from '../src/walkView.js'
 import { installCanvas } from './pageParts.mjs'
 
@@ -127,6 +128,39 @@ test('ringing for a friend shares one train, with no automatic boarding or disco
   step()
   assert.ok(!s.shunt)
   assert.equal(target().act, 'ring')
+})
+
+test('a neighbour can ring and pull the lever in either order without lowering their hand first', () => {
+  for (const bellFirst of [true, false]) {
+    const { s, sounds, step, peer, bag } = visit()
+    Object.assign(s, pressLandings(1)[0])
+    const feet = pressPoint(pressExit, 1.95, 0, .9)
+    const bell = pressPoint(pressExit, .45, 1.35, -.21)
+    const visitor = {}
+    for (const at of bellFirst ? [bell, controls.lever] : [controls.lever, bell]) {
+      const hand = { ...peer(at), ...feet }
+      for (let i = 0; i < 3; i++) step(.05, [{ slot: 1, visit: visitor, told: hand }])
+    }
+    assert.equal(s.shunt?.direction, -1)
+    assert.ok(s.pressCycle > 0)
+    assert.deepEqual(sounds.sort(), ['clink', 'clunk'])
+    step(4)
+    assert.ok(!bag.knows('blank-press') && !bag.knows('day-press'))
+  }
+})
+
+test('a new visitor can ring even when the last person in that slot left with a hand on the bell', () => {
+  const { s, step, peer, target, sounds } = visit()
+  const hand = { ...peer(target().at), x: s.x, z: s.z }
+  s.shunt = { phase: 'boarding', direction: 1 }
+  const previous = { slot: 1, visit: {}, told: hand }
+  step(.1, [previous])
+  s.shunt.phase = 'rolling'
+  step(.1, [{ ...previous }])
+  assert.equal(s.shunt.next, undefined)
+  step(.1, [{ ...previous, visit: {} }])
+  assert.equal(s.shunt.next, 1)
+  assert.equal(sounds.filter(name => name === 'clink').length, 1)
 })
 
 test('a proof carries the pending scratch before dawn, the same stroke afterwards and no free ticket', () => {
