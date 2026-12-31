@@ -1228,6 +1228,11 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     const glass = glassSamples()
     scene.add(glass)
     for (const mesh of glass.children) queue.add(mesh, () => parallel ? 1 : 0)
+    // Larger renderers have already prepared the actual decorations.
+    if (small) for (const mesh of showNewYear.samples()) {
+      output.prepare(mesh.material)
+      queue.add(mesh, () => parallel ? 1 : 0)
+    }
     // The rooms and their occupants arrived after the outdoor shadow
     // passes. Link any new depth programs along with their colours.
     if (renderer.shadowMap.enabled) compileShadows(renderer, scene, sun, shadowed)

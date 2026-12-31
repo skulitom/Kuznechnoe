@@ -1,6 +1,6 @@
 import { lightLevel } from './daylight.js'
 import * as T from 'three'
-import { stepwise } from './frameBudget.js'
+import { atOnce, stepwise } from './frameBudget.js'
 import { paintLater } from './latePaint.js'
 import { indexedNormals } from './meshNormals.js'
 import { mains, unlit } from './powerCut.js'
@@ -414,8 +414,19 @@ export function newYear(scene, H, reduced) {
   // The star, the snowflakes and the banner, which shine as long as there is power.
   const shining = []
   let leaves, pool, winter = false
+  const greenery = () => new T.MeshLambertMaterial({ vertexColors: true, alphaTest: .31, side: T.DoubleSide })
+  // One short garland uses all the special programs. The linker only
+  // needs a texture handle, so leave the needle painting for the event.
+  function samples() {
+    const sprig = greenery()
+    sprig.map = new T.Texture()
+    sprig.map.colorSpace = T.SRGBColorSpace
+    const piece = dressing(club, club.floor, sprig, clock, dusk)
+    atOnce(piece.swag(0, 0, 0, .5, 1, .1, true))
+    return atOnce(piece.finish()).children
+  }
   const furnish = stepwise(function* () {
-    leaves = new T.MeshLambertMaterial({ vertexColors: true, alphaTest: .31, side: T.DoubleSide })
+    leaves = greenery()
     const dress = (site, y) => dressing(site, y, leaves, clock, dusk)
     const square = dress(club, club.floor)
     yield* square.tree()
@@ -460,5 +471,5 @@ export function newYear(scene, H, reduced) {
     const level = T.MathUtils.lerp(.02 + 2 * unlit(state), 1, mains(state))
     for (const { color } of shining) color.setScalar(level)
   }
-  return Object.assign(update, { furnish })
+  return Object.assign(update, { furnish, samples })
 }

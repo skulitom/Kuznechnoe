@@ -11,6 +11,7 @@ import { painters, picture } from '../src/paintWorker.js'
 import { granite, leafMat, numbers, planterPaint } from '../src/fountainPaint.js'
 import { pendingPaint } from '../src/latePaint.js'
 import { newYear } from '../src/newYear.js'
+import { programKind } from '../src/warmUp.js'
 import { boardNumbers, frontNumbers, houseFronts, iceNumbers, iceTexture, rinkBoards, sandNumbers, vergeSand } from '../src/streetPaint.js'
 import { picturePlan, pictures } from '../src/pictures.js'
 import { surface } from '../src/townSurface.js'
@@ -407,6 +408,9 @@ test('New Year decorations are built in small steps and reuse the prepared winte
   globalThis.document = { createElement: () => ({ getContext: () => canvas }) }
   t.after(() => { delete globalThis.document })
   const scene = new T.Scene(), show = newYear(scene, () => 20, false)
+  const samples = show.samples()
+  assert.ok(samples.reduce((n, m) => n + m.geometry.attributes.position.count, 0) < 500)
+  assert.equal(scene.children.length, 0)
   show({ season: 3, event: 'none' }, 0)
   const steps = show.furnish.ahead()
   // There is a pause for each of the 22 tiers and nine rows of ornaments.
@@ -414,6 +418,19 @@ test('New Year decorations are built in small steps and reuse the prepared winte
   assert.equal(scene.children.length, 0, 'no partial tree')
   const display = show.furnish()
   assert.ok(steps.next().done && scene.children.length === 1 && !display.visible)
+  // The small garland must cover the same programs as the full branches,
+  // painted and shiny ornaments and glowing points at all four sites.
+  const kind = object => {
+    const m = object.material
+    return JSON.stringify([programKind(object), m.type, m.vertexColors, m.map?.colorSpace,
+      m.alphaTest, m.side, m.vertexShader, m.fragmentShader])
+  }
+  const ready = new Set(samples.map(kind))
+  const needed = new Set()
+  display.traverse(o => {
+    if (o.isInstancedMesh || o.isPoints || o.material?.alphaTest) needed.add(kind(o))
+  })
+  assert.deepEqual(ready, needed)
   const branches = []
   display.traverse(({ material }) => { if (material?.alphaTest) branches.push(material) })
   assert.equal(branches.length, 4, 'the square, both station fronts and the shop')
