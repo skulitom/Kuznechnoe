@@ -787,18 +787,40 @@ def firework_walk():
         for turn in (0, .5, -.5, 1, -1):
             a = spot['a'] + turn
             go(page, spot['x'] - math.sin(a) * 1.6, spot['z'] - math.cos(a) * 1.6, 180 - math.degrees(a), 36)
-            try:
-                page.locator('#shopDoor').filter(has_text='Взять ракету «').wait_for(state='visible', timeout=2000)
+            # The new pose can be reported before the pickup prompt is drawn.
+            # Give it a few frames at this angle, even on a busy renderer.
+            prompt = page.wait_for_function("""async () => {
+                for (let i = 0; i < 4; i++) {
+                    await new Promise(requestAnimationFrame)
+                    const d = document.querySelector('#shopDoor')
+                    if (!d.hidden && d.checkVisibility({visibilityProperty:true}) &&
+                        d.innerText.includes('Взять ракету «')) return 'ready'
+                }
+                return 'try another angle'
+            }""")
+            if prompt.json_value() == 'ready':
                 return
-            except TimeoutError:
-                continue
         raise AssertionError('nothing at ' + str(spot))
-    def burst(lighter, friend, spot, name):
-        for p in (lighter, friend):
-            until(p, f"s.fireworks.active.some(a=>a.rare==={spot['rare']}&&a.age>2.5)")
-        a, b = (next(q for q in state(p)['fireworks']['active'] if q.get('rare') == spot['rare']) for p in (lighter, friend))
-        assert a['seed'] == b['seed'] and a['peak'] == b['peak'], (a, b)
+    def burst(lighter, friend, spot, name, light):
+        # On a busy machine one player can see the entire flight while
+        # the other is still on the fuse. Watch both before lighting it.
+        def watch(p):
+            return p.evaluate_handle("""rare => {
+                const active = () => JSON.parse(render_game_to_text()).fireworks.active
+                const before = new Set(active().map(a => a.seed)), seen = {}
+                function frame() {
+                    seen.burst = active().find(a => a.rare === rare && !before.has(a.seed) && a.age > 2.5)
+                    if (!seen.burst) requestAnimationFrame(frame)
+                }
+                requestAnimationFrame(frame)
+                return seen
+            }""", spot['rare'])
+        own, other = watch(lighter), watch(friend)
+        light()
+        b = friend.wait_for_function('seen => seen.burst', arg=other).json_value()
         shot(friend, 'firework-' + name)
+        a = lighter.wait_for_function('seen => seen.burst', arg=own).json_value()
+        assert a['seed'] == b['seed'] and a['peak'] == b['peak'], (a, b)
     try:
         host = open_game(base + '?season=winter&time=night&sky=clear#walk=61.12224616,29.88216738,0,3,60', motion='no-preference', bag='{}')
         pages.append(host)
@@ -849,15 +871,13 @@ def firework_walk():
             until(host, f"s.fireworks.planted.length===1&&s.fireworks.planted[0].rare==={spot['rare']}&&!s.food.held")
             until(guest, f"t.players[0].planted?.[0]?.rare==={spot['rare']}")
             host.wait_for_timeout(500)
-            host.mouse.click(560, 340)
-            burst(host, guest, spot, spot['id'])
+            burst(host, guest, spot, spot['id'], lambda: host.mouse.click(560, 340))
         go(guest, open_x + 5, open_z + 9, 0, 20)
         guest.touchscreen.tap(195, 330)
         until(guest, f"s.fireworks.planted[0]?.rare==={spots[1]['rare']}&&!s.food.held")
         go(host, open_x, open_z + 20, 0, -52)
         until(guest, "!s.fireworks.active.length")
-        guest.touchscreen.tap(195, 330)
-        burst(guest, host, spots[1], 'from-phone')
+        burst(guest, host, spots[1], 'from-phone', lambda: guest.touchscreen.tap(195, 330))
         assert not errors, errors
         print('Rare fireworks passed', flush=True)
     except Exception:
