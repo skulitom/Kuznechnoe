@@ -7,6 +7,7 @@ import { balloons, blocks, boxes } from './presents.js'
 import { dialId } from './dialPlan.js'
 import { deckId, tapeIds } from './tapeList.js'
 import { handful, isFind, mouthful } from './foragePlan.js'
+import { rodId } from './fishPlan.js'
 import { heldItem } from './pocket.js'
 import { isHat } from './hats.js'
 import { isApparel, isClothing, isLooseWear, isOnlyOne } from './apparel.js'
@@ -365,7 +366,8 @@ export function tossPlay({ s, player, bag, rooms, basketball, hold, recycled = (
   s.pull = s.flung = 0
   s.fling = Infinity
   let held, pressed, late = false, after, thrown = 0, waiting = false, swept = 0, trod
-  const solid = solidThings(dropPose)
+  const measure = (k, r, n) => sizeOf(k, r, n, s.season === 3)
+  const solid = solidThings(dropPose, measure)
   const throwSurface = (x, z) => player.throwSurface ? player.throwSurface(x, z) : player.surface(x, z)
   const time = () => held ?? 0
   const quiet = () => s.mode === 'walk' && !s.swimming && !player.climbing && !s.wave && !s.binoculars
@@ -644,7 +646,7 @@ export function tossPlay({ s, player, bag, rooms, basketball, hold, recycled = (
   // Straight on to the thing that is looked at, with its sides along the sides of that one. On
   // something long it goes where one looks. `most` is as high as the hands reach.
   function onTop({ box, distance }, { k, r, n }, most) {
-    const own = sizeOf(k, r, n), c = cos(s.pitch), x = s.x - sin(s.yaw) * c * distance - box.x, z = s.z - cos(s.yaw) * c * distance - box.z
+    const own = measure(k, r, n), c = cos(s.pitch), x = s.x - sin(s.yaw) * c * distance - box.x, z = s.z - cos(s.yaw) * c * distance - box.z
     const quarter = own.u > own.v * 1.3 === box.u > box.v * 1.3 ? 0 : PI / 2
     const a = blocks[k] && blocks[box.k] ? box.a : atan2(sin(box.a + quarter), cos(box.a + quarter)) + (random() - .5) * .16
     const [u, v] = quarter ? [own.v, own.u] : [own.u, own.v], keep = (way, room) => max(-room, min(room, way))
@@ -864,6 +866,7 @@ export function tossPlay({ s, player, bag, rooms, basketball, hold, recycled = (
   const afloat = (x, y, z) => s.season !== 3 && abs(player.waterAt?.(x, z)?.level - y) <= .01
   const adopt = (list, was) => {
     const winter = s.season === 3
+    let rods
     for (const [id, item] of list) {
       if (item.b !== undefined || item.g) continue
       // An item can outlast the ice it was placed on. Check once on
@@ -875,9 +878,19 @@ export function tossPlay({ s, player, bag, rooms, basketball, hold, recycled = (
           item.w = 1
           // A saved winter pile may not have any colliders yet.
           if (item.k) was?.push(solid.remove(id) ?? { ...solid.box(item.k, item), id, of: item })
+        } else if (item.k === rodId && !item.w) {
+          // The ice rod is shorter. Keep its old box until the pile settles.
+          const previous = solid.remove(id)
+          if (previous) was?.push(previous)
+          else if (was && hosting()) (rods ??= []).push(id)
         }
       }
       if (item.k && !item.w && !solid.has(id)) solid.add(id, { ...solid.box(item.k, item), of: item })
+    }
+    // The other drops in a save can arrive on either side of the rod.
+    if (rods) for (const id of rods) {
+      const previous = solid.savedRod(id)
+      if (previous) was.push(previous)
     }
   }
   function letDown(was) {

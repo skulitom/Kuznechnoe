@@ -1,4 +1,5 @@
 import { balloons } from './presents.js'
+import { rodId } from './fishPlan.js'
 import { isPaper } from './paperPlan.js'
 import sizes from './thingSizes.js'
 
@@ -13,8 +14,11 @@ const known = new Map(sizes.trim().split('\n').flatMap(line => {
 }))
 // Berries are too small to measure. `u` is half the length and `v` half the width.
 const least = .02
-export function sizeOf(k, r, n) {
-  const variant = n > 1 ? known.get(`${k}*${n}`) : r === 0 || r > 1 ? known.get(`${k}/${r}`) : undefined
+export function sizeOf(k, r, n, winter = false) {
+  let variant
+  if (winter && k === rodId) variant = known.get(k + '/winter')
+  else if (n > 1) variant = known.get(`${k}*${n}`)
+  else if (r === 0 || r > 1) variant = known.get(`${k}/${r}`)
   const { high = 0, u = 0, v = 0 } = variant ?? known.get(isPaper(k) ? 'paperBall' : k) ?? {}
   return { high: high || least, u: max(least, u), v: max(least, v) }
 }
@@ -73,9 +77,18 @@ const hair = .006, brim = .012
 // A shove can move a sled's middle past the edge of a crate. A throw
 // wedged against a wall can also come to rest on just one end.
 const over = (b, at) => away(b, at.x, at.z) < brim || (b.solid || b.of) && at.of && out(at, b)
+function otherRod(b) {
+  const { high, u, v } = sizeOf(rodId, 1, 1, b.u === known.get(rodId).u)
+  return { ...b, top: b.y + high, u, v }
+}
 // Saves made before portion sizes used the last slice for every loaf.
 // Recognise that exact height and footprint when its support moves.
 function oldSupport(b, at) {
+  // A winter save opened after the thaw may have no ice rod collider yet.
+  if (b.k === rodId && b.of?.w) {
+    const old = otherRod(b)
+    return abs(at.y - old.top) < .0005 && over(old, at)
+  }
   if (!(b.of?.r > 1)) return false
   const size = sizeOf(b.k)
   return abs(at.y - b.y - size.high) < .0005 && over({ ...b, ...size }, at)
@@ -84,7 +97,7 @@ const on = (b, at) => b.base ? at.y > b.y + .08 && at.y < b.top + .06 && over(b,
   abs(at.y - b.top) < hair && over(b, at) || oldSupport(b, at)
 const cell = v => floor(v / 1.5), key = (i, j) => i * 65536 + j
 
-export function solidThings(pose = (k, at) => at) {
+export function solidThings(pose = (k, at) => at, measure = sizeOf) {
   // Every box is kept in all the squares where somebody could touch it.
   const boxes = new Map(), squares = new Map(), margin = .6
   let changes = 0
@@ -124,7 +137,7 @@ export function solidThings(pose = (k, at) => at) {
   const squareAt = (x, z) => squares.get(key(cell(x), cell(z)))
   const near = (x, z) => squareAt(x, z)?.boxes ?? []
   function box(k, { x, y, z, a = 0, r, n }) {
-    const { high, u, v } = sizeOf(k, r, n)
+    const { high, u, v } = measure(k, r, n)
     return { x, y, z, top: y + high, u, v, s: sin(a), c: cos(a), a, round: round.has(k), k }
   }
   // Where a thing of the kind `k` comes to lie, once it is over `at` with its underside at `at.y`:
@@ -249,11 +262,28 @@ export function solidThings(pose = (k, at) => at) {
     },
 
     // ---- When something is taken away ----
+    // Saves don't record the length of the rod. Look for the old pile
+    // above or below it, or an item newly caught under one of its ends.
+    savedRod(id) {
+      const b = boxes.get(id), old = otherRod(b)
+      for (const o of near(b.x, b.z)) if (o !== b && o.of && (
+        abs(o.y - old.top) < .0005 && over(old, o) ||
+        abs(o.top - b.y) < .0005 && over(o, old) && !over(o, b) ||
+        o.top > b.y + .0005 && o.y < b.top - .0005 && out(b, o)
+      )) return old
+    },
     // Friends can take several things out of one pile between steps. Work upwards
     // through the old pile, including the missing boxes, so each thing falls once.
     falling(gone, floor, afloat) {
+      // A rod that changes length is still here. Its old ends may lose
+      // their support or its new ends may reach the next pile.
+      let previous
+      for (const old of gone) if (old.of && boxes.get(old.id)?.of === old.of) {
+        previous ??= new Map()
+        previous.set(boxes.get(old.id), old)
+      }
       // Normally the car or log moves without anything on top.
-      if (gone.length === 1) {
+      if (!previous && gone.length === 1) {
         let loaded = false
         for (const b of boxes.values()) if (b.of && on(gone[0], b)) { loaded = true; break }
         if (!loaded) return []
@@ -277,14 +307,17 @@ export function solidThings(pose = (k, at) => at) {
         return y
       }
       for (const b of boxes.values()) if (b.of && b.id >= 0) pile.push(b)
-      pile.sort((a, b) => a.y - b.y)
+      const placed = previous && new Set()
+      pile.sort((a, b) => a.y - b.y || (previous ? previous.has(b) - previous.has(a) : 0))
       for (const b of pile) {
         const { x, y: from, z, id } = b
         const item = boxes.get(id) === b && b.of
         let y = item ? Infinity : b.of ? below(b) : b.low ?? from, sliding = false
         for (const { under, low } of gaps) if (under.y < from && on(under, b)) {
           if (!under.solid) {
-            y = min(y, low)
+            // A gap can lower a neighbour. Only actual contact with
+            // the new shape below can raise it.
+            y = min(y, low, under.y)
             sliding ||= moved.get(under.id)?.sliding
             continue
           }
@@ -295,9 +328,23 @@ export function solidThings(pose = (k, at) => at) {
           y = min(y, stays ? next.top : floor?.(x, z) ?? low)
         }
         if (item) {
+          if (previous) {
+            const old = previous.get(b)
+            if (old) y = min(y, below(old))
+            // Settle from the bottom up, including neighbours on the
+            // same level newly covered by the longer rod in spring.
+            for (const o of near(x, z)) if (placed.has(o) && (old || previous.has(o) || moved.has(o.id)) && out(o, b)) {
+              const top = moved.get(o.id)?.top ?? o.top
+              if (top > from || y !== Infinity) y = max(y === Infinity ? from : y, top)
+            }
+            placed.add(b)
+          }
           if (y === Infinity) continue
-          // Stop on whatever is still underneath, at its new height if it fell too.
-          for (const o of near(x, z)) if (!o.base && o.y < from && (o.top < from + hair && over(o, b) || oldSupport(o, b))) y = max(y, moved.get(o.id)?.top ?? o.top)
+          // Old measurements can explain the starting height. Only the
+          // current footprint can support the item at its new height.
+          for (const o of near(x, z)) if (!o.base && o.y < from && (o.top < from + hair || oldSupport(o, b)) && over(o, b)) {
+            y = max(y, moved.get(o.id)?.top ?? o.top)
+          }
           if (!sliding && b.startY === undefined && abs(from - y) < change) continue
           // An item landing in water cannot hold up the next one.
           const floats = !sliding && afloat?.(x, y, z)

@@ -2435,7 +2435,7 @@ function takePack(kind) {
 // placement has no physical pickup, and may not even have a position.
 function dropOrigin(thing) {
   if (thing.asked != null && thing.asked < thing.time) return ground(along(thing, thing.asked, {}), thick)
-  const half = thing.k ? sizeOf(thing.k, thing.r, thing.n).high / 2 : rocketGrip
+  const half = thing.k ? sizeOf(thing.k, thing.r, thing.n, s.season === 3).high / 2 : rocketGrip
   return ground(thing, thing.w ? .65 * half : half + (thing.lift ?? 0))
 }
 // Something thrown or put down is in the bag now, whoever it came from.

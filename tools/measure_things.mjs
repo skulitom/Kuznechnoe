@@ -1,6 +1,7 @@
 import { writeFileSync } from 'node:fs'
 import { food, foodIds } from '../src/foodPlan.js'
 import { mouthful } from '../src/foragePlan.js'
+import { rodId } from '../src/fishPlan.js'
 import { ball, things } from '../src/tossPlan.js'
 
 // How big everything is that can lie about, taken from its model, so that the game
@@ -12,8 +13,8 @@ globalThis.Path2D ??= class { rect() {} ellipse() {} moveTo() {} }
 const { thingModel } = await import('../src/thingView.js')
 
 // Height, length and width in millimetres, as it lies.
-export function measure(k, r = 1, n = 1) {
-  const { half, long, aside } = thingModel({ k, r, n, a: 0, s: 1 }).userData
+export function measure(k, r = 1, n = 1, winter = false) {
+  const { half, long, aside } = thingModel({ k, r, n, a: 0, s: 1 }, winter).userData
   return [half, long, aside].map(v => Math.round(2000 * v))
 }
 export const kinds = [...new Set([...things, ball, ...foodIds])]
@@ -31,12 +32,13 @@ export function table() {
     }
     for (let r = 2; r <= food(k)?.portions; r++) variant('/' + r, r)
     if (k === 'burs') variant('/0', 0)
+    if (k === rodId) variant('/winter', 1, 1, true)
     for (let n = 2; n <= mouthful[k]; n++) variant('*' + n, 1, n)
   }
   return groups
 }
 if (import.meta.main ?? process.argv[1]?.endsWith('measure_things.mjs')) {
   const lines = Array.from(table(), ([size, ids]) => `${size} ${ids.join(' ')}`)
-  writeFileSync(new URL('../src/thingSizes.js', import.meta.url), `// Written by tools/measure_things.mjs. Height, length and width in millimetres.\n// An extra size can depend on portions left (/) or the number in a handful (*).\nexport default \`\n${lines.join('\n')}\n\`\n`)
+  writeFileSync(new URL('../src/thingSizes.js', import.meta.url), `// Written by tools/measure_things.mjs. Height, length and width in millimetres.\n// Extra sizes for portions left (/), handfuls (*) and ice fishing (/winter).\nexport default \`\n${lines.join('\n')}\n\`\n`)
   console.log(`${kinds.length} things, ${lines.length} sizes`)
 }

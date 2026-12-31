@@ -1,5 +1,5 @@
 // Written by tools/measure_things.mjs. Height, length and width in millimetres.
-// An extra size can depend on portions left (/) or the number in a handful (*).
+// Extra sizes for portions left (/), handfuls (*) and ice fishing (/winter).
 export default `
 74 727 74 rockets raketa-iva raketa-sverchok raketa-hrizantema raketa-buket raketa-snezhinka
 18 445 17 sparklers
@@ -364,6 +364,7 @@ export default `
 102 137 91 openok
 129 168 131 muhomor
 126 1035 46 udochka
+75 625 40 udochka/winter
 51 624 378 ledyanka
 252 910 327 sanki
 64 366 97 shchuryonok

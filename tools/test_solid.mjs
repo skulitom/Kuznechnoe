@@ -340,6 +340,105 @@ test('when the lowest is taken the others come down, for everybody', () => {
   assert.equal([...toss.solid.ids()].length, 0)
 })
 
+const rodPile = [
+  { k: 'udochka', x: 0, y: 0, z: -.9, a: 0, r: 1, s: 20 },
+  { k: 'jockey', x: 0, y: .126, z: -.9, a: 0, r: 1, s: 21 },
+  { k: 'kirpich', x: 0, y: .182, z: -.9, a: 0, r: 1, s: 22 },
+  { k: 'jockey', x: 0, y: .126, z: -.46, a: 0, r: 1, s: 23 },
+]
+
+test('the short ice rod has no invisible end to hit or stack on, even on a late join', () => {
+  for (const hosting of [true, false]) {
+    const { s, toss, items, run, lay, put } = thrower({ state: { season: 3 }, hosting })
+    lay(rodPile[0])
+    run(.1)
+    const rod = toss.solid.get(1)
+    assert.deepEqual([rod.top, rod.u, rod.v], [.075, .3125, .02])
+    assert.equal(toss.solid.top(0, -.46, .2), -Infinity)
+    if (hosting) {
+      assert.equal(put('jockey'), 'jockey')
+      assert.equal(items()[1].y, .075)
+    }
+    s.season = 1
+    run(.2)
+    assert.equal(toss.solid.top(0, -.46, .2), .126)
+    if (hosting) assert.equal(items()[1].y, .126)
+  }
+})
+
+test('changing the length of a rod settles both the middle and the tip of the pile once', () => {
+  for (const hosting of [true, false]) {
+    const { s, toss, items, run, lay } = thrower({ hosting })
+    for (const i of [2, 3, 0, 1]) lay(rodPile[i])
+    run(.2)
+    for (const season of [3, 0, 3, 1]) {
+      s.season = season
+      run(1)
+      const pile = items().sort((a, b) => a.s - b.s)
+      assert.deepEqual(pile.map(o => o.y), hosting && season === 3 ? [0, .075, .131, 0] : [0, .126, .182, .126])
+      assert.equal(toss.solid.get(3).top, season === 3 ? .075 : .126)
+      run(1)
+      assert.ok(pile.every(o => items().includes(o)), 'no repeated drops')
+    }
+  }
+})
+
+test('a winter save from the long rod days settles on loading, whatever the order of the drops', () => {
+  for (const order of [[2, 3, 1, 0], [0, 3, 1, 2]]) {
+    const { items, run, lay } = thrower({ state: { season: 3 } })
+    for (const i of order) lay(rodPile[i])
+    run(.02)
+    assert.deepEqual(items().sort((a, b) => a.s - b.s).map(o => o.y), [0, .075, .131, 0])
+  }
+})
+
+test('a loaf lifted by the longer rod cannot carry a neighbour on the outline of its last slice', () => {
+  // The two full loaves miss. Only the old last-slice footprint reaches
+  // the other loaf at 125 mm. The rod itself reaches both, or only one.
+  for (const [reaches, rod, base, raised, other] of [
+    [true, [-.16, -1.1, 1.72], [-.01, -1.2, 1.73], [.23, -1.27, 2.56], [.08, -1.15, .08]],
+    [false, [.12, -.66, .14], [-.03, -.33, .06], [.19, -.28, .45], [.06, -.43, 1.78]],
+  ]) {
+    const { lay, s, items, run } = thrower({ state: { season: 3 } })
+    const drop = (k, r, [x, z, a], s, y = 0) => lay({ k, r, x, z, a, s, y })
+    drop('udochka', 1, rod, 1)
+    drop('darnitsky', 2, base, 2)
+    drop('kirpich', 5, raised, 3)
+    drop('kirpich', 5, other, 4, .125)
+    for (const season of [3, 0, 3]) {
+      s.season = season
+      run(.1)
+      assert.equal(items().find(o => o.s === 3).y, season === 3 ? 0 : .126)
+      assert.equal(items().find(o => o.s === 4).y, season !== 3 && reaches ? .126 : .125)
+    }
+  }
+})
+
+test('a rod balanced on its far end loses that support when it shortens, even from a save', () => {
+  for (const season of [1, 3]) {
+    const { s, lay, items, run } = thrower({ state: { season } })
+    lay({ ...rodPile[0], y: .056 })
+    lay({ ...rodPile[3], y: 0 })
+    if (season === 1) run(.02)
+    s.season = 3
+    run(.02)
+    assert.deepEqual(items().map(o => o.y), [0, 0])
+  }
+})
+
+test('a stack left on a winter rod floats together when the ice melts, including on reload', () => {
+  for (const season of [3, 0]) {
+    const { s, lay, items, toss, run } = thrower({ ground: { ...flat, waterAt: () => ({ level: 0 }) }, state: { season } })
+    for (const i of [2, 0, 1]) lay({ ...rodPile[i], y: [0, .075, .131][i] })
+    if (season === 3) run(.02)
+    s.season = 0
+    run(.02)
+    assert.deepEqual(items().map(o => o.y), [0, 0, 0])
+    assert.ok(items().every(o => o.w))
+    assert.deepEqual([...toss.solid.ids()], [])
+  }
+})
+
 test('things on lake ice become reachable to swimmers after a thaw and solid again when it freezes', () => {
   const lake = { ...flat, waterAt: x => x < 1 ? { level: 0, depth: 1 } : null }
   for (const hosting of [true, false]) {
