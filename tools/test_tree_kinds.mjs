@@ -272,11 +272,13 @@ test('ferns on opposite banks share detail while the hidden bank is culled', () 
   const pen = new Proxy({}, { get: () => () => {} })
   globalThis.document = { createElement: () => ({ getContext: () => pen }) }
   const roots = Array.from({ length: 128 }, (_, i) => [i % 12, i % 2 ? -160 : 160])
-  try { ferns(scene, roots, {}, () => .5, () => 0) } finally { globalThis.document = page }
+  const season = { value: new T.Vector3(), ferns: [] }
+  try { ferns(scene, roots, season, () => .5, () => 0) } finally { globalThis.document = page }
   assert.equal(scene.children.length, 2)
   const [a, b] = scene.children
   assert.equal(a.geometry, b.geometry)
   assert.equal(a.material, b.material)
+  assert.deepEqual(season.ferns, [a.material])
   const camera = new T.PerspectiveCamera(70, 1.5, .1, 3000)
   const view = new T.Frustum().setFromProjectionMatrix(camera.projectionMatrix)
   assert.equal(scene.children.filter(m => m.intersectsFrustum(view)).length, 1)

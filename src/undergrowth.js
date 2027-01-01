@@ -420,6 +420,7 @@ export function ferns(scene, sprouts, season, rand, ground) {
         diffuseColor.rgb *= .44+.68*vMapUv.y;
       `)
   }
+  season.ferns?.push(material)
   const leaves = new T.InstancedMesh(blade, material, sprouts.length * 6)
   const transform = new T.Object3D()
   for (const [i, [x, z]] of sprouts.entries()) {

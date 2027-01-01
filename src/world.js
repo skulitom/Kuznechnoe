@@ -236,7 +236,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
   const [data, elevation, beyond] = await geography
   await progress.stage('terrain')
   const raw = new Int16Array(elevation)
-  const season = { value: new T.Vector3() }
+  const season = { value: new T.Vector3(), ferns: [] }
   const { sun, ambient, updateShadows } = worldLights(display)
   const overcast = { value: 0 }
   const climate = atmosphere(shadowSheet, calm)
@@ -830,6 +830,8 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     updateBeach?.()
     dandelions.visible = !season.value.y && !season.value.z
     berries.visible = !season.value.x
+    // Every fragment of a fern would be discarded under the snow.
+    for (const bed of season.ferns) bed.visible = season.value.z <= .5
     // Larches turn gold and then drop their needles.
     needles.visible = !season.value.z
     needles.material.color.setRGB(1 + 2.2 * season.value.y, 1 + .35 * season.value.y, 1 - .55 * season.value.y)
