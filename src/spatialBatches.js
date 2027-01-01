@@ -70,7 +70,8 @@ export const boxInSight = at => (!table[at + 9] || ballInView(table, at + 6)) &&
 // alone misses (in particular, wind and the full height of a tree card).
 const bounds = new WeakMap()
 export const batchBox = mesh => bounds.get(mesh)
-export function cullByBox(mesh, box) {
+export function cullByBox(mesh, box, reach) {
+  if (reach) reaches.set(mesh, reach)
   bounds.set(mesh, box)
   mesh.boxAt = enter(box)
   mesh.intersectsFrustum = boxInView

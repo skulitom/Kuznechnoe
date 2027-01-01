@@ -331,11 +331,15 @@ export function channels(data, H, roads, planTrails) {
     if (uv) uv.set(g.attributes.uv.array)
     const streamStart = cursor
     // Each fine cell has its own vertices. Write neighbouring cells
-    // consecutively so a busy tile can draw just the banks in view.
-    const split = banks && quads > 48000
+    // consecutively so a busy tile can upload and draw just the banks in
+    // view. Finish all normals with tile-wide indices before splitting.
+    // When the added corners outnumber the grid, keep them out of the
+    // distant mesh. Only the busiest cuts need more than one bank.
+    const split = banks && count > 2 * tilePoints
+    const sectors = split && quads > 48000
     const block = tileCells / 4
     const sector = ([x, z]) => Math.floor(x / block) + Math.floor(z / block) * (4 * tilesAcross)
-    if (split) patch.sort((a, b) => sector(a) - sector(b))
+    if (sectors) patch.sort((a, b) => sector(a) - sector(b))
     // Each cut square owns its normals, but two neighbours at the same
     // resolution can reuse the height and wetness along their common edge.
     // Pad the outside with empty squares so the last in one row never
@@ -379,8 +383,9 @@ export function channels(data, H, roads, planTrails) {
           if (i < n && j < n) quad(k, n + 1)
           k++
         }
-      if (split && (c + 1 === patch.length || sector(patch[c]) !== sector(patch[c + 1]))) {
+      if (split && (c + 1 === patch.length || sectors && sector(patch[c]) !== sector(patch[c + 1]))) {
         banks.push({
+          first, count: k - first,
           box: new T.Box3().setFromArray(positions.subarray(first * 3, k * 3)),
           index: new T.BufferAttribute(idx.subarray(start, cursor), 1),
         })

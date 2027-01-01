@@ -582,11 +582,20 @@ test('the ground is whole: tiles meet at their edges and every list of faces sta
     assert.equal(tile.uv, undefined)
     assert.ok(tile.normal.length === points * 3 && (!tile.fill || tile.fill.length === points * 4))
     assert.ok(!tile.index || tile.wet.length === points, 'a tile with its own faces knows where it is wet')
-    for (const list of [tile.index, ...tile.banks.map(bank => bank.index)]) if (list) assert.ok(list.every(k => k < points))
+    let first = tile.banks.length ? side * side : points
+    if (tile.index) assert.ok(tile.index.every(k => k < first))
+    for (const bank of tile.banks) {
+      assert.equal(bank.first, first)
+      assert.ok(bank.index.every(k => k < bank.count))
+      assert.equal(bank.index.BYTES_PER_ELEMENT, bank.count > 65535 ? 4 : 2)
+      first += bank.count
+    }
+    assert.equal(first, points)
     if (i % 14 < 13 && !tile.index && !shaped[i + 1].index) for (const row of [0, side >> 1, side - 1])
       assert.deepEqual(corner(tile, row, side - 1), corner(shaped[i + 1], row, 0))
   }
   assert.ok(shaped.some(tile => tile.index) && shaped.some(tile => !tile.index))
+  assert.ok(shaped.some(tile => tile.banks.length === 1), 'a smaller cut keeps its banks in one piece')
   assert.equal(shaped.filter(tile => tile.fill).length, 6)
 })
 
@@ -632,7 +641,10 @@ test('the worker also tells how much room each stretch of the ground takes up', 
   for (const { position, index, rooms, box, banks } of shaped) {
     const points = new T.BufferAttribute(position, 3)
     assert.deepEqual(rooms, roomsAlong(index ?? plain, points))
-    for (const bank of banks) assert.deepEqual(bank.rooms, roomsAlong(bank.index, points))
+    for (const bank of banks) {
+      const local = position.subarray(3 * bank.first, 3 * (bank.first + bank.count))
+      assert.deepEqual(bank.rooms, roomsAlong(bank.index, new T.BufferAttribute(local, 3)))
+    }
     if (!index) assert.deepEqual([...rooms.slice(-6)], box)
   }
   assert.ok(groundTiles(heights.slice(0, 29 * 29), { carve: () => null }, town.infill).every(tile => !tile.rooms), 'the page has no time for it now')
@@ -1098,6 +1110,9 @@ test('shapes leave the memory once they are on the graphics card, and come back 
   geometry.setAttribute('position', new T.BufferAttribute(numbers(Float32Array, 12000), 3))
   geometry.setAttribute('moving', new T.BufferAttribute(numbers(Float32Array, 12000), 3).setUsage(T.DynamicDrawUsage))
   geometry.setAttribute('few', new T.BufferAttribute(numbers(Float32Array, 30), 3))
+  // Only a small bank of a large terrain tile is in this mesh.
+  const tile = numbers(Float32Array, 20000), bank = new T.BufferAttribute(tile.subarray(1065, 1095), 3)
+  geometry.setAttribute('wet', bank)
   geometry.setAttribute('uv', new T.InterleavedBufferAttribute(new T.InterleavedBuffer(numbers(Int16Array, 24000), 3), 2, 0))
   geometry.setIndex(new T.BufferAttribute(numbers(Uint32Array, 12000), 1))
   const { position, moving, few, uv } = geometry.attributes, { index } = geometry
@@ -1107,6 +1122,7 @@ test('shapes leave the memory once they are on the graphics card, and come back 
   keepOnCard(gl, new T.Group().add(mesh, new T.Mesh(geometry), new T.Mesh(distant)))
   assert.ok(!Object.hasOwn(distant.attributes.position, 'onUploadCallback'), 'its outline is made during the walk')
   for (const holder of [position, moving, few, uv.data, mesh.instanceMatrix]) upload(holder, 'array')
+  upload(bank, 'array')
   upload(index, 'index')
   const gone = holder => !!Object.getOwnPropertyDescriptor(holder, 'array').get
   assert.deepEqual([position, moving, few, uv.data, index, mesh.instanceMatrix].map(gone), [true, false, false, true, true, true])
@@ -1117,6 +1133,9 @@ test('shapes leave the memory once they are on the graphics card, and come back 
   assert.equal(position.getX(1), original[3])
   assert.equal(gl.reads, 1, 'it is read once and then kept')
   assert.ok(uv.data.array instanceof Int16Array && index.array instanceof Uint32Array)
+  assert.equal(gone(bank), false)
+  assert.notEqual(bank.array.buffer, tile.buffer)
+  assert.deepEqual(bank.array, tile.subarray(1065, 1095))
   // A change after that goes the ordinary way.
   position.setX(1, 5)
   upload(position, 'array')

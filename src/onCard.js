@@ -8,8 +8,14 @@ export function keepOnCard(gl, root, least = 32768) {
   const seen = new Set()
   function watch(attribute, target, owner) {
     const holder = attribute?.data ?? attribute
-    if (!holder || seen.has(holder) || holder.usage !== StaticDrawUsage || Object.hasOwn(holder, 'onUploadCallback') || !(holder.array?.byteLength >= least)) return
+    if (!holder || seen.has(holder) || holder.usage !== StaticDrawUsage || Object.hasOwn(holder, 'onUploadCallback')) return
     seen.add(holder)
+    const rows = holder.array
+    if (!rows || rows.buffer.byteLength < least) return
+    // A small bank can hold on to a whole terrain tile after the grid
+    // is sent. Split the views on phones before discarding them separately.
+    if (owner.attributes?.wet && rows.buffer.byteLength > rows.byteLength) holder.array = rows.slice()
+    if (rows.byteLength < least) return
     holder.onUpload(() => {
       // Three wants to know the size of everything it draws.
       if (owner.boundingSphere === null) owner.computeBoundingSphere()

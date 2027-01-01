@@ -3,6 +3,7 @@ import test from 'node:test'
 import * as T from 'three'
 import { groundTiles } from '../src/groundTiles.js'
 import { groundUV, terrainSurface } from '../src/terrainSurface.js'
+import { batchReach } from '../src/spatialBatches.js'
 import { terrainMeshes } from '../src/terrainMeshes.js'
 
 const n = 12, dim = 14 * n + 1
@@ -149,7 +150,80 @@ test('wide software walks simplify distant ground and banks together while prese
   assert.equal(draw(549), full)
   assert.equal(draw(550), plain.geometry.index)
   assert.notEqual(main.geometry.index, full)
+  assert.equal(draw(650, 49.99), full)
+  assert.notEqual(draw(650, 50), full)
+  assert.notEqual(draw(650, 50.01), full)
   assert.equal(draw(650, 30), full, 'binoculars')
   assert.equal(draw(650, 72, .5), full, 'aerial view')
   assert.equal(draw(20), full)
+})
+
+test('uploading the distant ground leaves the banks and their shade in their own rows', () => {
+  const data = tile(), base = data.position.length / 3
+  const parts = [base, 4, 8], count = base + 12
+  // Two stream cuts follow the plain grid in the worker's arrays.
+  const all = (Type, size) => Type.from({ length: count * size }, (_, i) => (i + 1) % 251)
+  const carved = {
+    ...data, position: all(Float32Array, 3), normal: all(Float32Array, 3), wet: all(Float32Array, 1), fill: all(Uint8Array, 4),
+    index: Uint16Array.from([0, 1, n + 1]),
+    banks: [
+      { first: base, count: 4, index: Uint16Array.from([0, 3, 1]), box: [-180, -1, -180, -160, 1, -160] },
+      { first: base + 4, count: 8, index: Uint16Array.from([1, 7, 6]), box: [160, -1, 160, 180, 1, 180] },
+    ],
+  }
+  // A missing worker makes the page look up the meadow beneath these
+  // extra corners. The view may itself start inside a transferred buffer.
+  const cover = new Uint8Array((dim - 1) ** 2)
+  cover[0] = 8
+  const positions = new Float32Array(carved.position.length + 3)
+  positions.set(carved.position, 3)
+  carved.position = positions.subarray(3)
+  for (let i = base; i < count; i++) carved.position[3 * i] = carved.position[3 * i + 2] = -2800
+  const { meshes, shelter } = lay(carved)
+  shelter(null, [], 0, 1, [], 0, cover)
+  for (const { geometry } of meshes.slice(1)) {
+    assert.equal(geometry.attributes.grove.count, geometry.attributes.position.count)
+    assert.ok(geometry.attributes.grove.getY(0) > 0)
+  }
+  const shade = all(Uint8Array, 4)
+  shelter([shade])
+  let first = 0
+  for (const [i, { geometry }] of meshes.entries()) {
+    const end = first + parts[i]
+    assert.ok(geometry.index.array.every(vertex => vertex < parts[i]))
+    for (const [key, rows] of Object.entries({ position: carved.position, normal: carved.normal, wet: carved.wet, fillDepth: carved.fill, grove: shade })) {
+      const { array, itemSize } = geometry.attributes[key]
+      assert.equal(array.buffer, rows.buffer, 'no copy')
+      assert.deepEqual(array, rows.subarray(first * itemSize, end * itemSize), key)
+    }
+    first = end
+  }
+  assert.equal(first, count)
+  const [ground, left, right] = meshes
+  assert.equal(batchReach(ground), undefined)
+  for (const bank of [left, right]) {
+    const reach = batchReach(bank)()
+    assert.equal(reach, 1150 + ground.geometry.boundingSphere.radius)
+    view(bank, 1149)
+    assert.equal(bank.geometry.drawRange.count, bank.geometry.index.count)
+    view(bank, 1150)
+    assert.equal(bank.geometry.drawRange.count, 0)
+  }
+})
+
+test('a large bank keeps a 32-bit index even when its grid fits in 16 bits', () => {
+  function carve(row, col, geometry, original, banks) {
+    if (row || col) return null
+    const first = geometry.attributes.position.count, count = 65537
+    const last = first + count - 1
+    for (const [key, width] of [['position', 3], ['normal', 3], ['wet', 1]]) {
+      geometry.setAttribute(key, new T.BufferAttribute(new Float32Array((first + count) * width), width))
+    }
+    const index = new T.Uint32BufferAttribute([last, first, first + 1], 1)
+    banks.push({ first, count, index, box: new T.Box3().setFromBufferAttribute(geometry.attributes.position) })
+    return new T.Uint32BufferAttribute([0, 3, 1], 1)
+  }
+  const [shape] = groundTiles(new Int16Array(29 * 29), { carve })
+  assert.deepEqual(shape.index, Uint16Array.of(0, 3, 1))
+  assert.deepEqual(shape.banks[0].index, Uint32Array.of(65536, 0, 1))
 })

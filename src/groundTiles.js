@@ -68,6 +68,15 @@ function bounds(array) {
   return { box: [...box.min, ...box.max], sphere: [x, y, z, Math.sqrt(radiusSq)] }
 }
 
+// Three uploads every attribute of a visible mesh before it chooses a
+// level of detail. Number each bank from zero so it can use just its
+// slice of the tile. Keep tile-wide indices for measuring the stretches.
+function localFaces(list, first, count) {
+  const faces = count > 65535 ? new Uint32Array(list.length) : new Uint16Array(list.length)
+  for (let i = 0; i < list.length; i++) faces[i] = list[i] - first
+  return faces
+}
+
 // The shape of the ground, in 14 by 14 tiles. This is plain arithmetic on two
 // million points, so a worker does it while the page builds the town. What a
 // tile has in common with the others stays empty here: its list of faces, its
@@ -97,13 +106,14 @@ export function groundTiles(heights, streams, infill, measuring = false) {
         normal: normal.array,
         wet: index && wet.array,
         fill: groundMasks(row, col, position.array, infill),
-        index: index && index.array,
+        index: banks.length ? localFaces(index.array, 0, grid.points) : index && index.array,
         rooms: measuring && roomsAlong(index ? index.array : whole, position),
         middleRooms: measuring && !index && levels.middle !== levels.coarse && roomsAlong(levels.middle.array, position),
         coarseRooms: measuring && roomsAlong(levels.coarse.array, position, coarseStep),
-        banks: banks.map(({ box, index }) => ({
+        banks: banks.map(({ box, index, first, count }) => ({
+          first, count,
           box: [...box.min, ...box.max],
-          index: index.array,
+          index: localFaces(index.array, first, count),
           rooms: measuring && roomsAlong(index.array, position),
         })),
         box,

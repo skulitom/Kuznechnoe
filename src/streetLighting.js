@@ -90,7 +90,7 @@ export function lampField(lights, packed = false) {
 
 // The terrain already uses the available texture units on small GPUs.
 // Interpolate the same footprint on the terrain grid with one byte per vertex.
-// The banks of a tile are drawn from the points of the tile, so they share its light too.
+// Reuse the light wherever two meshes refer to the same positions.
 export function terrainLight(geometry, field) {
   const p = geometry.attributes.position, lit = field.lit ??= new Map()
   if (!lit.has(p)) {

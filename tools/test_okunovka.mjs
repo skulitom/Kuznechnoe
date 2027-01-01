@@ -68,13 +68,17 @@ test('the separately culled Okunovka banks keep every triangle and fit their bou
     return g
   }
   const banks = [], parts = tile(), whole = tile()
+  let corner = parts.attributes.position.count
   ground.carve(3, 5, parts, parts.index, banks)
   ground.carve(3, 5, whole, whole.index)
   assert.ok(banks.length > 1)
   const point = new Vector3()
   let offset = parts.index.count
   assert.deepEqual(parts.index.array, whole.index.array.subarray(0, offset))
-  for (const { box, index } of banks) {
+  for (const { box, index, first, count } of banks) {
+    assert.equal(first, corner)
+    corner += count
+    assert.ok(index.array.every(v => v >= first && v < corner))
     assert.equal(index.array.buffer, parts.index.array.buffer)
     assert.deepEqual(index.array, whole.index.array.subarray(offset, offset + index.count))
     offset += index.count
@@ -84,6 +88,7 @@ test('the separately culled Okunovka banks keep every triangle and fit their bou
     }
   }
   assert.equal(offset, whole.index.count)
+  assert.equal(corner, whole.attributes.position.count)
   for (const key of ['position', 'wet', 'uv', 'normal'])
     assert.deepEqual(parts.attributes[key].array, whole.attributes[key].array)
 })

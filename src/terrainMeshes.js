@@ -4,6 +4,12 @@ import { cullByBox } from './spatialBatches.js'
 import { coarseStep, gridFaces, remember, terrainLevels } from './stretches.js'
 import { besideGrid, groves } from './groveGround.js'
 
+// The grid and its banks arrive together for each attribute. Give each
+// piece just its rows, without copying the data on the page.
+function pieceOf(values, width, first, count) {
+  return count == null ? values : values.subarray(width * first, width * (first + count))
+}
+
 // Geometry arrives once the ground has been cut. Shade arrives later, after planting.
 export function terrainMeshes(scene, dim, grounds, uses, software = false) {
   const { n, points: corners } = tileGrid(dim)
@@ -14,18 +20,26 @@ export function terrainMeshes(scene, dim, grounds, uses, software = false) {
   const laid = []
   // Lay the tiles once their shapes are known. See groundTiles.js.
   function lay(shapes) {
-    // Most tiles have no local trails or infill. A cut bank can add many
-    // corners. Size the shared zeros for the largest tile that needs them.
+    // Most tiles have no local trails or infill. Size the shared zeros
+    // for the largest grid or bank that needs them.
     let empty = 0
-    for (const shape of shapes) if (!shape.fill) empty = Math.max(empty, shape.position.length / 3)
+    for (const { fill, banks, position } of shapes) if (!fill) {
+      empty = Math.max(empty, banks[0]?.first ?? position.length / 3)
+      for (const bank of banks) if (bank.count) empty = Math.max(empty, bank.count)
+    }
     const blank = new T.BufferAttribute(new Uint8Array(4 * empty), 4, true)
+    function surface({ position, normal, wet, fill }, first, count) {
+      const g = new T.BufferGeometry()
+      g.setAttribute('position', new T.BufferAttribute(pieceOf(position, 3, first, count), 3))
+      g.setAttribute('normal', new T.BufferAttribute(pieceOf(normal, 3, first, count), 3))
+      g.setAttribute('wet', wet ? new T.BufferAttribute(pieceOf(wet, 1, first, count), 1) : dry)
+      g.setAttribute('fillDepth', fill ? new T.BufferAttribute(pieceOf(fill, 4, first, count), 4, true) : blank)
+      return g
+    }
     shapes.forEach((shape, i) => {
       const row = Math.floor(i / tilesAcross), col = i % tilesAcross
-      const g = new T.BufferGeometry()
-      g.setAttribute('position', new T.BufferAttribute(shape.position, 3))
-      g.setAttribute('normal', new T.BufferAttribute(shape.normal, 3))
-      g.setAttribute('wet', shape.wet ? new T.BufferAttribute(shape.wet, 1) : dry)
-      g.setAttribute('fillDepth', shape.fill ? new T.BufferAttribute(shape.fill, 4, true) : blank)
+      const count = shape.banks[0]?.first
+      const g = surface(shape, 0, count)
       const near = shape.index ? new T.BufferAttribute(shape.index, 1) : fine
       g.setIndex(near)
       if (shape.rooms) remember(g, shape.rooms)
@@ -35,8 +49,8 @@ export function terrainMeshes(scene, dim, grounds, uses, software = false) {
       g.boundingSphere = new T.Sphere(new T.Vector3(...shape.sphere), shape.sphere[3])
       g.boundingBox = boxOf(shape.box)
       const m = new T.Mesh(g, grounds[uses[i]])
-      const tile = [g]
-      laid.push(tile)
+      const parts = [{ geometry: g, first: 0, count }]
+      laid.push({ parts, length: shape.position.length })
       cullByBox(m, g.boundingBox)
       m.matrixAutoUpdate = false
       // The costliest surface to shade goes after everything that stands on it.
@@ -54,12 +68,16 @@ export function terrainMeshes(scene, dim, grounds, uses, software = false) {
         g.setIndex(dist >= reach ? coarse : mid ? middle : near)
       }
       scene.add(m)
-      // Reuse the tile's vertex buffers. At the exact same distance the
-      // coarse index covers the entire tile, including these cut-outs.
+      // The coarse grid covers the cuts too. Beyond this distance from
+      // any bank box the centre of the tile is certainly out of range.
+      const reach = () => far + g.boundingSphere.radius
       for (const bank of shape.banks) {
-        const part = new T.BufferGeometry(), box = boxOf(bank.box), index = new T.BufferAttribute(bank.index, 1)
-        for (const [name, attr] of Object.entries(g.attributes)) part.setAttribute(name, attr)
-        tile.push(part)
+        const box = boxOf(bank.box), index = new T.BufferAttribute(bank.index, 1)
+        const { first, count } = bank
+        const part = first == null ? new T.BufferGeometry() : surface(shape, first, count)
+        // Banks indexed directly into the grid still share its attributes.
+        if (first == null) Object.assign(part.attributes, g.attributes)
+        parts.push({ geometry: part, first, count })
         part.setIndex(index)
         if (bank.rooms) remember(part, bank.rooms)
         // The coarse tile takes over at the same distance as above.
@@ -70,7 +88,7 @@ export function terrainMeshes(scene, dim, grounds, uses, software = false) {
         mesh.matrixAutoUpdate = false
         mesh.renderOrder = m.renderOrder
         mesh.receiveShadow = true
-        cullByBox(mesh, box)
+        cullByBox(mesh, box, reach)
         mesh.onBeforeRender = (_, scene, camera) => {
           if (part.drawRange.count > 0 && part.drawRange.count < index.count) return // one-triangle warm-up
           part.drawRange.count = camera.position.distanceTo(g.boundingSphere.center) >= reachOf(camera) ? 0 : index.count
@@ -88,13 +106,24 @@ export function terrainMeshes(scene, dim, grounds, uses, software = false) {
   // and the satellites have it. The worker may have the four bytes for each corner ready, tile by tile.
   function shelter(near, rows, count, share, species, total, cover, greens) {
     if (!near) {
-      const beside = laid.map(([g], tile) => besideGrid(g.attributes.position.array, tile, dim))
+      // The page needs every corner, including the cuts. Reopen the full
+      // view here so a phone need not retain it after uploading the pieces.
+      const beside = laid.map(({ parts, length }, tile) => {
+        const { array } = parts[0].geometry.attributes.position
+        return besideGrid(new Float32Array(array.buffer, array.byteOffset, length), tile, dim)
+      })
       near = groves(rows, count, share, species, total, cover, beside, dim, greens)
     }
-    laid.forEach((tile, i) => {
+    laid.forEach(({ parts }, i) => {
       if (!near[i]) return
-      const grove = new T.InterleavedBufferAttribute(new T.InterleavedBuffer(near[i], 4), 4, 0, true)
-      for (const g of tile) g.setAttribute('grove', grove)
+      let grove
+      for (const { geometry, first, count } of parts) {
+        if (first != null) {
+          const bytes = pieceOf(near[i], 4, first, count)
+          grove = new T.InterleavedBufferAttribute(new T.InterleavedBuffer(bytes, 4), 4, 0, true)
+        }
+        geometry.setAttribute('grove', grove)
+      }
     })
   }
   return { lay, shelter }
