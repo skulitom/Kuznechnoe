@@ -1087,6 +1087,10 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
   // loading. The larger uploads still follow in order of distance. On a
   // phone a room waits until somebody is on the way to it.
   const later = small ? [] : [...rooms, ...cats.models, ...shopperViews, lovers.furnish, showNewYear.furnish, showCrackers.furnish, showFireworks.furnish, showHearths.furnish, hands]
+  // A software desktop with memory to spare can also build the tree
+  // between loading draws. A quick winter switch leaves little menu
+  // time for the branches and ornaments at all four sites.
+  if (roomy) later.push(showNewYear.furnish)
   // A mirror would draw the lake shore once more.
   const known = new Set(lake.mirrors)
   function madeLater(make) {

@@ -11,7 +11,7 @@ import { painters, picture } from '../src/paintWorker.js'
 import { granite, leafMat, numbers, planterPaint } from '../src/fountainPaint.js'
 import { pendingPaint } from '../src/latePaint.js'
 import { newYear } from '../src/newYear.js'
-import { programKind } from '../src/warmUp.js'
+import { meanwhile, programKind } from '../src/warmUp.js'
 import { boardNumbers, frontNumbers, houseFronts, iceNumbers, iceTexture, rinkBoards, sandNumbers, vergeSand } from '../src/streetPaint.js'
 import { picturePlan, pictures } from '../src/pictures.js'
 import { surface } from '../src/townSurface.js'
@@ -444,6 +444,38 @@ test('New Year decorations are built in small steps and reuse the prepared winte
   assert.equal(leaves.map.image.height, winter.image.height)
   show({ season: 3, event: 'new-year' }, 3)
   assert.equal(leaves.map, winter)
+})
+
+test('summer loading can leave the decorations partly or fully built before a winter switch', async t => {
+  globalThis.document = { createElement: () => ({ getContext: () => canvas }) }
+  t.after(() => { delete globalThis.document })
+  for (const finish of [false, true]) {
+    const scene = new T.Scene(), show = newYear(scene, () => 20, false)
+    const summer = { season: 1, event: 'none' }
+    show(summer, 0)
+    let steps = 0
+    await meanwhile(Promise.resolve(), [show.furnish], () => steps++)
+    assert.equal(steps, 1)
+    if (finish) assert.ok([...show.furnish.ahead()].length > 0)
+    assert.equal(scene.children.length, finish ? 1 : 0)
+    const [early] = scene.children
+    if (finish) assert.equal(early.visible, false)
+    show({ season: 3, event: 'new-year' }, 1)
+    const [tree] = scene.children
+    if (finish) assert.equal(tree, early)
+    assert.ok(tree.visible && show.furnish.ahead().next().done)
+    const branches = []
+    tree.traverse(({ material }) => { if (material?.alphaTest) branches.push(material) })
+    assert.equal(branches.length, 4)
+    const snowy = branches[0].map
+    assert.equal(snowy.image.height, 512)
+    assert.ok(!pendingPaint(snowy) && branches.every(m => m.map === snowy))
+    show({ season: 1, event: 'new-year' }, 2)
+    assert.notEqual(branches[0].map, snowy)
+    assert.equal(branches[0].map.image.height, snowy.image.height)
+    show(summer, 3)
+    assert.ok(!tree.visible && scene.children.length === 1)
+  }
 })
 
 test('a New Year switch can finish the snowy needles without repainting them', t => {
