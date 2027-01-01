@@ -151,6 +151,31 @@ test('a renderer without parallel compilation starts both directions in steps wi
   assert.ok(card.info.programs.every(program => program.looked === 0))
 })
 
+test('the final fallback pass links hidden samples once before the first visit', () => {
+  const card = pretendCard(), scene = new T.Scene(), prepared = []
+  const rock = thing('rock'), reeds = thing('reeds'), room = new T.Group()
+  const empty = thing('unfinished')
+  empty.geometry = new T.BufferGeometry()
+  rock.visible = room.visible = false
+  room.add(reeds, reeds.clone())
+  scene.add(rock, room, empty)
+  const link = visiblePrograms(card, null, scene, object => prepared.push(object))
+  assert.equal([...link()].length, 0)
+  assert.equal([...link([scene], true)].length, 2)
+  assert.deepEqual(prepared, [rock, reeds])
+  assert.equal(rock.visible, false)
+  assert.equal(room.visible, false)
+  assert.ok(card.info.programs.every(program => program.looked === 0))
+
+  // A new patch uses the same material and layout as the hidden sample.
+  scene.add(reeds.clone())
+  rock.visible = room.visible = true
+  assert.equal([...link()].length, 0)
+  empty.geometry = rock.geometry
+  assert.equal([...link([scene], true)].length, 1)
+  assert.deepEqual(card.asked, ['rock', 'reeds', 'unfinished'])
+})
+
 test('a dry summer start prepares hidden seasonal effects once without showing them', () => {
   const card = pretendCard(), scene = new T.Scene(), prepared = []
   eaves(scene, null, null, true)

@@ -342,8 +342,8 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
   else if (roomy && !nextSheet) walls = largeFacades(renderer, scene)
   await rest()
   // Most programs are known by now. Let them compile during the planting.
-  async function gather() {
-    if (link) await inTurns(link(), rest, 16)
+  async function gather(includeHidden = false) {
+    if (link) await inTurns(link([scene], includeHidden), rest, 16)
     else {
       scene.traverse(list)
       upTo = scene.children.length
@@ -1066,7 +1066,10 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     return [snow, showAngels.furnish(), snowmen, camera, showPoints.group, showSplash.group, showToys.group, showLines.group, showTreads.group]
   })
   resize()
-  await gather()
+  // Like the parallel queue, cover hidden street objects once they have
+  // their shapes. In particular, the first sedge and mushroom batches
+  // are never visible until the walker reaches a nearby plot.
+  await gather(true)
   // The rooms and the visitors join it later and ask for their programs themselves.
   upTo = Infinity
   // Without parallel compilation the queue first checks the programs submitted above.

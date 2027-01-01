@@ -264,7 +264,7 @@ export function visiblePrograms(renderer, camera, scene, prepare) {
   const known = new WeakMap(), lit = lightsOf(scene)
   // Small stand-ins can go first. Their real meshes share the same material
   // and program kind, so the subsequent scene walks skip those requests.
-  return function* (roots = [scene]) {
+  return function* (roots = [scene], includeHidden = false) {
     const pending = roots.slice().reverse()
     let sent = false, visited = 0
     while (pending.length) {
@@ -272,7 +272,9 @@ export function visiblePrograms(renderer, camera, scene, prepare) {
       const object = pending.pop()
       // A change of weather can reveal these meshes in one frame. Link
       // their programs now, leaving their buffers and visibility alone.
-      if (!object.visible && !object.userData.warmForWeather) continue
+      // The last pass also finds samples kept hidden until the first
+      // approach. A later mesh can reuse their program without a readback.
+      if (!includeHidden && !object.visible && !object.userData.warmForWeather) continue
       for (let i = object.children.length - 1; i >= 0; i--) pending.push(object.children[i])
       if (!object.material || !shaped(object)) continue
       const kind = programKind(object)
