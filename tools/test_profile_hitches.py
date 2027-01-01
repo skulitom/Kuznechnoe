@@ -73,7 +73,7 @@ class TestHitches(unittest.TestCase):
         with self.assertRaises(ValueError):
             profile.validate('road-turn', data)
 
-    def test_stairs_requires_both_climbs_a_flat_visit_and_a_return_to_the_yard(self):
+    def stair_trip(self):
         start = dict(walk(profile.porch), season='Summer', timeOfDay='night', weather='overcast',
                      step=0, door=0, front=0, room=None)
         landing = dict(start, front=1, step=24, x=1215.52, z=90.2)
@@ -81,7 +81,11 @@ class TestHitches(unittest.TestCase):
         yard = dict(start, front=1, door=1, x=1204.91, z=86.36)
         rows = {f'{trip}-{leg}': sample(point.copy()) for trip in ('first', 'repeat')
                 for leg, point in [('up', landing), ('in', hall), ('out', yard)]}
-        data = {'start': start, 'results': rows}
+        return {'start': start, 'results': rows}
+
+    def test_stairs_requires_both_climbs_a_flat_visit_and_a_return_to_the_yard(self):
+        data = self.stair_trip()
+        rows = data['results']
         profile.validate('stairs', data)
         self.check_first_step('stairs', data, 'first-up')
         for leg, invalid in [('first-up', dict(step=8)), ('repeat-up', dict(front=0)),
@@ -190,14 +194,39 @@ class TestHitches(unittest.TestCase):
                     profile.main()
             runner.assert_not_called()
 
-    def test_inventory_needs_real_items_both_visits_and_the_phone(self):
-        start = dict(walk(profile.street), timeOfDay='night', season='Summer', weather='overcast',
-                     page=None, packed=0)
+    def panels(self, start):
         rows = {}
         for name in ('first', 'repeat', 'phone'):
             phone = name == 'phone'
             rows[name] = sample(dict(start, page='home' if phone else 'inventory', packed=0 if phone else 8))
             rows[name + '-close'] = sample(start.copy())
+        return rows
+
+    def test_inventory_after_the_stairs_needs_the_whole_walk_then_real_keys_in_the_yard(self):
+        data = self.stair_trip()
+        rows = data['results']
+        yard = rows['repeat-out']['end']
+        yard['page'] = None
+        panels = self.panels(yard)
+        for name, row in panels.items():
+            row.update(shortcut='z' if name.startswith('phone') else 'i', frames=[])
+        rows.update(panels)
+        profile.validate('stairs-inventory', data)
+        self.check_first_step('stairs-inventory', data, 'first-up')
+        with self.assertRaises(ValueError):
+            profile.validate('stairs-inventory', dict(data, results=dict(reversed(rows.items()))))
+        for key in ('repeat-in', 'repeat-out', 'phone-close'):
+            with self.assertRaises(ValueError):
+                profile.validate('stairs-inventory', dict(data, results={k: v for k, v in rows.items() if k != key}))
+        for point, invalid in [(rows['first'], dict(shortcut='z')), (rows['first']['end'], dict(x=1209)),
+                               (rows['repeat-up']['end'], dict(step=0)), (rows['first-up'], dict(frames=[]))]:
+            with patch.dict(point, invalid), self.assertRaises(ValueError):
+                profile.validate('stairs-inventory', data)
+
+    def test_inventory_needs_real_items_both_visits_and_the_phone(self):
+        start = dict(walk(profile.street), timeOfDay='night', season='Summer', weather='overcast',
+                     page=None, packed=0)
+        rows = self.panels(start)
         data = {'start': start, 'results': rows}
         profile.validate('inventory', data)
         with self.assertRaises(ValueError):

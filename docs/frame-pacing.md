@@ -55,6 +55,7 @@ Each case starts in a fresh browser context. Unless specified below, the walk st
 | `pause-resume` | Enable recording from Settings on the pause menu. Measure from the click on Resume exploring, including mouse capture and the first redraw. Repeat the same walk as `resume`. |
 | `inventory` | At the same spot as `resume`, open and close a populated bag twice with I, then the phone with Z. Check the contents and the return to the walk each time. |
 | `inventory-keys` | Repeat the inventory visit with Playwright keyboard input, timing the wait from each keypress to presentation in Chrome. |
+| `stairs-inventory` | Complete both trips through the flat, then press the same keys in the yard without reloading. This checks the first inventory and phone opens after moving between indoor and outdoor views. |
 | `bottles` | Outside Pyaterochka on an overcast summer night, look down at the pavement. Select a full glass bottle, draw the arm back to full strength and throw. Repeat with an empty bottle. Require two separate impacts and a clear hand after each throw. |
 | `actions` | On an overcast summer night, tear off a Tishka strip at the front door. Take out, unwrap, bite and put away each of two ice creams. Check the strip animation, the new entry in the phone, both eating animations and the portions left after each bite. |
 | `puffer-actions` | Tear the strip and use both ice creams in Explore with a quilted jacket and gloves on a snowy winter night. The first reach needs a textured sleeve. |
@@ -110,7 +111,7 @@ In `resize-resume`, `reduceMs` and `restoreMs` measure time in the slider handle
 To repeat the Settings walk and the poster test on a snowy winter night, run
 `python tools/profile_hitches.py dist --device desktop --case resume --case actions --conditions winter snow night --diagnostics --require-warm-shaders --gap-limit-ms 1000 --timeout 600`.
 
-`--conditions SEASON SKY TIME` overrides the starting conditions in `resume`, `pause-resume`, `resize-resume`, `actions`, `puffer-actions`, `bottles`, `stairs`, `inventory`, `inventory-keys`, `road-turn`, `arrivals` and `monuments`. Choose one value from each row, in order.
+`--conditions SEASON SKY TIME` overrides the starting conditions in `resume`, `pause-resume`, `resize-resume`, `actions`, `puffer-actions`, `bottles`, `stairs`, `inventory`, `inventory-keys`, `stairs-inventory`, `road-turn`, `arrivals` and `monuments`. Choose one value from each row, in order.
 
 | Argument | Values |
 | --- | --- |
@@ -135,7 +136,7 @@ For `--case inventory`, compare the callback gaps for the first visit and the re
 For example, to check how long the first inventory and phone screens take to appear, run
 `python tools/profile_hitches.py dist --case inventory-keys --device desktop --channel chrome --gap-limit-ms 1000 --output panels.json`.
 
-This case samples animation frames while Playwright presses I and Z. Chrome's Event Timing API reports `keyEventMs` from the start of each keydown through the next presentation, rounded by the browser. The result includes time queued before the handler (`keyQueueMs`) and time in the handler (`keyHandlerMs`). Don't add these figures together. This measures the browser, excluding time in the physical keyboard and display.
+Use `--case stairs-inventory` to check the same controls after the walk. Both cases sample animation frames while Playwright presses I and Z. Chrome's Event Timing API reports `keyEventMs` from the start of each keydown through the next presentation, rounded by the browser. The result includes time queued before the handler (`keyQueueMs`) and time in the handler (`keyHandlerMs`). Don't add these figures together. This measures the browser, excluding time in the physical keyboard and display.
 
 A key can take longer to reach the screen than any single frame interval. The gap limit checks each reported duration, including a single slow press in several runs. Chrome can omit short events even with the threshold set to 16 ms. The benchmark verifies every trusted key and panel change and leaves missing durations out of the report. A default baseline comparison includes the duration for a phase when every run in both samples has it.
 
@@ -145,7 +146,7 @@ For `bottles`, the test gives a fresh browser context one drink on key 1 and an 
 
 For `shop`, the arrival timer ignores any final picture of the old street before the walk link takes effect. Entry starts at the door action. Neither measurement delays the next input to wait for the graphics card.
 
-On the first leg of `road-turn`, `stairs`, `resume`, `pause-resume` and `resize-resume`, the first picture can still show the starting position. With `--diagnostics`, `stepSubmitMs` and `firstStepMs` time submission and completion of the first picture more than 2 cm from the start, allowing for centimetre rounding. On the two routes towards the flat, both timers start just before the first turn and forward command. On returning from Settings they start at the click that hands control back. In `resize-resume` they start just before restoring 100%, including any wait for the canvas to change size. If that picture is also the first redraw, the measurements share a fence. Builds that predate camera positions in the profiler omit these timings. The gap limit checks `firstStepMs` on each run, and the default comparison includes it when both reports have it.
+On the first leg of `road-turn`, `stairs`, `stairs-inventory`, `resume`, `pause-resume` and `resize-resume`, the first picture can still show the starting position. With `--diagnostics`, `stepSubmitMs` and `firstStepMs` time submission and completion of the first picture more than 2 cm from the start, allowing for centimetre rounding. On the two routes towards the flat, both timers start just before the first turn and forward command. On returning from Settings they start at the click that hands control back. In `resize-resume` they start just before restoring 100%, including any wait for the canvas to change size. If that picture is also the first redraw, the measurements share a fence. Builds that predate camera positions in the profiler omit these timings. The gap limit checks `firstStepMs` on each run, and the default comparison includes it when both reports have it.
 
 To check for pauses while walking past the shop, run
 `python tools/profile_hitches.py dist --case storefront --device desktop --diagnostics --gap-limit-ms 1000`.

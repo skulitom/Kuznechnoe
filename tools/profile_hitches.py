@@ -13,12 +13,15 @@ from profile_walk import serve, views
 
 
 default_cases = ('turn', 'sprint', 'shop', 'night')
-looking = ('turn', 'spins', 'power', 'weave', 'market', 'stairs', 'road-turn')
+stair_cases = ('stairs', 'stairs-inventory')
+looking = ('turn', 'spins', 'power', 'weave', 'market', 'road-turn') + stair_cases
 summer_outfit_cases = ('tuesday-summer-actions', 'tuesday-night-actions')
 tuesday_snacks = ('tuesday-actions',) + summer_outfit_cases
 snacks = ('actions', 'puffer-actions') + tuesday_snacks
 returns = ('resume', 'pause-resume', 'resize-resume')
-bags = ('inventory', 'inventory-keys')
+panel_keys = ('inventory-keys', 'stairs-inventory')
+bags = ('inventory',) + panel_keys
+stair_legs = [f'{trip}-{leg}' for trip in ('first', 'repeat') for leg in ('up', 'in', 'out')]
 condition_cases = ('actions', 'puffer-actions', 'bottles', 'stairs', 'road-turn', 'arrivals', 'monuments') + returns + bags
 summer_night = ('summer', 'overcast', 'night')
 porch = '61.12222657,29.88245054,111.801,15.255,65'  # the missing-cat poster at the front door
@@ -28,12 +31,13 @@ entrance = '61.12283027,29.88452301,311.6177,1.2,68'  # Pyaterochka
 upstairs = '61.12212793,29.88260168,211.8,12,73,25'  # Nyusha’s room
 starts = {
     **dict.fromkeys(snacks, porch),
-    'stairs': porch,
+    **dict.fromkeys(stair_cases, porch),
     'road-turn': '61.12193835,29.88254407,308.254,6,56',  # street southeast of the flat
     'arrivals': street,
     'monuments': street,
     **dict.fromkeys(returns, street),
-    **dict.fromkeys(bags, street),
+    'inventory': street,
+    'inventory-keys': street,
     'bottles': entrance.rsplit(',', 2)[0] + ',66,68',  # pavement outside the supermarket
     'swim': '61.13662290,29.84476526,180,9,67',  # Okunovka Beach
     'quarry': '61.12962299,29.83262015,295,8,72',  # upper rim
@@ -257,7 +261,7 @@ def visit(browser, base, scenario, device, cpu, timeout, diagnostics=False, requ
                        'courtyard': starts['flat'], 'upstairs': upstairs,
                        'seasons': season_changes if scenario == 'seasons' else None,
                        'arrivals': circuits.get(scenario), 'browserInput': browser_input})
-        if browser_input or scenario == 'inventory-keys':
+        if browser_input or scenario in panel_keys:
             # Browser Event Timing omits dispatchEvent. Let the page start
             # measuring each phase before sending its key or click to Chromium.
             if scenario in returns:
@@ -448,6 +452,25 @@ def check_press(name, row):
         require(math.isfinite(duration) and duration >= 0, f'Invalid {name} event duration')
 
 
+def check_inventory(start, rows, keys):
+    expected = {'first': 'inventory', 'repeat': 'inventory', 'phone': 'home'}
+    require(list(rows) == [phase for name in expected for phase in (name, name + '-close')],
+            'Incomplete inventory visit or wrong order')
+    require(start['page'] is None, 'Expected to start with the bag closed')
+    for name, page in expected.items():
+        opened, closed = rows[name]['end'], rows[name + '-close']['end']
+        require(opened['page'] == page and closed['page'] is None, f'Missed {name} toggle')
+        require(max(distance(start, point) for point in (opened, closed)) < .5, 'Moved while checking the bag')
+        if keys:
+            for row in (rows[name], rows[name + '-close']):
+                require(row.get('shortcut') == ('i' if page == 'inventory' else 'z'), f'Missed {name} key')
+                if 'keyEventMs' in row:
+                    duration = row['keyEventMs']
+                    require(math.isfinite(duration) and duration >= 0, f'Invalid {name} input timing')
+        if page == 'inventory':
+            require(opened['packed'] >= 6, 'Expected a populated inventory')
+
+
 def validate(scenario, data, conditions=None, browser_input=False):
     start, rows = data['start'], data['results']
     season, sky, hour = walk_conditions(scenario, conditions)
@@ -467,7 +490,10 @@ def validate(scenario, data, conditions=None, browser_input=False):
         require(row['end']['mode'] == 'walk' and len(row['gaps']) >= 10, f'Incomplete {name} sample')
         if browser_input:
             check_press(name, row)
-        elif scenario in ('swim', 'quarry', 'stadium', 'church', 'night', 'seasons', 'storm-shop', 'stairs', 'road-turn') + snacks + returns and 'frames' in row:
+        elif 'frames' in row and (
+            scenario in ('swim', 'quarry', 'stadium', 'church', 'night', 'seasons', 'storm-shop', 'road-turn') + snacks + returns
+            or scenario in stair_cases and name in stair_legs
+        ):
             first = next((i for i, frame in enumerate(row['frames']) if frame['calls']), None)
             check_redraw(row, first, row.get('submitMs', -1), row.get('redrawMs', -1), name)
     if scenario == 'turn':
@@ -656,12 +682,16 @@ def validate(scenario, data, conditions=None, browser_input=False):
                     f'Missed the {trip} return to the road: {back}')
             require(distance(turned, back) < .4 and abs((turned['heading'] - start['heading'] + 180) % 360 - 180) < 1,
                     f'Missed the {trip} turn in place: {turned}')
-    elif scenario == 'stairs':
-        trips = ('first', 'repeat')
-        require(set(rows) == {f'{trip}-{leg}' for trip in trips for leg in ('up', 'in', 'out')}, 'Incomplete stair route')
+    elif scenario in stair_cases:
+        require(list(rows)[:len(stair_legs)] == stair_legs, 'Incomplete stair route')
+        if scenario == 'stairs-inventory':
+            panels = {key: row for key, row in rows.items() if key not in stair_legs}
+            check_inventory(rows['repeat-out']['end'], panels, keys=True)
+        else:
+            require(len(rows) == len(stair_legs), 'Unexpected phases after the stairs')
         require(not start['front'] and not start['door'], 'Expected two closed doors')
         check_first_step(start, rows['first-up'])
-        for trip in trips:
+        for trip in ('first', 'repeat'):
             up, inside, yard = (rows[f'{trip}-{leg}']['end'] for leg in ('up', 'in', 'out'))
             require(up['front'] and up['step'] == 24 and not up['room'], f'Missed the top landing: {up}')
             require(inside['door'] and inside['room'] == 'hall' and
@@ -724,21 +754,7 @@ def validate(scenario, data, conditions=None, browser_input=False):
                 require(abs(point['heading'] - start['heading']) < 1 and abs(point['pitch'] - pitch) < 1,
                         'Unexpected turn after Settings')
     elif scenario in bags:
-        expected = {'first': 'inventory', 'repeat': 'inventory', 'phone': 'home'}
-        require(set(rows) == set(expected) | {name + '-close' for name in expected}, 'Incomplete inventory visit')
-        require(start['page'] is None, 'Expected to start with the bag closed')
-        for name, page in expected.items():
-            opened, closed = rows[name]['end'], rows[name + '-close']['end']
-            require(opened['page'] == page and closed['page'] is None, f'Missed {name} toggle')
-            require(max(distance(start, point) for point in (opened, closed)) < .5, 'Moved while checking the bag')
-            if scenario == 'inventory-keys':
-                for row in (rows[name], rows[name + '-close']):
-                    require(row.get('shortcut') == ('i' if page == 'inventory' else 'z'), f'Missed {name} key')
-                    if 'keyEventMs' in row:
-                        duration = row['keyEventMs']
-                        require(math.isfinite(duration) and duration >= 0, f'Invalid {name} input timing')
-            if page == 'inventory':
-                require(opened['packed'] >= 6, 'Expected a populated inventory')
+        check_inventory(start, rows, scenario in panel_keys)
     elif scenario == 'bottles':
         expected = [f'{part}-{kind}' for kind in ('full', 'empty') for part in ('hold', 'aim', 'break')]
         require(list(rows) == expected and not start['thrown'] and not start['broken'], 'Expected two fresh bottles')

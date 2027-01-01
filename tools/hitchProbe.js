@@ -7,7 +7,8 @@ async ({scenario, entrance, finger, courtyard, upstairs, arrivals, seasons, brow
   const checkSleeves = storyNight || scenario === 'tuesday-summer-actions' || scenario === 'puffer-actions'
   const snacks = scenario === 'actions' || scenario === 'tuesday-actions' || checkSleeves
   const bottles = scenario === 'bottles'
-  const inventory = scenario === 'inventory' || scenario === 'inventory-keys'
+  const stairRoute = scenario === 'stairs' || scenario === 'stairs-inventory'
+  const inventory = scenario === 'inventory' || scenario === 'inventory-keys' || scenario === 'stairs-inventory'
   const roadTurn = scenario === 'road-turn'
   const paused = scenario === 'pause-resume'
   const resize = scenario === 'resize-resume' ? {} : null
@@ -17,7 +18,7 @@ async ({scenario, entrance, finger, courtyard, upstairs, arrivals, seasons, brow
     const {mode, heading, x, z, timeOfDay, shop, apartment, flashlight, weather, elevation} = game
     const view = {mode, heading, x, z, timeOfDay, shop}
     if (seasons) Object.assign(view, {season: game.season, weather, event: game.event})
-    if (snacks || bottles || returning || roadTurn || arrivals || inventory || scenario === 'stairs') Object.assign(view, {weather, season: game.season})
+    if (snacks || bottles || returning || roadTurn || arrivals || inventory || stairRoute) Object.assign(view, {weather, season: game.season})
     if (arrivals) view.room = apartment.room
     if (inventory) {
       const dialog = document.querySelector('dialog[open]')
@@ -25,7 +26,7 @@ async ({scenario, entrance, finger, courtyard, upstairs, arrivals, seasons, brow
       view.packed = dialog?.querySelectorAll('.inventoryBag .slot[data-item]').length ?? 0
     }
     if (returning) Object.assign(view, {fov: game.verticalFov, pitch: game.pitchDown})
-    if (scenario === 'stairs' || roadTurn) Object.assign(view, {
+    if (stairRoute || roadTurn) Object.assign(view, {
       pitch: game.pitchDown, room: apartment.room, door: apartment.door,
       step: game.stairwell.step, front: game.stairwell.door,
     })
@@ -56,7 +57,7 @@ async ({scenario, entrance, finger, courtyard, upstairs, arrivals, seasons, brow
     key(name, false)
   }
   const start = state(), results = {}, profile = window.walkProfiler
-  const action = profile && (gestures || snacks || bottles || returning || roadTurn || ['stairs', 'night', 'shop', 'storm-shop', 'swim', 'quarry'].includes(scenario))
+  const action = profile && (gestures || snacks || bottles || returning || roadTurn || stairRoute || ['night', 'shop', 'storm-shop', 'swim', 'quarry'].includes(scenario))
   const completions = []
   async function measure(name, play, delay = 0, response = action && firstDraw(name)) {
     const gaps = [], origin = state(), frames = profile && []
@@ -181,7 +182,7 @@ async ({scenario, entrance, finger, courtyard, upstairs, arrivals, seasons, brow
   function firstDraw(name, ready = () => true) {
     const gl = document.querySelector('#world').getContext('webgl2')
     const walking = returning && name === 'first' ||
-      roadTurn && name === 'first-poster' || scenario === 'stairs' && name === 'first-up'
+      roadTurn && name === 'first-poster' || stairRoute && name === 'first-up'
     let started, submitMs, redrawMs, pending
     const lifting = snacks && browserInput && name.startsWith('hold-')
     let nextSubmitMs, nextDone, hand
@@ -381,24 +382,6 @@ async ({scenario, entrance, finger, courtyard, upstairs, arrivals, seasons, brow
         for (let i = 0; i < 12; i++) await turn(frame)
         for (let i = 0; i < 12; i++) await frame()
       }
-    }
-  } else if (inventory) {
-    // These panels are painted by the browser. The world can stop
-    // drawing while they are open, so measure the callback gaps.
-    const input = scenario === 'inventory-keys' && watchInput()
-    try {
-      for (const name of ['first', 'repeat', 'phone']) {
-        const shortcut = name === 'phone' ? 'z' : 'i'
-        for (const phase of [name, name + '-close']) {
-          await measure(phase, async (step, hold) => {
-            if (input) await input.press(phase, shortcut, step)
-            else tap(shortcut)
-            await hold(1800)
-          })
-        }
-      }
-    } finally {
-      if (input) input.stop()
     }
   } else if (bottles) {
     const canvas = document.querySelector('#world'), button = document.querySelector('#throw')
@@ -728,7 +711,7 @@ async ({scenario, entrance, finger, courtyard, upstairs, arrivals, seasons, brow
       })
       results[pass].turnaround = turnaround
     }
-  } else if (scenario === 'stairs' || roadTurn) {
+  } else if (stairRoute || roadTurn) {
     // Follow the landings in test_doorstep in both directions. No walk
     // links, time overrides or fixed number of frames per metre.
     const canvas = document.querySelector('#world')
@@ -879,6 +862,25 @@ async ({scenario, entrance, finger, courtyard, upstairs, arrivals, seasons, brow
       document.querySelector('#menu [data-time=night]').click()
       await hold(3000)
     }, 3000)
+  }
+  if (inventory) {
+    // These panels are painted by the browser. The world can stop
+    // drawing while they are open, so measure the callback gaps.
+    const input = scenario !== 'inventory' && watchInput()
+    try {
+      for (const name of ['first', 'repeat', 'phone']) {
+        const shortcut = name === 'phone' ? 'z' : 'i'
+        for (const phase of [name, name + '-close']) {
+          await measure(phase, async (step, hold) => {
+            if (input) await input.press(phase, shortcut, step)
+            else tap(shortcut)
+            await hold(1800)
+          }, 0, null)
+        }
+      }
+    } finally {
+      if (input) input.stop()
+    }
   }
   if (profile) {
     delete window.walkProfiler
