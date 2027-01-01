@@ -1029,9 +1029,10 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     if (pending) {
       const done = drawn(gl, frames ? 60000 : 5000)
       pending.sent(done, state.weather, renderer.info.render.triangles, mode === 'walk' ? state : null)
-      // Only software signals completion for every frame. Desktop
-      // benchmarks time each response with their own fence.
+      // Only software supplies a fence for every draw. Keep occasional
+      // desktop waits separate from the benchmark's complete series.
       if (frames) profile?.pending?.(done)
+      else profile?.pendingDesktop?.(done)
     }
     if (mode === 'walk') furnishAhead?.(camera.position)
     showPoints?.look(marks)

@@ -10,7 +10,7 @@ function setup(inSettings) {
   const state = { mode: 'walk', x: 10, z: 6, yaw: 0, season: 2, weather: 'clear', name: 'private' }
   const log = freezeLog(state, () => time, undefined, inSettings)
   const advance = ms => { time += ms }
-  function paint(done, pixels = { width: 200, height: 150 }) {
+  function paint(done, pixels = { width: 200, height: 150 }, limited = false) {
     const p = log.active
     p.begin()
     advance(10)
@@ -19,11 +19,60 @@ function setup(inSettings) {
     p.submit({ wrist: true })
     advance(20)
     p.submitted({ triangles: 700, calls: 20 }, pixels)
-    if (done) p.pending(done)
+    if (limited) p.pendingDesktop(done)
+    else if (done) p.pending(done)
     p.end()
   }
   return { state, log, paint, advance }
 }
+
+test('a desktop queue wait stays with the original draw even across short callbacks', async () => {
+  const { state, log, paint, advance } = setup()
+  log.ready(false)
+  log.set(true)
+  const done = Promise.resolve(true)
+  paint(done, undefined, true)
+  state.x = 15
+  for (let i = 0; i < 6; i++) {
+    advance(150)
+    paint()
+  }
+  await done
+  advance(300)
+  paint()
+  const { renderer, total, events: [wait, gap] } = log.report()
+  assert.equal(renderer, 'standard')
+  assert.equal(total, 2)
+  assert.equal(wait.kind, 'draw completion')
+  assert.equal(wait.x, 10)
+  assert.equal(wait.durationMs, 1110)
+  assert.ok(wait.queueLimited && !wait.completionUnknown)
+  assert.equal(gap.kind, 'callback')
+  assert.equal(gap.x, 15)
+  assert.equal(gap.queueLimited, undefined)
+})
+
+test('a fence timeout marks only the wait and a stopped recorder ignores late desktop replies', async () => {
+  const { log, paint, advance } = setup()
+  log.ready(false)
+  log.set(true)
+  const timeout = Promise.resolve(false)
+  paint(timeout, undefined, true)
+  advance(5000)
+  await timeout
+  const late = Promise.resolve(true)
+  paint(late, undefined, true)
+  advance(1000)
+  log.set(false)
+  await late
+  const { total, events: [wait, gap] } = log.report()
+  assert.equal(total, 2)
+  assert.equal(wait.frame, gap.frame)
+  assert.ok(wait.queueLimited && gap.queueLimited)
+  assert.equal(wait.durationMs, 5000)
+  assert.equal(wait.completionUnknown, true)
+  assert.equal(gap.completionUnknown, undefined)
+})
 
 test('the opt-in recorder attributes a long interval to the preceding frame and excludes private state', () => {
   const { state, log, paint, advance } = setup()

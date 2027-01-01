@@ -267,13 +267,20 @@ export function freezeLog(state, now = () => performance.now(), notify, inSettin
       current.renderHeight = height
       current.pixels = width * height
     },
-    // Reuse an existing software fence. Its delay includes the queue
+    // Reuse an existing fence. Its delay includes the queue
     // and browser polling. It is not the execution time of a shader.
     pending(done) {
       const frame = current, ticket = serial, sent = now()
-      done.then(() => {
-        if (ticket === serial) record(frame, 'draw completion', now() - sent)
+      done.then(complete => {
+        if (ticket !== serial) return
+        // A timeout or lost context ends the wait without confirming a draw.
+        const sample = complete === false ? { ...frame, completionUnknown: true } : frame
+        record(sample, 'draw completion', now() - sent)
       }, () => {})
+    },
+    pendingDesktop(done) {
+      current.queueLimited = true
+      profile.pending(done)
     },
     end() {
       phase('finishMs')
