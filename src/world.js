@@ -1016,7 +1016,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     // A slow stationary desktop shares the software driver's
     // limit on outstanding pictures, without changing its renderer.
     if (sizing.slowAtRest) stationary ??= softwareFrames()
-    else stationary = null
+    else if (!sizing.leavingRest) stationary = null
     const pending = frames ?? stationary
     if (pending) {
       const done = drawn(gl, frames ? 60000 : 5000)

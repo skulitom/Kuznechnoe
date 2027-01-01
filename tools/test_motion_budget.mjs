@@ -123,6 +123,7 @@ function display(t, { software = false, small = false, ratio = 1.5, resolution =
     willShrink: sizing.willShrink,
     get slow() { return sizing.slow },
     get slowAtRest() { return sizing.slowAtRest },
+    get leavingRest() { return sizing.leavingRest },
     idle(ms) { callback?.(now += ms) },
     get counting() { return !!callback },
   }
@@ -630,4 +631,26 @@ test('only a pending change in walk resolution needs another loading picture', t
   assert.equal(view.willShrink(walk, true), false, 'respect a lower display setting')
   assert.equal(display(t).willShrink(walk, true), false, 'desktop graphics')
   assert.equal(display(t, { small: true }).willShrink(walk, true), false, 'touch graphics')
+})
+
+test('confirmed overload keeps one picture in flight through a small first step or turn', t => {
+  for (const [change, ms, expected] of [
+    [{ x: 2.1 }, 400, true], [{ pitch: .1 }, 34, true], [{ yaw: .2 }, 1200, true],
+    [{ x: 4 }, 400, false], [{ z: 3.2 }, 10000, false], [{ mode: 'map' }, 600, false],
+    [{ target: { x: 2, z: 3 } }, 600, false],
+  ]) {
+    const view = display(t)
+    const s = { mode: 'walk', x: 2, z: 3, yaw: 0, pitch: 0 }
+    view.draw(s)
+    for (let i = 0; i < 3; i++) view.draw(s, 600)
+    assert.ok(view.slowAtRest)
+    assert.equal(view.slow, false)
+    view.idle(16)
+    view.draw({ ...s, ...change }, ms, true)
+    assert.equal(view.slowAtRest, false)
+    assert.equal(view.slow, expected)
+    assert.equal(view.leavingRest, expected)
+    view.draw({ ...s, ...change }, 16, true)
+    assert.equal(view.leavingRest, false, 'only one extra picture')
+  }
 })

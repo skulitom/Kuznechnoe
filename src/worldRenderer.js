@@ -110,7 +110,7 @@ export function frameSizing({ renderer, camera, software, small, sharpest, resol
   })
 
   let walking = false, lastX, lastZ, lastYaw, lastPitch, lastTime
-  let still = 0, recovered = 0
+  let still = 0, recovered = 0, leavingRest = false
   const stallFrames = 5
   let limited = false, slowSteps = 0, smoothSteps = 0, lastSevere = false
   const capWalk = (state, overloaded) => overloaded && state.mode === 'walk' && !state.target
@@ -129,6 +129,7 @@ export function frameSizing({ renderer, camera, software, small, sharpest, resol
       }
       return
     }
+    leavingRest = false
     if (requested != null) resize()
     if (tick !== drawnTick) {
       const { mode, target, x, z, yaw, pitch } = state
@@ -136,9 +137,12 @@ export function frameSizing({ renderer, camera, software, small, sharpest, resol
       let consecutive = tick === drawnTick + 1 && walk === walking, fast = false
       // A desktop may queue several whole scenes while the player
       // stands still. Limit that queue only after two consecutive
-      // slow redraws, and release it on the first step or turn.
+      // slow redraws. If two full draws also took half a second
+      // each, keep a single picture in flight through the first step.
       if (!small) {
         const same = walk && walking && x === lastX && z === lastZ && yaw === lastYaw && pitch === lastPitch
+        leavingRest = overloaded && still >= 2 && walk && !same &&
+          ms < 10000 && Math.hypot(x - lastX, z - lastZ) < 2
         if (!same || ms >= 10000) still = recovered = 0
         else if (still < 2) still = consecutive && slowStep(ms) ? still + 1 : 0
         else {
@@ -169,7 +173,7 @@ export function frameSizing({ renderer, camera, software, small, sharpest, resol
           // Once the queue is limited at rest, two more half-second
           // draws can also trigger lighter water. Keep it through the
           // next step so that moving does not restart the mirror.
-          if ((severe && lastSevere) || (still >= 2 && overloaded)) slowSteps = stallFrames
+          if ((severe && lastSevere) || (still >= 2 && overloaded) || leavingRest) slowSteps = stallFrames
           else slowSteps = delayed ? slowSteps + 1 : 0
         } else if (walk && consecutive) {
           smoothSteps = ms > 0 && ms < 64 ? smoothSteps + 1 : 0
@@ -254,6 +258,7 @@ export function frameSizing({ renderer, camera, software, small, sharpest, resol
     beginFrame, willShrink, resize, requestResolution, pixels,
     get resizing() { return !!waiting },
     get slowAtRest() { return still >= 2 },
+    get leavingRest() { return leavingRest },
     get slow() { return slowSteps >= stallFrames },
   }
 }
