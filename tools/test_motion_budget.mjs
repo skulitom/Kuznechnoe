@@ -309,6 +309,31 @@ test('isolated delays, jumps and idle intervals leave desktop water alone', t =>
   assert.deepEqual(view.sizes, [])
 })
 
+test('try fewer pixels sooner only when every measured step takes at least a second', t => {
+  // The step that limits water starts the sample (step two for a
+  // severe stall, five otherwise). One shorter wait keeps it at five.
+  for (const [gaps, first] of [[[1000], 4], [[999], 9], [[1000, 1000, 999], 6]]) {
+    const view = display(t, { ratio: 1 })
+    const state = { mode: 'walk', x: 0, z: 0, yaw: 0, pitch: 0 }
+    view.draw(state, 32)
+    function step(i) {
+      state.x += .2
+      view.draw(state, gaps[i % gaps.length])
+    }
+    for (let i = 0; i < first - 1; i++) {
+      step(i)
+      assert.deepEqual(view.sizes, [])
+    }
+    step(first - 1)
+    assert.deepEqual(view.sizes, [.7])
+    for (let i = 0; i < 11; i++) step(i)
+    assert.deepEqual(view.sizes, [.7])
+    step(11)
+    assert.deepEqual(view.sizes, [.7, 1], 'an unsuccessful trial still ends after twelve')
+    assert.deepEqual(view.buffers, [])
+  }
+})
+
 test('when every step stalls, try the existing minimum and restore full detail at rest', t => {
   for (const [ratio, floor] of [[1, .7], [1.5, .75]]) {
     const view = display(t, { ratio })

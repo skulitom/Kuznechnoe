@@ -167,11 +167,12 @@ export function frameBudget(top, { slow = 24, quick = 18, sample = 24, rest = 40
     // warrant a small trial. Judge it over the same number of frames.
     const sustained = slowTicks === 0 || (slowTicks === 1 && times.length >= 12)
     const short = sustained && !pause && (trial ? trial.motion : ratio === top)
-    // Below four frames a second a full sample can take a minute.
     // If the walk stays slow even with lighter water, try the minimum.
-    // Judge the result over twelve frames even if it helps immediately.
-    const stalled = trial ? trial.stalled : delayedStep && times.length >= 5 && times.every(slowStep)
-    const count = stalled && !trial ? 5 : stalled || short ? 12 : sample
+    // Three full seconds of waiting already exceed five quarter-second
+    // steps. Keep all twelve frames for judging the smaller view.
+    const minimum = !trial && delayedStep && times.every(ms => ms >= 1000) ? 3 : 5
+    const stalled = trial ? trial.stalled : delayedStep && times.length >= minimum && times.every(slowStep)
+    const count = stalled && !trial ? minimum : stalled || short ? 12 : sample
     if (times.length < Math.min(count, sample)) return false
     // Use the median for a stalled walk. A few full-size pictures can
     // still be queued. During ordinary motion the 80th percentile catches
