@@ -136,7 +136,7 @@ export function frameBudget(top, { slow = 24, quick = 18, sample = 24, rest = 40
     retry = Math.min(rest * 4, retry * 2)
   }
   // Returns true when the canvas has to change size.
-  function frame(consecutive, now, fast = false, delayedStep = false) {
+  function frame(consecutive, now, fast = false, delayedStep = false, backedUp = false) {
     const gap = last == null ? 0 : now - last
     last = now
     // Ignore isolated waits for a menu or hidden tab. A desktop walk
@@ -167,10 +167,15 @@ export function frameBudget(top, { slow = 24, quick = 18, sample = 24, rest = 40
     // warrant a small trial. Judge it over the same number of frames.
     const sustained = slowTicks === 0 || (slowTicks === 1 && times.length >= 12)
     const short = sustained && !pause && (trial ? trial.motion : ratio === top)
-    // If the walk stays slow even with lighter water, try the minimum.
-    // Three full seconds of waiting already exceed five quarter-second
-    // steps. Keep all twelve frames for judging the smaller view.
-    const minimum = !trial && delayedStep && times.every(ms => ms >= 1000) ? 3 : 5
+    // With lighter water, five slow steps or three one-second waits
+    // justify trying the minimum. A limited queue already has two slow
+    // completions, so one more second is enough. Keep all twelve
+    // frames for judging the smaller view.
+    let minimum = 5
+    if (!trial && delayedStep && gap >= 1000) {
+      if (backedUp) minimum = 1
+      else if (times.every(ms => ms >= 1000)) minimum = 3
+    }
     const stalled = trial ? trial.stalled : delayedStep && times.length >= minimum && times.every(slowStep)
     const count = stalled && !trial ? minimum : stalled || short ? 12 : sample
     if (times.length < Math.min(count, sample)) return false

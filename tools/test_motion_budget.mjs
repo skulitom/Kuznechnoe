@@ -123,7 +123,7 @@ function display(t, { software = false, small = false, ratio = 1.5, resolution =
     willShrink: sizing.willShrink,
     get slow() { return sizing.slow },
     get slowAtRest() { return sizing.slowAtRest },
-    get leavingRest() { return sizing.leavingRest },
+    get keepLimit() { return sizing.keepLimit },
     idle(ms) { callback?.(now += ms) },
     get counting() { return !!callback },
   }
@@ -674,8 +674,48 @@ test('confirmed overload keeps one picture in flight through a small first step 
     view.draw({ ...s, ...change }, ms, true)
     assert.equal(view.slowAtRest, false)
     assert.equal(view.slow, expected)
-    assert.equal(view.leavingRest, expected)
-    view.draw({ ...s, ...change }, 16, true)
-    assert.equal(view.leavingRest, false, 'only one extra picture')
+    assert.equal(view.keepLimit, expected)
+    view.draw({ ...s, ...change }, 16, false)
+    assert.equal(view.keepLimit, false, 'release the limit as soon as the draw times recover')
+  }
+})
+
+test('a confirmed desktop backlog counts time waiting for a picture during turns', t => {
+  for (const gap of [999, 1000]) {
+    const view = display(t, { ratio: 1 })
+    const s = { mode: 'walk', x: 1, z: 0, yaw: 0, pitch: 0 }
+    view.draw(s)
+    for (let i = 0; i < 3; i++) view.draw(s, 700)
+    assert.equal(view.slowAtRest, true)
+    view.draw(s, 1200, true)
+    assert.deepEqual(view.sizes, [], 'full detail at rest')
+    const first = gap >= 1000 ? 1 : 5
+    for (let i = 0; i < first; i++) {
+      view.idle(16)
+      s.yaw += i % 2 ? -.1 : .1
+      view.draw(s, gap - 16, true)
+      assert.ok(view.keepLimit)
+      assert.deepEqual(view.sizes, i + 1 === first ? [.7] : [])
+    }
+    view.draw(s, 900, true)
+    assert.equal(view.keepLimit, true)
+    assert.deepEqual(view.sizes, [.7, 1], 'restore full detail on stopping')
+    assert.deepEqual(view.buffers, [])
+  }
+})
+
+test('keep a confirmed queue limit across a pause and a reversal only until recovery', t => {
+  const s = { mode: 'walk', x: 1, z: 0, yaw: 0, pitch: 0 }
+  for (const [change, gap, heavy] of [
+    [{ x: 2 }, 33, false], [{ z: 2 }, 400, true], [{ mode: 'map' }, 300, true], [{}, 10000, true],
+  ]) {
+    const view = display(t)
+    for (let i = 0; i < 4; i++) view.draw(s, 700)
+    for (const x of [1.2, 1.5, 1.5, 1.3]) {
+      view.draw({ ...s, x }, 600, true)
+      assert.equal(view.keepLimit, true)
+    }
+    view.draw({ ...s, ...change }, gap, heavy)
+    assert.equal(view.keepLimit, false)
   }
 })
