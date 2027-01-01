@@ -103,7 +103,10 @@ async ({scenario, entrance, finger, courtyard, upstairs, arrivals, seasons, brow
     const observer = new window.PerformanceObserver(list => entries.push(...list.getEntries()))
     observer.observe({type: 'event', durationThreshold: 16})
     return {
-      async press(name, key, step) {
+      press(name, key, step) {
+        return this.request(name, key)(step)
+      },
+      request(name, key) {
         const type = key === 'click' ? 'pointerdown' : 'keydown'
         let down
         window.addEventListener(type, e => {
@@ -112,9 +115,11 @@ async ({scenario, entrance, finger, courtyard, upstairs, arrivals, seasons, brow
         }, {capture: true, once: true})
         window.inputCue = presses.size + 1
         const start = performance.now()
-        while (!down && performance.now() - start < 60000) await step()
-        if (!down?.isTrusted || (key === 'click' ? down.button !== 0 : down.key !== key))
-          throw Error('Unexpected input for ' + name)
+        return async step => {
+          while (!down && performance.now() - start < 60000) await step()
+          if (!down?.isTrusted || (key === 'click' ? down.button !== 0 : down.key !== key))
+            throw Error('Unexpected input for ' + name)
+        }
       },
       async release(key, step) {
         let up
@@ -507,6 +512,8 @@ async ({scenario, entrance, finger, courtyard, upstairs, arrivals, seasons, brow
       await frame()
     }
     const button = document.querySelector(paused ? '.resumeWalk #menuExplore' : '#dismiss')
+    const world = document.querySelector('#world')
+    let firstPress
     async function resume(step) {
       if (!browserInput) {
         button.click()
@@ -519,7 +526,23 @@ async ({scenario, entrance, finger, courtyard, upstairs, arrivals, seasons, brow
         let down, click
         button.addEventListener('pointerdown', e => { down = e }, {once: true})
         const pressed = new Promise(resolve => {
-          button.addEventListener('click', e => { click = e; resolve() }, {once: true})
+          button.addEventListener('click', e => {
+            click = e
+            // Request W as soon as the controls are available, even if
+            // the next frame takes seconds. Keep sampling the entire wait.
+            function ready() {
+              if (locked && document.pointerLockElement !== world) return
+              if (locked) document.removeEventListener('pointerlockchange', ready)
+              const at = performance.now()
+              firstPress = input.request('first', 'w')
+              completions.push(() => { results.first.controlMs = at - down.timeStamp })
+            }
+            if (locked && document.pointerLockElement !== world) {
+              document.addEventListener('pointerlockchange', ready)
+              if (!paused) window.captureNeeded = true
+            } else ready()
+            resolve()
+          }, {once: true})
         })
         window.resumePoint = point
         // There are no game frame diagnostics while paused. Include that
@@ -537,10 +560,8 @@ async ({scenario, entrance, finger, courtyard, upstairs, arrivals, seasons, brow
         })
       }
       if (locked) {
-        const world = document.querySelector('#world')
-        if (!paused && document.pointerLockElement !== world) {
-          if (browserInput) window.captureNeeded = true
-          else world.dispatchEvent(new PointerEvent('pointerdown', {bubbles: true, pointerType: 'mouse', button: 0}))
+        if (!paused && !browserInput && document.pointerLockElement !== world) {
+          world.dispatchEvent(new PointerEvent('pointerdown', {bubbles: true, pointerType: 'mouse', button: 0}))
         }
         for (let i = 0; i < 30 && document.pointerLockElement !== world; i++) await step()
         if (document.pointerLockElement !== world) throw Error('Did not resume the walk')
@@ -560,7 +581,8 @@ async ({scenario, entrance, finger, courtyard, upstairs, arrivals, seasons, brow
               if (resize) resize.restoreMs = resolution(1)
               await resume(step)
             }
-            if (input) await input.press(name, go, step)
+            if (input && name === 'first') await firstPress(step)
+            else if (input) await input.press(name, go, step)
             else key(go, true)
             await hold(1950)
             if (resize && name === 'first' && !profile) resize.restored = width()

@@ -376,8 +376,8 @@ test('food actions wait for the actual key or click and count a slow release in 
 })
 
 test('returning from Settings times the first step even if the game draws the old street first', async () => {
-  for (const mode of ['still', 'moving', 'keyboard']) {
-    const still = mode !== 'moving', browserInput = mode === 'keyboard'
+  for (const mode of ['still', 'moving', 'keyboard', 'capture']) {
+    const still = mode !== 'moving', capture = mode === 'capture', browserInput = capture || mode === 'keyboard'
     let clock = 0, speed = 0, polls = [], freed = 0
     const now = () => clock, walker = {mode: 'walk', x: 10.004, z: 5, yaw: 0, pitch: 0}
     const gl = {
@@ -417,6 +417,13 @@ test('returning from Settings times the first step even if the game draws the ol
       addEventListener(type, fn) { listeners[type] = fn },
     }
     const document = {querySelector: () => button, elementFromPoint: () => button}
+    let requesting = false
+    if (capture) {
+      document.pointerLockElement = button
+      document.exitPointerLock = () => { document.pointerLockElement = null }
+      document.addEventListener = button.addEventListener
+      document.removeEventListener = type => { delete listeners[type] }
+    }
     if (browserInput) {
       browser.PerformanceObserver = class {
         static supportedEntryTypes = ['event']
@@ -431,9 +438,18 @@ test('returning from Settings times the first step even if the game draws the ol
           polls.push(() => {
             listeners.pointerdown({isTrusted: true, button: 0, timeStamp: clock - 12})
             listeners.click({isTrusted: true})
+            if (capture) {
+              assert.equal(browser.captureNeeded, true)
+              document.pointerLockElement = button
+              requesting = true
+              listeners.pointerlockchange()
+              requesting = false
+            }
           })
         }},
         inputCue: {configurable: true, set(n) {
+          // A busy renderer may take seconds to call the next frame.
+          if (capture && n === 1) assert.equal(requesting, true)
           polls.push(() => {
             const key = 'wsws'[n - 1]
             listeners.keydown({key, isTrusted: true, timeStamp: clock - 7})
@@ -453,6 +469,8 @@ test('returning from Settings times the first step even if the game draws the ol
     if (browserInput) {
       const row = results.first
       assert.equal(row.resumeLeadMs, 8)
+      assert.equal(row.controlMs, 12)
+      assert.equal(listeners.pointerlockchange, undefined)
       assert.equal(row.browserEvent.leadMs, 33)
       assert.equal(row.browserEvent.responseMs, 67)
       assert.equal(row.firstStepMs, 100)

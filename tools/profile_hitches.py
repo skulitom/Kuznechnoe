@@ -681,6 +681,7 @@ def validate(scenario, data, conditions=None, browser_input=False):
                     'Expected a lower 3D resolution in Settings and a higher one on the first walk')
         if browser_input:
             require(-1 <= opening.get('resumeLeadMs', -2) <= opening['browserEvent']['leadMs']
+                    and 0 <= opening.get('controlMs', -1) <= opening['browserEvent']['leadMs'] - opening['resumeLeadMs'] + 1
                     and opening.get('stepSubmitMs', -1) >= opening['submitMs']
                     and opening.get('firstStepMs', -1) >= opening['redrawMs'], 'Invalid walk after Resume')
         pitch, fov = map(float, starts[scenario].split(',')[-2:])
@@ -879,8 +880,12 @@ def measure(browser, base, args, freeze_reports=None, conditions=None, browser_i
                         timings['pressDrawMs'] = press['responseMs']
                         print(f"  Input to completed draw {press['responseMs']:.1f} ms", file=sys.stderr)
                         if 'resumeLeadMs' in row:
+                            timings['controlMs'] = row['controlMs']
                             timings['pressStepMs'] = row['firstStepMs'] - press['leadMs']
                             timings['resumeStepMs'] = row['firstStepMs'] - row['resumeLeadMs']
+                            delay = press['leadMs'] - row['resumeLeadMs'] - row['controlMs']
+                            print(f"  Resume to controls {row['controlMs']:.1f} ms, "
+                                  f"controls to W {delay:.1f} ms", file=sys.stderr)
                             print(f"  Resume to first step {timings['resumeStepMs']:.1f} ms, "
                                   f"W to first step {timings['pressStepMs']:.1f} ms", file=sys.stderr)
                         if 'handDrawMs' in press:

@@ -535,13 +535,14 @@ class TestHitches(unittest.TestCase):
                                                                 submitMs=8, responseMs=19))
             rows[name] = row
         first = rows['first']
-        first.update(resumeLeadMs=9, stepSubmitMs=36, firstStepMs=59)
+        first.update(resumeLeadMs=9, controlMs=8, stepSubmitMs=36, firstStepMs=59)
         data = dict(start=start, results=rows)
         for case in profile.returns:
             if case == 'resize-resume':
                 first['resize'] = dict(before=800, reduced=600, restored=800, reduceMs=5, restoreMs=3)
             profile.validate(case, data, browser_input=True)
-            for bad in [dict(resumeLeadMs=-5), dict(resumeLeadMs=28), dict(stepSubmitMs=30), dict(firstStepMs=39)]:
+            for bad in [dict(resumeLeadMs=-5), dict(resumeLeadMs=28), dict(controlMs=-1),
+                        dict(controlMs=15), dict(stepSubmitMs=30), dict(firstStepMs=39)]:
                 with patch.dict(first, bad), self.assertRaises(ValueError):
                     profile.validate(case, data, browser_input=True)
             with patch.dict(first['frames'][2]['pose'], afterPress=False), self.assertRaises(ValueError):
