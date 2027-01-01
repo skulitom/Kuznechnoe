@@ -130,6 +130,7 @@ export function frameBudget(top, { slow = 24, quick = 18, sample = 24, rest = 40
   let ratio = top, floor = least(top)
   const times = []
   let last = null, streak = 0, trial = null, calm = 0, pause = 0, retry = rest
+  let allowHalf = true
   let recovery = 12, slowTicks = 0, lastDraw = 0, early = false
   function backOff() {
     pause = retry
@@ -146,8 +147,9 @@ export function frameBudget(top, { slow = 24, quick = 18, sample = 24, rest = 40
       // Let brief pauses in a turn pass without resizing the canvas.
       if ((trial || ratio < top) && now - lastDraw >= 350) {
         const changed = ratio !== top
-        // A burst too short to judge should not resize twice every time.
-        if (trial && ratio < trial.from) backOff()
+        // Delay a new trial after a short burst. If the ordinary
+        // minimum already helped, keep it available on the next turn.
+        if (trial && ratio < trial.from && ratio >= floor) backOff()
         early = false
         trial = null
         ratio = top
@@ -201,11 +203,24 @@ export function frameBudget(top, { slow = 24, quick = 18, sample = 24, rest = 40
       // Fewer pixels did not help, so the limit is the processor or a 30 Hz
       // screen. Give the sharpness back and wait longer before each retry.
       else if (typical > cost * 0.93) {
+        // Only the last reduction failed. Keep the ordinary minimum
+        // available for the next turn even if half resolution is no help.
+        if (ratio < floor) allowHalf = false
+        else backOff()
         ratio = from
         if (ratio === top) early = false
-        backOff()
         return true
-      } else retry = rest
+      } else {
+        retry = rest
+        // The ordinary minimum helped but a typical step still
+        // takes a second. Give that same moving view one smaller
+        // trial. A stop or an unsuccessful trial restores detail.
+        if (allowHalf && stalled && ratio === floor && typical >= 1000) {
+          trial = { from: ratio, cost: typical, stalled: true }
+          ratio = .5
+          return true
+        }
+      }
     }
     if (pause) {
       pause--
@@ -238,6 +253,7 @@ export function frameBudget(top, { slow = 24, quick = 18, sample = 24, rest = 40
       if (value === top) return ratio
       top = ratio = value
       floor = least(value)
+      allowHalf = true
       last = trial = null
       times.length = streak = slowTicks = calm = pause = 0
       early = false

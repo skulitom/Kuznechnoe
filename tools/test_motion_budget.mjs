@@ -338,7 +338,7 @@ test('when every step stalls, try the existing minimum and restore full detail a
   for (const [ratio, floor] of [[1, .7], [1.5, .75]]) {
     const view = display(t, { ratio })
     const state = { mode: 'walk', x: 0, z: 0, yaw: 0, pitch: 0 }
-    for (const [step, quicker] of [[.2, 1600], [-.2, 170], [.2, 1600]]) {
+    for (const [step, quicker] of [[.2, 1600], [-.2, 170], [.2, 999], [-.2, 1600]]) {
       const start = view.sizes.length
       let at = 0
       for (let i = 0; i < 24; i++) {
@@ -348,12 +348,50 @@ test('when every step stalls, try the existing minimum and restore full detail a
         if (view.sizes.length > start) at++
         view.draw(state, at <= 2 ? 2200 : at === 8 ? 2500 : quicker)
       }
-      assert.deepEqual(view.sizes.slice(start), [floor])
+      const trials = quicker >= 1000 ? [floor, .5] : [floor]
+      assert.deepEqual(view.sizes.slice(start), trials)
       view.draw(state, 500)
-      assert.deepEqual(view.sizes.slice(start), [floor, ratio])
+      assert.deepEqual(view.sizes.slice(start), [...trials, ratio])
       assert.equal(view.canvas.style.transform, '')
     }
     assert.deepEqual(view.buffers, [])
+  }
+})
+
+test('a second trial needs a useful first reduction and continued one-second steps', t => {
+  for (const [ratio, floor] of [[1, .7], [1.5, .75]]) {
+    for (const [normal, smaller] of [[1600, 800], [1000, 970], [2180, 1600]]) {
+      const view = display(t, { ratio })
+      const state = { mode: 'walk', x: 0, z: 0, yaw: 0, pitch: 0 }
+      function turn(ms) {
+        state.yaw += .1
+        view.draw(state, ms)
+      }
+      for (let i = 0; i < 12 && !view.sizes.length; i++) turn(2200)
+      assert.deepEqual(view.sizes, [floor])
+      for (let i = 0; i < 11; i++) turn(normal)
+      assert.deepEqual(view.sizes, [floor])
+      turn(normal)
+      if (normal === 2180) {
+        assert.deepEqual(view.sizes, [floor, ratio], 'no further reduction if the first one failed')
+      } else {
+        assert.deepEqual(view.sizes, [floor, .5])
+        for (let i = 0; i < 12; i++) turn(smaller)
+        const stayed = smaller === 800
+        assert.deepEqual(view.sizes, stayed ? [floor, .5] : [floor, .5, floor])
+        for (let i = 0; i < 40; i++) turn(stayed ? smaller : normal)
+        assert.equal(view.sizes.at(-1), stayed ? .5 : floor, 'no repeated trials during the same turn')
+        view.draw(state, 500)
+        assert.equal(view.sizes.at(-1), ratio, 'standing still restores the chosen resolution')
+        if (!stayed) {
+          const start = view.sizes.length
+          for (let i = 0; i < 4; i++) turn(2200)
+          for (let i = 0; i < 12; i++) turn(1300)
+          assert.deepEqual(view.sizes.slice(start), [floor], 'retain the useful first reduction on a later turn')
+        }
+      }
+      assert.deepEqual(view.buffers, [])
+    }
   }
 })
 
