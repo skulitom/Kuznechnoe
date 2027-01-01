@@ -25,16 +25,13 @@ export function snowBanks({ scene, season, H, Batch }, patches, spring = false) 
         batch.face([point(i, a), point(i + 1, a), point(i + 1, b), point(i, b)], 0xf1f4fb)
     }
   }
-  const m = batch.finish(scene).material
-  m.userData.unpainted = true
-  m.customProgramCacheKey = () => (spring ? 'thaw' : 'drifts')
-  m.onBeforeCompile = (s) => {
-    s.uniforms.season = season
-    s.fragmentShader =
-      'uniform vec3 season;\n' +
-      s.fragmentShader.replace(
-        '#include <color_fragment>',
-        '#include <color_fragment>\nif(season.' + (spring ? 'x' : 'z') + '<.5)discard;',
-      )
-  }
+  const { material } = batch.finish(scene)
+  material.userData.unpainted = true
+  season.banks?.push({ material, spring })
+}
+
+// Each patch appears for a whole season. Hide the material between
+// seasons instead of linking a separate discard shader for each one.
+export function showSnowBanks({ value, banks }) {
+  for (const { material, spring } of banks) material.visible = (spring ? value.x : value.z) >= .5
 }

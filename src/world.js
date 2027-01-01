@@ -42,6 +42,7 @@ import { precipitation } from './precipitation.js'
 import { indoors as inRoom } from './ambience.js'
 import { trackTexture } from './lakeWinter.js'
 import { snowCatch, snowField } from './snowDepth.js'
+import { showSnowBanks } from './snowBanks.js'
 import { snowDrifts } from './snowDrifts.js'
 import { iceSample } from './iceView.js'
 import { snowView } from './snowView.js'
@@ -236,7 +237,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
   const [data, elevation, beyond] = await geography
   await progress.stage('terrain')
   const raw = new Int16Array(elevation)
-  const season = { value: new T.Vector3(), ferns: [] }
+  const season = { value: new T.Vector3(), ferns: [], banks: [] }
   const { sun, ambient, updateShadows } = worldLights(display)
   const overcast = { value: 0 }
   const climate = atmosphere(shadowSheet, calm)
@@ -830,6 +831,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     updateBeach?.()
     dandelions.visible = !season.value.y && !season.value.z
     berries.visible = !season.value.x
+    showSnowBanks(season)
     // Every fragment of a fern would be discarded under the snow.
     for (const bed of season.ferns) bed.visible = season.value.z <= .5
     // Larches turn gold and then drop their needles.

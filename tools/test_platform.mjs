@@ -5,6 +5,8 @@ import { commuterInterior } from '../src/commuterInterior.js'
 import { fittings } from '../src/coachFittings.js'
 import { hangLamp } from '../src/lampPosts.js'
 import { platformLighting } from '../src/platform.js'
+import { snowBanks, showSnowBanks } from '../src/snowBanks.js'
+import { batchesFor } from '../src/townBatch.js'
 import { coaches, datum, deck, express, lower, nameBoards, platformApron, railPoint,
   stationFloor, stationSurface, wirePosts } from '../src/stationPlan.js'
 import { lampField } from '../src/streetLighting.js'
@@ -12,6 +14,24 @@ import { stationBoards } from '../src/streets.js'
 
 const noop = () => {}
 const surface = () => new T.Texture()
+
+test('the station drifts and the thaw on the hill use ordinary snow in different seasons', () => {
+  const scene = new T.Scene(), season = { value: new T.Vector3(), banks: [] }
+  const H = () => 10, ctx = { scene, season, H, Batch: batchesFor(H) }
+  snowBanks(ctx, [[798, 1089, 1.7, .6, 0, .35]])
+  snowBanks(ctx, [[1168, 393, 1.4, .6, 0, .08]], true)
+  const [platform, hill] = scene.children.map(mesh => mesh.material)
+  for (const snow of [platform, hill]) {
+    assert.equal(snow.userData.unpainted, true)
+    assert.equal(snow.customProgramCacheKey(), new T.MeshLambertMaterial().customProgramCacheKey())
+  }
+  for (const [x, y, z] of [[0, 0, 0], [0, 0, 1], [1, 0, 0], [0, 1, 0], [0, 0, 1]]) {
+    season.value.set(x, y, z)
+    showSnowBanks(season)
+    assert.equal(platform.visible, !!z)
+    assert.equal(hill.visible, !!x)
+  }
+})
 
 test('the low platform slopes to the path and tapers at both ends', () => {
   const height = (u, w) => stationFloor(...railPoint(u, w), datum)
