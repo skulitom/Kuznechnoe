@@ -14,6 +14,8 @@ import { cats } from '../src/cats.js'
 import { betweenHouses } from '../src/flowerHeads.js'
 import { dogCoats, dogGeometry, dogPose, dogRest } from '../src/dogModel.js'
 import { henCoats, henGeometry, henPose, henRest } from '../src/henModel.js'
+import { creature } from '../src/animalView.js'
+import { hush } from '../src/quietShapes.js'
 import { animalRig, stillness } from '../src/animalPose.js'
 import { chainLine } from '../src/chains.js'
 import { likesOf } from '../src/animalPlan.js'
@@ -508,6 +510,24 @@ test('the bodies are whole in every coat and every pose', () => {
       for (const bone of rig.bones) assert.ok(bone.elements.every(Number.isFinite), JSON.stringify(state))
     }
   }
+})
+
+test('a different dog coat needs only new colours, with a separate pose for each dog', () => {
+  const first = creature('dog', { variant: 'black' }).mesh
+  hush(first.geometry) // The first dog was drawn before the other dogs arrived.
+  for (const variant of Object.keys(dogCoats)) {
+    const dog = creature('dog', { variant }).mesh
+    const g = dog.geometry, expected = dogGeometry(variant)
+    assert.notEqual(dog.skeleton, first.skeleton)
+    assert.equal(g.index, first.geometry.index)
+    assert.deepEqual(g.index.array, expected.index.array)
+    for (const [name, attribute] of Object.entries(expected.attributes)) {
+      assert.deepEqual(g.attributes[name].array, attribute.array)
+      if (name !== 'color') assert.equal(g.attributes[name], first.geometry.attributes[name])
+      else if (variant !== 'black') assert.notEqual(g.attributes.color, first.geometry.attributes.color)
+    }
+  }
+  assert.notEqual(creature('fox').mesh.geometry.index, first.geometry.index)
 })
 
 test('the chain reaches from its peg to the collar and never sinks into the ground', () => {

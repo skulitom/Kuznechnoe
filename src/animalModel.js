@@ -45,11 +45,25 @@ function distance(x, y, z, [a, b]) {
 // An animal is shaped when somebody first comes near it, in the middle of a walk. So the parts
 // wait for `finish`, which shapes them with many pauses, and no lists are made for every single one
 // of the thousands of corners.
-export function sculpture(rest, unit) {
+export function sculpture(rest, unit, sameShape) {
+  // For another coat on the same body only the colours change. Paint
+  // them in the same order that finish would join the parts.
+  const colours = sameShape && new Float32Array(3 * sameShape.attributes.position.count)
+  let painted = 0
   const parts = [], later = shape => (...what) => void parts.push(() => shape(...what))
   // `held` tells how firmly a corner stays with the first of the bones.
   function* add(position, colour, index, bones, soft = 1, held) {
-    const count = position.length / 3, g = new T.BufferGeometry(), skinIndex = new Float32Array(4 * count), skinWeight = new Float32Array(4 * count), rgb = new Float32Array(3 * count)
+    const count = position.length / 3
+    if (colours) {
+      for (let i = 0; i < count; i++) {
+        const tint = typeof colour === 'function' ? colour(i, [position[3 * i], position[3 * i + 1], position[3 * i + 2]]) : colour
+        colours.set(linear(tint), painted)
+        painted += 3
+        if (i % 500 === 499) yield
+      }
+      return
+    }
+    const g = new T.BufferGeometry(), skinIndex = new Float32Array(4 * count), skinWeight = new Float32Array(4 * count), rgb = new Float32Array(3 * count)
     // The bones that a corner goes with, the closest first, and how strongly each one pulls.
     const ids = [bones].flat().map(name => boneOf[name]), most = min(4, ids.length), near = [...ids], pull = ids.map(() => 1)
     for (let i = 0; i < count; i++) {
@@ -147,7 +161,14 @@ export function sculpture(rest, unit) {
       parts[i] = yield* parts[i]()
       yield
     }
-    const whole = mergeGeometries(parts)
+    const whole = colours ? new T.BufferGeometry() : mergeGeometries(parts)
+    if (colours) {
+      if (painted !== colours.length) throw new Error('The coat does not fit the body')
+      whole.setIndex(sameShape.index)
+      // After the first draw these attributes are no longer enumerable.
+      for (const name of Object.getOwnPropertyNames(sameShape.attributes)) whole.setAttribute(name, sameShape.attributes[name])
+      whole.setAttribute('color', new T.BufferAttribute(colours, 3))
+    }
     whole.userData.rest = rest
     return whole
   }

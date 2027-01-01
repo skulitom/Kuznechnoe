@@ -32,9 +32,9 @@ export const dogCoats = {
 }
 
 export const dogGeometry = coat => shaped(dogShape(coat))
-export function dogShape(coat = 'shepherd') {
+export function dogShape(coat = 'shepherd', dog) {
   const fox = coat === 'fox', rest = fox ? foxRest : dogRest
-  const s = sculpture(rest, .24), c = fox ? russet : dogCoats[coat]
+  const s = sculpture(rest, .24, fox ? undefined : dog), c = fox ? russet : dogCoats[coat]
   const fleck = p => .35 * grain(floor(p[0] * 60), floor(p[1] * 60), floor(p[2] * 40))
   const fur = (t, up, side, p) => {
     // The nose, the muzzle, the mask and the neck, from the front to the back.

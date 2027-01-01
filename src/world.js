@@ -132,6 +132,7 @@ import { worldCamera, screenQueries } from './worldCamera.js'
 import { activityViews } from './activityViews.js'
 import { groundLife } from './groundLife.js'
 import { standingPools } from './standingPools.js'
+import { animalShapesAhead } from './animalView.js'
 import { wildlifeScene } from './wildlifeScene.js'
 import { betweenHouses } from './flowerHeads.js'
 import { underRoof } from './birdPlan.js'
@@ -1104,7 +1105,8 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     // Do not delay access or collisions for a speculative upload.
     if (preview) preview(room.surfaces)
   }) : null
-  function* otherStreets(start) {
+  function* otherStreets(start, state) {
+    yield* animalShapesAhead(state)
     const doors = rooms.filter(make => make.at && make.sent).map(make => make.at.getWorldPosition(new T.Vector3()))
     const stops = landmarks.map(({ walk: [x, z] }) => ({ x, z }))
     yield* arrival.streets(start, forestPlants, doors, stops)
@@ -1251,7 +1253,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     if (renderer.shadowMap.enabled) compileShadows(renderer, scene, sun, shadowed)
     // The desktop's hidden hand draws need the finished programs too.
     progress.prepare?.('surfaces')
-    const plots = start.mode === 'walk' && !coarse && (navigator.deviceMemory ?? 8) >= 8 && otherStreets(start)
+    const plots = start.mode === 'walk' && !coarse && (navigator.deviceMemory ?? 8) >= 8 && otherStreets(start, s)
     await meanwhile(Promise.all([queue.begin(software || !coarse || firstRoom), painting?.dry()]), later, rest, plots)
     // Stopping a canvas worker can make the page wait for every queued
     // draw. All the ordered sheets are here, including the desktop rooms.

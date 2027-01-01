@@ -6,7 +6,7 @@ import { animals, eats, elkOut, elkPerDay, elkPlaces, hiding, homeIn, homes, isA
 import { onHand, wildlife } from '../src/animals.js'
 import { animalRig, bodies, stillness } from '../src/animalPose.js'
 import { animalGeometry, restOf } from '../src/animalModel.js'
-import { animalView } from '../src/animalView.js'
+import { animalShapesAhead, animalView, creature } from '../src/animalView.js'
 import { programKind } from '../src/warmUp.js'
 import { along, herdAt, herdMiddle, herdSize, herdSpot, roundLength, roundTime, drivePace } from '../src/herdPlan.js'
 import { play } from '../src/gameMode.js'
@@ -561,4 +561,34 @@ test('the models are whole, small enough and as big as the animals are', () => {
     for (let i = 0; i < w.length; i += 4) assert.ok(abs(w[i] + w[i + 1] + w[i + 2] + w[i + 3] - 1) < 1e-5)
     assert.ok(g.attributes.position.array.every(Number.isFinite))
   }
+})
+
+test('a pause in loading can prepare bodies in short turns and a walk can finish one', t => {
+  let clock = 0
+  t.mock.method(performance, 'now', () => ++clock)
+  const night = { season: 1, timeOfDay: 'night', weather: 'overcast' }
+  const winter = animalShapesAhead({ ...night, season: 3 })
+  assert.equal(winter.next().done, false) // Start the white hare.
+  assert.ok(clock <= 3)
+  clock = 0
+  creature('hare', { variant: true })
+  assert.ok(clock > 3, 'the walk finished the hare')
+  clock = 0
+  winter.next()
+  assert.ok(clock <= 1, 'loading picked up the finished shape')
+  clock = 0
+  let turns = 0
+  for (const _ of animalShapesAhead(night)) {
+    assert.ok(clock <= 3, 'each turn stops at the budget')
+    clock = 0
+    assert.ok(++turns < 5000)
+  }
+  assert.ok(turns > 20)
+  clock = 0
+  creature('elk', { variant: true })
+  creature('elk')
+  creature('dog', { variant: 'red' })
+  assert.equal(clock, 0, 'a jump to a prepared animal does no more shaping')
+  creature('squirrel')
+  assert.ok(clock > 0, 'a squirrel sleeps at night')
 })

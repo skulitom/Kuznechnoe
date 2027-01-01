@@ -1,10 +1,10 @@
 import * as T from 'three'
-import { creatures } from './animalPlan.js'
+import { animals, coatOf, creatures, isAbout } from './animalPlan.js'
 import { animalShapes, cowBell, restOf } from './animalModel.js'
 import { animalRig, bodies } from './animalPose.js'
 import { coats } from './animalCoats.js'
 import { chains } from './chains.js'
-import { collar, dogPose, dogRest, dogShape, foxPose, foxRest } from './dogModel.js'
+import { collar, dogCoats, dogPose, dogRest, dogShape, foxPose, foxRest } from './dogModel.js'
 import { henPose, henRest, henShape } from './henModel.js'
 import { onHand } from './animals.js'
 import { disc } from './birdView.js'
@@ -18,7 +18,7 @@ const smooth = t => t * t * (3 - 2 * t)
 // takes on patches, and an elk among far trees can fade out.
 // [hairs in a metre, how much they show]
 const hairs = { squirrel: [520, .34], hedgehog: [420, .22], hare: [330, .3], elk: [95, .3], cow: [120, .13], fox: [190, .26], dog: [150, .24], hen: [300, .12] }
-const rests = { ...restOf, dog: dogRest, fox: foxRest, hen: henRest }, poses = { ...bodies, dog: dogPose, fox: foxPose, hen: henPose }, shapes = { ...animalShapes, dog: dogShape, fox: () => dogShape('fox'), hen: henShape }
+const rests = { ...restOf, dog: dogRest, fox: foxRest, hen: henRest }, poses = { ...bodies, dog: dogPose, fox: foxPose, hen: henPose }, shapes = { ...animalShapes, dog: coat => dogShape(coat, firstDog), fox: () => dogShape('fox'), hen: henShape }
 function skin(kind) {
   const material = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide })
   const uniforms = { hair: { value: new T.Vector2(...hairs[kind]) }, seen: { value: 1 }, dark: { value: new T.Color() }, light: { value: new T.Color() }, patches: { value: 0 } }
@@ -55,7 +55,7 @@ function skin(kind) {
 
 const geometries = new Map(), begun = new Map()
 const shapeKey = (kind, variant) => kind + (variant || '')
-let bellShape
+let bellShape, firstDog
 // Shaping one takes longer than a frame has. What is not ready at the time `until` is carried on
 // with at the next call.
 function body(kind, variant, until = Infinity) {
@@ -66,9 +66,27 @@ function body(kind, variant, until = Infinity) {
     if (done) {
       begun.delete(key)
       geometries.set(key, value)
+      if (kind === 'dog') firstDog ??= value
     }
   }
   return geometries.get(key)
+}
+
+// A walk link can put several animals in sight with no approach. Spend
+// only time left over from loading on the shapes for this time of year.
+// A shape started here can be finished by the ordinary approach.
+export function* animalShapesAhead(state) {
+  function* shape(kind, variant) {
+    while (!body(kind, variant, performance.now() + 2)) yield
+    yield
+  }
+  for (const kind of Object.keys(animals)) {
+    if (!isAbout(kind, state)) continue
+    const variant = coatOf(kind, state)
+    yield* shape(kind, variant)
+    if (kind === 'elk' && variant) yield* shape(kind, false) // Only the bull wears antlers.
+  }
+  for (const coat of Object.keys(dogCoats)) yield* shape('dog', coat)
 }
 
 // One animal that can be put anywhere and in any pose.
