@@ -44,7 +44,7 @@ export function drawnRooms(surfaces) {
         const x0 = Math.min(x, u) - pad, y0 = Math.min(y, v) - pad, z0 = Math.min(z, w) - pad
         const x1 = Math.max(x, u) + pad, y1 = Math.max(y, v) + pad, z1 = Math.max(z, w) + pad
         const crosses = far > .75 ? corridor(x, y, z, dx, dy, dz, pad) : undefined
-        const faces = surfaces.collect(x0, y0, z0, x1, y1, z1, true, true, null, false, crosses)
+        const faces = surfaces.contact(x0, y0, z0, x1, y1, z1, { nets: true, crosses })
         at = { x0, y0, z0, x1, y1, z1, time: now, revision: surfaces.revision, crosses, faces }
         sets.set(item, at)
       }
@@ -53,7 +53,7 @@ export function drawnRooms(surfaces) {
     // Heights of whatever lies under a point, for a lot of paper at once.
     below(x, y, z, reach, depth) {
       if (!surfaces.ready) return
-      const { data, count } = surfaces.collect(x - reach, y - depth, z - reach, x + reach, y + .02, z + reach)
+      const { data, count } = surfaces.contact(x - reach, y - depth, z - reach, x + reach, y + .02, z + reach)
       const size = data.length / count, level = []
       for (let i = 0; i < count; i++) if (Math.abs(data[i * size + 19]) > .4) level.push(i)
       const flat = new Float32Array(level.length * size)
@@ -73,7 +73,7 @@ export function drawnRooms(surfaces) {
         }
         const key = i + ' ' + j
         let faces = kept.get(key)
-        if (!faces) kept.set(key, faces = surfaces.collect(i * wide, low, j * wide, (i + 1) * wide, high, (j + 1) * wide))
+        if (!faces) kept.set(key, faces = surfaces.contact(i * wide, low, j * wide, (i + 1) * wide, high, (j + 1) * wide))
         return faces
       }
       return {

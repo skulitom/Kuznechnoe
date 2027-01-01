@@ -37,8 +37,8 @@ test('throwing glass and placing an item in the lounge leave the rest of the fla
   const index = surfaces(scene)
   index.prepare(Infinity)
   let faces = 0
-  const { touch } = drawnRooms({ ready: index.ready, collect(...args) {
-    const nearby = index.collect(...args)
+  const { touch } = drawnRooms({ ready: index.ready, contact(...args) {
+    const nearby = index.contact(...args)
     faces += nearby.count
     return nearby
   } })
@@ -64,19 +64,19 @@ test('a diagonal probe skips off-line stock and only reuses its own path', t => 
   const index = surfaces(scene)
   index.prepare(Infinity)
   t.mock.method(performance, 'now', () => 0)
-  t.mock.method(index, 'collect')
+  t.mock.method(index, 'contact')
   const { touch } = drawnRooms(index), item = {}
   const hit = touch(item, -.5, -.5, 0, 1, 1, 0, 3)
   assert.ok(Math.abs(hit.y + .02) < 1e-5)
   const reverse = touch(item, 2.4, 2.4, 0, -1, -1, 0, 2)
   assert.ok(Math.abs(reverse.y - 2.02) < 1e-5)
-  assert.equal(index.collect.mock.callCount(), 1)
-  const faces = index.collect.mock.calls[0].result.count
+  assert.equal(index.contact.mock.callCount(), 1)
+  const faces = index.contact.mock.calls[0].result.count
   assert.ok(faces <= 21 * 12, `one diagonal gathered ${faces} faces`)
   // Same enclosing box, opposite diagonal. Both endpoints have to be checked.
   const other = touch(item, -.5, 2.5, 0, 1, -1, 0, 3)
   assert.ok(Math.abs(other.x + .02) < 1e-5)
-  assert.equal(index.collect.mock.callCount(), 2)
+  assert.equal(index.contact.mock.callCount(), 2)
 })
 
 test('the same throw sees a new shelf and loses it when its room leaves', () => {
@@ -109,15 +109,15 @@ test('reuse covers both ends of a probe and expires as doors move', t => {
   const ray = (x, dx, far) => touch(item, x, 0, 0, dx, 0, 0, far)
   let now = 0
   t.mock.method(performance, 'now', () => now)
-  t.mock.method(index, 'collect')
+  t.mock.method(index, 'contact')
   assert.equal(ray(0, 1, 2), undefined)
   index.prepare(Infinity)
   assert.equal(ray(0, 1, 2), null)
   assert.equal(ray(1.9, -1, 1.6), null)
-  assert.equal(index.collect.mock.callCount(), 1, 'a shorter reverse probe stays inside')
+  assert.equal(index.contact.mock.callCount(), 1, 'a shorter reverse probe stays inside')
   assert.ok(Math.abs(ray(0, -1, 2).distance - .9) < 1e-5, 'the end went outside')
   assert.ok(Math.abs(ray(-3, 1, 3).distance - 1.9) < 1e-5, 'the start went outside')
-  assert.equal(index.collect.mock.callCount(), 3)
+  assert.equal(index.contact.mock.callCount(), 3)
   door.position.z = 2
   scene.updateMatrixWorld()
   now += 401

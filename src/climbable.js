@@ -16,7 +16,7 @@ export function climbable(rocks, drawn, barred, towers = lattices) {
       const x = (x0 + x1) / 2, z = (z0 + z1) / 2
       if (!drawn || barred?.(x, z)) return
       const kind = towers.some(([a, b]) => Math.hypot(a - x, b - z) < around) ? iron : 0
-      const { data, count } = drawn.collect(x0, y0, z0, x1, y1, z1, false, false)
+      const { data, count } = drawn.contact(x0, y0, z0, x1, y1, z1, { rocky: false })
       for (let i = 0, o = 0; i < count; i++, o += faceFields)
         add(data[o], data[o + 1], data[o + 2], data[o + 3], data[o + 4], data[o + 5], data[o + 6], data[o + 7], data[o + 8], kind)
     },

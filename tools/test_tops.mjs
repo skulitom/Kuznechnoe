@@ -4,7 +4,8 @@ import * as T from 'three'
 import { climbable } from '../src/climbable.js'
 import { drawnTops } from '../src/drawnTops.js'
 import { roofField } from '../src/roofWalk.js'
-import { surfaces } from '../src/surfaces.js'
+import { drawnRooms } from '../src/rooms.js'
+import { cast, drawnGround, groundSheets, impactGround, surfaces } from '../src/surfaces.js'
 import { walker } from '../src/walk.js'
 
 // A yard on level ground, ten metres up. Everything stands there with its outline alone, as most things
@@ -29,6 +30,46 @@ function yard(parts, rings, { closed = () => false, more = [], towers, movable }
   return { s, p, tops, said, feet, go, put, scene, seen, wait: ms => { time += ms } }
 }
 const near = (a, b, d, say = '') => assert.ok(Math.abs(a - b) <= d, `${say} ${a} is not ${b} within ${d}`)
+
+test('contact uses the face plane without fetching shading normals from the graphics card', () => {
+  const scene = new T.Scene(), slab = new T.PlaneGeometry(4, 4).rotateX(-Math.PI / 2)
+  const path = new T.Mesh(slab, material)
+  path.userData.ground = true
+  scene.add(path)
+  const seen = surfaces(scene)
+  assert.ok(seen.prepare(Infinity))
+  // Make the shading visibly different from the face normal.
+  const { normal } = slab.attributes, { array } = normal
+  for (let i = 0; i < normal.count; i++) normal.setXYZ(i, .6, .8, 0)
+  let reads = 0
+  Object.defineProperty(normal, 'array', { get() { reads++; return array } })
+  const area = [-1, -1, -1, 1, 1, 1], ray = [.2, 1, .4, 0, -1, 0, 2]
+  const floor = seen.contact(...area)
+  const hit = cast(floor, ...ray)
+  const tops = drawnTops(seen, () => -1)
+  near(tops.under(.2, .4, 0, .18), 0, 1e-7)
+  near(tops.height(.2, .4), 0, 1e-7)
+  const rooms = drawnRooms(seen)
+  assert.deepEqual(rooms.touch({}, ...ray), hit)
+  near(rooms.below(.2, 1, .4, 1, 2)(.2, .4), 0, 1e-7)
+  near(rooms.columns(-1, 1).down(.2, 1, .4), 0, 1e-7)
+  near(drawnGround(seen, .2, 0, .4), 0, 1e-7)
+  near(impactGround(seen, .2, 0, .4)(.2, .4), 0, 1e-7)
+  let time = 0, height
+  const paws = groundSheets(scene, () => time += 16)
+  for (let i = 0; i < 10 && height == null; i++) height = paws(.2, -.04, .4)
+  near(height, 0, 1e-7)
+  let count = 0
+  climbable([], seen).faces(...area, () => count++)
+  assert.equal(count, floor.count)
+  assert.equal(reads, 0)
+  const painted = seen.collect(...area)
+  assert.ok(reads > 0)
+  assert.equal(painted.data[9], Math.fround(.6))
+  assert.equal(floor.data[10], 1)
+  near(hit.distance, 1, 1e-7)
+  assert.deepEqual(hit, cast(painted, ...ray))
+})
 
 test('a stack holds whoever gets up on it and stays a wall for everybody on the ground', () => {
   const { s, p, feet, go, put } = yard([box(0, 0, 0, 3, 1.2, 2)], [outline(0, 0, 3, 2)])

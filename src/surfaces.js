@@ -346,6 +346,12 @@ export function surfaces(scene, root = scene) {
   function collect(x0, y0, z0, x1, y1, z1, nets, rocky, moved, street, crosses) {
     return gather(x0, y0, z0, x1, y1, z1, { nets, rocky, moved, street, crosses })
   }
+  // Feet and collisions need the plane of each face. Only paint needs
+  // the shading normals at its corners. On a phone, reading them back
+  // can stall the walk until the graphics card finishes drawing.
+  function contact(x0, y0, z0, x1, y1, z1, options) {
+    return gather(x0, y0, z0, x1, y1, z1, { ...options, smooth: false })
+  }
   // Keep a wall for many frames, but look again for a door, a cat or
   // someone passing in front of it without copying the entire street.
   function layers(x0, y0, z0, x1, y1, z1) {
@@ -375,7 +381,7 @@ export function surfaces(scene, root = scene) {
     }
     return { fixed: part({ mobile: false }), moving: passing }
   }
-  function gather(x0, y0, z0, x1, y1, z1, { nets, rocky = true, moved, street, crosses, fixed = true, mobile = moving.keys() }) {
+  function gather(x0, y0, z0, x1, y1, z1, { nets, rocky = true, moved, street, crosses, smooth = true, fixed = true, mobile = moving.keys() }) {
     let n = 0
     const c = new Float32Array(9), v = [0, 0, 0]
     const apart = (a, i) => a[i] > x1 || a[i + 3] < x0 || a[i + 2] > z1 || a[i + 5] < z0 || a[i + 1] > y1 || a[i + 4] < y0 ||
@@ -413,7 +419,7 @@ export function surfaces(scene, root = scene) {
       out.set(c, o)
       for (let j = 0; j < 3; j++) {
         // Boxes and rods are stretched, so their own normals would lean.
-        if (matrix || !normal) {
+        if (!smooth || matrix || !normal) {
           out[o + 9 + j * 3] = nx
           out[o + 10 + j * 3] = ny
           out[o + 11 + j * 3] = nz
@@ -493,7 +499,7 @@ export function surfaces(scene, root = scene) {
     return { data: out.slice(0, n * fields), count: n }
   }
   return {
-    prepare, prepareNear, ahead, limitPreparation, collect, layers,
+    prepare, prepareNear, ahead, limitPreparation, collect, contact, layers,
     // Look for furniture added since the last pass.
     refresh() {
       listed = false
@@ -558,7 +564,7 @@ export function cast({ data, count, offsets }, x, y, z, dx, dy, dz, far) {
 const under = (faces, x, y, z) => cast(faces, x, y + .45, z, 0, -1, 0, .8)?.y
 export function drawnGround(surfaces, x, y, z) {
   if (!surfaces.ready) return
-  return under(surfaces.collect(x - .1, y - .4, z - .1, x + .1, y + .5, z + .1), x, y, z)
+  return under(surfaces.contact(x - .1, y - .4, z - .1, x + .1, y + .5, z + .1), x, y, z)
 }
 
 // A break in a furnished room can have thousands of faces within reach
@@ -589,7 +595,7 @@ export function impactGround(surfaces, x, y, z) {
   const patches = [], radius = 1
   function patch(x, z) {
     const r = radius + .1
-    const faces = surfaces.collect(x - r, y - .4, z - r, x + r, y + .5, z + r)
+    const faces = surfaces.contact(x - r, y - .4, z - r, x + r, y + .5, z + r)
     const part = { x, z, height: landing(faces, x, y, z, radius) }
     patches.push(part)
     return part
@@ -615,7 +621,7 @@ export function groundSheets(scene, now = () => performance.now()) {
     let faces = tiles.get(key)
     if (!faces) {
       if (tiles.size > 80) tiles.clear()
-      tiles.set(key, faces = sheets.collect(i * wide, -1e4, j * wide, (i + 1) * wide, 1e4, (j + 1) * wide))
+      tiles.set(key, faces = sheets.contact(i * wide, -1e4, j * wide, (i + 1) * wide, 1e4, (j + 1) * wide))
     }
     return faces
   }

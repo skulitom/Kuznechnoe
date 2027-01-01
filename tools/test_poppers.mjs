@@ -153,7 +153,7 @@ test('in a furnished room it stops at the drawn walls, flies through a doorway a
 test('a room full of detail is looked at in small steps, and in time', () => {
   // Time goes by with the columns that are gathered, half a millisecond for each.
   let time = 0, sets = 0
-  const { index, ground } = flatScene({ threads: 260 }), slow = { get ready() { return true }, collect(...box) { time += .5; return index.collect(...box) } }, rooms = drawnRooms(slow)
+  const { index, ground } = flatScene({ threads: 260 }), slow = { get ready() { return true }, contact(...box) { time += .5; return index.contact(...box) } }, rooms = drawnRooms(slow)
   const c = party({ x: .6 }, ground, [], { clock: () => time, rooms: { columns: (...where) => { sets++; return rooms.columns(...where) } } })
   c.give()
   c.meals.press()

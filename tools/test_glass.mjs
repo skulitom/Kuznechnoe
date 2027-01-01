@@ -246,9 +246,9 @@ test('one ground search serves a full bottle, with a fresh height after settling
   const scene = new T.Scene(), slope = new T.Mesh(new T.PlaneGeometry(30, 30), new T.MeshLambertMaterial())
   slope.rotation.x = -Math.PI / 2 + .04
   scene.add(slope)
-  const ground = surfaces(scene), { collect } = ground
+  const ground = surfaces(scene), { contact } = ground
   let visits = 0
-  ground.collect = (...args) => { visits++; return collect(...args) }
+  ground.contact = (...args) => { visits++; return contact(...args) }
   assert.equal(impactGround(ground, 0, .12, 0), undefined)
   ground.prepare(Infinity)
   const draw = glassView(scene, false, (x, y, z) => impactGround(ground, x, y, z))
@@ -274,7 +274,7 @@ test('one ground search serves a full bottle, with a fresh height after settling
   // A neck or shard from a high wall can land outside the first patch.
   const height = impactGround(ground, 0, .12, 0), before = visits
   for (const x of [6, 6.2, -5, -5.1, 0]) {
-    assert.equal(height(x, 1), drawnGround({ready: true, collect}, x, .12, 1))
+    assert.equal(height(x, 1), drawnGround({ready: true, contact}, x, .12, 1))
   }
   assert.equal(visits - before, 2)
 })
@@ -290,8 +290,8 @@ test('spilled drink and glass hit the same faces without checking a whole furnis
   // Each exact ray test reads the face normal at least once. The broad
   // phase can inspect the corners and discard whole groups of faces.
   let reads = 0
-  const height = impactGround({ ready: true, collect(...args) {
-    const { data, count } = ground.collect(...args)
+  const height = impactGround({ ready: true, contact(...args) {
+    const { data, count } = ground.contact(...args)
     const observed = new Proxy(data, { get(array, key) {
       if (key % faceFields === 18) reads++
       return array[key]

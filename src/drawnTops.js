@@ -19,10 +19,10 @@ const body = [.1, .55, 1.1], reach = .3
 // How close anybody else gets to it, a little more than the camera needs. Wires and twigs give way.
 const close = .15, thin = .02, column = 511
 
-// `collect` and `measured` are from surfaces.js, `ground` is the bare land, and `closed` tells where
+// `contact` and `measured` are from surfaces.js, `ground` is the bare land, and `closed` tells where
 // nobody climbs at all.
 export function drawnTops(surfaces, ground, closed = () => false, now = () => performance.now()) {
-  const { collect, measured } = surfaces
+  const { contact, measured } = surfaces
   const tiles = new Map()
   let season
   function plane(d, o, up) {
@@ -39,8 +39,10 @@ export function drawnTops(surfaces, ground, closed = () => false, now = () => pe
     const x = i * wide, z = j * wide, y = flat ? knees / 2 : ground(x + wide / 2, z + wide / 2) - 2
     if (!measured(x + wide / 2, z + wide / 2)) return kept
     const made = { time, revision: surfaces.revision, tops: [], walls: [], others: [] }
-    const { data: d, count } = collect(x, flat ? y - 1 : y, z, x + wide, flat ? y + 1.8 : 1e4, z + wide, false, false,
-      flat ? undefined : mesh => made.others.push({ mesh, seen: mesh.visible, at: mesh.matrixWorld.elements.slice() }), flat)
+    const { data: d, count } = contact(x, flat ? y - 1 : y, z, x + wide, flat ? y + 1.8 : 1e4, z + wide, {
+      rocky: false, street: flat,
+      moved: flat ? undefined : mesh => made.others.push({ mesh, seen: mesh.visible, at: mesh.matrixWorld.elements.slice() }),
+    })
     for (let k = 0, o = 0; k < count; k++, o += faceFields) {
       const ny = d[o + 19], high = max(d[o + 1], d[o + 4], d[o + 7]), lies = abs(ny) >= level
       // Wires and twigs give way.
