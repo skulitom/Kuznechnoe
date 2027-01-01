@@ -433,6 +433,12 @@ export function snowPlay(s, player, sound = () => {}, reduced = false, rooms, im
       else contact = fn
     },
     get pickup() { return pickup },
+    // When drawing a snack from the pocket the grip starts below
+    // the picture. A bite or an opening wrapper is already an action.
+    get liftingSnack() {
+      return !reduced && pickup === 'pocket' && time - picked < contactTime &&
+        s.mealAge === Infinity && !!s.food && food(s.food).way === 'bite'
+    },
     get pickupOrigin() { return time - picked < pickupTime ? pickupOrigin : undefined },
     // Picking into an occupied palm leaves its contents and any ongoing action alone.
     gatherMore(at) { if (time - picked >= pickupTime) liftFrom('more', at) },

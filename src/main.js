@@ -6898,7 +6898,10 @@ async function start(resumeView, intent, lobby) {
       const open = modal.open, phoneOpen = open && phone?.isOpen()
       const covered = open && (phoneOpen || !finePointer() || inspector?.active)
       return restScene(stamp, s.mode, covered, phoneOpen && world?.frames?.overloaded) ||
-        (s.mode === 'walk' && world?.resizing) || world?.frames?.busy(s.mode, s.weather, s) || picture.uncover(s)
+        (s.mode === 'walk' && world?.resizing) || world?.frames?.busy(s.mode, s.weather, s) || picture.uncover(s) ||
+        // On a very slow desktop, keep the street until the grip comes up.
+        // A step, turn, lens change or bite still requests a fresh view.
+        (!world?.software && world?.frames?.overloaded && snow.liftingSnack && picture.matches(s))
     },
   })
   window.advanceTime = ms => {

@@ -108,12 +108,15 @@ export function walkPicture() {
     for (const key of fields) last[key] = s[key]
     ready = true
   }
+  function matches(s) {
+    return ready && settled(s) && fields.every(key => last[key] === s[key])
+  }
   function uncover(s) {
     if (!covered || s.mode === 'map') return false
     covered = false
-    return settled(s) && fields.every(key => last[key] === s[key])
+    return matches(s)
   }
-  return { drawn, cover, uncover, clear }
+  return { drawn, cover, uncover, clear, matches }
 }
 
 // A longer interval can be a suspended tab, even in the middle of a turn.

@@ -234,3 +234,17 @@ test('map scale fits the available pixels at every zoom and labels avoid control
   assert.ok(layout.pin(25, 227, 138, 34).shift > 0)
   assert.equal(layout.pin(24, 225, 145, 34), undefined)
 })
+
+test('a pocket lift can use the street only while the whole view stays put', () => {
+  const picture = walkPicture()
+  const s = { mode: 'walk', x: 1, z: 2, yaw: 3, pitch: 0, fov: 56, weather: 'clear' }
+  assert.equal(picture.matches(s), false)
+  picture.drawn(s)
+  s.food = 'stakan'
+  assert.ok(picture.matches(s))
+  for (const change of [{ x: 1.01 }, { yaw: 2.9 }, { fov: 57 }, { flashlight: true }, { weather: 'rain' }, { jump: .1 }])
+    assert.equal(picture.matches({ ...s, ...change }), false)
+  assert.ok(picture.matches(s), 'checking the view does not discard it')
+  picture.clear()
+  assert.equal(picture.matches(s), false)
+})

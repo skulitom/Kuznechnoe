@@ -280,3 +280,28 @@ test('snowballs burst on walls and friends without changing their position', () 
   assert.equal(snow.balls.length, 0)
   assert.ok(snow.bursts.at(-1).z < -1.3 && !snow.bursts.at(-1).hit)
 })
+
+test('only the start of pulling a snack from the pocket can wait for a picture', () => {
+  const { s, snow, player } = winterWalk()
+  s.mealAge = Infinity
+  snow.takeInHand('stakan')
+  assert.ok(snow.liftingSnack)
+  snow.step(.1)
+  assert.ok(snow.liftingSnack)
+  snow.step(.02)
+  assert.equal(snow.liftingSnack, false)
+  snow.takeInHand('lakomka', 'reach')
+  assert.equal(snow.liftingSnack, false)
+  snow.takeInHand('lakomka')
+  assert.ok(snow.liftingSnack)
+  for (const age of [-.1, 0, .5]) {
+    s.mealAge = age
+    assert.equal(snow.liftingSnack, false)
+  }
+  s.mealAge = Infinity
+  snow.takeInHand('lens')
+  assert.equal(snow.liftingSnack, false)
+  const reduced = snowPlay(s, player, undefined, true)
+  reduced.takeInHand('stakan')
+  assert.equal(reduced.liftingSnack, false)
+})
