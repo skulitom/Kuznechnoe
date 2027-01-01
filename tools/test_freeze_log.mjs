@@ -466,13 +466,14 @@ test('slow WebGL calls are timed only while recording, including a sheet sent be
     texSubImage2D() { advance(13000) },
     getQueryParameter() { advance(411); return true },
     bufferData() { advance(15) },
+    getBufferSubData() { advance(5690) },
   })
   quickSheets(gl)
   const renderer = {
     info: { programs: [], memory: { textures: 0 } }, shadowMap: {}, getContext: () => gl,
     initTexture(image) { gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, image) },
   }
-  const buffer = gl.bufferData, sheets = gl.texSubImage2D
+  const buffer = gl.bufferData, read = gl.getBufferSubData, sheets = gl.texSubImage2D
   function draw(f) {
     const p = log.active
     p.begin()
@@ -533,9 +534,19 @@ test('slow WebGL calls are timed only while recording, including a sheet sent be
   const allocation = log.report().events.at(-1)
   assert.deepEqual(allocation.slowCall, { call: 'bufferData', phase: 'render', ms: 15, bytes: 200 })
   assert.equal(allocation.bufferBytes, 900)
+  const into = new Uint16Array(100)
+  draw(() => gl.getBufferSubData(1, 0, into))
+  paint()
+  const fetched = log.report().events.at(-1)
+  assert.deepEqual(fetched.slowCall, { call: 'getBufferSubData', phase: 'render', ms: 5690, bytes: 200 })
+  assert.equal(fetched.bufferBytes, undefined, 'a read is not an upload')
+  draw(() => gl.getBufferSubData(1, 0, into, 10, 20))
+  paint()
+  assert.deepEqual(log.report().events.at(-1).slowCall, { call: 'getBufferSubData', phase: 'render', ms: 5690 })
   assert.ok(!JSON.stringify(log.report()).includes('private'))
   log.reset()
   assert.equal(gl.bufferData, buffer)
+  assert.equal(gl.getBufferSubData, read)
   assert.equal(gl.texSubImage2D, sheets)
   assert.ok(!Object.hasOwn(gl, 'getProgramParameter'))
   draw()

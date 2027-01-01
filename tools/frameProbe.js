@@ -5,20 +5,36 @@
   const queries = [], completions = []
   let queryLimit = 512
   let frame, started, last, stamp, pending, drawing
+  let inside = false
+  const restore = []
+  function watch(name, active, count, longest) {
+    const call = gl[name], own = Object.hasOwn(gl, name)
+    if (!call) return
+    function timed(...args) {
+      if (!active(...args)) return call.apply(this, args)
+      const start = now()
+      const value = call.apply(this, args)
+      const elapsed = now() - start
+      frame[count] = (frame[count] ?? 0) + 1
+      frame[longest] = Math.max(frame[longest] ?? 0, elapsed)
+      return value
+    }
+    if (!Reflect.set(gl, name, timed) || gl[name] !== timed) {
+      for (const undo of restore) undo()
+      throw Error('Cannot trace WebGL ' + name)
+    }
+    restore.push(() => {
+      if (gl[name] !== timed) return
+      if (own) gl[name] = call
+      else delete gl[name]
+    })
+  }
   // A linked shader can still wait for earlier GPU work when Three first
   // asks for its uniforms. Count just those calls made while rendering.
-  const param = gl.getProgramParameter, own = Object.hasOwn(gl, 'getProgramParameter')
-  function timed(program, key) {
-    if (!drawing || key !== gl.ACTIVE_UNIFORMS) return param.call(this, program, key)
-    const start = now()
-    const value = param.call(this, program, key)
-    const elapsed = now() - start
-    frame.uniformReads = (frame.uniformReads ?? 0) + 1
-    frame.uniformWaitMs = Math.max(frame.uniformWaitMs ?? 0, elapsed)
-    return value
-  }
-  if (param && (!Reflect.set(gl, 'getProgramParameter', timed) || gl.getProgramParameter !== timed))
-    throw Error('Cannot trace WebGL getProgramParameter')
+  watch('getProgramParameter', (_, key) => drawing && key === gl.ACTIVE_UNIFORMS, 'uniformReads', 'uniformWaitMs')
+  // Moving onto a surface can ask for its geometry during the update,
+  // before a draw starts. Time the original read without issuing another.
+  watch('getBufferSubData', () => inside, 'readbacks', 'readbackWaitMs')
   if (timer) gl.getParameter(timer.GPU_DISJOINT_EXT) // clear an earlier disjoint
   function mark(name) {
     const end = now()
@@ -38,6 +54,7 @@
     begin(time) {
       stamp = time
       frame = { update: 0, prepare: 0, render: 0, finish: 0, gpu: null, calls: 0, triangles: 0 }
+      inside = true
       started = last = now()
     },
     updated() { mark('update') },
@@ -102,16 +119,16 @@
         return end
       }, () => { row.drawMs = null }))
     },
-    end() { mark('finish') },
+    end() {
+      inside = false
+      mark('finish')
+    },
     sample(time) {
       if (!frame || time !== stamp) throw Error('Missing game loop diagnostics for this frame')
       return frame
     },
     async close() {
-      if (gl.getProgramParameter === timed) {
-        if (own) gl.getProgramParameter = param
-        else delete gl.getProgramParameter
-      }
+      for (const undo of restore) undo()
       if (completions.length) await Promise.all(completions)
       if (!timer) return
       // Results are read once, after the last measured interval. Unavailable

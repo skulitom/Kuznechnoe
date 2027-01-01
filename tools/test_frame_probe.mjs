@@ -58,9 +58,50 @@ test('the benchmark times first shader lookups only inside renders and restores 
   assert.ok(!Object.hasOwn(gl, 'getProgramParameter'))
 })
 
+test('diagnostics count reads of geometry even in an update without drawing', async () => {
+  let clock = 0, calls = 0
+  const bytes = new Uint8Array(8)
+  function read(target, offset, into, start, count) {
+    assert.equal(this, gl)
+    assert.equal(into, bytes)
+    assert.deepEqual([target, offset, start, count], [4, 8, 1, 3])
+    clock += ++calls * 12
+  }
+  const gl = Object.assign(Object.create({ getBufferSubData: read }), { getExtension: () => null })
+  const profile = probe(gl, () => clock)
+  const fetch = () => gl.getBufferSubData(4, 8, bytes, 1, 3)
+  fetch()
+  profile.begin(1)
+  fetch()
+  profile.updated()
+  fetch()
+  profile.end()
+  fetch()
+  assert.equal(profile.sample(1).readbacks, 2)
+  assert.equal(profile.sample(1).readbackWaitMs, 36)
+  assert.equal(profile.sample(1).update, 24)
+  profile.begin(2)
+  profile.updated()
+  profile.submit()
+  fetch()
+  profile.submitted({ calls: 1, triangles: 1 }, { width: 1, height: 1 })
+  profile.end()
+  assert.equal(profile.sample(2).readbacks, 1)
+  assert.equal(profile.sample(2).readbackWaitMs, 60)
+  await profile.close()
+  assert.equal(calls, 5)
+  assert.equal(gl.getBufferSubData, read)
+  assert.ok(!Object.hasOwn(gl, 'getBufferSubData'))
+})
+
 test('a context that cannot be traced does not report an apparently warm walk', () => {
   const gl = Object.freeze({ getExtension: () => null, getProgramParameter() {} })
   assert.throws(() => probe(gl), /getProgramParameter/)
+  const blocked = Object.create(gl)
+  Object.defineProperty(blocked, 'getProgramParameter', { value: gl.getProgramParameter, writable: true })
+  Object.defineProperty(blocked, 'getBufferSubData', { value() {} })
+  assert.throws(() => probe(blocked), /getBufferSubData/)
+  assert.equal(blocked.getProgramParameter, gl.getProgramParameter)
 })
 
 test('frame diagnostics keep update, preparation, submission and final work separate even when the picture rests', () => {

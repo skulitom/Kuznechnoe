@@ -20,6 +20,10 @@ function programQuery(gl, key) {
 // sent, including the first row if a few strips had already arrived.
 // The short form uses the image's natural size, regardless of CSS.
 function callDetails(gl, name, args) {
+  // On a phone, reaching a new surface can fetch its positions from
+  // the card. A read can wait for the whole drawing queue. Only the
+  // three-argument form always fills the entire destination.
+  if (name === 'getBufferSubData' && args.length === 3 && ArrayBuffer.isView(args[2])) return { bytes: args[2].byteLength }
   if (name === 'getProgramParameter') {
     const query = programQuery(gl, args[1])
     if (query) return { query }
@@ -64,7 +68,7 @@ function traceTransfers(renderer, now, note) {
   if (gl) {
     for (const name of [
       'getParameter', 'getQueryParameter', 'getProgramParameter', 'getUniformLocation',
-      'bufferData', 'bufferSubData', 'texStorage2D', 'texImage2D', 'readPixels',
+      'bufferData', 'bufferSubData', 'texStorage2D', 'texImage2D', 'readPixels', 'getBufferSubData',
     ]) watch(gl, name)
     for (const name of ['texSubImage2D', 'generateMipmap']) watch(textureTransfers(gl), name)
   }

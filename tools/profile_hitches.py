@@ -339,6 +339,8 @@ def breakdown(row):
     reflections = [f['reflection'] for f in frames if 'reflection' in f]
     waits = {i: f['uniformWaitMs'] for i, f in enumerate(frames) if f.get('uniformReads')}
     slow = max(waits, key=waits.get, default=None)
+    reads = {i: f['readbackWaitMs'] for i, f in enumerate(frames) if f.get('readbacks')}
+    read = max(reads, key=reads.get, default=None)
     worst = max(range(len(gaps)), key=gaps.__getitem__)
     parts = ('update', 'prepare', 'render', 'finish')
     frame = frames[worst]
@@ -348,6 +350,8 @@ def breakdown(row):
             'phaseReflections': sum(r is not None for r in reflections) if reflections else None,
             'phaseUniformReads': sum(f.get('uniformReads', 0) for f in frames),
             'uniformIndex': slow, 'maxUniformWaitMs': waits.get(slow),
+            'phaseReadbacks': sum(f.get('readbacks', 0) for f in frames),
+            'readbackIndex': read, 'maxReadbackWaitMs': reads.get(read),
             'drawIndex': max(draws, key=draws.get, default=None),
             'gpuSamples': len(gpu), 'gpuIndex': peak, 'maxGpuMs': gpu.get(peak)}
 
@@ -936,6 +940,9 @@ def measure(browser, base, args, freeze_reports=None, conditions=None, browser_i
                         if worst['phaseUniformReads']:
                             print(f"  {worst['phaseUniformReads']} uniform lookups inside draws, slowest "
                                   f"{worst['maxUniformWaitMs']:.1f} ms {at_frame(row, worst['uniformIndex'])}", file=sys.stderr)
+                        if worst['phaseReadbacks']:
+                            print(f"  {worst['phaseReadbacks']} buffer readbacks, slowest "
+                                  f"{worst['maxReadbackWaitMs']:.1f} ms {at_frame(row, worst['readbackIndex'])}", file=sys.stderr)
                         if worst['gpuSamples']:
                             timings['maxGpuMs'] = worst['maxGpuMs']
                             print(f"  Slowest measured GPU render {worst['maxGpuMs']:.1f} ms "

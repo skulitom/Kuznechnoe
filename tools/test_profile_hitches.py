@@ -479,6 +479,13 @@ class TestHitches(unittest.TestCase):
         row['frames'][2] = dict(frame, uniformReads=1, uniformWaitMs=3.5)
         worst = profile.breakdown(row)
         self.assertEqual((worst['phaseUniformReads'], worst['maxUniformWaitMs'], worst['uniformIndex']), (3, 3.5, 2))
+        self.assertEqual(worst['phaseReadbacks'], 0)
+        self.assertIsNone(worst['maxReadbackWaitMs'])
+        row['frames'][0].update(readbacks=1, readbackWaitMs=5678)
+        row['frames'][1].update(readbacks=3, readbackWaitMs=2)
+        worst = profile.breakdown(row)
+        self.assertEqual((worst['phaseReadbacks'], worst['maxReadbackWaitMs'], worst['readbackIndex']), (4, 5678, 0))
+        self.assertEqual(worst['uniformIndex'], 2)
         row['frames'].pop()
         with self.assertRaises(ValueError):
             profile.breakdown(row)
