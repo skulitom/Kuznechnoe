@@ -614,6 +614,19 @@ class TestHitches(unittest.TestCase):
             profile.visit(browser, 'https://example.test/', 'stairs', 'desktop', 1, 60, viewport=(640, 304))
         page.mouse.click.assert_not_called()
 
+    def test_hidden_parallel_compile_checks_the_renderer_actually_used_the_fallback(self):
+        browser = MagicMock()
+        page = browser.new_page.return_value
+        page.wait_for_function.return_value.json_value.return_value = {}
+        page.evaluate.return_value = False
+        with self.assertRaisesRegex(ValueError, 'KHR_parallel_shader_compile'):
+            profile.visit(browser, 'https://example.test/', 'sprint', 'desktop', 1, 60, hide_parallel_compile=True)
+        calls = page.method_calls
+        hidden = next(i for i, call in enumerate(calls)
+                      if call[0] == 'add_init_script' and 'KHR_parallel_shader_compile' in call.args[0])
+        self.assertLess(hidden, next(i for i, call in enumerate(calls) if call[0] == 'goto'))
+        page.close.assert_called_once()
+
     def test_requiring_a_gpu_does_not_drain_the_queue_before_the_walk(self):
         browser = MagicMock()
         page = browser.new_page.return_value
@@ -1064,6 +1077,10 @@ class TestHitches(unittest.TestCase):
             code, report = run(frame, '--require-warm-shaders')
             self.assertEqual(code, 0)
             self.assertEqual(report['shaderLookups'], [])
+            self.assertNotIn('hideParallelCompile', report['samples']['desktop/sprint']['settings'])
+            code, fallback = run(frame, '--require-warm-shaders', '--hide-parallel-compile')
+            self.assertEqual(code, 0)
+            self.assertTrue(fallback['samples']['desktop/sprint']['settings']['hideParallelCompile'])
 
     def test_cli_regression_and_failed_scenario(self):
         start = walk(profile.starts['night'])

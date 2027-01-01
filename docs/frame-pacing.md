@@ -77,6 +77,8 @@ Each case starts in a fresh browser context. Unless specified below, the walk st
 
 Run `python tools/profile_hitches.py dist --case seasons --device desktop --diagnostics --require-warm-shaders` to catch programs that first read their uniforms while the season is changing. The report includes the first submission and completion times for each change, even without diagnostics.
 
+Use `python tools/profile_hitches.py dist --device desktop --case arrivals --diagnostics --require-warm-shaders --hide-parallel-compile` to check first visits on the fallback path. The test hides `KHR_parallel_shader_compile` in the page and verifies that the renderer asked for it. The driver still schedules its own work. Compare with a baseline made using the same flag.
+
 Run the optional shore, quarry, map and gesture checks together with
 `python tools/profile_hitches.py dist --case swim --case quarry --case bridge --case stadium --case church --case storm-shop --device desktop --diagnostics --gap-limit-ms 1000 --timeout 600`.
 These cases use keyboard input, including on a touch viewport. The map case includes both opening and closing in each sample.

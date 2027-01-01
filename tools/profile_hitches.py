@@ -154,13 +154,29 @@ def save_recording(page, path):
 
 
 def visit(browser, base, scenario, device, cpu, timeout, diagnostics=False, require_gpu=False, viewport=None,
-          *, recording=None, conditions=None, browser_input=False):
+          *, recording=None, conditions=None, browser_input=False, hide_parallel_compile=False):
     mobile = device == 'mobile'
     width, height = viewport or screens[device]
     page = browser.new_page(viewport={'width': width, 'height': height},
                             is_mobile=mobile, has_touch=mobile, reduced_motion='no-preference')
     try:
         ignore_real_mouse(page)
+        if hide_parallel_compile:
+            # Simulate a browser without completion notifications. Keep the driver's
+            # scheduling and the normal game build. This page is fresh for every run.
+            page.add_init_script("""{
+              const proto = WebGL2RenderingContext.prototype
+              const get = proto.getExtension, list = proto.getSupportedExtensions
+              const hidden = 'KHR_parallel_shader_compile'
+              proto.getExtension = function(name) {
+                if (name !== hidden) return get.call(this, name)
+                window.walkAskedForParallel = true
+                return null
+              }
+              proto.getSupportedExtensions = function() {
+                return list.call(this)?.filter(name => name !== hidden) ?? null
+              }
+            }""")
         errors = []
         page.on('pageerror', lambda error: errors.append(str(error)))
         page.set_default_timeout(timeout * 1000)
@@ -289,6 +305,9 @@ def visit(browser, base, scenario, device, cpu, timeout, diagnostics=False, requ
           if (!debug && requireGPU) return null
           return gl.getParameter(debug ? debug.UNMASKED_RENDERER_WEBGL : gl.RENDERER)
         }''', require_gpu)
+        if hide_parallel_compile:
+            require(page.evaluate('window.walkAskedForParallel === true'),
+                    'The renderer did not check for KHR_parallel_shader_compile')
         if require_gpu:
             check_gpu(result['renderer'])
         return result
@@ -829,7 +848,7 @@ def shader_lookups(report):
     return found
 
 
-def measure(browser, base, args, freeze_reports=None, conditions=None, browser_input=False):
+def measure(browser, base, args, freeze_reports=None, conditions=None, browser_input=False, hide_parallel_compile=False):
     samples = {}
     recordings = []
     for run in range(args.runs):
@@ -850,13 +869,16 @@ def measure(browser, base, args, freeze_reports=None, conditions=None, browser_i
                 print(f'Run {run + 1}/{args.runs} {label}', file=sys.stderr, flush=True)
                 data = visit(browser, base, scenario, device, settings['cpu'], args.timeout,
                              args.diagnostics, args.require_gpu, viewport, recording=recording,
-                             conditions=conditions, browser_input=browser_input)
+                             conditions=conditions, browser_input=browser_input,
+                             hide_parallel_compile=hide_parallel_compile)
                 validate(scenario, data, conditions, browser_input)
                 if recording:
                     recordings.append({'sample': label, 'run': run + 1, **data['recording']})
                 current = {**settings, 'renderer': data['renderer']}
                 if browser_input:
                     current['browserInput'] = True
+                if hide_parallel_compile:
+                    current['hideParallelCompile'] = True
                 if args.diagnostics:
                     current['diagnostics'] = True
                 for phase, row in data['results'].items():
@@ -957,6 +979,8 @@ def main():
     parser.add_argument('--browser-input', action='store_true',
                         help='Send desktop poster, ice cream and Settings return inputs through the browser')
     parser.add_argument('--require-gpu', action='store_true', help='Reject known software or undisclosed renderers')
+    parser.add_argument('--hide-parallel-compile', action='store_true',
+                        help='Exercise the WebGL fallback by hiding KHR_parallel_shader_compile in the test page')
     parser.add_argument('--require-warm-shaders', action='store_true',
                         help='Fail on any first uniform lookup inside a measured render. Requires --diagnostics.')
     parser.add_argument('--runs', type=int, default=1)
@@ -997,7 +1021,8 @@ def main():
         with sync_playwright() as pw:
             with pw.chromium.launch(headless=True, channel=args.channel, executable_path=args.executable_path,
                                     args=['--mute-audio']) as browser:
-                report = measure(browser, base, args, args.freeze_reports, args.conditions, args.browser_input)
+                report = measure(browser, base, args, args.freeze_reports, args.conditions,
+                                 args.browser_input, args.hide_parallel_compile)
         if args.baseline:
             report['comparison'] = compare(report, baseline, args.metric, args.tolerance)
         pauses = []
