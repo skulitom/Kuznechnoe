@@ -2084,6 +2084,10 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     // can follow a link with a stick already tilted, even between ticks.
     const placing = (laid.x == null || dt === 0 && !right && !back && !duck) && put && tops &&
       !vx && !vz && !vy && !s.jump && !s.bob && !grip && !s.swimming && !s.wading && !s.crouch
+    // Place resting boots at their final depth on the loading screen.
+    // Even 18 mm of leaf litter would otherwise redraw the whole
+    // street several times before the first step.
+    const opening = placing && dt === 0 && feltX == null && !right && !back && !duck
     // Even ticks: a sliver left over at the end would cost as much as a whole one.
     const ticks = Math.ceil(dt * 120 - 0.1), duration = ticks ? dt / ticks : 0
     // A pause or the last fraction of a background update can have no ticks.
@@ -2644,7 +2648,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
         if (dipped > .7) dip = 0
       }
       soft?.step(t, right || back, run, crouch)
-      if (tread) press(t, right || back)
+      if (tread) press(t, right || back, opening)
     }
     // Count actual running, never a held key against a wall, a ride or a jump.
     if (story() && run && (right || back) && !duck && !s.jump && !s.swimming && !s.ride && !s.seat)
@@ -2678,7 +2682,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     ;[vx, vz] = [vx + more * (c * vx - sn * vz), vz + more * (sn * vx + c * vz)]
   }
   // Let the boots go down into what they stand on, and lift them out again.
-  function press(t, moving) {
+  function press(t, moving, opening) {
     if (slipAge >= 0 && (slipAge += t) > 1.2) slipAge = -1
     landed = landed * Math.exp(-5 * t)
     if (landed < 0.001) landed = 0
@@ -2697,7 +2701,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       // Even a hard landing can only bury the feet down to the soil.
       const target = Math.max(0, snow - depth - landed)
       let lift = target + (s.snowLift - target) * Math.exp(-12 * t)
-      if (!moving && Math.abs(lift - target) < .001) lift = target
+      if (opening || !moving && Math.abs(lift - target) < .001) lift = target
       // At a cut edge the soles meet the path at once. Ease the view
       // down separately so that even a whole drift can thaw away.
       if (lift > snow) {
@@ -2711,7 +2715,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       s.sink = snow - lift
     } else {
       s.sink += (depth + mire + landed - s.sink) * (1 - Math.exp(-(s.jump ? 9 : 14) * t))
-      if (!moving && Math.abs(depth + mire + landed - s.sink) < 0.001) s.sink = depth + mire + landed
+      if (opening || !moving && Math.abs(depth + mire + landed - s.sink) < 0.001) s.sink = depth + mire + landed
     }
     if (slipAge >= 0 && slipAge < recovery && !reduced) s.bob -= 0.07 * stumble()
   }

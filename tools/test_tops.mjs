@@ -7,13 +7,14 @@ import { roofField } from '../src/roofWalk.js'
 import { drawnRooms } from '../src/rooms.js'
 import { cast, drawnGround, groundSheets, impactGround, surfaces } from '../src/surfaces.js'
 import { walker } from '../src/walk.js'
+import { firm, tread } from '../src/tread.js'
 
 // A yard on level ground, ten metres up. Everything stands there with its outline alone, as most things
 // in the town do, so on the ground it is a wall without an end.
 const ground = 10, H = () => ground, material = new T.MeshLambertMaterial()
 const box = (x, y, z, w, h, d) => new T.BoxGeometry(w, h, d).translate(x, ground + y + h / 2, z)
 const outline = (x, z, w, d) => ({ ring: [[x - w / 2, z - d / 2], [x + w / 2, z - d / 2], [x + w / 2, z + d / 2], [x - w / 2, z + d / 2]] })
-function yard(parts, rings, { closed = () => false, more = [], towers, movable } = {}) {
+function yard(parts, rings, { closed = () => false, more = [], towers, movable, tread } = {}) {
   const scene = new T.Scene()
   for (const g of parts) scene.add(new T.Mesh(g, material))
   for (const o of more) scene.add(o)
@@ -23,7 +24,7 @@ function yard(parts, rings, { closed = () => false, more = [], towers, movable }
   const tops = drawnTops(seen, H, closed, () => time), said = []
   const s = { x: 0, z: 0, yaw: 0, pitch: 0, season: 0, mode: 'walk', event: 'none' }
   const p = walker({ buildings: [], roads: [], rails: [], areas: [], lakes: [], streams: [], lines: [] }, s, true, H, H, rings, roofField(H),
-    { movable, rock: { ...climbable([], seen, closed, towers), tops, wet: () => 0, tell: kind => said.push(kind) }, chance: () => 1 })
+    { movable, tread, rock: { ...climbable([], seen, closed, towers), tops, wet: () => 0, tell: kind => said.push(kind) }, chance: () => 1 })
   const feet = () => p.surface(s.x, s.z) + s.jump - ground
   const go = (seconds, right, back, until = () => false) => { for (let t = 0; t < seconds && !until(); t += 1 / 60) { p.step(1 / 60, right, back, false); time += 1000 / 60 } }
   const put = (x, z, yaw = 0) => { p.reset(); Object.assign(s, { x, z, yaw, jump: 0, climb: null, seat: null, hang: null, arms: 1 }); go(.1, 0, 0) }
@@ -172,6 +173,40 @@ test('landing on another pavement after a step starts with a fresh footing', () 
   p.step(1 / 120, 0, 0, false)
   near(feet(), .19, 1e-6)
   assert.equal(s.bob, 0)
+})
+
+test('the opening view starts with resting boots on the ground, including snow', () => {
+  for (const ground of [tread('litter'), tread('sand'), { ...firm, snowDepth: .4, sink: .13 }]) {
+    const { p, s } = yard([], [], { tread: () => ground })
+    if (ground.snowDepth) s.season = 3
+    const steps = []
+    assert.ok(p.step(0, 0, 0, false, () => steps.push(s.z)))
+    assert.ok(Math.abs(s.sink - ground.sink) < 1e-8)
+    assert.equal(s.snowLift, ground.snowDepth ? ground.snowDepth - ground.sink : 0)
+    assert.equal(p.step(1 / 60, 0, 0, false), false)
+    assert.deepEqual(steps, [])
+    assert.ok(p.step(1 / 60, 0, -1, false))
+    assert.ok(s.z < 0)
+  }
+})
+
+test('starting to move, changing conditions and standing in a bog still change the footing', () => {
+  const sand = tread('sand')
+  const { p, s } = yard([], [], { tread: () => s.weather === 'rain' ? firm : sand })
+  p.step(0, 0, -1, false)
+  assert.equal(s.sink, 0)
+  p.step(1 / 60, 0, -1, false)
+  assert.ok(s.sink > 0 && s.sink < sand.sink)
+  p.reset()
+  p.step(0, 0, 0, false)
+  s.weather = 'rain'
+  assert.ok(p.step(1 / 60, 0, 0, false))
+  assert.ok(s.sink > 0 && s.sink < sand.sink)
+  const bog = yard([], [], { tread: () => tread('bog') })
+  bog.p.step(0, 0, 0, false)
+  const first = bog.s.sink
+  assert.ok(bog.p.step(.1, 0, 0, false))
+  assert.ok(bog.s.sink > first)
 })
 
 test('an unmeasured street settles once without sending or drawing idle steps', () => {
