@@ -7,7 +7,7 @@ import { canModel, capTurn, nozzle } from '../src/sprayTin.js'
 import { unused } from '../src/shaderText.js'
 import { capSound, canRattle, sprayHiss } from '../src/ambience.js'
 import { workshops, workshopSlab } from '../src/garages.js'
-import { cast, stamp, surfaces, within } from '../src/surfaces.js'
+import { cast, groundSheets, stamp, surfaces, within } from '../src/surfaces.js'
 import { sprayPaint } from '../src/spray.js'
 import { batch } from '../src/shopBatch.js'
 import { sprayView, maxFaces } from '../src/sprayView.js'
@@ -217,6 +217,35 @@ test('changing streets repeatedly keeps the shared work on a long row of trees',
   assert.ok(row.boundingSphere)
   assert.ok(index.prepareNear(300, 0, 32, Infinity))
   assert.ok(index.measured(300, 0))
+})
+
+test('paws and feet can use the same ground boxes after a phone releases the corners', () => {
+  const scene = new T.Scene(), boxes = new WeakMap(), index = surfaces(scene, scene, boxes)
+  const path = new T.PlaneGeometry(48, 48, 60, 60).rotateX(-Math.PI / 2).translate(600, 0, 0)
+  const road = new T.Mesh(path, solid())
+  road.userData.ground = true
+  path.computeBoundingSphere()
+  scene.add(road)
+  Array.from(index.ahead())
+  assert.equal(index.size, 1)
+  assert.equal(index.ready, false)
+  const { position } = path.attributes, { array } = position
+  position.arrayType = Float32Array // keepOnCard records the type when releasing the data.
+  let reads = 0
+  Object.defineProperty(position, 'array', { get() { reads++; return array } })
+  scene.add(wall())
+  index.refresh()
+  assert.ok(index.prepareNear(0, 0, 32, Infinity))
+  assert.equal(index.size, 2, 'a later wall is included too')
+  let time = 0
+  const paws = groundSheets(scene, () => time += 16, boxes)
+  // In range of the bounding sphere, but outside every triangle.
+  let y
+  for (let i = 0; i < 10 && y == null; i++) y = paws(640, 0, 1)
+  assert.equal(y, 0)
+  assert.equal(reads, 0, 'neither search requests the positions from the card')
+  assert.ok(Math.abs(paws(600, -.1, 1)) < 1e-7)
+  assert.ok(reads > 0, 'actual contact still looks at the corners')
 })
 
 test('unused loading time can measure a distant street without holding up the next step', () => {

@@ -1309,7 +1309,13 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
       else upload()
     }
   }
+  const fixedBoxes = new WeakMap()
+  const seen = paving = surfaces(scene, scene, fixedBoxes)
   if (small && !software) {
+    // Walking and paws both need these bounds. After upload, measuring
+    // even a distant street can wait for the card to finish a whole frame.
+    await inTurns(seen.ahead(), breathe, 5)
+    seen.refresh() // Look again for rooms and visitors added before play.
     keepOnCard(gl, scene)
     // After the browser has lost the card, only a fresh start brings the town back.
     canvas.addEventListener('webglcontextrestored', () => location.reload())
@@ -1319,7 +1325,6 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     renderer.shadowMap.needsUpdate = true
   })
   steps = cliffRock
-  const seen = paving = surfaces(scene)
   // Bedrock on a grid of its own, on top of the ground.
   const bedrock = [browSite, ...lovers.sites, ...lakeRock.sites, hillRock, schoolSite].map(site => site.box)
   const rock = climbable([cliffRock, rockFloor, climbs, {
@@ -1352,7 +1357,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     hearthSpot,
     pathSurface: walks.pathSurface,
     surfaces: seen,
-    sheets: groundSheets(scene),
+    sheets: groundSheets(scene, undefined, fixedBoxes),
     data,
     addVisitor,
     // Where a friend on a tree is while the wind moves it.

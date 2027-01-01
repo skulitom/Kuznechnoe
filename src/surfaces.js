@@ -77,10 +77,9 @@ function bound(box, b, { array: p }, index, e, i, end) {
   box[b + 3] = east; box[b + 4] = high; box[b + 5] = south
 }
 
-export function surfaces(scene, root = scene) {
+export function surfaces(scene, root = scene, shared = new WeakMap()) {
   // Doors, trains, cats and people have a transform of their own. They stop
   // the spray, but paint would stay behind in the air when they move.
-  const shared = new WeakMap()
   let known = new Map(), moving = new Map(), revision = 0
   // What has been found but not measured yet, with the middle of it and how far it reaches.
   const later = new Map()
@@ -252,11 +251,11 @@ export function surfaces(scene, root = scene) {
       local = []
     }
   }
-  // Use spare loading time after the first street. A later room or
-  // a new search takes priority. Keep each completed box, without
-  // starting a whole-town search that the first step would have to finish.
+  // Measure before upload or in spare loading time after the first street.
+  // Keep each completed box, without starting a whole-town search that
+  // the first step would have to finish. A new search takes priority.
   function* ahead() {
-    if (!listed || work || ready) return
+    if (work || ready) return
     const start = revision
     for (const _ of measure()) {
       yield
@@ -612,7 +611,7 @@ export function impactGround(surfaces, x, y, z) {
 // Only the sheets of ground: soil, roads, paving and pitches, which lie a few centimetres above
 // one another. That is little enough to measure for the paws of a cat or a sparrow. `y` is the
 // simplified ground there. Only those around `me` are measured, and nothing comes back before that.
-export function groundSheets(scene, now = () => performance.now()) {
+export function groundSheets(scene, now = () => performance.now(), shared) {
   const rises = new Map(), tiles = new Map(), wide = 8, reach = 104
   let sheets, last = -Infinity
   // All of it in one square of the town, kept for the next steps there.
@@ -633,7 +632,7 @@ export function groundSheets(scene, now = () => performance.now()) {
       sheets ??= surfaces({ updateMatrixWorld() {}, traverse: see => scene.traverse(o => {
         const { terrain, pavement } = o.material?.userData ?? {}
         if (terrain || pavement || o.userData.ground) see(o)
-      }) }, scene)
+      }) }, scene, shared)
       // A little at a time, and once in a frame at most.
       if (now() - last >= 8) {
         last = now()
