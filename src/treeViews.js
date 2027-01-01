@@ -134,8 +134,13 @@ export function treeViews({ vertexShader, fragmentShader, uniforms, shapes, smal
   print.frustumCulled = false
 
   function pose({ type, held }, kind) {
-    const shape = new T.InstancedBufferGeometry(), { position, normal, surface } = shapes[type].attributes
-    shape.setIndex(shapes[type].index)
+    const source = shapes[type], { position, normal, surface } = source.attributes
+    const shape = new T.InstancedBufferGeometry()
+    // Three sorts the picture after uploading its corners. A phone can
+    // already have let go of them by then. Measure the shared shape once.
+    if (!source.boundingSphere) source.computeBoundingSphere()
+    shape.boundingSphere = source.boundingSphere
+    shape.setIndex(source.index)
     for (const [name, attribute] of Object.entries({ position, normal, surface })) shape.setAttribute(name, attribute)
     // Undo the burial of a trunk and the lift of a bough, so that the shape stands on zero.
     const tall = kind > 7.5 ? h : h * (1 + (kind < 3.5 ? 0.032 : 0.041)) + 0.08
