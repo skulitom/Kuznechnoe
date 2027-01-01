@@ -44,8 +44,12 @@ export function drawTiming(s, world, reduced) {
       if (raining(s.weather) || s.weather === 'snow')
         return gap > weatherGap && !(world?.frames?.overloaded && world.frames.deferBackground(weatherGap))
       if (!world?.software) return gap > 65
-      return s.mode === 'walk' && gap > 100 && (s.samovarHot || s.teaLiftWarm || inShop(s.x, s.z) || world.movingWindows) &&
-        !(world.frames?.overloaded && world.frames.deferBackground(100))
+      if (s.mode !== 'walk' || gap <= 100) return false
+      const busy = s.samovarHot || s.teaLiftWarm || inShop(s.x, s.z) || world.movingStreet
+      if (!busy && !world.movingWindows) return false
+      // Distant curtains and household lights are slow. On an overloaded
+      // renderer let the player act before redrawing the whole street for them.
+      return !world.frames?.overloaded || !world.frames.deferBackground(!busy && world.frames.newView ? 500 : 100)
     },
     drawn(time, dirty) {
       lastFrame = time
@@ -81,6 +85,7 @@ export function drawTiming(s, world, reduced) {
 export function softwareFrames(now = () => performance.now()) {
   let pending, previous, sky, lastX, lastZ, slow = 0
   let heavy = 0, recovered = 0
+  let lastYaw, lastPitch, newView = false
   let finished = -Infinity, background = Infinity, inputGap = 0
   function ready(gap) {
     return !pending && now() - finished >= Math.max(gap, inputGap)
@@ -93,6 +98,7 @@ export function softwareFrames(now = () => performance.now()) {
     // A full view may take seconds even with the simpler water. Wait
     // for two such draws, then require sustained headroom to go back.
     get overloaded() { return heavy >= 2 },
+    get newView() { return newView },
     // The windows can start another slow draw even before the browser
     // captures the mouse. Let the first step or turn go ahead of them.
     startWalk() {
@@ -110,6 +116,9 @@ export function softwareFrames(now = () => performance.now()) {
       return background !== Infinity && ready(background)
     },
     sent(done, weather, triangles = Infinity, here) {
+      newView = !!here && (lastX !== here.x || lastZ !== here.z || lastYaw !== here.yaw || lastPitch !== here.pitch)
+      lastYaw = here?.yaw
+      lastPitch = here?.pitch
       lastX = here?.x
       lastZ = here?.z
       background = Infinity

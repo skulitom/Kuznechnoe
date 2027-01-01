@@ -260,6 +260,44 @@ test('software pressure ignores one stall, foreground passes and brief recoverie
   assert.equal(await submit(125), false)
 })
 
+test('on a slow street only the first window animation yields longer after a move or turn', async () => {
+  let now = 0
+  const frames = softwareFrames(() => now)
+  const s = { mode: 'walk', weather: 'clear', x: 0, z: 0, yaw: 0, pitch: 0 }
+  const world = { frames, software: true, tv: {}, movingWindows: true }
+  const timing = drawTiming(s, world, false)
+  async function draw() {
+    timing.drawn(now, true)
+    const done = Promise.resolve()
+    frames.sent(done, s.weather, 100000, s)
+    now += 600
+    await done
+  }
+  await draw()
+  for (const key of ['x', 'yaw', 'pitch']) {
+    s[key]++
+    await draw()
+    now += 121
+    assert.equal(timing.animationDue(now), false)
+    assert.equal(frames.busy('walk', s.weather, s), false, 'input can draw now')
+    now += 378
+    assert.equal(frames.backgroundDue, false)
+    now++
+    assert.equal(frames.backgroundDue, true)
+    await draw()
+    now += 121
+    assert.equal(timing.animationDue(now), true, 'idle animation keeps its normal interval')
+  }
+  s.z++
+  await draw()
+  now += 121
+  world.movingStreet = true
+  assert.equal(timing.animationDue(now), true, 'nearby movement gets the usual priority')
+  world.movingStreet = false
+  s.weather = 'rain'
+  assert.equal(timing.animationDue(now), true)
+})
+
 test('after an overloaded draw the next tick is free for input before rain or the shop repaints', async () => {
   let now = 0
   const frames = softwareFrames(() => now)

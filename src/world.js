@@ -808,7 +808,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
   const solidPanel = mesh => mesh?.visible && mesh.material.visible && mesh.layers.test(camera.layers) &&
     (software || alreadyDrawn(renderer, mesh))
   const gesture = software && gestureView(renderer, scene, camera, ambient, sun)
-  let movingWindows = false
+  let movingWindows = false, movingStreet = false
   // The panorama comparison supplies only the camera state and time.
   function render(state, time, features = {}) {
     const {
@@ -893,7 +893,10 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     const movingYards = neighbours(state, time, features.cycling, slot)
     const draining = drips(state, time)
     // A software renderer usually rests while the walker stands still.
-    if (software) movingWindows = !indoors && (driftingSmoke || movingYards || building || draining || climate.windowTime.value >= 0 && nearHouse(x, z) < 40)
+    if (software) {
+      movingStreet = !indoors && (driftingSmoke || movingYards || building || draining)
+      movingWindows = !indoors && !movingStreet && climate.windowTime.value >= 0 && nearHouse(x, z) < 40
+    }
     gatherMist(state, camera, indoors, time, reduced)
     shopLamps.update(state)
     showHearths(mode === 'walk' || !at ? hearth?.fires : null, camera, time, Math.min(.1, Math.max(0, time - (burned ?? time))), pixels.height, state.weather === 'thunderstorm' ? 1.6 : 1)
@@ -1448,6 +1451,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     get frames() { return frames ?? stationary },
     // Whether something has come that the last picture lacked.
     get movingWindows() { return movingWindows },
+    get movingStreet() { return movingStreet },
     get news() { return queue.news },
     // From now on no picture lacks anything, even if the page has to wait for it.
     whole() { queue.whole = true },
