@@ -309,12 +309,9 @@ async ({scenario, entrance, finger, courtyard, upstairs, arrivals, seasons, brow
       else for (const dx of [38, 38, 38]) move(direction * dx)
       return step()
     }
-    // The software renderer can skip a compass update during a busy
-    // draw. Read the pose there. On hardware the inline translation
-    // (two pixels per degree) saves running interaction searches.
-    const software = document.querySelector('#app.software')
-    const strip = document.querySelector('#compass > div')
-    const heading = () => software ? state().heading : -new DOMMatrixReadOnly(strip.style.transform).m41 / 2
+    // Either renderer can skip a compass update while a draw is pending.
+    // Older builds ignore the argument and return the full report.
+    const heading = () => JSON.parse(render_game_to_text('heading')).heading
     if (scenario === 'weave' || scenario === 'market') {
       const headings = [], sprint = scenario === 'weave'
       await measure(scenario, async (step, hold) => {
@@ -358,7 +355,7 @@ async ({scenario, entrance, finger, courtyard, upstairs, arrivals, seasons, brow
       const lap = async (step, direction) => {
         for (let i = 1; i <= 24; i++) {
           await turn(step, direction)
-          if (i % 6 === 0) headings.push(power ? state().heading : heading())
+          if (i % 6 === 0) headings.push(heading())
         }
       }
       if (!power) await lap(frame, 1)
@@ -372,7 +369,7 @@ async ({scenario, entrance, finger, courtyard, upstairs, arrivals, seasons, brow
       await measure(pass, async step => {
         for (let i = 1; i <= 36; i++) {
           await turn(step)
-          if (i % 12 === 0) headings.push(state().heading)
+          if (i % 12 === 0) headings.push(heading())
         }
         // Include work deferred until the player stops turning.
         for (let i = 0; i < 24; i++) await step()

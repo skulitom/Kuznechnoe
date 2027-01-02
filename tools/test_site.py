@@ -1496,6 +1496,7 @@ with sync_playwright() as pw:
         assert 'WASD' in p.locator('#status').inner_text()
         stand()
         start = state()
+        assert json.loads(p.evaluate("render_game_to_text('heading')")) == {'heading': start['heading']}
         shot("walk")
         assert not start["crouching"] and start["eyeHeight"] == 1.77
         # Help opened from a walk needs a free cursor, then returns it to the walk.

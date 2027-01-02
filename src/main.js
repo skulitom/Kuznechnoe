@@ -440,7 +440,7 @@ import { simulation } from './simulation.js'
 import { behindDialog, walkPicture } from './frameBudget.js'
 import { drawTiming } from './drawTiming.js'
 import { backButton } from './backButton.js'
-import { compass } from './compass.js'
+import { bearing, compass } from './compass.js'
 import { makeBelt } from './belt.js'
 import { doingNow, useTime } from './busyPlan.js'
 
@@ -6908,9 +6908,12 @@ async function start(resumeView, intent, lobby) {
     world?.whole()
     loop.advance(ms)
   }
-  window.render_game_to_text = () => {
+  window.render_game_to_text = part => {
+    // A turn can advance while the compass is waiting for a draw.
+    // Sample it without doing all the interaction searches mid-swipe.
+    const facing = bearing(s.yaw)
+    if (part === 'heading') return JSON.stringify({ heading: +facing.toFixed(3) })
     const { x, z } = s.mode === 'map' ? chart.view : s
-    const facing = ((((-s.yaw * 180) / Math.PI) % 360) + 360) % 360
     return JSON.stringify(
       {
         mode: s.mode,

@@ -730,3 +730,21 @@ test('software spin samples keep following the eye when the compass misses a dra
   assert.deepEqual(spins.headings, [90, 180, 270, 360, ...Array(2).fill([270, 180, 90, 0, 90, 180, 270, 360]).flat()])
   assert.equal(spins.gaps.length, 120)
 })
+
+test('desktop shop turns take four quick readings without relying on compass updates', async () => {
+  let clock = 0, angle = 0, checks = 0
+  const canvas = { dispatchEvent(event) { angle += Math.sign(event.movementX) * 5 } }
+  const document = { querySelector: selector => selector === '#world' ? canvas : null }
+  const read = part => {
+    if (part === 'heading') checks++
+    return JSON.stringify({ heading: angle })
+  }
+  const play = run({ walkReady: 0, dispatchEvent() {} }, document, { now: () => clock }, done => done(clock += 50),
+    null, class {}, read, class {
+      constructor(type, { movementX }) { this.movementX = movementX }
+    })
+  const { results: { market } } = await play({ scenario: 'market' })
+  assert.deepEqual(market.headings, [90, 0, -90, 0])
+  assert.equal(checks, 4)
+  assert.equal(market.gaps.length, 98)
+})
