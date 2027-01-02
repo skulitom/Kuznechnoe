@@ -12,27 +12,36 @@ function pieceOf(values, width, first, count) {
 
 // Geometry arrives once the ground has been cut. Shade arrives later, after planting.
 export function terrainMeshes(scene, dim, grounds, uses, software = false) {
-  const { n, points: corners } = tileGrid(dim)
+  const { n } = tileGrid(dim)
   const fine = new T.Uint16BufferAttribute(gridFaces(n), 1)
   const { middle, coarse } = terrainLevels(n)
-  const dry = new T.BufferAttribute(new Float32Array(corners), 1)
   const boxOf = ([x, y, z, u, v, w]) => new T.Box3(new T.Vector3(x, y, z), new T.Vector3(u, v, w))
   const laid = []
   // Lay the tiles once their shapes are known. See groundTiles.js.
   function lay(shapes) {
-    // Most tiles have no local trails or infill. Size the shared zeros
-    // for the largest grid or bank that needs them.
-    let empty = 0
-    for (const { fill, banks, position } of shapes) if (!fill) {
-      empty = Math.max(empty, banks[0]?.first ?? position.length / 3)
-      for (const bank of banks) if (bank.count) empty = Math.max(empty, bank.count)
+    // Size the shared zeros for the largest grid or bank.
+    let largest = 0, empty = 0
+    for (const { fill, banks, position } of shapes) {
+      let points = banks[0]?.first ?? position.length / 3
+      for (const bank of banks) if (bank.count) points = Math.max(points, bank.count)
+      largest = Math.max(largest, points)
+      if (!fill) empty = Math.max(empty, points)
     }
     const blank = new T.BufferAttribute(new Uint8Array(4 * empty), 4, true)
+    const dry = new T.BufferAttribute(new Float32Array(largest), 1)
+    // Wet banks arrive in the same array as the dry grid. Trails can
+    // also be dry throughout. Upload only pieces with water of their own.
+    function moisture(wet, first, count) {
+      if (!wet) return dry
+      const rows = pieceOf(wet, 1, first, count)
+      for (let i = 0; i < rows.length; i++) if (rows[i] !== 0) return new T.BufferAttribute(rows, 1)
+      return dry
+    }
     function surface({ position, normal, wet, fill }, first, count) {
       const g = new T.BufferGeometry()
       g.setAttribute('position', new T.BufferAttribute(pieceOf(position, 3, first, count), 3))
       g.setAttribute('normal', new T.BufferAttribute(pieceOf(normal, 3, first, count), 3))
-      g.setAttribute('wet', wet ? new T.BufferAttribute(pieceOf(wet, 1, first, count), 1) : dry)
+      g.setAttribute('wet', moisture(wet, first, count))
       g.setAttribute('fillDepth', fill ? new T.BufferAttribute(pieceOf(fill, 4, first, count), 4, true) : blank)
       return g
     }

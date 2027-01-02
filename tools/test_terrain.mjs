@@ -158,6 +158,24 @@ test('wide software walks simplify distant ground and banks together while prese
   assert.equal(draw(20), full)
 })
 
+test('a dry grid shares its zeros even when there is water on its bank', () => {
+  const data = tile(true), first = data.wet.length, count = 4
+  const cut = {
+    ...data, position: new Float32Array((first + count) * 3), normal: new Float32Array((first + count) * 3),
+    wet: new Float32Array(first + count), banks: [{ ...data.banks[0], first, count, index: Uint16Array.of(0, 3, 1) }],
+  }
+  cut.wet[first + count - 1] = .25
+  const trail = tile(true, n + 2)
+  const { meshes } = lay(tile(), cut, trail)
+  const [plain, grid, bank, path] = meshes.map(m => m.geometry.attributes.wet)
+  assert.equal(grid, plain)
+  assert.equal(path, plain)
+  assert.ok(path.count >= trail.wet.length)
+  assert.equal(grid.getX(first - 1), 0)
+  assert.equal(bank.array.buffer, cut.wet.buffer)
+  assert.deepEqual(bank.array, Float32Array.of(0, 0, 0, .25))
+})
+
 test('uploading the distant ground leaves the banks and their shade in their own rows', () => {
   const data = tile(), base = data.position.length / 3
   const parts = [base, 4, 8], count = base + 12
