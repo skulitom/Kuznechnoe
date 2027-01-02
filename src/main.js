@@ -7088,8 +7088,8 @@ async function start(resumeView, intent, lobby) {
   }
   if (await world?.complete()) drawOpening()
   lobby?.loading(.98, tr('Последние штрихи…', 'Finishing touches…'))
-  // While the solo camera is held still, finish a pending change of
-  // resolution at the same game time. One extra picture is enough.
+  // Keep the clock still for one extra picture after a resolution
+  // change or an unusually long wait for the opening view.
   if (await world?.shown(primed && !lobby ? s : null)) {
     drawOpening()
     await world.shown()

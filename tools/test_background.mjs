@@ -33,7 +33,7 @@ import { roadIndex } from '../src/roads.js'
 import { discard, quickSheets, sendSheet, upend } from '../src/sheetUpload.js'
 import { gridFaces, roomsAlong } from '../src/stretches.js'
 import { channels } from '../src/streams.js'
-import { drawn, meanwhile, measureStreet } from '../src/warmUp.js'
+import { drawn, meanwhile, measureStreet, waitForOpening } from '../src/warmUp.js'
 import { outcropStones } from '../src/outcropStones.js'
 import { oldGroves } from '../src/oldTrees.js'
 import { ridgeDetails } from '../src/ridges.js'
@@ -470,6 +470,33 @@ test('the loading screen waits for the first picture, but not for ever', async (
   const interrupted = gl(1)
   await assert.rejects(drawn(interrupted, 3000, () => { throw Error('surface failed') }), /surface failed/)
   assert.equal(interrupted.gone, 'mark')
+})
+
+test('only a very slow, completed desktop opening asks for another covered picture', async t => {
+  let time
+  t.mock.method(performance, 'now', () => time)
+  const heldView = { mode: 'walk' }
+  async function opening(ready, options = { heldView }) {
+    time = 0
+    const gl = {
+      TIMEOUT_EXPIRED: 1, CONDITION_SATISFIED: 2,
+      fenceSync: () => ({}), flush() {}, deleteSync() {},
+      clientWaitSync() { return time >= ready ? this.CONDITION_SATISFIED : this.TIMEOUT_EXPIRED },
+    }
+    // One second per simulated poll.
+    const repeat = await waitForOpening(gl, options, () => { time += 1000 })
+    return [repeat, time]
+  }
+  assert.deepEqual(await opening(0), [false, 1000])
+  assert.deepEqual(await opening(59000), [false, 59000])
+  assert.deepEqual(await opening(60000), [true, 60000])
+  assert.deepEqual(await opening(96000), [true, 96000])
+  // The second draw gets no held view and cannot request a third.
+  assert.deepEqual(await opening(96000, {}), [false, 60000])
+  assert.deepEqual(await opening(Infinity), [false, 150000])
+  assert.deepEqual(await opening(Infinity, { heldView: { mode: 'map' } }), [false, 60000])
+  assert.deepEqual(await opening(Infinity, { heldView, coarse: true }), [false, 3000])
+  assert.deepEqual(await opening(Infinity, { heldView, coarse: true, firstRoom: true }), [false, 60000])
 })
 
 test('a restored canvas never polls or deletes work from the lost context', async () => {

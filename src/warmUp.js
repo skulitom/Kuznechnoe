@@ -96,6 +96,18 @@ export async function drawn(gl, patience = 3000, rest = pause) {
   }
 }
 
+// A slow desktop can take over a minute to finish the opening view and
+// stall again on the next draw. For a solo walk held on the loading
+// screen, let that first fence finish and request one more covered draw.
+// A lost context or a stuck driver must never start another wait.
+export async function waitForOpening(gl, { coarse, firstRoom, heldView }, rest) {
+  const held = !coarse && heldView?.mode === 'walk'
+  const limit = firstRoom || !coarse ? 60000 : 3000
+  const start = performance.now()
+  const done = await drawn(gl, held ? 150000 : limit, rest)
+  return held && done && performance.now() - start >= limit
+}
+
 // Between checks on the opening picture, measure the same ground
 // the walker's hands and feet will need. Start the normal timer first
 // so this work can use the wait without extending it.

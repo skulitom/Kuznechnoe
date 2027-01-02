@@ -160,7 +160,7 @@ import { roadIndex } from './roads.js'
 import { approaches, routePlants } from './okunovka.js'
 import { landFiles, worldPictures } from './worldAssets.js'
 import { roomLamps } from './roomLamps.js'
-import { changePrograms, drawBehind, drawFirstRoom, drawLater, drawn, firstDraws, flatAtStart, largeFacades, lightsOf, meanwhile, measureStreet, nearestFirst, paintRoom, prepareFacades, queueRoomAtStart, roomAtStart, roomUploads, roomsAhead, sendBuffers, sized, stockAtStart, surfacesOf } from './warmUp.js'
+import { changePrograms, drawBehind, drawFirstRoom, drawLater, drawn, firstDraws, flatAtStart, largeFacades, lightsOf, meanwhile, measureStreet, nearestFirst, paintRoom, prepareFacades, queueRoomAtStart, roomAtStart, roomUploads, roomsAhead, sendBuffers, sized, stockAtStart, surfacesOf, waitForOpening } from './warmUp.js'
 import { firstView, programQueue, visiblePrograms } from './programQueue.js'
 import { unpainted } from './latePaint.js'
 import { sightline } from './sightline.js'
@@ -1457,12 +1457,13 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     },
     // Wait for the opening view too. Keep later automatic paints out of its queue.
     async shown(heldView) {
+      let repeat = false
       if (frames) await openingView(frames, renderer.info.memory)
-      else await meanwhile(drawn(gl, firstRoom || !coarse ? 60000 : 3000), later, rest)
+      else repeat = await meanwhile(waitForOpening(gl, { coarse, firstRoom, heldView }), later, rest)
       firstRoom = false
       // Only after the second completed picture can a software walk
       // know it needs a smaller canvas. The first key would resize it.
-      return heldView && frames && sizing.willShrink(heldView, frames.overloaded)
+      return repeat || heldView && frames && sizing.willShrink(heldView, frames.overloaded)
     },
     get frames() { return frames ?? stationary },
     // Whether something has come that the last picture lacked.
