@@ -101,6 +101,26 @@ test('one old lamp and one two-sided sign stand at the platform, clear of the ro
   assert.ok(!roads.blocked(bendPriority.x, bendPriority.z, null, .5))
 })
 
+test('the bus signs share one picture per stop name in each town', () => {
+  const signs = []
+  let paints = 0
+  class Batch { face() {} finish(scene, map) { signs.push(map) } }
+  const frame = () => ({ box() {}, local: (x, y, z) => new T.Vector3(x, y, z) })
+  const town = { frame, H, Batch, rod() {}, solid: { face() {} }, tops: { face() {} },
+    scene: new T.Scene(), surface: () => ({ id: ++paints }) }
+  const sign = (name, galvanized = false) =>
+    shelter(town, railStop, [stopSign], platformHeight, name, 0, galvanized)
+  sign('Кузнечное')
+  sign('Ровное')
+  sign('Кузнечное', true)
+  town.scene = new T.Scene()
+  sign('Кузнечное')
+  assert.equal(paints, 3)
+  assert.equal(signs[0], signs[2])
+  assert.notEqual(signs[0], signs[1])
+  assert.notEqual(signs[0], signs[3])
+})
+
 test('the trees by the bend stand clear of the road, the pavement and the way to the rest house', () => {
   const roads = roadIndex(town.roads)
   for (const [x, z, h, r, form] of bendTrees) {

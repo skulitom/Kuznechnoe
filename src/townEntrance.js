@@ -276,6 +276,9 @@ function ironwork({ frame, H, rod, solid, plants }) {
   }
 }
 
+// A stop name has the same artwork on both kinds of shelter.
+const stopBoards = new WeakMap()
+
 // Lightweight green shelter, shallow arched roof and inset bench at Ровное.
 export function shelter(
   { frame, rod, H, solid, tops, Batch, scene, surface },
@@ -330,7 +333,9 @@ export function shelter(
       [0, 0, 1, 0, 1, 1, 0, 1],
     )
   }
-  const tex = surface(512, 720, (c) => {
+  if (scene && !stopBoards.has(scene)) stopBoards.set(scene, new Map())
+  const boards = stopBoards.get(scene)
+  const tex = boards?.get(name) ?? surface(512, 720, (c) => {
     c.fillStyle = '#f5f4ee'
     c.fillRect(0, 0, 512, 720)
     c.fillStyle = '#174da8'
@@ -352,6 +357,7 @@ export function shelter(
     c.font = 'bold 64px Arial'
     c.fillText(name, 256, 594, 442)
   })
+  boards?.set(name, tex)
   plate.finish(scene, tex, onTrim)
   box(1.26, 1.57, -0.7, 0.471, 0.548, 0.044, 0xeae5d6)
   for (let i = 0; i < 11; i++)
