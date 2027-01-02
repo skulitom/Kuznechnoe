@@ -113,3 +113,24 @@ test('slow software draws coalesce distant movement, never close animals or pett
   frames.sent(Promise.resolve())
   assert.equal(frames.backgroundDue, false)
 })
+
+test('an overloaded opening leaves the first picture for input while wildlife and sounds still advance', () => {
+  const { world, calls, step } = walk()
+  world.frames = { opening: true }
+  world.crickets.sounds = ['chirp']
+  const moving = ['glowworms', 'crickets', 'insects', 'dragonflies', 'birds', 'animals']
+  for (const key of moving) world[key].moved = world[key].close = true
+  assert.equal(step(.03, 40, 0), false)
+  assert.deepEqual(calls, ['cats', 'snakes', 'glowworms', 'crickets', 'chirp', 'insects', 'dragonflies', 'birds', 'animals'])
+  world.snakes.moved = true
+  assert.equal(step(.03, 70, 0), true, 'a snake still requests a picture')
+  world.snakes.moved = false
+  world.cats.moved = world.cats.petting = true
+  assert.equal(step(.01, 80, 70), true, 'stroking a cat still requests a picture')
+  world.cats.moved = world.cats.petting = false
+  world.frames.opening = false
+  for (const key of moving) {
+    for (const other of moving) world[other].moved = key === other
+    assert.equal(step(.03, 110, 70), true, key)
+  }
+})

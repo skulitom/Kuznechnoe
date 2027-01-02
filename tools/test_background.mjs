@@ -496,6 +496,11 @@ test('only a very slow, completed desktop opening asks for another covered pictu
   assert.deepEqual(await opening(Infinity, { heldView, openingAt: 0 }, 40000), [false, 150000])
   assert.deepEqual(await opening(1000, { coarse: true, heldView, openingAt: 0 }, 80000), [false, 1000])
   assert.deepEqual(await opening(96000), [true, 96000])
+  const waits = [], onSubmit = fence => waits.push(fence)
+  assert.deepEqual(await opening(60000, { heldView, onSubmit }), [true, 60000])
+  assert.deepEqual(await opening(1800, { onSubmit }), [false, 2000])
+  assert.deepEqual(await opening(Infinity, { onSubmit }), [false, 60000])
+  assert.deepEqual(await Promise.all(waits), [true, true, false], 'only the existing waits are observed')
   // The second draw gets no held view and cannot request a third.
   assert.deepEqual(await opening(96000, {}), [false, 60000])
   assert.deepEqual(await opening(Infinity), [false, 150000])

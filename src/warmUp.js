@@ -102,11 +102,13 @@ export async function drawn(gl, patience = 3000, rest = pause) {
 // Count the wait inside the render call too. Uploads can block there
 // before the browser even lets us place the fence.
 // A lost context or a stuck driver must never start another wait.
-export async function waitForOpening(gl, { coarse, firstRoom, heldView, openingAt }, rest) {
+export async function waitForOpening(gl, { coarse, firstRoom, heldView, openingAt, onSubmit }, rest) {
   const held = !coarse && heldView?.mode === 'walk'
   const limit = firstRoom || !coarse ? 60000 : 3000
   const start = openingAt ?? performance.now()
-  const done = await drawn(gl, held ? 150000 : limit, rest)
+  const fence = drawn(gl, held ? 150000 : limit, rest)
+  onSubmit?.(fence)
+  const done = await fence
   return held && done && performance.now() - start >= limit
 }
 

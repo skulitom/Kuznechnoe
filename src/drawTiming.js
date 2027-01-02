@@ -43,7 +43,7 @@ export function drawTiming(s, world, reduced) {
       // to open a door or switch on a light. Input bypasses animationDue.
       if (raining(s.weather) || s.weather === 'snow')
         return gap > weatherGap && !(world?.frames?.overloaded && world.frames.deferBackground(weatherGap))
-      if (!world?.software) return gap > 65
+      if (!world?.software) return gap > 65 && !world?.frames?.opening
       if (s.mode !== 'walk' || gap <= 100) return false
       const busy = s.samovarHot || s.teaLiftWarm || inShop(s.x, s.z) || world.movingStreet
       if (!busy && !world.movingWindows) return false
@@ -84,7 +84,7 @@ export function drawTiming(s, world, reduced) {
 // can overtake it, so only the newest completion can open the gate.
 export function softwareFrames(now = () => performance.now()) {
   let pending, previous, sky, lastX, lastZ, slow = 0
-  let heavy = 0, recovered = 0
+  let heavy = 0, recovered = 0, starting = false
   let lastYaw, lastPitch, newView = false
   let finished = -Infinity, background = Infinity, inputGap = 0
   function ready(gap) {
@@ -102,8 +102,14 @@ export function softwareFrames(now = () => performance.now()) {
     // The windows can start another slow draw even before the browser
     // captures the mouse. Let the first step or turn go ahead of them.
     startWalk() {
-      if (heavy >= 2 && Number.isFinite(finished)) inputGap = now() - finished + 650
+      if (heavy >= 2 && Number.isFinite(finished)) {
+        starting = true
+        inputGap = now() - finished + 650
+      }
     },
+    // The first submitted picture, even for a turn in place, ends
+    // this reservation. Input never waits for it to expire.
+    get opening() { return starting && !ready(0) },
     // A train or a distant animal can otherwise claim the very first tick
     // after every slow draw. Count its usual gap from completion, remembering
     // even a final movement until the next picture. Input never waits here.
@@ -123,6 +129,7 @@ export function softwareFrames(now = () => performance.now()) {
       lastZ = here?.z
       background = Infinity
       const start = now()
+      starting = false
       previous = pending
       pending = done
       sky = weather

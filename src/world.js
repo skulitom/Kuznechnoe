@@ -798,7 +798,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     showMushrooms.stamp(press)
   }
   const distance = sightline(renderer, scene, camera, { hidden: lake.mirrors })
-  let streetView, firstTurn = false, firstRoom = false, openingAt
+  let streetView, firstTurn = false, firstRoom = false, openingAt, openingFrames
   const { point, project, groundAt, sight } = screenQueries(camera, H, distance)
   // The antialiased desktop canvas can wait for several outstanding
   // pictures when resized. Let the driver finish them outside the
@@ -1461,7 +1461,27 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     async shown(heldView) {
       let repeat = false
       if (frames) await openingView(frames, renderer.info.memory)
-      else repeat = await meanwhile(waitForOpening(gl, { coarse, firstRoom, heldView, openingAt }), later, rest)
+      else {
+        // Only a very slow solo opening can give us two completed
+        // pictures here. Time those existing waits without adding any
+        // new ones. A timeout or lost context gives no timing sample.
+        if (!coarse && heldView?.mode === 'walk') openingFrames = softwareFrames()
+        let finished
+        const onSubmit = fence => {
+          finished = fence
+          openingFrames?.sent(fence, null, renderer.info.render.triangles)
+        }
+        const opening = waitForOpening(gl, { coarse, firstRoom, heldView, openingAt, onSubmit })
+        repeat = await meanwhile(opening, later, rest)
+        if (!repeat) {
+          if (openingFrames?.overloaded && await finished && !document.hidden && !gl.isContextLost()) {
+            // Reserve the first redraw for input. The normal desktop
+            // limit still has to qualify separately once we start moving.
+            stationary = openingFrames
+          }
+          openingFrames = undefined
+        }
+      }
       firstRoom = false
       // Only after the second completed picture can a software walk
       // know it needs a smaller canvas. The first key would resize it.

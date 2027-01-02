@@ -359,3 +359,32 @@ test('a slow opening walk lets the player move before the first window animation
   now += 130
   assert.equal(view.animationDue(now), true, 'the next draw restores normal timing')
 })
+
+test('only the first idle desktop animation yields to an overloaded opening', async () => {
+  let now = 0
+  const frames = softwareFrames(() => now), state = { mode: 'walk', weather: 'clear' }
+  const view = drawTiming(state, { frames, software: false, tv: {} }, false)
+  async function picture(ms, triangles) {
+    const done = Promise.resolve(true)
+    frames.sent(done, null, triangles)
+    now += ms
+    await done
+  }
+  await picture(1000, 100)
+  await picture(900, 350000)
+  frames.startWalk()
+  assert.equal(view.animationDue(now), true, 'a small sample is not a second street')
+  await picture(500, 350000)
+  now += 50
+  frames.startWalk()
+  now += 649
+  assert.equal(view.animationDue(now), false)
+  assert.equal(frames.busy('walk', 'clear'), false)
+  assert.equal(view.animationDue(++now), true)
+  frames.startWalk()
+  assert.equal(view.animationDue(now), false)
+  const firstInput = picture(900, 350000)
+  assert.equal(frames.opening, false, 'a player action used this slot')
+  await firstInput
+  assert.equal(view.animationDue(now), true, 'two slow gameplay pictures do not start it again')
+})

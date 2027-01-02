@@ -34,16 +34,20 @@ export function wildlife({ s, world, friends, ambience, bag, seeds, wild, player
     if (world.fox?.step(s, dt, others) && elapsed > (software ? 62 : 16) && !world.frames?.deferBackground(62)) dirty = true
     if (snakes.step(s, dt, others)) dirty = true
     if (snakes.noticed) bag.unlock('snake')
-    if (glowworms.step(s, dt, others) && !software && elapsed > 28) dirty = true
-    if (crickets.step(s, dt, others, Date.now() / 1000) && !software && (crickets.close || elapsed > 28)) dirty = true
+    // A flying insect can start a whole new picture at handover.
+    // Keep all their clocks and sounds going while leaving that
+    // first slot for movement or the player's own action.
+    const animate = !software && !world.frames?.opening
+    if (glowworms.step(s, dt, others) && animate && elapsed > 28) dirty = true
+    if (crickets.step(s, dt, others, Date.now() / 1000) && animate && (crickets.close || elapsed > 28)) dirty = true
     for (const voice of crickets.sounds ?? none) ambience.chirp(voice)
-    if (insects.step(s, dt, others, wild) && !software && (insects.close || elapsed > 28)) dirty = true
-    if (dragonflies.step(s, dt, others) && !software && (dragonflies.close || elapsed > 28)) dirty = true
+    if (insects.step(s, dt, others, wild) && animate && (insects.close || elapsed > 28)) dirty = true
+    if (dragonflies.step(s, dt, others) && animate && (dragonflies.close || elapsed > 28)) dirty = true
     const prowling = cats.prowling
-    if (birds.step(s, dt, others, Date.now() / 1000, prowling) && !software && (birds.close || elapsed > 28)) dirty = true
+    if (birds.step(s, dt, others, Date.now() / 1000, prowling) && animate && (birds.close || elapsed > 28)) dirty = true
     ambience.birds(birds)
     if (seeds.handfuls && birds.feeding(s.x, s.z) >= flockful) bag.unlock('pigeons')
-    if (animals.step(s, dt, others, Date.now() / 1000, friends.drops, prowling) && !software && (animals.close || elapsed > 28)) dirty = true
+    if (animals.step(s, dt, others, Date.now() / 1000, friends.drops, prowling) && animate && (animals.close || elapsed > 28)) dirty = true
     if (animals.close) ambience.expectWoodland?.()
     for (const sound of animals.sounds ?? none) ambience.forage(sound.name, sound, .5 + .5 * Math.random())
     for (const voice of animals.voices ?? none) {
