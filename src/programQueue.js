@@ -130,6 +130,10 @@ export function programQueue(renderer, camera, lit, cores = navigator.hardwareCo
         await rest()
         ask()
       }
+      // The opening update can add animals and plants that already
+      // have a matching program. Give them the usual chance to join
+      // this picture before the guard asks for another whole scene.
+      initialProgramsReady = true
       return
     }
     do {
@@ -181,9 +185,9 @@ export function programQueue(renderer, camera, lit, cores = navigator.hardwareCo
   // fresh uniforms. Record the object here but let its lighting, maps
   // and geometry settle before asking Three which program it needs.
   const newcomers = new Set()
-  let priority = 0
+  let priority = 0, initialProgramsReady = false
   function arrived(object) {
-    if (!loading && !self.whole && object.material?.isMaterial &&
+    if ((!loading || initialProgramsReady) && !self.whole && object.material?.isMaterial &&
         !known.has(object.material) && newcomers.size < 128) newcomers.add(object)
   }
   function beforeDraw() {

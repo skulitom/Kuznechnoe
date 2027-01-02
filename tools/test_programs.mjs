@@ -276,6 +276,9 @@ test('the first picture is drawn as far as it goes, and whatever it lacked is th
   Object.assign(card.make('scaffold', Infinity), { usedTimes: 0 })
   await queue.begin()
   assert.ok(ground.isReady(), 'nothing can stand in for the ground')
+  queue.arrived(thing('another room'))
+  queue.beforeDraw()
+  assert.ok(!card.asked.includes('another room'), 'keep the partial opening focused on the first view')
   const before = picture(card, [...houses, surprise])
   assert.ok(before.startsWith('house 0') && !before.includes('house 7') && !before.includes('surprise'), before)
   assert.ok(queue.there(houses[0]) && !queue.there(houses[7]))
@@ -465,6 +468,43 @@ test('a new material using a checked program can appear next frame even on a bus
   assert.equal(card.info.programs[0].looked, 1)
   card.behind = 0
   assert.equal(picture(card, [second]), 'other paper')
+})
+
+test('the opening update can add a second coat without redrawing the street and its reflection', async t => {
+  const card = pretendCard(), queue = programQueue(card, null, null, 4, async () => card.work())
+  visit(t)
+  queue.guard(scene)
+  queue.arrived(thing('hidden room'))
+  queue.add(thing('first coat'), () => 0)
+  await queue.begin(true)
+  const first = card.info.programs[0]
+  const dog = thing('dog')
+  const calls = []
+  card.make = name => { calls.push(name); return first }
+  card.behind = 10
+  queue.arrived(dog)
+  queue.beforeDraw()
+  assert.deepEqual(calls, ['dog'])
+  assert.equal(card.behind, 10, 'do not poll a busy card before drawing')
+  assert.equal(first.looked, 1)
+  card.behind = 0
+  assert.equal(picture(card, [dog]), 'dog')
+  assert.equal(await queue.complete(), false)
+})
+
+test('a new program discovered in the opening update still waits for a complete picture', async t => {
+  const card = pretendCard(), queue = programQueue(card, null, null, 4, async () => card.work())
+  visit(t)
+  queue.guard(scene)
+  await queue.begin(true)
+  const late = thing('new shape')
+  queue.arrived(late)
+  queue.beforeDraw()
+  assert.deepEqual(card.asked, ['new shape'])
+  assert.equal(picture(card, [late]), '')
+  assert.equal(await queue.complete(), true)
+  assert.equal(picture(card, [late]), 'new shape')
+  assert.equal(card.info.programs[0].looked, 1)
 })
 
 test('a newly attached coat can use its checked program in the first picture', async t => {

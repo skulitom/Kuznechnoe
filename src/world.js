@@ -798,7 +798,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     showMushrooms.stamp(press)
   }
   const distance = sightline(renderer, scene, camera, { hidden: lake.mirrors })
-  let streetView, firstTurn = false, firstRoom = false
+  let streetView, firstTurn = false, firstRoom = false, openingAt
   const { point, project, groundAt, sight } = screenQueries(camera, H, distance)
   // The antialiased desktop canvas can wait for several outstanding
   // pictures when resized. Let the driver finish them outside the
@@ -988,6 +988,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
       lake.refresh()
     }
     if (firstTurn) {
+      openingAt = performance.now()
       firstTurn = false
       if (mode === 'walk' && !indoors && !at) {
         // Exercise the wet surfaces and storm sky as well as the rain
@@ -1451,6 +1452,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
       // The first software draw uploads the scene. Finish it before
       // submitting the settled view, with any late textures and poses.
       if (frames) await frames.shown()
+      if (missed || firstRoom) openingAt = undefined
       if (!missed) return !!frames || firstRoom
       lake.refresh()
       return true
@@ -1459,7 +1461,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     async shown(heldView) {
       let repeat = false
       if (frames) await openingView(frames, renderer.info.memory)
-      else repeat = await meanwhile(waitForOpening(gl, { coarse, firstRoom, heldView }), later, rest)
+      else repeat = await meanwhile(waitForOpening(gl, { coarse, firstRoom, heldView, openingAt }), later, rest)
       firstRoom = false
       // Only after the second completed picture can a software walk
       // know it needs a smaller canvas. The first key would resize it.

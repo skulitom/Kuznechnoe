@@ -476,20 +476,25 @@ test('only a very slow, completed desktop opening asks for another covered pictu
   let time
   t.mock.method(performance, 'now', () => time)
   const heldView = { mode: 'walk' }
-  async function opening(ready, options = { heldView }) {
-    time = 0
+  async function opening(ready, options = { heldView }, render = 0) {
+    time = render
     const gl = {
       TIMEOUT_EXPIRED: 1, CONDITION_SATISFIED: 2,
       fenceSync: () => ({}), flush() {}, deleteSync() {},
-      clientWaitSync() { return time >= ready ? this.CONDITION_SATISFIED : this.TIMEOUT_EXPIRED },
+      clientWaitSync() { return time - render >= ready ? this.CONDITION_SATISFIED : this.TIMEOUT_EXPIRED },
     }
     // One second per simulated poll.
     const repeat = await waitForOpening(gl, options, () => { time += 1000 })
-    return [repeat, time]
+    return [repeat, time - render]
   }
   assert.deepEqual(await opening(0), [false, 1000])
   assert.deepEqual(await opening(59000), [false, 59000])
   assert.deepEqual(await opening(60000), [true, 60000])
+  // The browser may already have waited during the opening render.
+  assert.deepEqual(await opening(20000, { heldView, openingAt: 0 }, 40000), [true, 20000])
+  assert.deepEqual(await opening(19000, { heldView, openingAt: 0 }, 40000), [false, 19000])
+  assert.deepEqual(await opening(Infinity, { heldView, openingAt: 0 }, 40000), [false, 150000])
+  assert.deepEqual(await opening(1000, { coarse: true, heldView, openingAt: 0 }, 80000), [false, 1000])
   assert.deepEqual(await opening(96000), [true, 96000])
   // The second draw gets no held view and cannot request a third.
   assert.deepEqual(await opening(96000, {}), [false, 60000])
