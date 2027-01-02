@@ -377,6 +377,21 @@ def at_frame(row, index):
     return label
 
 
+def motion_gap(row):
+    # Updates can continue while the renderer waits for an earlier draw.
+    # Count through the next submission or the end of continuous input.
+    elapsed = longest = 0
+    for gap, frame in zip(row['gaps'], row['frames']):
+        if not frame.get('motionInput'):
+            elapsed = 0
+            continue
+        elapsed += gap
+        longest = max(longest, elapsed)
+        if frame['calls']:
+            elapsed = 0
+    return round(longest, 3) if longest else None
+
+
 def draw_times(row):
     # Software frames reuse the game's completion fence. A standard GPU
     # or an older build may expose only timer queries or no timing at all.
@@ -826,7 +841,7 @@ def compare(report, baseline, fields, tolerance):
         if 'redrawMs' in sample['median']:
             defaults.append('redrawMs')
         for field in ('firstStepMs', 'keyEventMs', 'pressDrawMs', 'pressEventMs', 'pressStepMs', 'resumeStepMs',
-                      'reduceMs', 'restoreMs', 'handDrawMs', 'maxDrawMs', 'maxGpuMs'):
+                      'reduceMs', 'restoreMs', 'handDrawMs', 'maxMotionGapMs', 'maxDrawMs', 'maxGpuMs'):
             if field in sample['median'] and field in previous['median']:
                 defaults.append(field)
         for field in fields or defaults:
@@ -840,7 +855,7 @@ def compare(report, baseline, fields, tolerance):
 
 
 gap_metrics = ('max', 'redrawMs', 'firstStepMs', 'keyEventMs', 'pressDrawMs', 'pressEventMs', 'pressStepMs', 'resumeStepMs', 'handDrawMs',
-               'reduceMs', 'restoreMs', 'maxDrawMs', 'maxGpuMs', 'maxRecordedMs')
+               'reduceMs', 'restoreMs', 'maxMotionGapMs', 'maxDrawMs', 'maxGpuMs', 'maxRecordedMs')
 
 
 def gap_failures(report, limit):
@@ -949,6 +964,10 @@ def measure(browser, base, args, freeze_reports=None, conditions=None, browser_i
                     if args.diagnostics:
                         times = draw_times(row)
                         worst = row['slowest'] = breakdown(row)
+                        moving = motion_gap(row)
+                        if moving is not None:
+                            timings['maxMotionGapMs'] = moving
+                            print(f"  Longest gap between draws during movement input {moving:.1f} ms", file=sys.stderr)
                         if times:
                             timings['maxDrawMs'] = max(times)
                             print(f"  {len(times)} completed software draws, slowest {max(times):.1f} ms "

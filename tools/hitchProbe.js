@@ -48,10 +48,19 @@ async ({scenario, entrance, finger, courtyard, upstairs, arrivals, seasons, brow
     if (gestures) Object.assign(view, {wrist: !document.querySelector('#wristGlance').hidden, waving: !!game.together.waving})
     return view
   }
-  const key = (key, down) => window.dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', {
-    key, code: key === 'Shift' ? 'ShiftLeft' : /^[0-9]$/.test(key) ? 'Digit' + key : 'Key' + key.toUpperCase(),
-    bubbles: true, cancelable: true
-  }))
+  const directions = new Set()
+  function movement(key, down) {
+    if (!['w', 'a', 's', 'd'].includes(key)) return
+    if (down) directions.add(key)
+    else directions.delete(key)
+  }
+  function key(key, down) {
+    movement(key, down)
+    window.dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', {
+      key, code: key === 'Shift' ? 'ShiftLeft' : /^[0-9]$/.test(key) ? 'Digit' + key : 'Key' + key.toUpperCase(),
+      bubbles: true, cancelable: true
+    }))
+  }
   function tap(name) {
     key(name, true)
     key(name, false)
@@ -67,10 +76,14 @@ async ({scenario, entrance, finger, courtyard, upstairs, arrivals, seasons, brow
     const previous = profile?.phase?.()
     const input = performance.now(), inputAfterReadyMs = input - window.walkReady
     let last = input
-    async function step() {
+    async function step(turning = false) {
       const time = await frame(), now = performance.now()
       gaps.push(now - last)
-      if (profile) frames.push(profile.sample(time))
+      if (profile) {
+        const sample = profile.sample(time)
+        if (turning || directions.size) sample.motionInput = true
+        frames.push(sample)
+      }
       last = now
       // Match the game's 100 ms movement cap only for holding controls.
       // The recorded frame intervals above always include the whole stall.
@@ -112,6 +125,7 @@ async ({scenario, entrance, finger, courtyard, upstairs, arrivals, seasons, brow
         let down
         window.addEventListener(type, e => {
           down = e
+          movement(key, true)
           presses.set(name, {key, type, at: e.timeStamp})
         }, {capture: true, once: true})
         window.inputCue = presses.size + 1
@@ -124,7 +138,10 @@ async ({scenario, entrance, finger, courtyard, upstairs, arrivals, seasons, brow
       },
       async release(key, step) {
         let up
-        window.addEventListener('keyup', e => { up = e }, {capture: true, once: true})
+        window.addEventListener('keyup', e => {
+          up = e
+          movement(key, false)
+        }, {capture: true, once: true})
         window.releaseCue = presses.size
         const start = performance.now()
         while (!up && performance.now() - start < 60000) await step()
@@ -307,7 +324,7 @@ async ({scenario, entrance, finger, courtyard, upstairs, arrivals, seasons, brow
     const turn = async (step, direction = 1) => {
       if (finger) move(direction * Math.PI / 12 * innerWidth / 1.7)
       else for (const dx of [38, 38, 38]) move(direction * dx)
-      return step()
+      return step(true)
     }
     // Either renderer can skip a compass update while a draw is pending.
     // Older builds ignore the argument and return the full report.

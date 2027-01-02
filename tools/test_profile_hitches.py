@@ -442,6 +442,35 @@ class TestHitches(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'zoom redraw'):
             profile.validate('quarry', data)
 
+    def test_movement_gaps_include_skipped_draws_and_stop_when_controls_are_released(self):
+        start = walk(profile.starts['sprint'])
+        end = dict(start, z=start['z'] + 28)
+        frame = dict(update=1, prepare=0, render=0, finish=0, gpu=None, calls=0)
+        moving = dict(frame, motionInput=True)
+        draw = dict(moving, calls=1)
+        frames = [draw, moving, moving, draw, moving, frame, moving, moving] + [frame] * 52
+        row = dict(sample(end), frames=frames, gaps=[350] * 60)
+        data = dict(start=start, results={'sprint': row}, renderer='test')
+        args = SimpleNamespace(runs=1, case=['sprint'], device=['desktop'], timeout=60, desktop_size=(1280, 720),
+                               require_gpu=False, diagnostics=True, build='test')
+
+        def measure():
+            with patch.object(profile, 'visit', return_value=data), contextlib.redirect_stderr(io.StringIO()):
+                return profile.measure(SimpleNamespace(version='test'), '', args)
+
+        report = measure()
+        self.assertEqual(profile.gap_failures(report, 1000), [
+            dict(sample='desktop/sprint', run=1, maxMotionGapMs=1050)])
+        self.assertEqual(report['samples']['desktop/sprint']['median']['max'], 350)
+        frames[2] = draw
+        baseline = measure()
+        self.assertEqual(baseline['samples']['desktop/sprint']['median']['maxMotionGapMs'], 700)
+        self.assertTrue(profile.compare(report, baseline, None, 20)['desktop/sprint/maxMotionGapMs']['regression'])
+        frames[:] = [frame] * 60
+        older = measure()
+        self.assertNotIn('maxMotionGapMs', older['samples']['desktop/sprint']['median'])
+        self.assertNotIn('desktop/sprint/maxMotionGapMs', profile.compare(report, older, None, 20))
+
     def test_slow_software_draw_after_a_fast_start_fails_even_with_short_callbacks(self):
         start = walk(profile.starts['sprint'])
         end = dict(start, z=start['z'] + 28)

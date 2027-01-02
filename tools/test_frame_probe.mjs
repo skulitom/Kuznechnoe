@@ -517,6 +517,9 @@ test('returning from Settings times the first step even if the game draws the ol
       assert.equal(row.firstStepMs, 100)
       assert.equal(row.frames[0].pose.afterPress, undefined)
       assert.equal(row.frames[1].pose.afterPress, true)
+      assert.equal(row.frames[0].motionInput, undefined)
+      assert.equal(row.frames[1].motionInput, true)
+      assert.equal(row.frames.at(-1).motionInput, undefined)
       assert.equal(freed, 4)
       continue
     }
@@ -722,13 +725,16 @@ test('software spin samples keep following the eye when the compass misses a dra
   let clock = 0, angle = 0
   const canvas = { dispatchEvent(event) { angle += Math.sign(event.movementX) * 5 } }
   const document = { querySelector: selector => selector === '#world' ? canvas : {} }
-  const play = run({ walkReady: 0 }, document, { now: () => clock }, done => done(clock += 16),
+  const walkProfiler = { sample: () => ({ calls: 0 }), close() {} }
+  const play = run({ walkReady: 0, walkProfiler }, document, { now: () => clock }, done => done(clock += 16),
     null, null, () => JSON.stringify({ heading: angle }), class {
       constructor(type, { movementX }) { this.movementX = movementX }
     })
   const { results: { spins } } = await play({ scenario: 'spins' })
   assert.deepEqual(spins.headings, [90, 180, 270, 360, ...Array(2).fill([270, 180, 90, 0, 90, 180, 270, 360]).flat()])
   assert.equal(spins.gaps.length, 120)
+  assert.ok(spins.frames.slice(0, 96).every(f => f.motionInput))
+  assert.ok(spins.frames.slice(96).every(f => !f.motionInput))
 })
 
 test('desktop shop turns take four quick readings without relying on compass updates', async () => {
@@ -739,7 +745,8 @@ test('desktop shop turns take four quick readings without relying on compass upd
     if (part === 'heading') checks++
     return JSON.stringify({ heading: angle })
   }
-  const play = run({ walkReady: 0, dispatchEvent() {} }, document, { now: () => clock }, done => done(clock += 50),
+  const walkProfiler = { sample: () => ({ calls: 1 }), close() {} }
+  const play = run({ walkReady: 0, walkProfiler, dispatchEvent() {} }, document, { now: () => clock }, done => done(clock += 50),
     null, class {}, read, class {
       constructor(type, { movementX }) { this.movementX = movementX }
     })
@@ -747,4 +754,7 @@ test('desktop shop turns take four quick readings without relying on compass upd
   assert.deepEqual(market.headings, [90, 0, -90, 0])
   assert.equal(checks, 4)
   assert.equal(market.gaps.length, 98)
+  assert.ok(market.frames.slice(0, 17).every(f => !f.motionInput))
+  assert.ok(market.frames.slice(17, 86).every(f => f.motionInput))
+  assert.ok(market.frames.slice(86).every(f => !f.motionInput))
 })
